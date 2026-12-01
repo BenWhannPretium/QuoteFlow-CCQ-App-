@@ -80,7 +80,10 @@ export interface LeadReviewView {
   canSubmit: boolean;
   canSendBack: boolean;
   submitBlockedReason: string | null;
-  /** FB-16 (W13-19): who the latest send-back went to; null on older rounds and on pricing. */
+  /**
+   * FB-16 (W13-19): who the latest send-back went to; null on older rounds. PL-03: for pricing, the
+   * assigned pricer.
+   */
   returnedToName: string | null;
   /** FB-16 (W13-19): who the lead may send the work back to (the assignee first). Engineering only. */
   returnTargets?: { target: ReturnTarget; name: string | null }[];
@@ -135,12 +138,17 @@ export async function leadReviewView(
   const review = await getLeadReview(tx, q.id, kind);
   const targets = kind === 'engineering' ? returnTargets(kind, state) : [];
   const parts = kind === 'engineering' ? await loadEngineeringParts(tx, state, review) : null;
+  // PL-03: pricing has one assignee and no "sent back to" column (a new pricer starts a new round),
+  // so a pricing send-back went to the assigned pricer: "Sent back to <pricer> by <lead>".
+  const returnedTo =
+    review.returnedTo ??
+    (kind === 'pricing' && review.returnedAt ? (state.assignedPricerId ?? null) : null);
   const people = await listUsersByIds(
     tx,
     [
       review.submittedBy,
       review.returnedBy,
-      review.returnedTo,
+      returnedTo,
       review.capacitySubmittedBy,
       state.assignedEngineerId ?? null,
       ...targets.map((t) => t.userId),
@@ -167,7 +175,7 @@ export async function leadReviewView(
     canSubmit: canSubmitToLead(kind, actor, state, review),
     canSendBack: canReturnToAssignee(kind, actor, state, review),
     submitBlockedReason: submitBlockedReason(kind, actor, state, review),
-    returnedToName: name(review.returnedTo),
+    returnedToName: name(returnedTo),
     ...(kind === 'engineering'
       ? {
           returnTargets: targets.map((t) => ({ target: t.target, name: name(t.userId) })),

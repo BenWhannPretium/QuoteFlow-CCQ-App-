@@ -1,5 +1,5 @@
 import type { LeadReviewView } from '@ccq/contracts';
-import { uniqueRequirements } from '@ccq/domain';
+import { requirementLines } from '@ccq/domain';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CircleAlertIcon, CornerUpLeftIcon, LockIcon, SendIcon } from 'lucide-react';
@@ -23,7 +23,6 @@ import { SAVE_FIRST_TEXT, useHasUnsavedChanges } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 
 import { problemErrors, type ServerError } from './forms';
-import { MISSING_LABELS } from './GateDecisionDialog';
 
 export type LeadReviewKind = 'engineering' | 'pricing';
 /** FB-16 (W13-19): who a send-back goes to: the assignee (engineer, pricer) or the production scheduler. */
@@ -236,10 +235,10 @@ export function LeadReviewActions<T>({
             Fill these in before you submit:
           </p>
           <ul className="list-disc pl-5">
-            {uniqueRequirements(
-              missing.map((m) => ({ ...m, field: m.path.replace(/^\//, '') })),
-            ).map((m) => (
-              <li key={`${m.path}-${m.message}`}>{MISSING_LABELS[m.field] ?? m.message}</li>
+            {requirementLines(
+              missing.map((m) => ({ field: m.path.replace(/^\//, ''), message: m.message })),
+            ).map((line) => (
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>
@@ -317,8 +316,11 @@ export function LeadReviewActions<T>({
   );
 }
 
-/** What is left to do before the next step, in the same words the decision dialog uses. */
-function StillNeeded({
+/**
+ * What is left to do before the next step, in the same words the decision dialog uses. EL-04 / EN-12:
+ * on a multi-item quote each per-item line names its item ("Item 3 (UAT-B HDPE v3): Cavitation").
+ */
+export function StillNeeded({
   intro,
   items,
   testId,
@@ -339,9 +341,9 @@ function StillNeeded({
         {intro}
       </p>
       <ul className="list-disc pl-5">
-        {/* FB-16 (W13-12): "Process & machine type" is two rules and one pick: listed once. */}
-        {uniqueRequirements(items).map((m) => (
-          <li key={m.field + m.message}>{MISSING_LABELS[m.field] ?? m.message}</li>
+        {/* FB-16 (W13-12): "Process & machine type" is two rules and one pick: listed once (per item). */}
+        {requirementLines(items).map((line) => (
+          <li key={line}>{line}</li>
         ))}
       </ul>
     </div>
@@ -550,10 +552,10 @@ export function PartSubmit<T>({
             Fill these in before you submit:
           </p>
           <ul className="list-disc pl-5">
-            {uniqueRequirements(
-              errors.map((m) => ({ ...m, field: m.path.replace(/^\//, '') })),
-            ).map((m) => (
-              <li key={`${m.path}-${m.message}`}>{MISSING_LABELS[m.field] ?? m.message}</li>
+            {requirementLines(
+              errors.map((m) => ({ field: m.path.replace(/^\//, ''), message: m.message })),
+            ).map((line) => (
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>

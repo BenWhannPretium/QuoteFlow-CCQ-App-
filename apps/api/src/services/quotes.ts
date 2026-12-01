@@ -19,6 +19,7 @@ import {
 import {
   ENG_QUEUE_STAGE_KEY,
   availableActions,
+  blockedGateReasons,
   canApproveCapacityInDecision,
   canSeePriorityScore,
   evaluateQuoteRules,
@@ -468,6 +469,13 @@ export class QuoteReadService {
       validityUntil: q.validityUntil,
       decisions,
       availableActions: gateActionsFor(workflow, state!, ctx, summary.warnings),
+      // SL-07: why a gate the caller could otherwise decide offers them nothing (segregation, tier).
+      blockedDecisions: blockedGateReasons(
+        workflow,
+        withDerivedFields(state!, ctx.commercial.derived),
+        ctx.actor,
+        { approverTiers: ctx.release.approverTiers },
+      ),
       rework: reworkRequestFor(workflow, q, decisions, raw),
       overridableFields: await quoteOverridableFields(
         db,

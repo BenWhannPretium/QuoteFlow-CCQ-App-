@@ -8,6 +8,7 @@ import {
   formatCapitalUsd,
   g2DecisionText,
   parseCapitalNeededAboveUsd,
+  prelimCapitalTotal,
 } from './capital-needed';
 import { settingSpec } from '../config-admin/settings';
 import { DomainError } from '../errors';
@@ -136,5 +137,30 @@ describe('wording', () => {
       'Advance – capital required',
     );
     expect(entry(null, null, false)).toBeNull();
+  });
+});
+
+/** EL-05 (UAT run 1): the Overview's Engineering card shows the same total the timeline line does. */
+describe('prelimCapitalTotal', () => {
+  it('adds up the items’ figures, leaving blanks out', () => {
+    expect(prelimCapitalTotal([150_000, 150_000, 150_000])).toBe(450_000);
+    expect(prelimCapitalTotal([150_000, null, '25000', undefined, ''])).toBe(175_000);
+    expect(prelimCapitalTotal([0, 0])).toBe(0);
+  });
+
+  it('is null when no item has a figure', () => {
+    expect(prelimCapitalTotal([])).toBeNull();
+    expect(prelimCapitalTotal([null, undefined])).toBeNull();
+  });
+
+  it('is the figure capitalNeed reports for a multi-item quote', () => {
+    const items = [
+      { prelim_capital_usd: 150_000 },
+      { prelim_capital_usd: 150_000 },
+      { prelim_capital_usd: 150_000 },
+    ];
+    expect(capitalNeed({ items }).prelimCapitalUsd).toBe(
+      prelimCapitalTotal(items.map((i) => i.prelim_capital_usd)),
+    );
   });
 });

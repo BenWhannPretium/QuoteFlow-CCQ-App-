@@ -646,7 +646,9 @@ const NECK_LISTS = [
 /** F-010: neck diameter, finish and (optional) special feature; Custom reveals a description. */
 function NeckFields({ data, update, cfg, evaluation }: StepProps) {
   const sf = data.sfPrefill ?? {};
-  const fromSf = Boolean(sf.neckDiameter && sf.neckFinishType);
+  // UAT KAM-03 / KAM-23: Salesforce may hold the finish alone ("410"); the finish is then from
+  // Salesforce and the diameter is the KAM's. "Not on the list" only when nothing matched.
+  const fromSf = Boolean(sf.neckDiameter || sf.neckFinishType);
   const sfNeckText = data.sfProductSpecs?.[0]?.neckFinish;
   return (
     <fieldset className="grid gap-4" data-field={fid('neck')}>
@@ -680,14 +682,21 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
             neckFinishTypeCustom: sf.neckFinishTypeCustom,
           })}
           changed={
-            data.neckDiameter !== sf.neckDiameter || data.neckFinishType !== sf.neckFinishType
+            (Boolean(sf.neckDiameter) && data.neckDiameter !== sf.neckDiameter) ||
+            (Boolean(sf.neckFinishType) && data.neckFinishType !== sf.neckFinishType)
           }
           onReset={() =>
             update({
-              neckDiameter: sf.neckDiameter ?? null,
-              neckDiameterCustom: null,
-              neckFinishType: sf.neckFinishType ?? null,
-              neckFinishTypeCustom: sf.neckFinishTypeCustom ?? null,
+              // Only what Salesforce supplied goes back; a diameter the KAM picked stays.
+              ...(sf.neckDiameter
+                ? { neckDiameter: sf.neckDiameter, neckDiameterCustom: null }
+                : {}),
+              ...(sf.neckFinishType
+                ? {
+                    neckFinishType: sf.neckFinishType,
+                    neckFinishTypeCustom: sf.neckFinishTypeCustom ?? null,
+                  }
+                : {}),
             })
           }
         />

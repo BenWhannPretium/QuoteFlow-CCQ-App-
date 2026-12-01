@@ -7,7 +7,7 @@ import {
   REQUIREMENT_LABELS,
   holdOwnerChoices,
   proposalCalendarDate,
-  uniqueRequirements,
+  requirementLines,
   validityUntil,
   type HoldOwnerChoice,
   type HoldOwnerDefault,
@@ -47,6 +47,7 @@ import { calendarDate, toLocalInput, todayCentral } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
+import { DecisionUnavailable } from './DecisionUnavailable';
 import { finalReviewQueueKey, reviewSummaryKey } from './final-review/keys';
 import { GuardrailNote, QualificationWarnings, ScoreBreakdownTable } from './Priority';
 
@@ -261,7 +262,8 @@ export function GateDecisionDialog({
       a.targetStageKeys[0] !== quote.data?.stageKey,
   );
   // FB-16 (W13-12): process type and machine type are one pick, so their shared label is listed once.
-  const completeness = uniqueRequirements((action ?? forward)?.missing ?? []);
+  // EL-04 / EN-12 (UAT run 1): each line keeps the item it belongs to on a multi-item quote.
+  const completeness = requirementLines((action ?? forward)?.missing ?? []);
   // FB-16 (W13-18): capacity is not signed yet and the decider may sign it: this outcome asks for the
   // tick, and the sign-off is recorded with the decision. A block is never approved here.
   const needsCapacity = !!action?.capacityApproval;
@@ -509,8 +511,8 @@ export function GateDecisionDialog({
                     Missing before it can move on:
                   </p>
                   <ul className="mt-1 list-disc pl-6">
-                    {completeness.map((m) => (
-                      <li key={m.field + m.message}>{MISSING_LABELS[m.field] ?? m.message}</li>
+                    {completeness.map((line) => (
+                      <li key={line}>{line}</li>
                     ))}
                   </ul>
                 </>
@@ -543,9 +545,8 @@ export function GateDecisionDialog({
             <FlagKey scope={bodyRef} />
 
             {actions.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                You can’t make this decision on this quote right now.
-              </p>
+              // SL-07: the rule that bars the caller (from the API), else the generic sentence.
+              <DecisionUnavailable blocked={quote.data.blockedDecisions} gateKey={gateKey} />
             ) : (
               <form
                 id="gate-decision-form"

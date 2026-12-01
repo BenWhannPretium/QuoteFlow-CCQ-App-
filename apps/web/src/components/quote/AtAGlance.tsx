@@ -1,4 +1,5 @@
 import type { QuoteDetail, QuotingStepStatus } from '@ccq/contracts';
+import { prelimCapitalTotal } from '@ccq/domain';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -215,6 +216,39 @@ function TabLink({
 }
 
 /**
+ * EL-05 (UAT run 1): on a multi-item quote, the quote's total budgetary capital under the items' own
+ * figures. The same figure the G2 timeline line ("Capital needed: preliminary capital $450,000") and the
+ * capital check use (`capitalNeed`: the items' figures added up, blanks left out). Nothing on a one-item
+ * quote or while no item has a figure.
+ */
+export function CapitalTotal({ engineering }: { engineering: QuoteDetail['engineering'] }) {
+  const items = solutionViews(engineering);
+  if (items.length < 2) return null;
+  const figures = items.map((i) => i.review.prelimCapitalUsd);
+  const total = prelimCapitalTotal(figures);
+  if (total === null) return null;
+  // A blank figure is left out of the sum, so the label says how many items the total covers.
+  const counted = figures.filter((f) => f !== null && f !== undefined).length;
+  const scope =
+    counted === items.length
+      ? `all ${items.length} items`
+      : `${counted} of ${items.length} items (the others have no figure yet)`;
+  return (
+    <div data-testid="glance-engineering-capital-total">
+      <KeyValueGrid
+        items={[
+          {
+            id: 'capital-total',
+            label: `Total budgetary capital estimate (USD), ${scope}`,
+            value: money(total),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+/**
  * Engineering, per item: plant, process and machine, cavitation, cycle time, the budgetary capital and
  * the engineer's notes, and who decided feasibility (G2). Faron (N17-18) could not find these on a
  * closed quote. FB-30 (N19-28): the engineering recommendation only; capacity has its own card
@@ -268,6 +302,7 @@ export function EngineeringGlance({ quote }: { quote: QuoteDetail }) {
               </section>
             );
           })}
+          <CapitalTotal engineering={e} />
         </>
       )}
     </GlanceCard>

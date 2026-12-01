@@ -5,7 +5,7 @@ import {
   DRAWING_ATTACHMENT_KINDS,
   parseAttachmentKindsByPlace,
 } from '@ccq/domain';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   DownloadIcon,
   FileIcon,
@@ -47,6 +47,20 @@ export const attachmentsQueryKey = (target: AttachmentTarget) =>
   'quoteNumber' in target
     ? (['attachments', 'quote', target.quoteNumber] as const)
     : (['attachments', 'draft', target.draftId] as const);
+
+/**
+ * After a file is removed: refetch the file list, the timeline and, on a quote, the quote itself. EN-15
+ * (UAT run 1): the quote detail carries what the files decide (the Engineering tab's Equipment BOM card
+ * and its current version, the drawing status, the "on file" facts the readiness lists read), so
+ * removing the current BOM version on this tab shows the previous one there without a reload.
+ */
+export function invalidateAfterRemove(qc: QueryClient, target: AttachmentTarget): Promise<unknown> {
+  const keys: (readonly unknown[])[] = [attachmentsQueryKey(target)];
+  if ('quoteNumber' in target) {
+    keys.push(timelineQueryKey(target.quoteNumber), quoteQueryKey(target.quoteNumber));
+  }
+  return Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
+}
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -411,10 +425,7 @@ function AttachmentList({
     mutationFn: (id: string) => api.removeAttachment(id),
     onSuccess: () => {
       setRemoving(null);
-      void qc.invalidateQueries({ queryKey: attachmentsQueryKey(target) });
-      if ('quoteNumber' in target) {
-        void qc.invalidateQueries({ queryKey: timelineQueryKey(target.quoteNumber) });
-      }
+      void invalidateAfterRemove(qc, target);
       toast.success({ title: 'File removed' });
     },
     onError: (err) =>

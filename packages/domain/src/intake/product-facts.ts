@@ -132,8 +132,12 @@ const NECK_TEXT = /^\s*(\d{2,3}D?)\s*(?:MM)?\s*[-–/ ]\s*(.+?)\s*$/i;
 
 /**
  * "28-410", "38/400", "120 DC", "53mm lug" → diameter + finish. The diameter must be on the list; a
- * finish that isn't becomes "Custom" with the text as its description ("DC", "lug"). Null when the
- * text has no listed diameter: the Salesforce pre-fill then leaves the neck blank (F-010).
+ * finish that isn't becomes "Custom" with the text as its description ("DC", "lug").
+ *
+ * UAT KAM-03 / KAM-23 (2026-12-01): Salesforce's `Neck_Finish__c` often holds the finish alone ("410").
+ * Text that is, as a whole, a listed finish (not "Custom") gives that finish with no diameter: the KAM
+ * picks the diameter. Null when neither rule matches: the Salesforce pre-fill then leaves the neck
+ * blank (F-010).
  */
 export function parseNeckText(
   text: string | null | undefined,
@@ -141,9 +145,13 @@ export function parseNeckText(
 ): NeckParts | null {
   if (!text) return null;
   const m = NECK_TEXT.exec(text);
-  if (!m) return null;
-  const diameter = matchEntry(lists.diameters, m[1]!);
-  if (!diameter) return null;
+  const diameter = m ? matchEntry(lists.diameters, m[1]!) : undefined;
+  if (!m || !diameter) {
+    const finishOnly = matchEntry(lists.finishes, text);
+    return finishOnly
+      ? { neckDiameter: null, neckFinishType: finishOnly.code, neckFinishTypeCustom: null }
+      : null;
+  }
   const finish = matchEntry(lists.finishes, m[2]!);
   if (finish) {
     return { neckDiameter: diameter.code, neckFinishType: finish.code, neckFinishTypeCustom: null };
