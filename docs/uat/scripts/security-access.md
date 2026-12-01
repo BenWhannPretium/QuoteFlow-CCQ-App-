@@ -30,7 +30,7 @@
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 1 | Sign in with the account in no `SG-CCQ-*` group. | Refused at Microsoft sign-in, or "No QuoteFlow access yet" ("…ask IT to add you to an SG-CCQ group"). Under it: "If IT has just added you to a group, press Check again.", a **Check again** button and **Sign out**. No data shows. | | |
+| 1 | Sign in with the account in no `SG-CCQ-*` group. | Microsoft refuses the sign-in on its own page (AADSTS50105, not assigned to QuoteFlow-API); QuoteFlow is never reached (L-10, 2026-12-01). No data shows. If QuoteFlow's "No QuoteFlow access yet" page appears instead, "Assignment required" has been turned off: record a fail. | | |
 | 2 | Sign in with each role account. Open the user menu. | The role chip matches the group (for example `KAM`, `PricingLead`). | | |
 | 3 | Look for a role or persona switcher on the test URL. | None. Dev sign-in mode is off outside a laptop. | | |
 | 4 | Sign out from the user menu. Press the browser Back button. | The sign-in page shows. No quote data is shown from cache. | | |
