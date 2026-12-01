@@ -187,6 +187,8 @@ describe('scoring and the quote read', () => {
     expect(audits[0]!.actorRoles).toEqual(['Leadership']);
   });
 
+  /** SL-07: the next test's quote (the suite has a fixed number of free opportunities). */
+  let slQuote: SubmitIntakeResponse | undefined;
   it('the SalesLeader sees the five G1 actions with a completeness summary; others see none', async () => {
     const q = await submitted();
     const d = await detail(q.quoteNumber);
@@ -228,6 +230,40 @@ describe('scoring and the quote read', () => {
     for (const role of ['KAM', 'EngLead', 'Pricing', 'Approver', 'Leadership', 'Admin'] as Role[]) {
       expect((await detail(q.quoteNumber, role)).availableActions).toEqual([]);
     }
+    // SL-07: the SalesLeader may decide, so no rule bars them (continued with the same quote below).
+    expect(d.blockedDecisions).toEqual([]);
+    slQuote = q;
+  });
+
+  it('SL-07: a SalesLeader who is the KAM is told the segregation rule; nobody else is barred by one', async () => {
+    const q = slQuote!;
+    await db.db
+      .update(schema.quote)
+      .set({ kamUserId: await userIdOf('SalesLeader') })
+      .where(eq(schema.quote.id, q.quoteId));
+    const d = await detail(q.quoteNumber);
+    expect(d.availableActions).toEqual([]);
+    expect(d.blockedDecisions).toEqual([
+      { gateKey: 'G1', reasons: ['You cannot qualify an opportunity you own as KAM'] },
+    ]);
+    // A role without the G1 decider permission is not "barred by a rule": it simply does not decide.
+    for (const role of [
+      'KAM',
+      'EngLead',
+      'Engineer',
+      'Pricing',
+      'Approver',
+      'Leadership',
+      'Admin',
+    ] as Role[]) {
+      const res = await asRole(app, role).get(`/api/v1/quotes/${q.quoteNumber}`);
+      if (res.statusCode === 404) continue; // out of the role's data scope (RLS)
+      expect(res.statusCode, `${role}: ${res.body}`).toBe(200);
+      expect(QuoteDetail.parse(res.json()).blockedDecisions, role).toEqual([]);
+    }
+    // The server still refuses the decision itself.
+    const res = await decide(q.quoteNumber, { outcomeKey: 'advance' });
+    expect(res.statusCode, res.body).toBe(403);
   });
 
   it('unknown quote → 404; malformed number → 400', async () => {

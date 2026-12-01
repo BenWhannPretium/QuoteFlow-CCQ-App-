@@ -90,3 +90,45 @@ export function availableActions(
   }
   return actions;
 }
+
+export interface BlockedGate {
+  gateKey: string;
+  /** The configured messages of the rules that bar the actor (segregation, approver tier), de-duplicated. */
+  reasons: string[];
+}
+
+/**
+ * SL-07: why `actor` has no decision at the quote's gate although they hold its decider permission. For each
+ * enabled gate of the quote's stage where `availableActions` offers nothing, the segregation rules and approver
+ * tier errors that bar them (e.g. "You cannot qualify an opportunity you own as KAM"). A gate the actor cannot
+ * decide anyway (no permission, closed quote) is not listed, nor one that offers them at least one outcome.
+ * The dialog words its "can't decide" line from this, so the browser never recomputes a rule.
+ */
+export function blockedGateReasons(
+  config: WorkflowConfig,
+  quote: QuoteState,
+  actor: Actor,
+  options: EvaluateOptions = {},
+): BlockedGate[] {
+  if (quote.status === 'closed') return [];
+  const offered = new Set(availableActions(config, quote, actor, options).map((a) => a.gateKey));
+  const blocked: BlockedGate[] = [];
+  for (const gate of config.gates) {
+    if (!gate.enabled || gate.stageKey !== quote.stageKey || offered.has(gate.key)) continue;
+    if (!can(actor, gate.deciderPermission, quote)) continue;
+    const reasons = config.outcomes
+      .filter((o) => o.gateKey === gate.key && o.active)
+      .flatMap((o) => [
+        ...violatedSegregationRules(config, quote, actor, gate.key, o.key).map((r) => r.message),
+        ...approverTierErrors(
+          options.approverTiers ?? null,
+          quote.fields,
+          actor,
+          gate.key,
+          o.key,
+        ).map((e) => e.message),
+      ]);
+    if (reasons.length > 0) blocked.push({ gateKey: gate.key, reasons: [...new Set(reasons)] });
+  }
+  return blocked;
+}

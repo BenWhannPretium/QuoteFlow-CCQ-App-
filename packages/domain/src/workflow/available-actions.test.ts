@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { KAM_ID, OTHER_ID, makeActor, makeQuote } from '../test-utils';
-import { availableActions } from './available-actions';
+import { availableActions, blockedGateReasons } from './available-actions';
 import { buildHybridConfig, hybridConfig, prd5Config } from './seeds';
 import { ROLES } from '../types/roles';
 
@@ -241,5 +241,44 @@ describe('availableActions', () => {
       const seen = availableActions(hybridConfig, makeQuote('QUOTING'), makeActor(role)).length > 0;
       expect(seen, role).toBe(role === 'PricingLead');
     }
+  });
+});
+
+describe('blockedGateReasons (SL-07)', () => {
+  it('names the segregation rule when a sales leader is the KAM on the intake', () => {
+    expect(
+      blockedGateReasons(
+        hybridConfig,
+        makeQuote('INTAKE'),
+        makeActor(['SalesLeader', 'KAM'], { userId: KAM_ID }),
+      ),
+    ).toEqual([{ gateKey: 'G1', reasons: ['You cannot qualify an opportunity you own as KAM'] }]);
+  });
+
+  it('lists nothing when the actor may decide, cannot decide anyway, or the quote is closed', () => {
+    const intake = makeQuote('INTAKE');
+    expect(blockedGateReasons(hybridConfig, intake, makeActor('SalesLeader'))).toEqual([]);
+    expect(blockedGateReasons(hybridConfig, intake, makeActor('KAM', { userId: KAM_ID }))).toEqual(
+      [],
+    );
+    expect(
+      blockedGateReasons(
+        hybridConfig,
+        makeQuote('INTAKE', { status: 'closed' }),
+        makeActor('SalesLeader', { userId: KAM_ID }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives the Final Review reason once, however many outcomes the rule bars', () => {
+    const [g4] = blockedGateReasons(
+      hybridConfig,
+      makeQuote('FINAL_REVIEW'),
+      makeActor('Approver', { userId: KAM_ID }),
+    );
+    expect(g4?.gateKey).toBe('G4');
+    expect(g4?.reasons).toEqual([
+      'You cannot decide Final Review on a quote where you are the KAM',
+    ]);
   });
 });

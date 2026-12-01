@@ -7,6 +7,7 @@ import type {
 import { GATE_PROBLEM_CODES } from '@ccq/contracts';
 import type { Tx } from '@ccq/db';
 import {
+  getLeadReview,
   getPricingRecord,
   getQuoteSummaryByNumber,
   getSetting,
@@ -19,6 +20,7 @@ import {
   lockQuoteByNumber,
   loadWorkflowConfigInput,
   persistTransition,
+  setLeadReview,
   updateQuote,
   upsertPricingRecord,
 } from '@ccq/db/repos';
@@ -598,6 +600,35 @@ export class GateService {
             createdBy: pricing?.createdBy ?? actor.userId,
           });
         }
+        // PL-03: the re-cost is the lead sending the pricing work back, so the pricer's Quoting tab
+        // shows "Sent back to <pricer> by <lead>" with the decision's note, and a submitted round
+        // opens again for them (it would otherwise stay locked as "Submitted to the pricing lead").
+        const review = await getLeadReview(tx, row.quote.id, 'pricing');
+        const returnNote = body.note?.trim() || null;
+        await setLeadReview(tx, row.quote.id, 'pricing', {
+          submittedAt: null,
+          submittedBy: null,
+          returnedAt: now,
+          returnedBy: actor.userId,
+          returnNote,
+        });
+        await recordAudit(tx, actor, meta, {
+          action: 'update',
+          entity: 'quote',
+          entityId: row.quote.id,
+          quoteId: row.quote.id,
+          before: {
+            pricingSubmittedAt: review.submittedAt?.toISOString() ?? null,
+            pricingSubmittedBy: review.submittedBy,
+          },
+          after: {
+            pricingSubmittedAt: null,
+            pricingReturnedAt: now.toISOString(),
+            pricingReturnNote: returnNote,
+            source: `gate:${gateKey}/${RECOST_OUTCOME}`,
+          },
+          at: now,
+        });
       }
       if (proposal) {
         await updateQuote(tx, row.quote.id, {

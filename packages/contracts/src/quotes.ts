@@ -416,6 +416,14 @@ export const QuoteDetail = QuoteSummary.extend({
   decisions: z.array(GateDecisionSummary),
   /** What the caller may decide now (rendered as the decision dialog's options). */
   availableActions: z.array(AvailableGateAction),
+  /**
+   * SL-07: per gate of the quote's stage the caller holds the decider permission for but may not decide
+   * here, the configured rules that bar them (segregation, approver tier), e.g. "You cannot qualify an
+   * opportunity you own as KAM". The decision dialog says these instead of a bare "can't decide".
+   */
+  blockedDecisions: z
+    .array(z.object({ gateKey: z.string(), reasons: z.array(z.string()) }))
+    .optional(),
   rework: ReworkRequest.nullable(),
   /** B-09: the overridable fields (tier, ship-to, …) with pending / applied overrides and whether the caller may request one. */
   overridableFields: z.array(QuoteOverridableField),

@@ -57,6 +57,10 @@ async function userId(role: Role): Promise<string> {
   return ids[role];
 }
 
+/** PL-03: a persona's display name, as the send-back box shows it. */
+const displayName = async (role: Role) =>
+  MeResponse.parse((await as(role).get('/api/v1/me')).json()).user.displayName;
+
 const decide = (qn: string, gate: string, body: Record<string, unknown>, role: Role) =>
   as(role).post(`/api/v1/quotes/${qn}/gates/${gate}/decisions`, body);
 
@@ -1160,9 +1164,63 @@ describe('lead review (2026-10-30): the pricer submits to the pricing lead', () 
       returnNote: 'Use the October resin index',
     });
     expect(await inAppTold(qn, 'quote.returned_by_lead', await userId('Pricing'))).toBe(1);
+    // PL-03: the pricer's own Quoting tab says who sent it back to whom, when, and the note.
+    const [lead, pricer] = [await displayName('PricingLead'), await displayName('Pricing')];
+    expect((await detail(qn, 'Pricing')).dto.quoting.leadReview).toMatchObject({
+      status: 'returned',
+      returnNote: 'Use the October resin index',
+      returnedByName: lead,
+      returnedToName: pricer,
+      canSubmit: true,
+    });
 
     expect((await putRecord(qn, { pricingBasisNote: 'October index' })).statusCode).toBe(200);
     expect((await submit(qn)).statusCode).toBe(200);
+    // Resubmitted: the send-back box is gone (it waits on the lead again).
+    expect((await detail(qn, 'Pricing')).dto.quoting.leadReview.status).toBe('submitted');
+    const g3 = await decide(qn, 'G3', { outcomeKey: 'submit' }, 'PricingLead');
+    expect(g3.statusCode, g3.body).toBe(201);
+    expect(GateDecisionResponse.parse(g3.json()).quote.stageKey).toBe('FINAL_REVIEW');
+  });
+
+  it('PL-03: "Send back to… Pricing (re-cost)" is a send-back the pricer sees on the Quoting tab', async () => {
+    const qn = await assignedToPricer();
+    await approve(qn);
+    await putCapital(qn, { capitalReadiness: 'not_required' });
+    expect((await submit(qn)).statusCode).toBe(200);
+    const recost = await decide(
+      qn,
+      'G3',
+      { outcomeKey: 'recost', reasonCode: 'missing_information', note: 'Freight changed' },
+      'PricingLead',
+    );
+    expect(recost.statusCode, recost.body).toBe(201);
+    const [lead, pricer] = [await displayName('PricingLead'), await displayName('Pricing')];
+    const view = (await detail(qn, 'Pricing')).dto.quoting;
+    expect(view.leadReview).toMatchObject({
+      status: 'returned',
+      returnNote: 'Freight changed',
+      returnedByName: lead,
+      returnedToName: pricer,
+    });
+    // The round opens again for the pricer: they redo the costing and resubmit.
+    expect(view.canEdit).toBe(true);
+    expect((await putRecord(qn, { pricingBasisNote: 'New freight' })).statusCode).toBe(200);
+    const audits = await db.db
+      .select()
+      .from(schema.auditEvent)
+      .where(
+        and(
+          eq(schema.auditEvent.quoteId, await quoteId(qn)),
+          eq(schema.auditEvent.entity, 'quote'),
+        ),
+      );
+    expect(
+      audits.some((a) => (a.after as { source?: string } | null)?.source === 'gate:G3/recost'),
+    ).toBe(true);
+    await approve(qn);
+    expect((await submit(qn)).statusCode).toBe(200);
+    expect((await detail(qn, 'Pricing')).dto.quoting.leadReview.status).toBe('submitted');
     const g3 = await decide(qn, 'G3', { outcomeKey: 'submit' }, 'PricingLead');
     expect(g3.statusCode, g3.body).toBe(201);
     expect(GateDecisionResponse.parse(g3.json()).quote.stageKey).toBe('FINAL_REVIEW');

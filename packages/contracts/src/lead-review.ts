@@ -27,6 +27,7 @@ export const LeadReviewView = z.object({
   /**
    * FB-16 (W13-19): who the latest send-back went to (the engineer, or the production scheduler); null
    * on rounds from before FB-16. A capacity block returns the work to the engineer the same way.
+   * PL-03: on pricing, the assigned pricer (a send-back or a G3 "re-cost").
    */
   returnedToName: z.string().nullable().optional(),
   /**
