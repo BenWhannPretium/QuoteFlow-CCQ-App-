@@ -205,7 +205,7 @@ Then run the A8 loop with `R=ProductionScheduler` only; for the test environment
 ```bash
 az ad sp update --id $API_APP_ID --set appRoleAssignmentRequired=true
 ```
-**Check:** **Enterprise applications → QuoteFlow-API → Properties → Assignment required?** = **Yes**. Only people with a CCQ role (through a group) can get a token for the API.
+**Check:** **Enterprise applications → QuoteFlow-API → Properties → Assignment required?** = **Yes**. Only people with a CCQ role (through a group) can get a token for the API. Kept on deliberately (L-10, 2026-12-01): someone in no `SG-CCQ-*` group sees Microsoft's AADSTS50105 page, not QuoteFlow's "No QuoteFlow access yet" page.
 
 ### A6. [IT] Create the SPA registration and its redirect URIs
 
