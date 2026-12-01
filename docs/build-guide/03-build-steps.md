@@ -2042,6 +2042,64 @@ If Power Query isn't wanted, paste the CSV rows into the tab instead. The CSV an
 - **Docs changed:** `docs/uat/scripts/kam.md` (steps 9 and 29 and a change note), `docs/uat/quickstart/kam.md` and `leadership.md` and `print.html` (first mention), `docs/uat/README.md` (change note), the regenerated `apps/web/public/help/quickstart.html`. No schema change, so no data-dictionary change; no route change, so no route-inventory change.
 - **Verified (local, Windows, Postgres 16 on 5446):** `pnpm lint`, `pnpm typecheck`; `pnpm release:upgrade-check` (origin/main's 57 migrations, then this branch's: all 58 recorded, the built API started via `azureStart.js` and `/api/v1/health` reported `"status":"ok"` and `"db":"up"`); `@ccq/db test:integration` (39 files, 292 tests); the three API integration files above (44 tests); `pnpm --filter @ccq/web test` with `UPDATE_QUICKSTART=1`; `fb33.spec.ts` and `intake.spec.ts` on ports 3160/3161/4186; `pnpm verify` (see the PR for its result). CI on Linux is the arbiter.
 
+## Dec 1 feedback (FB-34 to FB-36, added 2026-12-01)
+
+**Source:** "QuoteFlow Sync up" (Bailey Schmitt and Ben Whann; Tue 2026-12-01, Teams, about three hours): a working session on the Salesforce field-mapping workbook, then a walk through Commit & Hand Off. Each item has an **N1201** ID, its triage and what the code did on 2026-12-01 in [`feedback/inputs/feedback-2026-12-01.md`](feedback/inputs/feedback-2026-12-01.md). That record was written from the Teams **auto-generated transcript**, which mishears names and terms (Ben corrected "MPI" to **NPI**; "MPD" is read as NPD): read it with that in mind. The prompts are in [`prompts/feedback/`](prompts/feedback/); every one follows [`FB-34-to-36-ground-rules.md`](prompts/feedback/FB-34-to-36-ground-rules.md), and [`ORCHESTRATOR-FB-34-to-36.md`](prompts/feedback/ORCHESTRATOR-FB-34-to-36.md) starts and merges them as one run.
+
+**Decided on 2026-12-01 (Bailey, with Ben):** add "competitor lost to" as a reportable value; track the end user and the distributor or filler; check that every outcome has a details box (it does); add a "no channel conflict" check but only after the Market Leaders answer, and never defaulted to checked; when an award is recorded the **NPI hand-off lead** reviews it and assigns an **NPI project engineer (post-award)**, and that assignment is the hand-off's acceptance; the **CSR leads** assign a **CSR**; the new roles are an NPI hand-off lead, a CSR lead and a CSR, and `PostAward` is the NPI project engineer. Bailey and Darren Miller agreed on an end-of-January target for the Salesforce write-back; the write-back **mapping** for these fields (N1201-06, N1201-07) is **not** in this build.
+
+### Steps and run order
+
+**Grouping rule** (as before): one step per area of the code, so sessions running in parallel do not edit the same files. Close-out notes go to one file per step (`feedback/closeout/FB-<n>.md`) and one docs PR consolidates them. **Ben's other session also changes `main` while this runs** (small fixes, docs): the orchestrator and every builder rebase onto it and never touch a pull request that is not theirs.
+
+| Step | Scope | Items | Wave | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-34** | Outcome and intake fields: `quote.outcome_competitor` (backfilled, in the analytics view and its twin), end user and distributor or filler (optional text, copied by a re-quote), a "no channel conflict" check per item **switched off**, a proof that every outcome has a details box | N1201-01 to N1201-04 | **1** | Opus 5.5 · high | The intake, a closing decision, a schema change with a data backfill and an analytics twin |
+| **FB-35** | Hand-off roles: `NpiLead`, `CsrLead`, `Csr`; `PostAward` relabelled "NPI project engineer (post-award)"; the four read a quote in Commit & Hand Off and Closed – Won and edit nothing; Entra runbook A4d (IT's work, not run) | N1201-13 | **1** | Opus 5.5 · high | Security: roles, row-level security, the permission matrix, sign-in |
+| **FB-36** | Commit & Hand Off: the award tells the NPI hand-off lead, who assigns an NPI project engineer (the assignment records the acceptance); the CSR lead assigns a CSR; both **switched off**; the next-step line knows the hand-off | N1201-05, N1201-11, N1201-12 | **2**, after FB-34 and FB-35 | Opus 5.5 · high | A gate's behaviour, two permissions, notices, and a hand-off card used while UAT runs |
+
+**Order:**
+1. **Wave 1 (two sessions):** FB-34 and FB-35, merged in whichever order they are ready. After **every** merge the orchestrator waits for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before it merges anything else.
+2. **Wave 2 (one session):** FB-36 starts when FB-34 and FB-35 have merged and the test site is healthy.
+3. **Migrations:** 0060 (FB-34), 0061 (FB-35), 0062 (FB-36), the first to merge taking the next free number; each `when` is the largest ever merged to `origin/main` plus 1 (CLAUDE.md rule 12; the floor was 1795150000007 on 2026-12-01 and may have moved).
+4. **Never more than four builder sessions at once.** No step is allowed to write to a real Salesforce org.
+
+**Not built (open in the record):** the write-back mapping for competitor, customer response status and opportunity type (N1201-06, N1201-07); a pick-list of competitors and whether any new field is required; the plant-to-CSR lookup; requiring a CSR to close Won; a "waiting for me" list for the hand-off leads (optional in FB-36); who backs up the NPI hand-off lead; whether the new roles should see a quote before the award; the people in each role (Bailey's chat notes); the pipeline check for channel conflicts (Ranger, later); the CCQ project dashboard (later).
+
+**Actions outside the code:**
+- **Ben:** give IT the Entra request in `06-azure-entra-setup.md` A4d once FB-35 has written it (roles `CCQ.NpiLead`, `CCQ.CsrLead`, `CCQ.Csr`, the `SG-CCQ-PostAward` group, and the people for each); after the roles exist and Bailey confirms, switch on `handoff_npi_assignment_enabled` and then `handoff_csr_assignment_enabled` (FB-36 ships them **off**); after the Market Leaders answer, decide on `intake_channel_conflict_check_enabled` (off); hand Rachel the one-tab write-back field list (N1201-14).
+- **Bailey:** ask the Market Leaders about the channel-conflict check; the questions each PR lists; the inventory of people for each new role.
+
+### FB-34: Outcome and intake fields · **Ready to build** · Ben (Opus 5.5 · high)
+- **Why:** Salesforce holds "Competitor lost to", the end user and distributor or filler, and a "no channel conflict" check that QuoteFlow lacks as reportable or recorded values (N1201-01, N1201-02, N1201-04); Bailey asked that every outcome allow a details box (N1201-03).
+- **Done when:**
+  - [ ] a Lost decision's competitor is a column, backfilled, in the analytics view and its T-SQL twin; the dialog and the closure line say "Competitor lost to"
+  - [ ] end user and distributor or filler: optional, in the intake, summary and facts, copied by a re-quote, one provisional length setting, help text seeded and guarded
+  - [ ] the channel-conflict check exists behind a setting that is **off**; off changes nothing (a test); on shows one unchecked optional box per item; a re-quote does not copy it
+  - [ ] the note box is proved for every customer outcome (or added where missing)
+  - [ ] migration 0060 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written
+- **Prompt:** `prompts/feedback/FB-34-outcome-and-intake-fields.md`
+
+### FB-35: Hand-off roles · **Ready to build** · Ben (Opus 5.5 · high)
+- **Why:** The hand-off design needs people who may read an award and, in FB-36, assign others to it: an NPI hand-off lead, CSR leads and CSRs, with the NPI project engineer (post-award) as today's `PostAward` role (N1201-13).
+- **Done when:**
+  - [ ] `NpiLead`, `CsrLead`, `Csr` in `ROLES`; `PostAward` relabelled "NPI project engineer (post-award)"; sign-in accepts the three new Entra roles
+  - [ ] the four roles read a quote in Commit & Hand Off and Closed – Won and no earlier stage, see every figure, and edit nothing; allowed and denied tested for every role through the API and through row-level security
+  - [ ] migration 0061 (CHECKs, visibility, seeded permissions, a guarded `PostAward` update if needed) passes `pnpm release:upgrade-check` and its migration test; each other role-listing policy considered and the decision recorded
+  - [ ] personas, landing pages, navigation and the existing role tests updated; docs `01-architecture.md`, `06-azure-entra-setup.md` A4d, the UAT script; no Azure command run
+  - [ ] `pnpm verify` passes; close-out file written
+- **Prompt:** `prompts/feedback/FB-35-handoff-roles.md`
+
+### FB-36: Commit & Hand Off: NPI review, CSR assignment, next-step line · **Ready to build (after FB-34 and FB-35)** · Ben (Opus 5.5 · high)
+- **Why:** Bailey's design for who receives an award: the NPI hand-off lead is told at the award and assigns an NPI project engineer, whose assignment replaces "hand-off accepted by the receiving team"; the CSR lead assigns a CSR; every gate has a plain next-step line for Salesforce later (N1201-05, N1201-11, N1201-12).
+- **Done when:**
+  - [ ] two settings (off), two permissions, six columns and the reset on a new award; migration 0062 passes `pnpm release:upgrade-check` and its migration test
+  - [ ] setting off: the hand-off, its routes, notices and G6 are exactly as before (existing tests unchanged, plus a test)
+  - [ ] setting on: the award notifies the NPI hand-off lead (and, on its own switch, the CSR leads) once; the assignment records the acceptance, tells the engineer and the KAM, and G6 passes without the old box; the KAM's acceptance controls are replaced by the read-only block and refused by the route; the CSR assignment never blocks a gate
+  - [ ] the next-step line knows the hand-off; the shared sentence function exists with every existing string unchanged, or is reported under CUT
+  - [ ] allowed and denied tested for every role on both permissions; route inventory and registry current; UAT scripts, quick-start and architecture updated; `pnpm verify` passes; close-out file written
+- **Prompt:** `prompts/feedback/FB-36-handoff-npi-csr.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
