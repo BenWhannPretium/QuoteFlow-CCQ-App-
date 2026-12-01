@@ -30,7 +30,7 @@
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 1 | Sign in with the account in no `SG-CCQ-*` group. | Refused at Microsoft sign-in, or "No QuoteFlow access yet" ("…ask IT to add you to an SG-CCQ group"). Under it: "If IT has just added you to a group, press Check again.", a **Check again** button and **Sign out**. No data shows. | | |
+| 1 | Sign in with the account in no `SG-CCQ-*` group. | Microsoft refuses the sign-in on its own page (AADSTS50105, not assigned to QuoteFlow-API); QuoteFlow is never reached (L-10, 2026-12-01). No data shows. If QuoteFlow's "No QuoteFlow access yet" page appears instead, "Assignment required" has been turned off: record a fail. | | |
 | 2 | Sign in with each role account. Open the user menu. | The role chip matches the group (for example `KAM`, `PricingLead`). | | |
 | 3 | Look for a role or persona switcher on the test URL. | None. Dev sign-in mode is off outside a laptop. | | |
 | 4 | Sign out from the user menu. Press the browser Back button. | The sign-in page shows. No quote data is shown from cache. | | |
@@ -121,8 +121,8 @@ Added 2026-11-17 for the approved UX changes (`docs/audit/03-ux-proposals.md`). 
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 40 | With the account in no `SG-CCQ-*` group, on the "No QuoteFlow access yet" page, press **Check again**. | The button reads **Checking…** while it checks. Then the page says "Still no access. If you were added a moment ago, wait a few minutes and check again." No data shows. | | |
-| 41 | IT (or Ben) adds that account to `SG-CCQ-KAM`. Wait a few minutes, then press **Check again** on the same page, without signing out. Remove the account from the group afterwards. | Once Entra has the new membership, the Command Center opens and the role chip reads `KAM`. The account did not have to sign out of Microsoft. Until then the page keeps saying "Still no access…". | | |
+| 40 | With the account in no `SG-CCQ-*` group, press **Sign in with Microsoft**. | Microsoft refuses the sign-in on its own page (AADSTS50105, not assigned to QuoteFlow-API). QuoteFlow's "No QuoteFlow access yet" page and **Check again** are not reached while "Assignment required" is on (L-10, 2026-12-01). No data shows. | | |
+| 41 | IT (or Ben) adds that account to `SG-CCQ-KAM`. Wait a few minutes, then open the test site again and press **Sign in with Microsoft**. Remove the account from the group afterwards. | Once Entra has the new membership, the sign-in goes through, the Command Center opens and the role chip reads `KAM`. Until then Microsoft keeps refusing. | | |
 | 42 | As the KAM, type `/quotes/<CCQ-SEC-ENG>?tab=engineering` after the test URL. | The quote opens on the **Engineering** tab, read-only: a link that names a tab chooses what is shown first and gives no right to change anything. The line under the stage tracker has no button for the KAM, and the tab has no Save button. | | |
 
 ## Sign-off

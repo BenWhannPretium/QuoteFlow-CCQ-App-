@@ -155,8 +155,9 @@ export function termsExceptionRouting(
 /**
  * FB-31: a user may not decide a payment-terms exception they requested, unless the tier's approver is
  * also one of the roles that enter payment terms (`terms.edit`). Today that exception is the pricing lead,
- * who enters terms and is the only Net 45 decider: a bar there would leave nobody able to decide (a
- * question for Ben). The bar applies where the approver differs from the requesters' roles: Leadership.
+ * who enters terms and is the only Net 45 decider: a bar there would leave nobody able to decide. Ben
+ * kept this on 2026-12-01 (`04-decisions-and-risks.md` L-11, UAT PL-06). The bar applies where the
+ * approver differs from the requesters' roles: Leadership.
  */
 export function requesterBarApplies(permission: TermsExceptionApproverPermission): boolean {
   const editors = new Set(rolesWithPermission('terms.edit'));

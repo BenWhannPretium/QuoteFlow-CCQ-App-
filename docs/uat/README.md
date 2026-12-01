@@ -86,7 +86,7 @@ This folder is what testers use in UAT week (Mon Nov 9 to Fri Nov 13). Bailey Sc
 
 - URL: **https://quoteflow-test.azurewebsites.net**
 - Sign in with **Sign in with Microsoft** and your Pretium account. What you see depends on your `SG-CCQ-*` group.
-- Ask Tre Curry if you can't sign in ("No QuoteFlow access yet" means you are not in a group yet).
+- Ask Tre Curry if you can't sign in. If Microsoft says you are not assigned to QuoteFlow-API (AADSTS50105), you are not in an `SG-CCQ-*` group yet.
 - The scripts use placeholders such as `<SF-OPP-1 chosen by Bailey>` and `<CCQ-CD-1 staged by Ben>`. Bailey picks the real production opportunities. Ben stages the quotes each session needs. Both fill a copy of each script before the session.
 - Stage, gate, outcome and reason-code labels are configuration and still **provisional**. A different wording is not a failure. A wrong meaning is.
 
