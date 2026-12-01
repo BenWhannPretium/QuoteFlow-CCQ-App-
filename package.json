@@ -45,6 +45,10 @@
         "GHSA-xcx6-jx8p-x3h5",
         "GHSA-fc5q-39xc-vjpf"
       ]
+    },
+    "overrides": {
+      "cross-spawn@<7.1.0": "7.1.2",
+      "websocket-driver@<0.8.1": "0.8.2"
     }
   }
 }

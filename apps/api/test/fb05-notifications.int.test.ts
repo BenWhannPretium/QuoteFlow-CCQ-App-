@@ -19,6 +19,9 @@ import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
 import { testConfig } from '../src/test-utils';
 
+/** A hold's review date must not be in the past (this suite runs on the real clock). */
+const REVIEW_DATE = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+
 /**
  * FB-05 (F-079, F-034), through the API on a real Postgres:
  * - every hand-off, send-back, hold and closure tells the next owner and the KAM, once each, in-app and
@@ -629,7 +632,7 @@ describe('F-079: holds and closures', () => {
           outcomeKey: 'hold',
           reasonCode: 'awaiting_customer_info',
           note: 'Customer asked us to wait',
-          holdUntil: '2026-12-01',
+          holdUntil: REVIEW_DATE,
           holdOwnerId: owner,
         },
         'SalesLeader',
@@ -641,7 +644,7 @@ describe('F-079: holds and closures', () => {
     const mine = (await notes(qn, 'quote.on_hold')).find(
       (n) => n.userId === owner && n.channel === 'in_app',
     )!;
-    expect(mine.body).toContain('Review date: 2026-12-01');
+    expect(mine.body).toContain(`Review date: ${REVIEW_DATE}`);
     expect(mine.title).toContain('you own the hold');
     // FB-17 (W13-25): the KAM's message names the owner, the reason and the review date.
     const [ownerRow] = await db.db
@@ -654,7 +657,7 @@ describe('F-079: holds and closures', () => {
     expect(forKam.title).toBe(`${qn} was put on hold`);
     expect(forKam.body).toContain(`Owner: ${ownerRow!.displayName}.`);
     expect(forKam.body).toContain('Reason: Awaiting customer information.');
-    expect(forKam.body).toContain('Review date: 2026-12-01.');
+    expect(forKam.body).toContain(`Review date: ${REVIEW_DATE}.`);
     expect(forKam.body).toContain('Customer asked us to wait');
     expect(mine.body).not.toContain('Owner:');
   });
@@ -670,7 +673,7 @@ describe('F-079: holds and closures', () => {
           outcomeKey: 'hold',
           reasonCode: 'awaiting_customer_info',
           note: 'Customer asked us to wait',
-          holdUntil: '2026-12-01',
+          holdUntil: REVIEW_DATE,
           holdOwnerId: decider,
         },
         'SalesLeader',
@@ -697,7 +700,7 @@ describe('F-079: holds and closures', () => {
           outcomeKey: 'hold',
           reasonCode: 'awaiting_customer_info',
           note: 'Waiting on a drawing',
-          holdUntil: '2026-12-01',
+          holdUntil: REVIEW_DATE,
           holdOwnerId: kam,
         },
         'SalesLeader',
