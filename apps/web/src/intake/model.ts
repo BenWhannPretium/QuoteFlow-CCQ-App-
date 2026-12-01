@@ -574,7 +574,10 @@ const fillNumber = (fills: SfFills, key: string): number | null => {
   const v = fills[key];
   return typeof v === 'number' ? v : null;
 };
-/** The three neck keys of the fills (all present when Salesforce's neck text parsed, none otherwise). */
+/**
+ * The three neck keys of the fills (all present when Salesforce's neck text parsed, none otherwise; the
+ * diameter null when Salesforce held the finish alone).
+ */
 const fillNeck = (fills: SfFills) =>
   'neckDiameter' in fills
     ? {
@@ -641,8 +644,9 @@ export function prefillFromOpportunity(
     label: fillText(fills, 'label') ?? typedLabel,
     resin: fillText(fills, 'resin') ?? first?.resin ?? null,
     // F-010: SF's Neck_Finish__c by the same rule as the migration; blank when it can't be parsed.
+    // UAT KAM-03: a finish alone ("410") keeps the diameter the KAM already has.
     ...(sfNeck
-      ? sfNeck
+      ? { ...sfNeck, neckDiameter: sfNeck.neckDiameter ?? first?.neckDiameter ?? null }
       : {
           neckDiameter: first?.neckDiameter ?? null,
           neckFinishType: first?.neckFinishType ?? null,

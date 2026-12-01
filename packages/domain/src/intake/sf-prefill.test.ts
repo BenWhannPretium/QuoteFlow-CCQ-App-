@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseNeckText, type ListEntry } from './product-facts';
 import {
+  isSfAutoNumberName,
   matchCodeExact,
   matchCodeLoose,
   PREFILL_MAP,
@@ -69,7 +70,7 @@ function legacy(spec: SfSpecInput) {
 const SPECS: SfSpecInput[] = [
   {},
   {
-    name: 'PS-000001',
+    name: 'Boston round',
     resin: 'HDPE',
     capacity: '16 oz',
     neckFinish: '28-410',
@@ -134,10 +135,42 @@ describe('the prefill map gives what the two hand-written functions gave', () =>
   });
 
   it("the item name is the specification's name, else its capacity, cut to the limit", () => {
-    expect(fills({ name: ' PS-000001 ', capacity: '16 oz' }).label).toBe('PS-000001');
+    expect(fills({ name: ' Boston round ', capacity: '16 oz' }).label).toBe('Boston round');
     expect(fills({ name: '  ', capacity: '16 oz' }).label).toBe('16 oz');
     expect(fills({ name: 'x'.repeat(200) }).label).toHaveLength(LABEL_MAX);
     expect(fills({})).not.toHaveProperty('label');
+  });
+
+  // UAT KAM-03 / KAM-23: the org's specification Name is an auto-number, meaningless to a KAM.
+  it('a Salesforce auto-number name is no name: the capacity, else nothing', () => {
+    expect(fills({ name: 'OPS-0000029608', capacity: '16 oz' }).label).toBe('16 oz');
+    expect(fills({ name: ' ps-000001 ', capacity: ' 8 oz ' }).label).toBe('8 oz');
+    expect(fills({ name: 'OPS-0000029608' })).not.toHaveProperty('label');
+    expect(fills({ name: 'OPS-0000029608', capacity: '  ' })).not.toHaveProperty('label');
+    expect(sfPrefillOf(fills({ name: 'OPS-0000029608' })).label).toBeNull();
+  });
+
+  it('only an auto-number is skipped: other names with digits stay', () => {
+    for (const name of ['OPS-12345', 'PS 000001', 'ABCDEFG-000001', 'X-000001', '28-410 bottle']) {
+      expect(isSfAutoNumberName(name), name).toBe(false);
+      expect(fills({ name, capacity: '16 oz' }).label).toBe(name);
+    }
+    expect(isSfAutoNumberName('OPS-0000029608')).toBe(true);
+    expect(isSfAutoNumberName('PS-000001')).toBe(true);
+    expect(isSfAutoNumberName(null)).toBe(false);
+  });
+
+  it('neck: the finish alone ("410") fills the finish and leaves the diameter for the KAM', () => {
+    expect(fills({ neckFinish: '410' })).toMatchObject({
+      neckDiameter: null,
+      neckFinishType: '410',
+      neckFinishTypeCustom: null,
+    });
+    expect(sfPrefillOf(fills({ neckFinish: '410' }))).toMatchObject({
+      neckDiameter: null,
+      neckFinishType: '410',
+    });
+    expect(fills({ neckFinish: '999' })).not.toHaveProperty('neckFinishType');
   });
 
   it('nothing comes from a missing specification', () => {

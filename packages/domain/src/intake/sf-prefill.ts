@@ -121,12 +121,21 @@ export function matchCodeExact(entries: readonly ListEntry[], text: string | nul
   );
 }
 
+/**
+ * UAT KAM-03 / KAM-23 (2026-12-01): a Salesforce record name that is an auto-number ("OPS-0000029608":
+ * a short prefix, a hyphen, six or more digits) means nothing to a KAM, so it is not used as an item's
+ * name: the next source (the capacity) is used instead, or nothing.
+ */
+const SF_AUTO_NUMBER_NAME = /^[A-Z]{2,6}-\d{6,}$/i;
+export const isSfAutoNumberName = (v: string | null | undefined): boolean =>
+  typeof v === 'string' && SF_AUTO_NUMBER_NAME.test(v.trim());
+
 function sourceValue(spec: SfSpecInput, source: PrefillEntry['sfSource']) {
   for (const s of Array.isArray(source) ? source : [source]) {
     const v = spec[s as SfSpecField];
     if (typeof v === 'number') return v;
     const t = trimmed(v);
-    if (t !== null) return t;
+    if (t !== null && !(s === 'name' && isSfAutoNumberName(t))) return t;
   }
   return null;
 }
@@ -143,7 +152,9 @@ export interface SfFillOptions {
 
 /**
  * The values the `fill` entries read from one product specification. A neck that parses gives all three
- * neck keys (the finish description null when the finish is on the list); one that does not gives none.
+ * neck keys (the finish description null when the finish is on the list; the diameter null when Salesforce
+ * holds the finish alone, "410"); one that does not gives none. A specification name that is a Salesforce
+ * auto-number is skipped (`isSfAutoNumberName`).
  */
 export function sfFillsFor(
   spec: SfSpecInput | null | undefined,

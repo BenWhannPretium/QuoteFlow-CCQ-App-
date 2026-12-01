@@ -102,27 +102,33 @@ test("item 1's name comes from the product specification, says so, and can be ch
 }) => {
   test.setTimeout(180_000);
   await setSuggestions(request, false);
-  const picked = await opportunityWith(request, (s) => Boolean(s.name?.trim()));
+  // UAT KAM-03 / KAM-23: a specification Name that is a Salesforce auto-number (the synthetic
+  // "PS-000001", the org's "OPS-0000029608") is no name, so the capacity names the item.
+  const picked = await opportunityWith(request, (s) => Boolean(s.capacity?.trim()));
+  const sfName =
+    picked.spec.name?.trim() && !/^[A-Z]{2,6}-\d{6,}$/i.test(picked.spec.name.trim())
+      ? picked.spec.name.trim()
+      : picked.spec.capacity!.trim();
   await signInAs(page, 'kam');
   await page.goto('/intake/new');
   expect(await pickFirstFree(page, [picked]), 'the opportunity was free').toBe(picked.id);
   await toStep3(page);
 
   const label = page.getByTestId('item-fields').locator('#intake-label');
-  await expect(label).toHaveValue(picked.spec.name!.trim());
+  await expect(label).toHaveValue(sfName);
   const note = page.getByTestId('sf-label');
   await expect(note).toContainText('from Salesforce');
   await expect(note).toContainText('Change it here if it is wrong');
-  await expect(page.getByTestId('item-heading')).toContainText(picked.spec.name!.trim());
+  await expect(page.getByTestId('item-heading')).toContainText(sfName);
 
   // The hints are off by default: nothing under Color says what Salesforce holds.
   await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
 
   // The KAM's own name wins, and the way back is offered.
   await label.fill('My 16 oz bottle');
-  await expect(note).toContainText(`Salesforce has “${picked.spec.name!.trim()}”.`);
+  await expect(note).toContainText(`Salesforce has “${sfName}”.`);
   await page.getByRole('button', { name: 'Use the Salesforce value' }).first().click();
-  await expect(label).toHaveValue(picked.spec.name!.trim());
+  await expect(label).toHaveValue(sfName);
 
   await checkLayouts(page, "item 1's name");
   await discard(page);

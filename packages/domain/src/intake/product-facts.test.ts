@@ -74,12 +74,33 @@ describe('parseNeckText (Salesforce Neck_Finish__c pre-fill, F-010)', () => {
     });
   });
 
-  it.each([[null], [''], ['Continuous thread'], ['27-410'], ['410'], ['lug 53']])(
-    '%s cannot be parsed: left blank',
-    (text) => {
-      expect(parseNeckText(text, lists)).toBeNull();
-    },
-  );
+  it.each([
+    [null],
+    [''],
+    ['Continuous thread'],
+    ['27-410'],
+    ['lug 53'],
+    ['28'],
+    ['Custom'],
+    ['409'],
+  ])('%s cannot be parsed: left blank', (text) => {
+    expect(parseNeckText(text, lists)).toBeNull();
+  });
+
+  // UAT KAM-03 / KAM-23: Salesforce often holds the finish alone; the KAM picks the diameter.
+  it.each([
+    ['410', '410'],
+    [' 400 ', '400'],
+    ['PCO-1810', 'PCO_1810'],
+    ['deep skirt', 'DEEP_SKIRT'],
+    ['ROPP', 'ROPP'],
+  ])('%s alone is the finish %s, with no diameter', (text, finish) => {
+    expect(parseNeckText(text, lists)).toEqual({
+      neckDiameter: null,
+      neckFinishType: finish,
+      neckFinishTypeCustom: null,
+    });
+  });
 });
 
 describe('migrateLegacyNeckFinish (migration 0028, F-010)', () => {

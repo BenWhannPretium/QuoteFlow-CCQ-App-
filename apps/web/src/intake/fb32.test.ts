@@ -46,7 +46,7 @@ const config = (settings: Record<string, unknown> = {}): PublicConfigResponse =>
 const spec = (over: Partial<SfProductSpec> = {}): SfProductSpec => ({
   id: 'a0PSYN000000000001',
   opportunityId: '006SYN000000000001',
-  name: 'PS-000001',
+  name: 'Boston round',
   productType: null,
   resin: 'HDPE',
   capacity: '16 oz',
@@ -94,8 +94,8 @@ const KEY1 = '11111111-1111-4111-8111-111111111111';
 describe("FB-32 (B1): item 1's name comes from Salesforce", () => {
   it("is the first specification's name, tagged, when nothing was typed", () => {
     const out = prefillFromOpportunity(detail([spec()]), cfg);
-    expect(out.items![0]!.label).toBe('PS-000001');
-    expect(out.items![0]!.sfPrefill?.label).toBe('PS-000001');
+    expect(out.items![0]!.label).toBe('Boston round');
+    expect(out.items![0]!.sfPrefill?.label).toBe('Boston round');
   });
 
   it('is the capacity when the specification has no name', () => {
@@ -128,27 +128,77 @@ describe("FB-32 (B1): item 1's name comes from Salesforce", () => {
 
   it('never overwrites a typed name when another opportunity is picked', () => {
     const current = { items: [{ key: KEY1, label: 'Typed first' }] };
-    const out = prefillFromOpportunity(detail([spec({ name: 'PS-000009' })]), cfg, current);
+    const out = prefillFromOpportunity(detail([spec({ name: 'Square bottle' })]), cfg, current);
     expect(out.items![0]!.label).toBe('Typed first');
     expect(out.items![0]!.key).toBe(KEY1);
   });
 
   it('replaces the name Salesforce itself supplied last time', () => {
-    const first = prefillFromOpportunity(detail([spec({ name: 'PS-000001' })]), cfg);
-    const out = prefillFromOpportunity(detail([spec({ name: 'PS-000002' })]), cfg, first);
-    expect(out.items![0]!.label).toBe('PS-000002');
-    expect(out.items![0]!.sfPrefill?.label).toBe('PS-000002');
+    const first = prefillFromOpportunity(detail([spec({ name: 'Boston round' })]), cfg);
+    const out = prefillFromOpportunity(detail([spec({ name: 'Wide-mouth jar' })]), cfg, first);
+    expect(out.items![0]!.label).toBe('Wide-mouth jar');
+    expect(out.items![0]!.sfPrefill?.label).toBe('Wide-mouth jar');
   });
 
   it("clears the previous opportunity's Salesforce name when the new one has none", () => {
-    const first = prefillFromOpportunity(detail([spec({ name: 'PS-000001' })]), cfg);
+    const first = prefillFromOpportunity(detail([spec({ name: 'Boston round' })]), cfg);
     const out = prefillFromOpportunity(detail([spec({ name: null, capacity: null })]), cfg, first);
     expect(out.items![0]!.label ?? null).toBeNull();
   });
 
   it('items added from Salesforce products are named the same way', () => {
-    expect(itemFromSpec(spec({ name: 'PS-000003' }), cfg).label).toBe('PS-000003');
+    expect(itemFromSpec(spec({ name: 'Oval bottle' }), cfg).label).toBe('Oval bottle');
     expect(itemFromSpec(spec({ name: null }), cfg).label).toBe('16 oz');
+  });
+
+  // UAT KAM-03 / KAM-23: the org's specification Name is an auto-number ("OPS-0000029608").
+  it('skips a Salesforce auto-number name: the capacity, else blank', () => {
+    const out = prefillFromOpportunity(detail([spec({ name: 'OPS-0000029608' })]), cfg);
+    expect(out.items![0]!.label).toBe('16 oz');
+    expect(out.items![0]!.sfPrefill?.label).toBe('16 oz');
+    const none = prefillFromOpportunity(
+      detail([spec({ name: 'OPS-0000029608', capacity: null })]),
+      cfg,
+    );
+    expect(none.items![0]!.label ?? null).toBeNull();
+    expect(none.items![0]!.sfPrefill?.label).toBeNull();
+    expect(itemFromSpec(spec({ name: 'OPS-0000029611', capacity: '8 oz' }), cfg).label).toBe(
+      '8 oz',
+    );
+    expect(itemFromSpec(spec({ name: 'OPS-0000029611', capacity: null }), cfg).label).toBeNull();
+  });
+});
+
+describe('UAT KAM-03 / KAM-23: Salesforce holds the neck finish alone ("410")', () => {
+  it('fills the finish from Salesforce and leaves the diameter for the KAM', () => {
+    const item = prefillFromOpportunity(detail([spec({ neckFinish: '410' })]), cfg).items![0]!;
+    expect(item).toMatchObject({
+      neckDiameter: null,
+      neckFinishType: '410',
+      neckFinishTypeCustom: null,
+    });
+    expect(item.sfPrefill).toMatchObject({ neckDiameter: null, neckFinishType: '410' });
+    expect(itemFromSpec(spec({ neckFinish: '410' }), cfg)).toMatchObject({
+      neckDiameter: null,
+      neckFinishType: '410',
+    });
+  });
+
+  it('keeps a diameter the KAM already picked', () => {
+    const current = { items: [{ key: KEY1, neckDiameter: '28' }] };
+    const item = prefillFromOpportunity(detail([spec({ neckFinish: '410' })]), cfg, current)
+      .items![0]!;
+    expect(item).toMatchObject({ neckDiameter: '28', neckFinishType: '410' });
+  });
+
+  it('"28-410" still fills both, and text not on the list fills neither', () => {
+    expect(prefillFromOpportunity(detail([spec()]), cfg).items![0]).toMatchObject({
+      neckDiameter: '28',
+      neckFinishType: '410',
+    });
+    const miss = prefillFromOpportunity(detail([spec({ neckFinish: '999' })]), cfg).items![0]!;
+    expect(miss.neckFinishType ?? null).toBeNull();
+    expect(miss.sfPrefill?.neckFinishType).toBeNull();
   });
 });
 
@@ -171,7 +221,7 @@ describe('FB-32: the rest of the prefill is unchanged', () => {
       neckFinishTypeCustom: null,
       estAnnualVolume: 250000,
       containerSize: '16 oz',
-      label: 'PS-000001',
+      label: 'Boston round',
     });
   });
 
