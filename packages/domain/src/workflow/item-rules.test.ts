@@ -7,6 +7,7 @@ import {
   ruleIsPerItem,
   type QuoteItemFacts,
 } from './item-rules';
+import { requirementItemNo, requirementLines, requirementText } from './requirement-labels';
 import { evaluateRules } from './rules';
 import { capitalNeed } from '../engineering/capital-needed';
 import { packOutRequirementErrors } from '../engineering/pack-out';
@@ -173,5 +174,78 @@ describe('the priority breakdown says how many items (W13-32)', () => {
 
   it('leaves a one-item quote alone', () => {
     expect(withItemsNote(result, model, 1, 2_100_000)).toBe(result);
+  });
+});
+
+/**
+ * EL-04 / EN-12 (UAT run 1): the "Still needed" lists name the item each line belongs to on a
+ * multi-item quote, in the plain words; quote-level lines stay unprefixed.
+ */
+describe('requirementLines', () => {
+  const rules: RequiredRule[] = [
+    present('process_type'),
+    present('machine_type'),
+    present('plant_code'),
+    present('cavitation'),
+    { field: 'capacity_evidence', op: 'minItems', value: 1 },
+    { field: 'capacity_signoff_status', op: 'equals', value: 'approved' },
+  ];
+  const blank = {
+    process_type: null,
+    machine_type: null,
+    plant_code: null,
+    cavitation: null,
+    capacity_evidence: [],
+  };
+  const full = {
+    process_type: 'EBM',
+    machine_type: 'Shuttle',
+    plant_code: 'PLANT_01',
+    cavitation: 4,
+    capacity_evidence: [{ site: 'PLANT_01' }],
+  };
+
+  it('names the item on every per-item line, grouped by item; quote-level lines first, unprefixed', () => {
+    const fields = quote(
+      [
+        facts(1, full),
+        facts(2, full),
+        facts(3, { ...blank, label: 'UAT-B HDPE v3' }),
+        facts(4, { ...full, cavitation: null }),
+      ],
+      { capacity_signoff_status: null },
+    );
+    expect(requirementLines(evaluateQuoteRules(rules, fields))).toEqual([
+      'Capacity approved (by the production scheduler, or by the engineering lead in the decision)',
+      'Item 3 (UAT-B HDPE v3): Process & machine type',
+      'Item 3 (UAT-B HDPE v3): Plant / site',
+      'Item 3 (UAT-B HDPE v3): Cavitation',
+      'Item 3 (UAT-B HDPE v3): At least one capacity evidence row',
+      'Item 4 (item 4): Cavitation',
+    ]);
+  });
+
+  it('a one-item quote lists the plain words with no item name (as before)', () => {
+    const fields = quote([facts(1, blank)]);
+    expect(requirementLines(evaluateQuoteRules(rules, fields))).toEqual([
+      'Process & machine type',
+      'Plant / site',
+      'Cavitation',
+      'At least one capacity evidence row',
+    ]);
+  });
+
+  it('keeps a label with brackets whole and reads the item number', () => {
+    const line = { field: 'cavitation', message: 'Item 12 (Bottle (32 oz)): Cavitation' };
+    expect(requirementText(line)).toBe('Item 12 (Bottle (32 oz)): Cavitation');
+    expect(requirementItemNo(line)).toBe(12);
+    expect(requirementItemNo({ message: 'Item 2: Cavitation' })).toBe(2);
+    expect(requirementItemNo({ message: 'Cavitation' })).toBeNull();
+  });
+
+  it('shows the message as written when the key has no plain words', () => {
+    expect(
+      requirementText({ field: 'custom_rule', message: 'Item 2: custom_rule is required' }),
+    ).toBe('Item 2: custom_rule is required');
   });
 });

@@ -133,3 +133,48 @@ export function uniqueRequirements<T extends { field: string; message: string }>
     return true;
   });
 }
+
+/**
+ * EL-04 / EN-12 (UAT run 1): on a quote with more than one item, a per-item requirement's message
+ * starts with the item's name (`evaluateQuoteRules`, `packOutRequirementErrors`: "Item 3 (UAT-B HDPE
+ * v3): Cavitation"). The `itemName` shape, at the start of a message only.
+ */
+const ITEM_PREFIX = /^Item \d+(?: \([^\n]*?\))?: /;
+
+/** The item number a requirement's message names (FB-19), or null for a quote-level requirement. */
+export function requirementItemNo(item: { message: string }): number | null {
+  const match = ITEM_PREFIX.exec(item.message);
+  return match ? Number(/^Item (\d+)/.exec(match[0])![1]) : null;
+}
+
+/**
+ * The plain words for one unmet requirement, keeping the item it belongs to: "Item 3 (UAT-B HDPE
+ * v3): Process & machine type" on a multi-item quote, "Process & machine type" otherwise. A key with
+ * no registered label shows the message as the rule wrote it (already item-prefixed).
+ */
+export function requirementText(item: { field?: string | undefined; message: string }): string {
+  const label = item.field ? REQUIREMENT_LABELS[item.field] : undefined;
+  if (!label) return item.message;
+  const prefix = ITEM_PREFIX.exec(item.message)?.[0] ?? '';
+  return `${prefix}${label}`;
+}
+
+/**
+ * EL-04 / EN-12: a "Still needed" list as lines to show. Each line names its item on a multi-item
+ * quote; quote-level lines (the BOM, the budgetary capital total, the sign-off) stay unprefixed and
+ * come first, then each item's lines in item order. Within each group the rules' order is kept, and
+ * a line shows once (FB-16 W13-12: "Process & machine type" is two rules but one pick, per item).
+ */
+export function requirementLines(
+  items: readonly { field?: string | undefined; message: string }[],
+): string[] {
+  const seen = new Set<string>();
+  const lines: { text: string; itemNo: number; order: number }[] = [];
+  items.forEach((item, order) => {
+    const text = requirementText(item);
+    if (seen.has(text)) return;
+    seen.add(text);
+    lines.push({ text, itemNo: requirementItemNo(item) ?? 0, order });
+  });
+  return lines.sort((a, b) => a.itemNo - b.itemNo || a.order - b.order).map((l) => l.text);
+}

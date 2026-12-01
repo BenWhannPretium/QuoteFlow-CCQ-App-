@@ -55,6 +55,19 @@ export function engCapitalNeeded(prelimCapitalUsd: unknown, aboveUsd: number): b
   return figure === null ? true : figure > aboveUsd;
 }
 
+const itemFigures = (values: readonly unknown[]): number[] =>
+  values.map(amount).filter((v): v is number => v !== null);
+
+/**
+ * FB-19: the quote's budgetary capital on a multi-item quote: the items' figures added up, blanks left
+ * out (null when no item has one). The figure `capitalNeed` reports, so the G2 timeline line ("Capital
+ * needed: preliminary capital $450,000") and the Overview's Engineering card (EL-05) show one total.
+ */
+export function prelimCapitalTotal(values: readonly unknown[]): number | null {
+  const figures = itemFigures(values);
+  return figures.length > 0 ? figures.reduce((a, b) => a + b, 0) : null;
+}
+
 export type CapitalNeedReason = 'prelim_capital' | 'historical_outcome' | 'capital_likely';
 
 export interface CapitalNeed {
@@ -86,13 +99,9 @@ export function capitalNeed(
   const items = Array.isArray(fields.items)
     ? (fields.items as Readonly<Record<string, unknown>>[])
     : null;
-  const figures = items
-    ? items.map((i) => amount(i.prelim_capital_usd)).filter((v): v is number => v !== null)
-    : null;
-  const figure = figures
-    ? figures.length > 0
-      ? figures.reduce((a, b) => a + b, 0)
-      : null
+  const figures = items ? itemFigures(items.map((i) => i.prelim_capital_usd)) : null;
+  const figure = items
+    ? prelimCapitalTotal(items.map((i) => i.prelim_capital_usd))
     : amount(fields.prelim_capital_usd);
   const largest = figures
     ? figures.length > 0
