@@ -38,6 +38,8 @@ describe('CapitalTotal (Overview, Engineering card)', () => {
   it('leaves a blank item figure out of the total', () => {
     const html = renderToStaticMarkup(<CapitalTotal engineering={eng([150_000, null, 25_000])} />);
     expect(html).toContain('$175,000');
+    expect(html).toContain('2 of 3 items (the others have no figure yet)');
+    expect(html).not.toContain('all 3 items');
   });
 
   it('shows nothing on a one-item quote or while no item has a figure', () => {

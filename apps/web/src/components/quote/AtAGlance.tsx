@@ -224,15 +224,22 @@ function TabLink({
 export function CapitalTotal({ engineering }: { engineering: QuoteDetail['engineering'] }) {
   const items = solutionViews(engineering);
   if (items.length < 2) return null;
-  const total = prelimCapitalTotal(items.map((i) => i.review.prelimCapitalUsd));
+  const figures = items.map((i) => i.review.prelimCapitalUsd);
+  const total = prelimCapitalTotal(figures);
   if (total === null) return null;
+  // A blank figure is left out of the sum, so the label says how many items the total covers.
+  const counted = figures.filter((f) => f !== null && f !== undefined).length;
+  const scope =
+    counted === items.length
+      ? `all ${items.length} items`
+      : `${counted} of ${items.length} items (the others have no figure yet)`;
   return (
     <div data-testid="glance-engineering-capital-total">
       <KeyValueGrid
         items={[
           {
             id: 'capital-total',
-            label: `Total budgetary capital estimate (USD), all ${items.length} items`,
+            label: `Total budgetary capital estimate (USD), ${scope}`,
             value: money(total),
           },
         ]}
