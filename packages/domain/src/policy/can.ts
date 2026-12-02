@@ -6,6 +6,7 @@ import type { UserId } from '../types/ids';
 import { PERMISSIONS } from '../types/permissions';
 import type { Permission } from '../types/permissions';
 import type { QuoteState } from '../types/quote';
+import { HANDOFF_ROLES } from '../types/roles';
 import type { Role } from '../types/roles';
 
 /** What a permission check needs to know about the thing being touched. A `QuoteState` fits. */
@@ -68,7 +69,8 @@ const SEES_ALL_QUOTES: readonly Role[] = [
 
 /**
  * Data scope: all | owner (KAM of the quote, the assigned engineer for an Engineer, or the assigned
- * scheduler for a ProductionScheduler) | region | account_list.
+ * scheduler for a ProductionScheduler) | region | account_list. The hand-off roles (FB-35) are not
+ * scoped here: `can()` scopes their grants by the stage (`roleInScope`).
  */
 export function inScope(actor: Actor, resource: PolicyResource): boolean {
   const scope = actor.scope;
@@ -111,12 +113,36 @@ export function hasPermission(
 }
 
 /**
- * Role permission AND data scope. With no `resource`, only the role is checked (scope can't be evaluated),
- * and qualified grants (own/assigned/…) don't apply. Routes should always pass the resource.
+ * The data scope of one role's grant. A hand-off role (FB-35) is scoped by the stage, as row-level
+ * security scopes it (`app_quote_visible`, migration 0061): the resource is in its scope when the role
+ * may read it (its own `quote.read` stage qualifier), whatever the user's owner, region or account
+ * scope. Every other role follows `inScope`. Per role, so a region-scoped KAM who is also a CSR reads a
+ * quote outside their region as CSR and still cannot edit it as KAM.
+ */
+function roleInScope(actor: Actor, role: Role, resource: PolicyResource): boolean {
+  if (HANDOFF_ROLES.includes(role)) {
+    const read = PERMISSION_MATRIX['quote.read'][role];
+    return read !== undefined && grantApplies(read, actor, resource);
+  }
+  return inScope(actor, resource);
+}
+
+/**
+ * Role permission AND data scope, for some one role of the actor. With no `resource`, only the role is
+ * checked (scope can't be evaluated), and qualified grants (own/assigned/…) don't apply. Routes should
+ * always pass the resource.
  */
 export function can(actor: Actor, permission: Permission, resource?: PolicyResource): boolean {
-  if (!hasPermission(actor, permission, resource)) return false;
-  return resource === undefined || inScope(actor, resource);
+  if (resource === undefined) return hasPermission(actor, permission);
+  const grants = PERMISSION_MATRIX[permission];
+  return actor.roles.some((role) => {
+    const grant = grants[role];
+    return (
+      grant !== undefined &&
+      grantApplies(grant, actor, resource) &&
+      roleInScope(actor, role, resource)
+    );
+  });
 }
 
 export function assertCan(actor: Actor, permission: Permission, resource?: PolicyResource): void {

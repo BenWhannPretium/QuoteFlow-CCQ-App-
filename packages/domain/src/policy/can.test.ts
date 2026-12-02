@@ -14,7 +14,7 @@ import {
 } from './can';
 import { PERMISSION_MATRIX, rolesWithPermission } from './matrix';
 import { PERMISSIONS } from '../types/permissions';
-import { ROLES } from '../types/roles';
+import { HANDOFF_ROLES, ROLES } from '../types/roles';
 import type { Role } from '../types/roles';
 
 /** Architecture §3.4, transcribed independently of matrix.ts (unqualified role-level view, no resource). */
@@ -48,6 +48,10 @@ const EXPECTED: Record<string, Role[]> = {
     'Leadership',
     'Admin',
     'PostAward',
+    // FB-35 (N1201-13)
+    'NpiLead',
+    'CsrLead',
+    'Csr',
   ],
   'gate.G1.decide': ['SalesLeader'],
   'engQueue.read': ['EngLead', 'Engineer', 'ProductionScheduler', 'Leadership', 'Admin'],
@@ -151,7 +155,8 @@ describe('permission matrix', () => {
 
   it.each(PERMISSIONS)('%s: role-level grants match architecture §3.4', (permission) => {
     for (const role of ROLES) {
-      if (role === 'PostAward') continue;
+      // The hand-off roles' other grants are stage-qualified: checked per stage below.
+      if (HANDOFF_ROLES.includes(role) && permission !== 'quote.read.commercialFields') continue;
       expect(can(makeActor(role), permission), `${role} / ${permission}`).toBe(
         EXPECTED[permission]!.includes(role),
       );
@@ -162,9 +167,10 @@ describe('permission matrix', () => {
     expect(rolesWithPermission('config.manage')).toEqual(['Admin']);
   });
 
-  it('has no unexpected PostAward grant other than reading quotes', () => {
-    const granted = PERMISSIONS.filter((p) => rolesWithPermission(p).includes('PostAward'));
-    // FB-20 (reviewed 2026-11-16): offer.read, the letters of an Awarded quote (read-only).
+  it.each(HANDOFF_ROLES)('%s (a hand-off role) has no grant other than reading quotes', (role) => {
+    const granted = PERMISSIONS.filter((p) => rolesWithPermission(p).includes(role));
+    // FB-20 (reviewed 2026-11-16): offer.read, the letters of a quote it reads (read-only). FB-35: the
+    // three new hand-off roles hold exactly what PostAward holds.
     expect(granted).toEqual(['quote.read', 'quote.read.commercialFields', 'offer.read']);
   });
 });
@@ -284,11 +290,46 @@ describe('qualified grants', () => {
     );
   });
 
-  it('PostAward reads Awarded quotes only', () => {
-    const post = makeActor('PostAward');
-    expect(can(post, 'quote.read', makeQuote('AWARDED'))).toBe(true);
-    expect(can(post, 'quote.read', makeQuote('QUOTING'))).toBe(false);
-    expect(can(post, 'quote.read', {})).toBe(false);
+  // FB-35 (N1201-13, provisional): from the award on. PostAward read Closed – Won only until FB-35.
+  const READABLE = ['COMMIT_HANDOFF', 'AWARDED'];
+  const NOT_READABLE = [
+    'INTAKE',
+    'ENG_REVIEW',
+    'QUOTING',
+    'FINAL_REVIEW',
+    'CUSTOMER_DECISION',
+    'CLOSED_LOST',
+    'DECLINED',
+    'EXPIRED',
+    'REDIRECTED',
+    'NOT_AUTHORIZED',
+  ];
+  it.each(HANDOFF_ROLES)(
+    '%s reads a quote and its letters in Commit & Hand Off and Closed – Won only',
+    (role) => {
+      const actor = makeActor(role);
+      for (const stage of READABLE) {
+        expect(can(actor, 'quote.read', makeQuote(stage)), stage).toBe(true);
+        expect(can(actor, 'offer.read', makeQuote(stage)), stage).toBe(true);
+        expect(can(actor, 'quote.read.commercialFields', makeQuote(stage)), stage).toBe(true);
+      }
+      for (const stage of NOT_READABLE) {
+        expect(can(actor, 'quote.read', makeQuote(stage)), stage).toBe(false);
+        expect(can(actor, 'offer.read', makeQuote(stage)), stage).toBe(false);
+        expect(can(actor, 'quote.read.commercialFields', makeQuote(stage)), stage).toBe(false);
+      }
+      expect(can(actor, 'quote.read', {})).toBe(false);
+    },
+  );
+
+  it.each(HANDOFF_ROLES)('%s edits nothing, in any stage', (role) => {
+    const actor = makeActor(role, { userId: KAM_ID });
+    const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read'];
+    for (const stage of [...READABLE, ...NOT_READABLE]) {
+      for (const permission of PERMISSIONS.filter((p) => !reads.includes(p))) {
+        expect(can(actor, permission, makeQuote(stage)), `${stage} / ${permission}`).toBe(false);
+      }
+    }
   });
 
   it('unions permissions across roles', () => {
@@ -375,6 +416,69 @@ describe('data scope', () => {
     }
     const lead = makeActor('EngLead', { userId: OTHER_ID, scope: { type: 'owner' } });
     expect(can(lead, 'gate.G2.decide', quote)).toBe(true);
+  });
+
+  describe('FB-35: a hand-off role is scoped by the stage, as row-level security scopes it', () => {
+    const SCOPES = [
+      { type: 'all' },
+      { type: 'owner' },
+      { type: 'region', values: ['EU'] },
+      { type: 'account_list', values: ['acct-9'] },
+    ] as const;
+    const handoff = makeQuote('COMMIT_HANDOFF', { region: 'NA-East', accountId: 'acct-1' });
+    const awarded = makeQuote('AWARDED', { region: 'NA-East', accountId: 'acct-1' });
+    const earlier = makeQuote('FINAL_REVIEW', { region: 'NA-East', accountId: 'acct-1' });
+
+    it.each(HANDOFF_ROLES)(
+      '%s reads a quote from the award on under every scope type, and none earlier',
+      (role) => {
+        for (const scope of SCOPES) {
+          const actor = makeActor(role, { userId: OTHER_ID, scope });
+          expect(can(actor, 'quote.read', handoff), scope.type).toBe(true);
+          expect(can(actor, 'quote.read', awarded), scope.type).toBe(true);
+          expect(can(actor, 'offer.read', awarded), scope.type).toBe(true);
+          expect(can(actor, 'quote.read.commercialFields', handoff), scope.type).toBe(true);
+          expect(can(actor, 'quote.read', earlier), scope.type).toBe(false);
+          expect(can(actor, 'quote.read.commercialFields', earlier), scope.type).toBe(false);
+        }
+      },
+    );
+
+    it('is not one of the roles that see every quote: inScope still narrows them', () => {
+      for (const role of HANDOFF_ROLES) {
+        const actor = makeActor(role, { userId: OTHER_ID, scope: { type: 'owner' } });
+        expect(inScope(actor, handoff), role).toBe(false);
+      }
+    });
+
+    it('a region-scoped KAM who is also a CSR reads as CSR and still cannot edit as KAM', () => {
+      // The quote is the KAM's own, outside their region.
+      const actor = makeActor(['KAM', 'Csr'], {
+        userId: KAM_ID,
+        scope: { type: 'region', values: ['EU'] },
+      });
+      expect(can(actor, 'quote.read', handoff)).toBe(true);
+      expect(can(actor, 'quote.read', awarded)).toBe(true);
+      expect(can(actor, 'offer.read', handoff)).toBe(true);
+      expect(can(actor, 'handoff.edit', handoff)).toBe(false);
+      expect(can(actor, 'gate.G6.decide', handoff)).toBe(false);
+      expect(can(actor, 'outcome.record', handoff)).toBe(false);
+      expect(can(actor, 'attachment.upload', handoff)).toBe(false);
+      expect(can(actor, 'offer.generate', handoff)).toBe(false);
+      // Earlier stages stay the KAM's region scope: not read, not edited.
+      expect(can(actor, 'quote.read', earlier)).toBe(false);
+      // Inside the region the KAM role works as before.
+      const inRegion = makeQuote('COMMIT_HANDOFF', { region: 'EU', accountId: 'acct-1' });
+      expect(can(actor, 'handoff.edit', inRegion)).toBe(true);
+      expect(can(actor, 'quote.read', { ...earlier, region: 'EU' })).toBe(true);
+    });
+
+    it('an owner-scoped KAM who is also an NPI hand-off lead reads other KAMs’ awards only', () => {
+      const actor = makeActor(['KAM', 'NpiLead'], { userId: OTHER_ID, scope: { type: 'owner' } });
+      expect(can(actor, 'quote.read', handoff)).toBe(true);
+      expect(can(actor, 'handoff.edit', handoff)).toBe(false);
+      expect(can(actor, 'quote.read', earlier)).toBe(false);
+    });
   });
 
   it('owner scope with no kamUserId on the resource denies', () => {
