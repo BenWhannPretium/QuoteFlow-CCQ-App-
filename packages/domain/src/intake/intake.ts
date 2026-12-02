@@ -124,6 +124,16 @@ export const intakeConfigSchema = z
     /** FB-02 (F-075): longest "Quote variants requested" note (app_setting `intake_variants_note_max_length`). */
     variantsNoteMaxLength: z.number().int().positive().default(300),
     /**
+     * FB-34 (N1201-02, provisional): longest "End user" and "Distributor or filler" (app_setting
+     * `intake_end_user_distributor_max_length`, seeded 200). The only limit: the columns have no database cap.
+     */
+    endUserDistributorMaxLength: z.number().int().positive().default(200),
+    /**
+     * FB-34 (N1201-04, provisional, seeded OFF): each item asks "no channel conflict confirmed" (an
+     * optional, unticked box). Off: the answer is not shown and not stored (cleared at submit).
+     */
+    channelConflictCheckEnabled: z.boolean().default(false),
+    /**
      * FB-09 (F-019, D-016 default, provisional): longest packaging note (characters) for a NEW edit
      * (app_setting `intake_free_text_max_length`). An older, longer value stays readable.
      */
@@ -561,6 +571,12 @@ export function productFactIssues(values: FieldValues, config: IntakeConfig): In
       `Keep the variants note to ${config.variantsNoteMaxLength} characters`,
     );
   }
+  // FB-34 (N1201-02): one Admin-editable limit for both, and no database cap above it.
+  for (const field of ['end_user_name', 'distributor_or_filler_name'] as const) {
+    if (tooLong(values[field], config.endUserDistributorMaxLength)) {
+      invalid(field, `Keep it to ${config.endUserDistributorMaxLength} characters`);
+    }
+  }
 
   for (const field of activeFollowUps(values.components, config.componentFollowUps)) {
     const value = values[field];
@@ -686,6 +702,8 @@ export function inapplicableIntakeFields(values: FieldValues, config: IntakeConf
   if (!isConceptRequest(values, config)) out.push('concept_assumptions');
   // FB-24 (D4): how long and the note apply only when the customer wants stock held.
   out.push(...inapplicableStockHoldFields(values));
+  // FB-34 (N1201-04): the channel-conflict answer is stored only while the check is on.
+  if (!config.channelConflictCheckEnabled) out.push('no_channel_conflict_confirmed');
   return out;
 }
 

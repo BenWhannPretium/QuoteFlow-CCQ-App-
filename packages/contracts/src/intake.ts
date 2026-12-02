@@ -170,6 +170,13 @@ const productShapeOf = (kinds: FieldKinds) => ({
   existingMoldRef: text(60),
   moldChangeDescription: text(500),
   drawingStatus: text(60),
+  /**
+   * FB-34 (N1201-04, provisional): "No channel conflict confirmed" for this item. Asked only while
+   * `intake_channel_conflict_check_enabled` is on (seeded off); optional, never pre-ticked. At submit an
+   * unanswered box is stored as false while the check is on, and nothing is stored while it is off. A
+   * re-quote and a duplicated item do not copy it.
+   */
+  noChannelConflictConfirmed: z.boolean().nullable().optional(),
 });
 const productShape = productShapeOf(SENT);
 
@@ -238,6 +245,14 @@ const draftDataOf = (kinds: FieldKinds) =>
 
     // Step 2: customer and ship / fill destination
     customer: IntakeCustomer.nullable().optional(),
+    /**
+     * FB-34 (N1201-02, provisional): who the product is for (the end user, e.g. a retail brand) and who
+     * the customer buys through or who fills it. Optional free text, request level; the limit is the
+     * setting `intake_end_user_distributor_max_length` (200), checked by the domain. Not read from or
+     * written to Salesforce.
+     */
+    endUserName: text(2000),
+    distributorOrFillerName: text(2000),
     /** FB-02 (F-017, D-012): the ship / fill destination; city and state are required (config). */
     shipTo: IntakeAddress.nullable().optional(),
     /** The customer default the ship-to was pre-filled from. Kept when the KAM changes the ship-to. */
@@ -708,6 +723,8 @@ export function intakeItemValues(item: IntakeItemData, hasDrawingAttachment?: bo
     container_size: item.containerSize ?? null,
     standard_description: item.standardDescription ?? null,
     drawing_status: item.drawingStatus ?? null,
+    // FB-34 (N1201-04): null = not answered (stored as false at submit while the check is on).
+    no_channel_conflict_confirmed: item.noChannelConflictConfirmed ?? null,
   };
 }
 export type IntakeItemValues = ReturnType<typeof intakeItemValues>;
@@ -734,6 +751,9 @@ export function intakeValues(
     ship_to: intakeAddress(data.shipTo),
     ship_to_default: intakeAddress(data.shipToDefault),
     ship_to_override_reason: data.shipToOverrideReason ?? null,
+    // FB-34 (N1201-02): optional free text; a blank is null.
+    end_user_name: blank(data.endUserName),
+    distributor_or_filler_name: blank(data.distributorOrFillerName),
     request_class: data.requestClass ?? null,
     concept_assumptions: blank(data.conceptAssumptions),
     market: data.market ?? null,

@@ -1,11 +1,40 @@
 import type { QuoteIntakeFacts } from '@ccq/contracts';
-import type { Quote, QuoteItem } from '@ccq/db/repos';
+import type { DbOrTx } from '@ccq/db';
+import { getSetting, listQuoteItems, type Quote, type QuoteItem } from '@ccq/db/repos';
+import { itemName } from '@ccq/domain';
+
+/**
+ * FB-34 (N1201-04, provisional): each item's "No channel conflict confirmed" answer for the intake facts,
+ * only while `intake_channel_conflict_check_enabled` is on and only for an item that has one. Off: none
+ * (the facts look exactly as before FB-34).
+ */
+export async function channelConflictFacts(
+  db: DbOrTx,
+  quoteId: string,
+): Promise<QuoteIntakeFacts['channelConflictChecks']> {
+  if ((await getSetting(db, 'intake_channel_conflict_check_enabled')) !== true) return [];
+  return (await listQuoteItems(db, quoteId)).flatMap((i) =>
+    i.noChannelConflictConfirmed === null
+      ? []
+      : [
+          {
+            itemNo: i.itemNo,
+            name: itemName(i.itemNo, i.label),
+            confirmed: i.noChannelConflictConfirmed,
+          },
+        ],
+  );
+}
 
 /**
  * FB-02: the intake's product and timing facts as every reader of the quote sees them (Engineering and
  * Pricing included; CLAUDE.md rule 2: no role is hidden from data it can enter).
  */
-export function intakeFactsDto(q: Quote): QuoteIntakeFacts {
+export function intakeFactsDto(
+  q: Quote,
+  /** FB-34 (N1201-04): the items' channel-conflict answers (`channelConflictFacts`); none by default. */
+  channelConflictChecks: QuoteIntakeFacts['channelConflictChecks'] = [],
+): QuoteIntakeFacts {
   return {
     quoteNeededBy: q.quoteNeededBy,
     productNeededBy: q.productNeededBy,
@@ -24,6 +53,9 @@ export function intakeFactsDto(q: Quote): QuoteIntakeFacts {
     colorDescription: q.colorDescription,
     additives: q.additives,
     quoteVariantsNote: q.quoteVariantsNote,
+    endUserName: q.endUserName,
+    distributorOrFillerName: q.distributorOrFillerName,
+    channelConflictChecks,
     linerSpec: q.linerSpec,
     labelsPurchasedBy: q.labelsPurchasedBy,
     decorationTypes: q.decorationTypes,
@@ -104,6 +136,8 @@ export function quoteIntakeValues(q: Quote, customerName: string | null | undefi
     color_description: q.colorDescription,
     additives: q.additives,
     quote_variants_note: q.quoteVariantsNote,
+    end_user_name: q.endUserName,
+    distributor_or_filler_name: q.distributorOrFillerName,
     liner_spec: q.linerSpec,
     labels_purchased_by: q.labelsPurchasedBy,
     decoration_types: q.decorationTypes,

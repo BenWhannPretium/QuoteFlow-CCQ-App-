@@ -910,6 +910,8 @@ The CCQ quote: the workflow record CCQ owns.
 | `mold_change_description` | text | yes |  |  | FB-02 (F-015): what changes (≤ 500), e.g. "finish change 28-410 → 28-400". FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `rfp_link` | text | yes |  |  | FB-02 (F-014): customer RFP / portal link (https only, ≤ 500). | KAM |
 | `quote_variants_note` | text | yes |  |  | FB-02 (F-075, D-017 option B): variants the customer wants priced (limit: intake_variants_note_max_length). No data-model branching; structured scenarios are F-056. | KAM |
+| `end_user_name` | text | yes |  |  | FB-34 (N1201-02, provisional): the end user, the brand the product is for when that is not the customer. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce. | KAM |
+| `distributor_or_filler_name` | text | yes |  |  | FB-34 (N1201-02, provisional): the distributor the customer buys through, or the filler who fills the product, when that applies. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce. | KAM |
 | `requested_payment_terms` | text | yes |  |  | FB-11 (F-080): value_list requested_payment_terms code the customer asks for. Non-standard when not in app_setting standard_payment_terms (derived, not stored). FB-08 reconciles it with the terms record. | KAM |
 | `requested_payment_terms_other` | text | yes |  |  | FB-11 (F-080): short description (≤ 120) when requested_payment_terms is Other; null otherwise. | KAM |
 | `returnable_dunnage` | boolean | no | false |  | FB-11 (F-063, A-033): the customer wants returnable (multi-trip) dunnage; false = single-trip. Safety stock and stocking programs are not captured (not confirmed). | KAM |
@@ -1002,11 +1004,12 @@ The CCQ quote: the workflow record CCQ owns.
 | `outcome_reason_code` | text | yes |  |  | reason_code.code for the closure (for awarded: the acceptance evidence). Mandatory to close (CR-39). | KAM |
 | `closure_owner_id` | uuid | yes |  | app_user.id | Who owns the closure (CR-39): the KAM for a customer outcome unless a SalesLeader names someone else; the decider for an internal no-go. Mandatory to close. | KAM |
 | `closed_at` | timestamp with time zone | yes |  |  | When the quote closed. | CCQ (system) |
+| `outcome_competitor` | text | yes |  |  | FB-34 (N1201-01): "Competitor lost to", the free text named on the G5 Lost decision (trimmed, at most 200 characters), written in the closing transaction; null for any other closure. The closing decision keeps its own copy in gate_decision.payload.competitor. Migration 0060 backfilled quotes closed Lost before FB-34. | KAM |
 | `sf_status_flag` | text | yes |  |  | closed_won \| closed_lost \| deleted when the linked SF opportunity was closed or deleted in SF; null while open. | CCQ (system) |
 | `sf_status_flagged_at` | timestamp with time zone | yes |  |  | When the SF sync set sf_status_flag. | CCQ (system) |
 | `requoted_from_quote_id` | uuid | yes |  | quote.id | FB-26 (N17-30): set on a linked re-quote: the expired quote it re-quotes (a new quote with its own record, pre-filled from the old intake, reviewed again). Set when the new quote is created (intake submit). Unique: one linked re-quote per quote. The old quote keeps what was quoted. | CCQ (system) |
 
-**Checks:** `quote_status_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
+**Checks:** `quote_status_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_outcome_competitor_length_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
 
 **Indexes:** `quote_requoted_from_quote_id_uidx`, `quote_stage_priority_idx`, `quote_kam_user_id_idx`, `quote_sf_opportunity_id_idx`, `quote_assigned_engineer_id_idx`, `quote_assigned_scheduler_id_idx`, `quote_region_idx`, `quote_quote_number_trgm_idx`, `quote_description_trgm_idx`, `quote_updated_at_idx`
 
@@ -1114,6 +1117,7 @@ FB-19: the items of a quote (one quote number, several items quoted together). I
 | `product_needed_by` | date | yes |  |  | FB-19 (Zachary Cairns): this item's launch need; on or after quote.quote_needed_by. | KAM |
 | `standard_description` | text | yes |  |  | Standard description of the item (suggested from intake_description_template, editable). On quote it is structured_description.standard. | KAM |
 | `sf_product_spec_id` | text | yes |  |  | FB-19: the Salesforce Opportunity_Product_Specifications__c row the item was added from; null when typed. | Salesforce (read-only) |
+| `no_channel_conflict_confirmed` | boolean | yes |  |  | FB-34 (N1201-04, provisional): the KAM confirmed there is no conflict with existing sales channels or distribution agreements for this item. Asked only while intake_channel_conflict_check_enabled is on (seeded off): null = not asked or not answered, true = ticked, false = shown and left unticked at submit. Optional; never defaulted to checked; not copied by a re-quote or a duplicated item; not written to Salesforce. | KAM |
 
 **Checks:** `quote_item_item_no_check`, `quote_item_label_length_check`, `quote_item_dimensions_positive_check`, `quote_item_decoration_print_colors_check`
 

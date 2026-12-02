@@ -277,6 +277,33 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             {cfg.help.customer}
           </p>
         )}
+        {/* FB-34 (N1201-02, provisional): optional free text; not read from or written to Salesforce. */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(
+            [
+              ['end_user_name', 'endUserName'],
+              ['distributor_or_filler_name', 'distributorOrFillerName'],
+            ] as const
+          ).map(([field, key]) => {
+            const invalid = evaluation.blocking.find(
+              (b) => b.code === 'INVALID_VALUE' && b.field === field,
+            );
+            return (
+              <Field key={field} {...meta(cfg, field)}>
+                <Input
+                  id={fid(field)}
+                  data-testid={`intake-${field.replaceAll('_', '-')}`}
+                  aria-describedby={cfg.help[field] ? `${fid(field)}-help` : undefined}
+                  aria-invalid={Boolean(invalid) || undefined}
+                  maxLength={cfg.intake.endUserDistributorMaxLength}
+                  value={data[key] ?? ''}
+                  onChange={(e) => update({ [key]: nullIfBlank(e.target.value) })}
+                />
+                <FieldError issue={invalid} />
+              </Field>
+            );
+          })}
+        </div>
       </Section>
 
       {/* FB-02 (F-017, D-012): Engineering picks the plant with this as input. */}
@@ -1948,6 +1975,36 @@ function ItemFields({
         </div>
       </Section>
 
+      {/* FB-34 (N1201-04, provisional): only while the check is on; optional and never pre-ticked. */}
+      {cfg.intake.channelConflictCheckEnabled && (
+        <Section title="Sales channels">
+          <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
+            <input
+              id={fid('no_channel_conflict_confirmed')}
+              type="checkbox"
+              className="size-5 shrink-0"
+              data-testid="no-channel-conflict"
+              aria-describedby={
+                cfg.help.no_channel_conflict_confirmed
+                  ? `${fid('no_channel_conflict_confirmed')}-help`
+                  : undefined
+              }
+              checked={data.noChannelConflictConfirmed === true}
+              onChange={(e) => update({ noChannelConflictConfirmed: e.target.checked })}
+            />
+            {FIELD_META.no_channel_conflict_confirmed!.label}
+          </label>
+          {cfg.help.no_channel_conflict_confirmed && (
+            <p
+              id={`${fid('no_channel_conflict_confirmed')}-help`}
+              className="text-muted-foreground -mt-3 pl-8 text-xs"
+            >
+              {cfg.help.no_channel_conflict_confirmed}
+            </p>
+          )}
+        </Section>
+      )}
+
       <Section title="Description">
         <Field {...meta(cfg, 'standard_description')}>
           <Input
@@ -2466,6 +2523,13 @@ function itemReviewRows(data: IntakeDraftData, cfg: WizardConfig, drawing: strin
     ['Product needed by', data.productNeededBy ? formatDate(data.productNeededBy) : null],
     ['Drawing or minimum spec', drawing],
     ['Standard description', data.standardDescription],
+    // FB-34 (N1201-04): only while the check is on and the item has an answer.
+    ...(cfg.intake.channelConflictCheckEnabled &&
+    typeof data.noChannelConflictConfirmed === 'boolean'
+      ? ([
+          ['No channel conflict confirmed', data.noChannelConflictConfirmed ? 'Yes' : 'No'],
+        ] as ReviewRow[])
+      : []),
   ];
 }
 
@@ -2530,6 +2594,9 @@ export function ReviewStep({
             ? `${data.customer.name} (${data.customer.status === 'existing' ? 'Pretium customer' : 'not yet a Pretium customer'})`
             : null,
         ],
+        // FB-34 (N1201-02).
+        ['End user', data.endUserName],
+        ['Distributor or filler', data.distributorOrFillerName],
         ['Ship / fill destination', formatAddress(data.shipTo)],
         ...(data.shipToOverrideReason
           ? ([['Destination changed because', data.shipToOverrideReason]] as ReviewRow[])

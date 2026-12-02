@@ -184,6 +184,39 @@ export function intakeFactItems(
         </span>
       ) : null,
     },
+    // FB-34 (N1201-02): who the product is for, and the distributor or filler (optional free text).
+    {
+      id: 'end-user',
+      label: 'End user',
+      value: f.endUserName ? <span data-testid="fact-end-user">{f.endUserName}</span> : null,
+    },
+    {
+      id: 'distributor-or-filler',
+      label: 'Distributor or filler',
+      value: f.distributorOrFillerName ? (
+        <span data-testid="fact-distributor-or-filler">{f.distributorOrFillerName}</span>
+      ) : null,
+    },
+    // FB-34 (N1201-04): only while the check is on and an item has an answer (the server sends none otherwise).
+    ...(f.channelConflictChecks.length > 0
+      ? [
+          {
+            id: 'channel-conflict',
+            label: 'No channel conflict confirmed',
+            value: (
+              <span data-testid="fact-channel-conflict">
+                {f.channelConflictChecks.length === 1
+                  ? f.channelConflictChecks[0]!.confirmed
+                    ? 'Yes'
+                    : 'No'
+                  : f.channelConflictChecks
+                      .map((c) => `${c.name}: ${c.confirmed ? 'Yes' : 'No'}`)
+                      .join(' · ')}
+              </span>
+            ),
+          },
+        ]
+      : []),
     // FB-11 (D-032, F-085): payment terms, customer funding, dunnage, delivery and freight, bid reference.
     ...commercialFactItems(lists, f, standardPaymentTerms),
   );

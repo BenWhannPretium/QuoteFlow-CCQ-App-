@@ -386,6 +386,15 @@ async function productFacts(db: DbOrTx, q: Quote): Promise<ProductFact[]> {
   if (f.quoteVariantsNote) {
     facts.push({ key: 'variants', label: 'Variants requested', value: f.quoteVariantsNote });
   }
+  // FB-34 (N1201-02): who the product is for, and the distributor or filler, when the KAM said.
+  if (f.endUserName) facts.push({ key: 'end_user', label: 'End user', value: f.endUserName });
+  if (f.distributorOrFillerName) {
+    facts.push({
+      key: 'distributor_or_filler',
+      label: 'Distributor or filler',
+      value: f.distributorOrFillerName,
+    });
+  }
   // FB-15 (W13-03): what an "Other" product family, component or decoration is.
   if (f.productFamilyOther) {
     facts.push({

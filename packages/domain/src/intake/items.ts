@@ -69,6 +69,8 @@ const ITEM_ISSUE_FIELDS: ReadonlySet<string> = new Set<string>([
   'drawing_or_render',
   'label',
   'sf_product_spec_id',
+  // FB-34 (N1201-04): an item's own answer; not mirrored onto the quote (no quote column).
+  'no_channel_conflict_confirmed',
 ]);
 
 /** True when an issue's field (comma-separated alternatives, dotted paths) reads an item field. */

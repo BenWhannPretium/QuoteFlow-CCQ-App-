@@ -244,6 +244,16 @@ export const QuoteIntakeFacts = z.object({
   additives: z.string().nullable(),
   /** F-075 */
   quoteVariantsNote: z.string().nullable(),
+  /** FB-34 (N1201-02, provisional): the end user and the distributor or filler (optional free text). */
+  endUserName: z.string().nullable(),
+  distributorOrFillerName: z.string().nullable(),
+  /**
+   * FB-34 (N1201-04, provisional): each item's "No channel conflict confirmed" answer, only while
+   * `intake_channel_conflict_check_enabled` is on and only for an item that has one (true or false).
+   */
+  channelConflictChecks: z
+    .array(z.object({ itemNo: z.number().int(), name: z.string(), confirmed: z.boolean() }))
+    .default([]),
   /** F-013: component follow-ups. */
   linerSpec: z.string().nullable(),
   labelsPurchasedBy: z.string().nullable(),

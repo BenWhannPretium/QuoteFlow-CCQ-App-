@@ -240,7 +240,9 @@ export class GateService {
       }
       // B-13: the Customer Decision (G5) fields. The server works out whether the validity has passed
       // ("No response / Expired" needs that, or a note); an award brings its acceptance date and link,
-      // a loss may name the competitor. They are kept on the decision (payload) as evidence.
+      // a loss may name the competitor. They are kept on the decision (payload) as evidence. FB-34
+      // (N1201-01): a Lost closure also writes the competitor to quote.outcome_competitor (reportable),
+      // in the same transaction (persistTransition); any other outcome keeps it in the payload only.
       const atCustomer = gate.stageKey === CUSTOMER_DECISION_STAGE_KEY;
       const customerFields = {
         accepted_at: body.acceptedAt,

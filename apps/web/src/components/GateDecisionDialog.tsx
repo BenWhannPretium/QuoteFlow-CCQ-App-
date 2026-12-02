@@ -742,10 +742,11 @@ export function GateDecisionDialog({
                 {action?.closesAs === LOST_OUTCOME && (
                   <div className="grid content-start gap-1.5">
                     <label htmlFor={ids.competitor} className="text-sm font-medium">
-                      Competitor (optional)
+                      Competitor lost to (optional)
                     </label>
                     <Input
                       id={ids.competitor}
+                      maxLength={200}
                       value={competitor}
                       onChange={(e) => setCompetitor(e.target.value)}
                     />

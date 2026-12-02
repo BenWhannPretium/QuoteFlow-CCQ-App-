@@ -27,6 +27,9 @@ export const INTAKE_SETTING_KEYS = [
   'quote_items_max',
   // FB-24 (N17-03, provisional): the concept classes the minimum spec does not block.
   'intake_min_spec_exempt_classes',
+  // FB-34 (N1201-02, N1201-04; provisional): the end user / distributor limit, the channel check (off).
+  'intake_end_user_distributor_max_length',
+  'intake_channel_conflict_check_enabled',
 ] as const;
 
 export interface IntakeListEntry {
@@ -62,6 +65,9 @@ export function intakeConfigFromSources({ settings: s, lists }: IntakeConfigSour
     ...optional('freeTextMaxLength', num('intake_free_text_max_length')),
     ...optional('otherDescriptionMaxLength', num('intake_other_description_max_length')),
     ...optional('itemsMax', num('quote_items_max')),
+    ...optional('endUserDistributorMaxLength', num('intake_end_user_distributor_max_length')),
+    // FB-34 (N1201-04): only a stored `true` turns the check on; anything else leaves it off.
+    channelConflictCheckEnabled: s.intake_channel_conflict_check_enabled === true,
     ...optional(
       'minSpecExemptClasses',
       Array.isArray(s.intake_min_spec_exempt_classes)

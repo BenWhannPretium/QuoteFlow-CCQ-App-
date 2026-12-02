@@ -234,7 +234,10 @@ function closureDto(
       ? evidence.decidedByRoles.filter((r): r is string => typeof r === 'string')
       : [],
     note: closing?.note ?? null,
-    competitor: typeof payload.competitor === 'string' ? payload.competitor : null,
+    // FB-34 (N1201-01): the reportable column first (a Lost closure; backfilled by 0060), else the
+    // closing decision's own copy, so nothing recorded before FB-34 reads differently.
+    competitor:
+      q.outcomeCompetitor ?? (typeof payload.competitor === 'string' ? payload.competitor : null),
   };
 }
 
