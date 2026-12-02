@@ -1,5 +1,5 @@
-import { DEV_USER_HEADER } from '@ccq/contracts';
 import {
+  DEV_USER_HEADER,
   HandoffResponse,
   IntakeDraft,
   MeResponse,
@@ -497,10 +497,8 @@ describe('handoff_npi_assignment_enabled on: the NPI hand-off lead reviews and a
       acceptedOn: today(),
       receivingRole: 'npi_post_award_pm',
     });
-    expect(body.customerDecision.handoffAssignment?.npi).toMatchObject({
-      assigneeId: engId,
-      assignedByName: expect.any(String),
-    });
+    expect(body.customerDecision.handoffAssignment?.npi).toMatchObject({ assigneeId: engId });
+    expect(body.customerDecision.handoffAssignment?.npi.assignedByName).toBeTruthy();
     expect(await handoffRow(qn)).toMatchObject({
       npiEngineerId: engId,
       npiAssignedBy: leadId,
