@@ -218,14 +218,19 @@ describe('RLS on quote: other scopes and roles', () => {
     },
   );
 
-  it('PostAward sees Awarded quotes only', async () => {
-    await as(db, { userId: uuidv7(), roles: ['PostAward'], scope: { type: 'all' } }, async (tx) => {
-      const rows = await raw<{ stage_key: string }>(tx, sql`select stage_key from quote`);
-      const awarded = QUOTE_STAGE_TARGETS.find(([stage]) => stage === 'AWARDED')![1];
-      expect(rows.length).toBe(awarded);
-      expect(new Set(rows.map((r) => r.stage_key))).toEqual(new Set(['AWARDED']));
-    });
-  });
+  it.each(['PostAward', 'NpiLead', 'CsrLead', 'Csr'] as const)(
+    '%s (FB-35) sees quotes from the award on only: Commit & Hand Off and Closed – Won',
+    async (role) => {
+      await as(db, { userId: uuidv7(), roles: [role], scope: { type: 'all' } }, async (tx) => {
+        const rows = await raw<{ stage_key: string }>(tx, sql`select stage_key from quote`);
+        const count = (key: string) => QUOTE_STAGE_TARGETS.find(([stage]) => stage === key)![1];
+        expect(rows.length).toBe(count('AWARDED') + count('COMMIT_HANDOFF'));
+        expect(new Set(rows.map((r) => r.stage_key))).toEqual(
+          new Set(['AWARDED', 'COMMIT_HANDOFF']),
+        );
+      });
+    },
+  );
 
   it('ccq_app with no request context sees nothing', async () => {
     const rows = await db.transaction(async (tx) => {

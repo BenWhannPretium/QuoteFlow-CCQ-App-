@@ -35,7 +35,7 @@ export const ROLES = [
 
 /**
  * FB-35 (N1201-13, provisional): the hand-off roles. Their data scope is the stage: row-level security
- * shows them every quote from the award on (`app_quote_visible`, migration 0061), whatever their
+ * shows them every quote from the award on (`app_quote_visible`, the FB-35 migration fb35_handoff_roles), whatever their
  * `user_scope`, so `can()` checks their grants against the stage and not against the owner, region or
  * account scope. Not the roles that see every quote (`app_sees_all_quotes`).
  */

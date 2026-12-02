@@ -36,7 +36,10 @@ const tick = (ms = HOUR) => {
   clock = new Date(clock.getTime() + ms);
 };
 
-/** Every role with a single-role persona (PostAward has none: its denial is in the domain test). */
+/**
+ * The roles that read a quote in Engineering. The hand-off roles (FB-35) cannot read one before the award
+ * (404, fb35-handoff-roles.int.test.ts); their denial is in the domain test.
+ */
 const PERSONA: Partial<Record<Role, string>> = {
   KAM: 'kam',
   SalesLeader: 'sales-leader',
@@ -454,7 +457,7 @@ describe('N19-07: a Net 60 exception goes to Leadership, with a document', () =>
       }
       ok(await decideException(qn, allowed, 'approve', 'Agreed'));
     }
-    // PostAward has no persona: the domain test (terms-routes.test.ts) checks every role in ROLES.
+    // The hand-off roles cannot read the quote: the domain test (terms-routes.test.ts) checks every role in ROLES.
   });
 
   it('a requester who holds the senior permission may not decide their own request', async () => {

@@ -132,6 +132,19 @@ describe('rolesFromClaim', () => {
     ]);
   });
 
+  it('accepts the FB-35 hand-off roles (CCQ.NpiLead, CCQ.CsrLead, CCQ.Csr) and CCQ.PostAward', () => {
+    expect(rolesFromClaim(['CCQ.NpiLead'])).toEqual(['NpiLead']);
+    expect(rolesFromClaim(['CCQ.CsrLead', 'CCQ.Csr'])).toEqual(['Csr', 'CsrLead']);
+    expect(rolesFromClaim(['CCQ.PostAward'])).toEqual(['PostAward']);
+    // Exact names only: no case-folding, no near misses.
+    expect(rolesFromClaim(['CCQ.CSR', 'CCQ.NPILead', 'CCQ.csr', 'CCQ.NpiProjectEngineer'])).toEqual([]);
+    expect(rolesFromClaim(['CCQ.Test.Csr'])).toEqual([]);
+    // The test tenant's prefix (06-azure-entra-setup.md A4d).
+    expect(
+      rolesFromClaim(['CCQ.Test.NpiLead', 'CCQ.Test.CsrLead', 'CCQ.Test.Csr', 'CCQ.Csr'], 'CCQ.Test.'),
+    ).toEqual(['Csr', 'CsrLead', 'NpiLead']);
+  });
+
   it('accepts the FB-07 Finance role (CCQ.Finance)', () => {
     expect(rolesFromClaim(['CCQ.Finance'])).toEqual(['Finance']);
   });

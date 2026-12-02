@@ -169,7 +169,8 @@ describe('access: every role reads, Admin imports (server-enforced)', () => {
         ),
       );
     expect(await count([])).toBe(0);
-    for (const role of [...ALLOWED, 'PostAward'] as Role[]) {
+    // FB-35: the hand-off roles read the history like every role that reads a quote's figures.
+    for (const role of [...ALLOWED, 'PostAward', 'NpiLead', 'CsrLead', 'Csr'] as Role[]) {
       expect(await count([role]), role).toBeGreaterThan(0);
     }
     await expect(

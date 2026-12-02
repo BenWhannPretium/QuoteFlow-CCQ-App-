@@ -114,7 +114,7 @@ export function hasPermission(
 
 /**
  * The data scope of one role's grant. A hand-off role (FB-35) is scoped by the stage, as row-level
- * security scopes it (`app_quote_visible`, migration 0061): the resource is in its scope when the role
+ * security scopes it (`app_quote_visible`, the FB-35 migration fb35_handoff_roles): the resource is in its scope when the role
  * may read it (its own `quote.read` stage qualifier), whatever the user's owner, region or account
  * scope. Every other role follows `inScope`. Per role, so a region-scoped KAM who is also a CSR reads a
  * quote outside their region as CSR and still cannot edit it as KAM.
