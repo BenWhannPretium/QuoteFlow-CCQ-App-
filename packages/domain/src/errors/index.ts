@@ -61,6 +61,10 @@ export const DOMAIN_ERROR_CODES = [
   'ALREADY_ON_HOLD',
   // FB-17 (W13-22): the outcome was switched off (`gate_outcome_definition.active` = false).
   'OUTCOME_INACTIVE',
+  // FB-36 (N1201-11, N1201-12): an assignment while its setting is off; an acceptance control changed
+  // while the NPI hand-off lead's assignment records the acceptance.
+  'ASSIGNMENT_OFF',
+  'ACCEPTANCE_BY_ASSIGNMENT',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

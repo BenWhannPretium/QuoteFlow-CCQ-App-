@@ -649,8 +649,14 @@ Hand-off record (CR-41/42, B-13): opened by an award, completed in Commit & Hand
 | `cer_ready_at` | timestamp with time zone | yes |  |  | FB-03 (F-064): when someone ticked "Ready for CER development" (only after G5 Awarded); null while not ready. | KAM |
 | `cer_ready_by` | uuid | yes |  | app_user.id | FB-03 (F-064): who ticked "Ready for CER development". | KAM |
 | `updated_by` | uuid | yes |  | app_user.id | B-13: who last edited the record. | KAM |
+| `npi_engineer_id` | uuid | yes |  | app_user.id | FB-36 (N1201-11): the NPI project engineer (post-award, role PostAward) the NPI hand-off lead assigned. The first assignment is the hand-off acceptance. Null until assigned. | KAM |
+| `npi_assigned_by` | uuid | yes |  | app_user.id | FB-36: who assigned the NPI project engineer (the NPI hand-off lead, or an Admin). | KAM |
+| `npi_assigned_at` | timestamp with time zone | yes |  |  | FB-36: when the NPI project engineer was last assigned (a change updates it; the accepted-by date stays the first). | KAM |
+| `csr_user_id` | uuid | yes |  | app_user.id | FB-36 (N1201-12): the CSR (role Csr) a CSR lead assigned. Never needed to close the quote. Null until assigned. | KAM |
+| `csr_assigned_by` | uuid | yes |  | app_user.id | FB-36: who assigned the CSR (a CSR lead, or an Admin). | KAM |
+| `csr_assigned_at` | timestamp with time zone | yes |  |  | FB-36: when the CSR was last assigned. | KAM |
 
-**Checks:** `handoff_record_cer_ready_consistency_check`, `handoff_record_acceptance_evidence_check`, `handoff_record_cer_status_check`, `handoff_record_completed_consistency_check`
+**Checks:** `handoff_record_npi_assignment_check`, `handoff_record_csr_assignment_check`, `handoff_record_cer_ready_consistency_check`, `handoff_record_acceptance_evidence_check`, `handoff_record_cer_status_check`, `handoff_record_completed_consistency_check`
 
 ### model_summary
 

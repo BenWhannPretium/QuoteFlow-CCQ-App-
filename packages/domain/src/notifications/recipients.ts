@@ -115,6 +115,11 @@ export const HANDOFF_TYPES = {
   capacityBlocked: 'quote.capacity_blocked',
   // FB-22 (N17-14): the engineer or the production scheduler submitted their part; the other is told.
   partSubmitted: 'quote.part_submitted',
+  // FB-36 (N1201-11, N1201-12): who receives an award.
+  handoffNpiReview: 'quote.handoff_npi_review',
+  handoffCsrReview: 'quote.handoff_csr_review',
+  handoffAssigned: 'quote.handoff_assigned',
+  handoffAccepted: 'quote.handoff_accepted',
 } as const;
 
 /** Declared types the seeded workflow uses that are not catalogue types of their own: the arrival alert says it. */
@@ -482,6 +487,60 @@ export function planCapacityBlocked(quote: HandoffQuote): PlannedHandoff[] {
       reason: 'next_owner',
     })),
     { type: HANDOFF_TYPES.leadReviewUpdate, recipient: user(quote.kamUserId), reason: 'kam' },
+  ];
+}
+
+// ── Who receives an award (FB-36, N1201-11, N1201-12; provisional) ─────────────────────────────
+
+/**
+ * The award's reviewers: every role that may make the assignment except Admin, who holds the permission
+ * only so a quote is never stuck while nobody holds the new roles, and is not a reviewer.
+ */
+export function handoffReviewerRoles(kind: 'npi' | 'csr'): Role[] {
+  return rolesWithPermission(kind === 'npi' ? 'handoff.review' : 'handoff.assignCsr').filter(
+    (r) => r !== 'Admin',
+  );
+}
+
+/**
+ * The customer's award was recorded: the NPI hand-off lead(s) (`npi`) or the CSR leads (`csr`) are told
+ * to assign. Only at the award (never at Final Review), and the caller sends each only while its
+ * setting is on.
+ */
+export function planHandoffReviewRequested(kind: 'npi' | 'csr'): PlannedHandoff[] {
+  const type = kind === 'npi' ? HANDOFF_TYPES.handoffNpiReview : HANDOFF_TYPES.handoffCsrReview;
+  return handoffReviewerRoles(kind).map((r): PlannedHandoff => ({
+    type,
+    recipient: role(r),
+    reason: 'next_owner',
+  }));
+}
+
+/**
+ * An NPI project engineer (post-award) was assigned: the engineer is told, and the quote's KAM ("accepted
+ * by the NPI team"). Once each; the lead who assigned is dropped by `resolveDeliveries`.
+ */
+export function planNpiEngineerAssigned(engineerId: UserId, quote: HandoffQuote): PlannedHandoff[] {
+  return [
+    {
+      type: HANDOFF_TYPES.handoffAssigned,
+      recipient: user(engineerId),
+      reason: 'next_owner',
+      asAssignee: true,
+    },
+    { type: HANDOFF_TYPES.handoffAccepted, recipient: user(quote.kamUserId), reason: 'kam' },
+  ];
+}
+
+/** A CSR was assigned: the CSR is told. The KAM is not (nothing in the meeting asked for it). */
+export function planCsrAssigned(csrId: UserId): PlannedHandoff[] {
+  return [
+    {
+      type: HANDOFF_TYPES.handoffAssigned,
+      recipient: user(csrId),
+      reason: 'next_owner',
+      asAssignee: true,
+    },
   ];
 }
 

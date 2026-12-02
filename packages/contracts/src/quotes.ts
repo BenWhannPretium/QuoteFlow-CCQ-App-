@@ -354,6 +354,7 @@ export const NEXT_STEP_PARTY_VALUES = [
   'leadership',
   'customer',
   'nobody',
+  'npi_lead',
 ] as const;
 export const NEXT_STEP_STATE_VALUES = [
   'rework',
@@ -363,8 +364,15 @@ export const NEXT_STEP_STATE_VALUES = [
   'at_gate',
   'on_hold',
   'closed',
+  'handoff_review',
 ] as const;
-export const NEXT_STEP_PLACE_VALUES = ['intake', 'engineering', 'quoting', 'decision'] as const;
+export const NEXT_STEP_PLACE_VALUES = [
+  'intake',
+  'engineering',
+  'quoting',
+  'decision',
+  'handoff',
+] as const;
 export const NEXT_STEP_PART_VALUES = ['capacity', 'decide'] as const;
 
 export const QuoteNextStep = z.object({
@@ -376,6 +384,8 @@ export const QuoteNextStep = z.object({
    * `rework`: back with the KAM until resubmitted. `unassigned`: nobody assigned in Engineering or
    * Quoting. `in_progress`: the assignee (or Finance, for the payback model) is doing their part.
    * `with_lead`: submitted to the lead. `at_gate`: waiting for the stage's gate decision.
+   * `handoff_review` (FB-36): in Commit & Hand Off, waiting for the NPI hand-off lead to assign an NPI
+   * project engineer (post-award), which accepts the hand-off.
    */
   state: z.enum(NEXT_STEP_STATE_VALUES),
   /** When it entered this state, when known: the send-back (`rework`), the submit (`with_lead`). */

@@ -231,6 +231,34 @@ export const NOTIFICATION_EVENTS: readonly NotificationEventDef[] = [
       'The assigned engineer and the engineering lead: capacity was blocked and the work is back with the engineer, with the blocker’s note.',
     email: 'immediate',
   },
+  // FB-36 (N1201-11, N1201-12; provisional, each behind its own switch, seeded off): who receives an award.
+  {
+    type: 'quote.handoff_npi_review',
+    label: 'An award needs an NPI project engineer',
+    description:
+      'NPI hand-off leads: the customer’s award was recorded. Review the hand-off and assign an NPI project engineer (post-award); the assignment is the hand-off acceptance.',
+    email: 'immediate',
+  },
+  {
+    type: 'quote.handoff_csr_review',
+    label: 'An award needs a CSR',
+    description: 'CSR leads: the customer’s award was recorded. Assign the CSR for the customer.',
+    email: 'immediate',
+  },
+  {
+    type: 'quote.handoff_assigned',
+    label: 'An awarded quote is assigned to you',
+    description:
+      'NPI project engineers (post-award) and CSRs: the NPI hand-off lead or a CSR lead assigned you to an awarded quote.',
+    email: 'immediate',
+  },
+  {
+    type: 'quote.handoff_accepted',
+    label: 'The NPI team accepts your hand-off',
+    description:
+      'KAMs: the NPI hand-off lead assigned an NPI project engineer (post-award) to your awarded quote, which accepts the hand-off.',
+    email: 'immediate',
+  },
   {
     type: 'override.requested',
     label: 'An override is requested',

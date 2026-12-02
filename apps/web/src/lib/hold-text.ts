@@ -1,24 +1,8 @@
-import { calendarDate } from './time';
-
 /**
- * FB-17 (W13-26): one sentence for a hold, the same on the timeline and in the quote header:
- * "On hold: Awaiting internal input. Owner: Avery Stone. Review by Dec 1, 2026." A part that is not
- * known is left out; with nothing known it reads "On hold".
+ * FB-17 (W13-26): one sentence for a hold, the same on the timeline, in the quote header and in the
+ * next-step line. FB-36: it lives in the domain beside the next-step sentence (`describeNextStep`).
  */
-export function holdSummary(hold: {
-  reasonLabel?: string | null;
-  ownerName?: string | null;
-  /** `YYYY-MM-DD`. */
-  reviewDate?: string | null;
-}): string {
-  const parts = [
-    hold.ownerName && `Owner: ${hold.ownerName}.`,
-    hold.reviewDate && `Review by ${calendarDate(hold.reviewDate)}.`,
-  ].filter(Boolean);
-  const head = hold.reasonLabel ? `On hold: ${hold.reasonLabel}.` : 'On hold';
-  if (parts.length === 0) return head;
-  return `${hold.reasonLabel ? head : `${head}.`} ${parts.join(' ')}`;
-}
+export { holdSummary } from '@ccq/domain';
 
 /**
  * How a hold ended. Only a decision ends one today (no job ends a hold when its review date passes), so

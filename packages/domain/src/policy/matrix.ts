@@ -41,7 +41,8 @@ const handoffStages: Qualifier = { kind: 'stages', stageKeys: HANDOFF_READ_STAGE
  *   engineer (post-award); NpiLead; CsrLead; Csr) read a quote and its offer letters from the award on
  *   (Commit & Hand Off and Closed – Won) and every figure on it (rule 2), and edit nothing. Left out on
  *   purpose until someone asks: queues, export.csv, analytics.read, attachment.upload, feedback.submit.
- *   Assigning the NPI project engineer and the CSR is FB-36.
+ *   FB-36: NpiLead assigns the NPI project engineer (`handoff.review`) and CsrLead the CSR
+ *   (`handoff.assignCsr`), each behind its own app setting (seeded off).
  * - FB-16 (W13-15, D-008 open, provisional): the ProductionScheduler reads quotes and the engineering
  *   queue, and edits the capacity rows and signs capacity off on the quotes they are assigned to as
  *   scheduler (`assignedScheduler`). They cannot edit the engineer's solution, pack-out or two-step fields.
@@ -142,6 +143,13 @@ export const PERMISSION_MATRIX: Readonly<
   'outcome.assignOwner': { SalesLeader: true },
   // B-13: the minimal Awarded hand-off record (Stage 6). KAM on their own quotes, SalesLeader, Admin.
   'handoff.edit': { KAM: own, SalesLeader: true, Admin: true },
+  // FB-36 (N1201-11, N1201-12; provisional, behind handoff_npi_assignment_enabled and
+  // handoff_csr_assignment_enabled, both seeded off): the NPI hand-off lead assigns the NPI project
+  // engineer (post-award) and a CSR lead assigns the CSR, on quotes from the award on. Admin holds both,
+  // unrestricted, only so a quote is never stuck while nobody holds the new roles; Admin is not a
+  // reviewer and is not notified at the award.
+  'handoff.review': { NpiLead: handoffStages, Admin: true },
+  'handoff.assignCsr': { CsrLead: handoffStages, Admin: true },
   // FB-20 (F-070): the offer letter. Every role that reads the quote sees its letters (rule 2: they
   // print price, molds and change parts, which every reader already sees). Generating one is the
   // KAM's on their own quotes, a sales leader's, Pricing's and the Admin's. Provisional: Bailey
