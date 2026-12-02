@@ -1,10 +1,10 @@
 # QuoteFlow quick-start: the hand-off roles (NPI hand-off lead, NPI project engineer, CSR lead, CSR)
 
-> New 2026-12-02 for FB-35 (Dec 1 feedback, N1201-13). The roles are provisional: tell Bailey what does not fit how you work.
+> New 2026-12-02 for FB-35 (Dec 1 feedback, N1201-13); FB-36 (N1201-11, N1201-12) adds the assignments, switched on when the roles are in place. The roles are provisional: tell Bailey what does not fit how you work.
 
 **What QuoteFlow is for you.** The quotes a customer has awarded, from the moment the KAM records the award. Four roles share this page: the **NPI hand-off lead** reviews an award and assigns the **NPI project engineer (post-award)** who runs it; a **CSR lead** gets the first pass for customer success and assigns the **CSR**. You see a quote only once the award is recorded, never before (not while it is being quoted or reviewed).
 
-**Your Command Center.** **Awarded quotes** (or **Awards to hand off**, **Awards for customer success**), with what you can see and what is coming. Your menu: **Command Center**, **Pipeline**. You read every figure, file and offer letter on an awarded quote and may comment on it. You cannot change anything on it.
+**Your Command Center.** **Awarded quotes** (or **Awards to hand off**, **Awards for customer success**), with what you can see and what is coming. Your menu: **Command Center**, **Pipeline**. You read every figure, file and offer letter on an awarded quote and may comment on it. Apart from the assignment below, you cannot change anything on it.
 
 ## What you'll do
 
@@ -12,11 +12,14 @@
 2. **Read what was agreed.** Open the quote. The **Overview** tab has the offer letter, the hand-off record and a summary of everything filled in; the **Commercial terms** tab has the payment terms, the tooling and the MOQ; the **Attachments** tab has the drawings and the other files.
 3. **Ask a question.** Leave a comment on the quote: everyone who can read the quote sees it.
 
-## Coming next (the next release)
+## When the roles are in place (FB-36)
 
-- The **NPI hand-off lead** is told when an award is recorded, reviews it and assigns the NPI project engineer (post-award), who is told. That assignment is when the hand-off counts as accepted.
-- A **CSR lead** is told when an award is recorded and assigns the CSR (or a sales associate), who is told.
-- Until then nobody is assigned in QuoteFlow and nobody is told: check the Pipeline.
+An Admin switches each part on once IT has created the roles and people hold them. Until then nobody is assigned in QuoteFlow and nobody is told: check the Pipeline.
+
+- **NPI hand-off lead.** You are told when the customer's award is recorded ("CCQ-… was awarded: assign an NPI project engineer"). Open the notice: it goes to the **Commit & hand off** card. Choose the NPI project engineer in **Assign an NPI project engineer** and click **Assign** (**Change** later). Your assignment is the hand-off acceptance: the KAM no longer ticks a box, and can now close the quote won.
+- **CSR lead.** You are told at the award too ("CCQ-… was awarded: assign a CSR"). Choose the CSR in **Assign a CSR** and click **Assign**. It never holds up closing the quote.
+- **NPI project engineer (post-award) and CSR.** You are told "You were assigned to CCQ-…"; the card names you.
+- Only people who have signed in to QuoteFlow once are in the lists.
 
 ## What changed
 

@@ -768,6 +768,11 @@ describe('email preferences', () => {
         'quote.closed',
         'quote.declined',
         'quote.escalated',
+        // FB-36 (N1201-11, N1201-12): who receives an award (each sent only while its switch is on).
+        'quote.handoff_accepted',
+        'quote.handoff_assigned',
+        'quote.handoff_csr_review',
+        'quote.handoff_npi_review',
         'quote.market_dev',
         'quote.on_hold',
         // FB-21 (N17-21): a payback request withdrawn (Finance stops).

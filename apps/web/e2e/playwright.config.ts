@@ -94,6 +94,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-36 (Dec 1 feedback): who receives an award. It switches two global app settings on, so it runs
+      // after the other projects (and switches them off again when it ends).
+      name: 'fb36',
+      testMatch: ['fb36.spec.ts'],
+      dependencies: ['shell', 'mobile'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       testMatch: [
         'mobile.spec.ts',
