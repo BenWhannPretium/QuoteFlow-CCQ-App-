@@ -54,14 +54,14 @@ WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
 --
 -- 3. N1201-02: the help under the two new intake fields, added only where the key is absent (an Admin's
---    own words for it, or an approved help row, are left alone).
+--    own words for it, or an approved help row, are left alone). One statement: the new entries go on the
+--    left of `||`, so a key the row already holds wins and is never overwritten; the version goes up once,
+--    and only when at least one entry is added (a re-run matches no row).
 UPDATE "app_setting"
-  SET "value" = jsonb_set("value", '{end_user_name}', to_jsonb('The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.'::text)),
+  SET "value" = jsonb_build_object(
+        'end_user_name', 'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+        'distributor_or_filler_name', 'Who the customer buys through, or who fills the product, when that applies. Optional.'
+      ) || "value",
       "version" = "version" + 1, "updated_at" = now()
   WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
-    AND ("value" -> 'end_user_name') IS NULL;--> statement-breakpoint
-UPDATE "app_setting"
-  SET "value" = jsonb_set("value", '{distributor_or_filler_name}', to_jsonb('Who the customer buys through, or who fills the product, when that applies. Optional.'::text)),
-      "version" = "version" + 1, "updated_at" = now()
-  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
-    AND ("value" -> 'distributor_or_filler_name') IS NULL;
+    AND (("value" -> 'end_user_name') IS NULL OR ("value" -> 'distributor_or_filler_name') IS NULL);

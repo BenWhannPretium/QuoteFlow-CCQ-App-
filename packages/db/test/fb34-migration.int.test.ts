@@ -69,6 +69,13 @@ const setting = async (tx: Tx, key: string) =>
       sql`select value, description, provisional from app_setting where key = ${key}`,
     )
   )[0];
+const helpVersion = async (tx: Tx) =>
+  (
+    await raw<{ version: number }>(
+      tx,
+      sql`select version from app_setting where key = 'intake_field_help'`,
+    )
+  )[0]!.version;
 const help = async (tx: Tx) =>
   (
     await raw<{ value: Record<string, string> }>(
@@ -124,8 +131,8 @@ const competitorOf = async (tx: Tx, id: string) =>
   )[0]!.outcome_competitor;
 
 describe('0060 FB-34', () => {
-  it('has a backfill, two settings and two help statements to run', () => {
-    expect(statements).toHaveLength(4);
+  it('has a backfill, a settings insert and one help statement to run', () => {
+    expect(statements).toHaveLength(3);
   });
 
   it('adds the columns, and caps the competitor at 200 characters in the database', async () => {
@@ -221,7 +228,10 @@ describe('0060 FB-34', () => {
   it('adds the settings, provisional and as the seed has them (the channel check off), and the help', async () => {
     await rolledBack(async (tx) => {
       await preFb34(tx);
+      const version = await helpVersion(tx);
       await runMigration(tx);
+      // Both entries are added by one statement: the help row's version goes up exactly once.
+      expect(await helpVersion(tx)).toBe(version + 1);
       for (const [key, want] of Object.entries(SETTINGS)) {
         expect(await setting(tx, key)).toMatchObject({ ...want, provisional: true });
       }
@@ -234,6 +244,25 @@ describe('0060 FB-34', () => {
       expect(await raw(tx, sql`select key, value, version from app_setting order by key`)).toEqual(
         before,
       );
+    });
+  });
+
+  it('adds only the missing entry, never overwrites a present one, and bumps the version once', async () => {
+    await rolledBack(async (tx) => {
+      await preFb34(tx);
+      await tx.execute(
+        sql`update app_setting set value = jsonb_set(value, '{end_user_name}', '"An Admin''s words"') where key = 'intake_field_help'`,
+      );
+      const version = await helpVersion(tx);
+      await runMigration(tx);
+      const h = await help(tx);
+      expect(h.end_user_name).toBe("An Admin's words");
+      expect(h.distributor_or_filler_name).toBe(INTAKE_FIELD_HELP.distributor_or_filler_name);
+      expect(await helpVersion(tx)).toBe(version + 1);
+      // Both present now: a re-run does not touch the row.
+      await runMigration(tx);
+      expect(await helpVersion(tx)).toBe(version + 1);
+      expect(await help(tx)).toEqual(h);
     });
   });
 
