@@ -104,9 +104,25 @@ export const WELCOME_JOBS: Record<Role, WelcomeJobs> = {
       where: 'Integrations and Feedback, in Admin',
     },
   ],
+  // FB-35 (N1201-13, provisional): the hand-off roles read from the award on; assigning comes with FB-36.
   PostAward: [
-    { job: 'See the quotes handed over after award', where: 'Pipeline' },
+    { job: 'See the quotes customers have awarded', where: 'Pipeline' },
     { job: 'Read what was agreed on a quote', where: 'the quote’s Overview tab' },
+    { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
+  ],
+  NpiLead: [
+    { job: 'See each award from the moment it is recorded', where: 'Pipeline' },
+    { job: 'Read what was agreed before the hand-off', where: 'the quote’s Overview tab' },
+    { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
+  ],
+  CsrLead: [
+    { job: 'See each award from the moment it is recorded', where: 'Pipeline' },
+    { job: 'Read what was agreed for the customer', where: 'the quote’s Overview tab' },
+    { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
+  ],
+  Csr: [
+    { job: 'See the quotes customers have awarded', where: 'Pipeline' },
+    { job: 'Read what was agreed for the customer', where: 'the quote’s Overview tab' },
     { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
   ],
 };

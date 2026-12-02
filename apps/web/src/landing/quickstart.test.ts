@@ -36,6 +36,11 @@ describe('UAT quick-start help page (B-23)', () => {
       'Approver',
       'Leadership',
       'Admin',
+      // FB-35: one section for the hand-off roles.
+      'PostAward',
+      'NpiLead',
+      'CsrLead',
+      'Csr',
     ]) {
       expect(html, role).toContain(`id="${quickstartAnchor(role)}"`);
     }
@@ -43,7 +48,9 @@ describe('UAT quick-start help page (B-23)', () => {
 
   it('opens at the top for a role with no section of its own, not at the KAM section', () => {
     expect(quickstartHref('KAM')).toBe('/help/quickstart.html#kam');
-    expect(quickstartHref('PostAward')).toBe('/help/quickstart.html');
+    // FB-35 gave PostAward (the NPI project engineer, post-award) a section, with the hand-off roles.
+    expect(quickstartHref('PostAward')).toBe('/help/quickstart.html#handoff');
+    expect(quickstartHref('NoSuchRole')).toBe('/help/quickstart.html');
     expect(quickstartHref(undefined)).toBe('/help/quickstart.html');
   });
 });

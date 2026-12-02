@@ -64,6 +64,11 @@ export const PERSONA_EXPECTATIONS: { persona: string; landing: string; nav: stri
     landing: 'Approver',
     nav: ['home', 'intake', 'proposals', 'qualify', 'pipeline', 'approvals'],
   },
+  // FB-35 (N1201-13): the hand-off roles read quotes from the award on, nothing else.
+  { persona: 'post-award', landing: 'PostAward', nav: ['home', 'pipeline'] },
+  { persona: 'npi-lead', landing: 'NpiLead', nav: ['home', 'pipeline'] },
+  { persona: 'csr-lead', landing: 'CsrLead', nav: ['home', 'pipeline'] },
+  { persona: 'csr', landing: 'Csr', nav: ['home', 'pipeline'] },
 ];
 
 /** Sign in as a dev persona (the app reads it from sessionStorage before the first API call). */

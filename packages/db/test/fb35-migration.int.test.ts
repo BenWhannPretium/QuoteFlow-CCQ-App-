@@ -184,7 +184,9 @@ describe('migration 0061: the schema half', () => {
           sql`INSERT INTO user_role (id, user_id, role) VALUES (${uuidv7()}, ${someone}, ${role})`,
         );
       }
-      await tx.execute(sql`UPDATE stage_definition SET owner_role = 'CsrLead' WHERE key = 'COMMIT_HANDOFF'`);
+      await tx.execute(
+        sql`UPDATE stage_definition SET owner_role = 'CsrLead' WHERE key = 'COMMIT_HANDOFF'`,
+      );
     });
     for (const bad of ['CSR', 'NpiProjectEngineer', 'CCQ.Csr']) {
       expect(
@@ -204,7 +206,9 @@ describe('migration 0061: the schema half', () => {
     ).toBe('23514');
     expect(
       await pgError(
-        db.execute(sql`UPDATE stage_definition SET owner_role = 'Csrs' WHERE key = 'COMMIT_HANDOFF'`),
+        db.execute(
+          sql`UPDATE stage_definition SET owner_role = 'Csrs' WHERE key = 'COMMIT_HANDOFF'`,
+        ),
       ),
     ).toBe('23514');
   });

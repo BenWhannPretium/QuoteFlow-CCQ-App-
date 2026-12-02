@@ -113,7 +113,8 @@ test('user menu shows name and roles', async ({ page }) => {
   await signInAs(page, 'multi-role');
   await page.goto('/');
   await page.getByTestId('user-menu').click();
-  await expect(page.getByTestId('user-roles')).toContainText('SalesLeader');
+  // FB-35: the account menu shows each role's name on screen, not its key.
+  await expect(page.getByTestId('user-roles')).toContainText('Sales leader');
   await expect(page.getByTestId('user-roles')).toContainText('Approver');
 });
 

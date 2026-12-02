@@ -82,6 +82,8 @@ export default defineConfig({
         'fb33.spec.ts',
         // FB-34 (Dec 1 feedback): end user, distributor or filler, the channel box, competitor lost to.
         'fb34.spec.ts',
+        // FB-35 (Dec 1 feedback): the hand-off roles read from the award on.
+        'fb35.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',

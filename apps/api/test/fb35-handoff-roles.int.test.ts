@@ -53,19 +53,22 @@ afterAll(async () => {
 describe.each(HANDOFF_ROLES)('%s', (role) => {
   const as = () => asRole(app, role);
 
-  it.each(READABLE)('reads a quote in %s, its figures, files, timeline and offer letters', async (stage) => {
-    const qn = quoteIn[stage]!;
-    const quote = await as().get(`/api/v1/quotes/${qn}`);
-    expect(quote.statusCode, quote.body).toBe(200);
-    expect(quote.json<{ quoteNumber: string; stageKey: string }>()).toMatchObject({
-      quoteNumber: qn,
-      stageKey: stage,
-    });
-    for (const path of ['attachments', 'offer-letter']) {
-      const res = await as().get(`/api/v1/quotes/${qn}/${path}`);
-      expect(res.statusCode, `${path}: ${res.body}`).toBe(200);
-    }
-  });
+  it.each(READABLE)(
+    'reads a quote in %s, its figures, files, timeline and offer letters',
+    async (stage) => {
+      const qn = quoteIn[stage]!;
+      const quote = await as().get(`/api/v1/quotes/${qn}`);
+      expect(quote.statusCode, quote.body).toBe(200);
+      expect(quote.json<{ quoteNumber: string; stageKey: string }>()).toMatchObject({
+        quoteNumber: qn,
+        stageKey: stage,
+      });
+      for (const path of ['attachments', 'offer-letter']) {
+        const res = await as().get(`/api/v1/quotes/${qn}/${path}`);
+        expect(res.statusCode, `${path}: ${res.body}`).toBe(200);
+      }
+    },
+  );
 
   it.each(REFUSED)('is refused a quote in %s', async (stage) => {
     const qn = quoteIn[stage]!;
@@ -99,7 +102,11 @@ describe.each(HANDOFF_ROLES)('%s', (role) => {
       ['POST', `/api/v1/quotes/${qn}/attachments`],
       ['PUT', `/api/v1/quotes/${qn}/terms`, { termsNotes: 'x' }],
       ['PUT', `/api/v1/quotes/${qn}/capital-flag`, { capitalLikely: true }],
-      ['POST', `/api/v1/quotes/${qn}/offer-letter`, { attention: null, items: [], acknowledgedWarnings: [] }],
+      [
+        'POST',
+        `/api/v1/quotes/${qn}/offer-letter`,
+        { attention: null, items: [], acknowledgedWarnings: [] },
+      ],
       ['POST', `/api/v1/quotes/${qn}/requote`, { note: 'x' }],
       ['POST', `/api/v1/quotes/${qn}/escalations`, { code: 'process', note: 'x' }],
       ['POST', '/api/v1/feedback', { type: 'bug', severity: 3, description: 'x' }],
@@ -117,22 +124,22 @@ describe.each(HANDOFF_ROLES)('%s', (role) => {
 
 describe('the other roles are unchanged', () => {
   it('reads every stage as before: the roles that held quote.read without a stage qualifier still do', async () => {
-    const others = ROLES.filter((r) => !HANDOFF_ROLES.includes(r) && holdsPermission({ roles: [r] }, 'quote.read'));
-    expect(others.sort()).toEqual(
-      [
-        'Admin',
-        'Approver',
-        'EngLead',
-        'Engineer',
-        'Finance',
-        'KAM',
-        'Leadership',
-        'Pricing',
-        'PricingLead',
-        'ProductionScheduler',
-        'SalesLeader',
-      ] satisfies Role[],
+    const others = ROLES.filter(
+      (r) => !HANDOFF_ROLES.includes(r) && holdsPermission({ roles: [r] }, 'quote.read'),
     );
+    expect(others.sort()).toEqual([
+      'Admin',
+      'Approver',
+      'EngLead',
+      'Engineer',
+      'Finance',
+      'KAM',
+      'Leadership',
+      'Pricing',
+      'PricingLead',
+      'ProductionScheduler',
+      'SalesLeader',
+    ] satisfies Role[]);
     for (const role of ['KAM', 'Finance', 'Leadership'] as const) {
       for (const stage of [...READABLE, ...REFUSED]) {
         const res = await asRole(app, role).get(`/api/v1/quotes/${quoteIn[stage]!}`);

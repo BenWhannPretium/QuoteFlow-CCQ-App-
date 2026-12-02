@@ -11,9 +11,14 @@ const ANCHORS: Record<string, string> = {
   Approver: 'approver',
   Leadership: 'leadership',
   Admin: 'admin',
+  // FB-35: one section for the four hand-off roles.
+  PostAward: 'handoff',
+  NpiLead: 'handoff',
+  CsrLead: 'handoff',
+  Csr: 'handoff',
 };
 
-/** The role's section; undefined for a role that has none (Post-award): the page then opens at its top. */
+/** The role's section; undefined for a role that has none: the page then opens at its top. */
 export const quickstartAnchor = (role: string): string | undefined => ANCHORS[role];
 
 export const quickstartHref = (role: string | undefined) => {
