@@ -47,7 +47,7 @@ import {
 
 import { finalReviewChecks } from './commercial';
 import { engineeringView } from './engineering-view';
-import { intakeFactsDto } from './intake-facts';
+import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { quotingView, recordValues } from './pricing-view';
 import { ServiceProblem } from './problem';
 import { quoteItemSummaries } from './quote-items-view';
@@ -333,7 +333,7 @@ export class FinalReviewService {
           packagingNotes: q.packagingNotes,
           commentsForEngineering: q.commentsForEngineering,
           shipTo: (q.shipTo as ReviewSummary['intake']['shipTo']) ?? null,
-          facts: intakeFactsDto(q),
+          facts: intakeFactsDto(q, await channelConflictFacts(tx, q.id)),
         },
         engineering,
         quoting,

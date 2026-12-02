@@ -51,7 +51,7 @@ import {
 import { commercialView, loadCommercialSettings, type CommercialSettings } from './commercial';
 import { engineeringView, loadEngQueueSettings, loadPackOutRule } from './engineering-view';
 import { loadReleaseSettings, type ReleaseSettings } from './final-review-view';
-import { intakeFactsDto } from './intake-facts';
+import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { engineeringSubmissionExtras } from './lead-review';
 import { customerDecisionView, loadOutcomeSettings, type OutcomeSettings } from './outcome-view';
 import { loadOverrideSettings, quoteOverridableFields } from './overrides-view';
@@ -461,7 +461,7 @@ export class QuoteReadService {
       packagingNotes: q.packagingNotes,
       commentsForEngineering: q.commentsForEngineering,
       shipTo: shipTo ?? null,
-      intakeFacts: intakeFactsDto(q),
+      intakeFacts: intakeFactsDto(q, await channelConflictFacts(db, q.id)),
       outcome: q.outcome,
       outcomeReasonCode: q.outcomeReasonCode,
       closedAt: iso(q.closedAt),

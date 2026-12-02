@@ -872,6 +872,9 @@ export class IntakeService {
       // FB-02 (F-009): the need-by dates replace the close date (expected_close_date is no longer written).
       quoteNeededBy: data.quoteNeededBy ?? null,
       quoteVariantsNote: values.quote_variants_note,
+      // FB-34 (N1201-02): optional free text (length checked by the domain).
+      endUserName: values.end_user_name,
+      distributorOrFillerName: values.distributor_or_filler_name,
       rfpLink: values.rfp_link,
       // FB-11 (D-032): commercial inputs. Freight is kept only for a delivered price; the "Other"
       // description only for Other. The funding answer defaults to the list's default ("Not discussed"),
@@ -1424,6 +1427,8 @@ export function dataFromQuote(q: Quote): IntakeDraftData {
     market: q.market,
     ...(q.subMarket ? { subMarket: q.subMarket } : {}),
     quoteVariantsNote: q.quoteVariantsNote,
+    endUserName: q.endUserName,
+    distributorOrFillerName: q.distributorOrFillerName,
     rfpLink: q.rfpLink,
     requestedPaymentTerms: q.requestedPaymentTerms,
     requestedPaymentTermsOther: q.requestedPaymentTermsOther,

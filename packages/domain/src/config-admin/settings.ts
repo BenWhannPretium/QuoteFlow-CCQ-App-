@@ -421,6 +421,25 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'boolean',
     z_('intake_sf_suggestions_enabled', z.boolean()),
   ),
+  // FB-34 (N1201-02; provisional): the one limit on "End user" and "Distributor or filler".
+  spec(
+    'intake_end_user_distributor_max_length',
+    'intake',
+    'Longest "End user" and "Distributor or filler" (characters)',
+    'integer',
+    z_(
+      'intake_end_user_distributor_max_length',
+      intakeConfigSchema.shape.endUserDistributorMaxLength,
+    ),
+  ),
+  // FB-34 (N1201-04; provisional, seeded off): the per-item "no channel conflict" check box.
+  spec(
+    'intake_channel_conflict_check_enabled',
+    'intake',
+    'Ask the KAM to confirm, per item, that there is no conflict with existing sales channels or distribution agreements (optional box, never pre-ticked; off = not shown, nothing stored)',
+    'boolean',
+    z_('intake_channel_conflict_check_enabled', z.boolean()),
+  ),
   // FB-09 (F-019, D-016 default, provisional): cap for new edits of the packaging note.
   spec(
     'intake_free_text_max_length',

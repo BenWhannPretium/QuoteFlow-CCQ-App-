@@ -265,6 +265,8 @@ function itemToDraft(i: QuoteItem, linked: string[]): IntakeItemData {
     estAnnualVolumeConfirmed: i.estAnnualVolumeConfirmed,
     productNeededBy: i.productNeededBy,
     standardDescription: i.standardDescription,
+    // FB-34 (N1201-04): a rework of the same quote keeps the answer; a re-quote drops it (requoteItems).
+    noChannelConflictConfirmed: i.noChannelConflictConfirmed,
   };
 }
 
@@ -323,6 +325,12 @@ export function storedItemColumns(
     estAnnualVolumeConfirmed: v.est_annual_volume_confirmed,
     productNeededBy: v.product_needed_by,
     standardDescription: blankToNull(v.standard_description),
+    // FB-34 (N1201-04): while the check is on, a box left unticked is stored as false (shown, not
+    // confirmed); while it is off nothing is stored (inapplicableIntakeFields clears it).
+    noChannelConflictConfirmed: keep(
+      'no_channel_conflict_confirmed',
+      v.no_channel_conflict_confirmed ?? false,
+    ),
   };
 }
 

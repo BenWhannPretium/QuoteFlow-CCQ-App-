@@ -22,6 +22,8 @@ select
   q.closed_at,
   q.outcome,
   q.outcome_reason_code,
+  -- FB-34 (N1201-01): "Competitor lost to" (free text) on a quote closed Lost; null otherwise.
+  q.outcome_competitor,
   q.proposal_issued_at,
   q.validity_until,
   q.assigned_engineer_id,
@@ -55,5 +57,5 @@ left join stage_definition sd on sd.key = q.stage_key
 left join sf_opportunity_snapshot s on s.sf_opportunity_id = q.sf_opportunity_id;
 
 comment on view analytics_quote is
-  'BUSINESS DEFINITION: one row per CCQ quote with the dimensions every metric slices by (KAM, region, market, sub-market, product family, stage, priority tier) and its close-out. sf_amount is the Salesforce opportunity amount AS ENTERED (not validated, not a price). customer_outcome is the customer answer (awarded, lost, expired; an award still in Commit & Hand Off counts as awarded). outcome_state is the customer-outcome cohort: recorded (awarded, lost or expired decided at G5) or open (waiting in Customer Decision); outcome_cohort_at is when that proposal was issued (falling back to the close date), the date the Outcomes metrics window on. Operational metrics from QuoteFlow; not yet D&A-certified.';
+  'BUSINESS DEFINITION: one row per CCQ quote with the dimensions every metric slices by (KAM, region, market, sub-market, product family, stage, priority tier) and its close-out. sf_amount is the Salesforce opportunity amount AS ENTERED (not validated, not a price). customer_outcome is the customer answer (awarded, lost, expired; an award still in Commit & Hand Off counts as awarded). outcome_state is the customer-outcome cohort: recorded (awarded, lost or expired decided at G5) or open (waiting in Customer Decision); outcome_cohort_at is when that proposal was issued (falling back to the close date), the date the Outcomes metrics window on. outcome_competitor is the "Competitor lost to" named on a Lost decision (free text, optional; null for any other outcome). Operational metrics from QuoteFlow; not yet D&A-certified.';
 grant select on analytics_quote to ccq_app, ccq_migrator, ccq_readonly;

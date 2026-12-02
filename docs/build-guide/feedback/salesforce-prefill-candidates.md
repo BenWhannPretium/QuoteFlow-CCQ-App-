@@ -31,6 +31,7 @@ This is the list to take to Zachary. It covers **every question the intake asks*
 | Not yet a Pretium customer (no ERP account) | no | No; the KAM's answer | Unknown: `Account` was not described | no known source | Does the Account carry a customer or ERP account number whose absence means "not yet established"? |
 | Ship / fill destination (city, state, country; street, postal) | city and state | `Opportunity_Product_Specifications__c.Ship_To_City__c`, `Ship_To_State__c`, `Shipping_Country__c`, else `Account.ShippingStreet`, `ShippingCity`, `ShippingState`, `ShippingPostalCode`, `ShippingCountry`; the free text `Opportunity.Ship_to_Locations__c` is shown beside it and never parsed | | done (FB-24) | Which wins when the product's ship-to and the account's disagree (`ship_to_sources` order)? |
 | Reason for changing the destination | when changed | No | | no known source | None: it is QuoteFlow's own control. |
+| End user; Distributor or filler (FB-34, N1201-02) | no | No | Salesforce holds both (per Bailey Schmitt, 2026-12-01); field names not described | no known source | Which fields hold the end user and the distributor or filler, and are they names or pick-lists? |
 
 ### Step 3: the request
 

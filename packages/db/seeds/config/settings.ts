@@ -126,6 +126,17 @@ export const INTAKE_SF_SUGGESTIONS_DESCRIPTION =
   'FB-32 (N19-04, Sarah Brennan): when on, the intake shows a one-line hint, "Salesforce says X" with a Use this button, under a question whose Salesforce field has no confirmed meaning (today the Color field of the opportunity product specification, under Color). The hint appears only when the Salesforce text equals an entry of the question list exactly (ignoring case and spaces); nothing is filled automatically and nothing is written to Salesforce. Provisional, off, until Zachary Cairns confirms what the field means.';
 
 /**
+ * FB-34 (N1201-02, N1201-04): the end user / distributor-or-filler limit and the channel-conflict check
+ * (provisional; the check is OFF). Existing environments get the same rows and words from migration 0060.
+ */
+export const INTAKE_END_USER_DISTRIBUTOR_MAX_LENGTH = 200;
+export const INTAKE_END_USER_DISTRIBUTOR_DESCRIPTION =
+  'FB-34 (N1201-02, Bailey Schmitt): the longest "End user" and "Distributor or filler" (characters) the intake accepts. Both are optional free text on the request, not scored, not in any gate rule, and not read from or written to Salesforce. Provisional until Bailey Schmitt says whether they are names or kinds.';
+export const INTAKE_CHANNEL_CONFLICT_CHECK_ENABLED = false;
+export const INTAKE_CHANNEL_CONFLICT_CHECK_DESCRIPTION =
+  'FB-34 (N1201-04, Bailey Schmitt): when on, each item of the intake shows one optional, unchecked box: "No conflict with existing sales channels or distribution agreements for this product" (Salesforce\'s "No channel conflict confirmed"). It is never ticked for the KAM and never required. When off, nothing is shown or stored. Provisional and off until Bailey Schmitt hears from the Market Leaders whether a KAM should take this step. Nothing is written to Salesforce.';
+
+/**
  * FB-24 (N17-01, D-18): where the ship-to is pre-filled from, in order; the first with a city and a state
  * wins. product_spec = Ship_To_City__c / Ship_To_State__c / Shipping_Country__c on the opportunity's first
  * product specification (item 1); account = the Account's shipping address. Field names confirmed by a
@@ -268,6 +279,11 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   additives:
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
+  // FB-34 (N1201-02, provisional): migration 0060 adds these where the key is absent.
+  end_user_name:
+    'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+  distributor_or_filler_name:
+    'Who the customer buys through, or who fills the product, when that applies. Optional.',
   packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
@@ -544,6 +560,17 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
     key: 'intake_sf_suggestions_enabled',
     value: INTAKE_SF_SUGGESTIONS_ENABLED,
     description: INTAKE_SF_SUGGESTIONS_DESCRIPTION,
+  },
+  // ── FB-34 (N1201-02, N1201-04). Provisional; existing environments get them from migration 0060.
+  {
+    key: 'intake_end_user_distributor_max_length',
+    value: INTAKE_END_USER_DISTRIBUTOR_MAX_LENGTH,
+    description: INTAKE_END_USER_DISTRIBUTOR_DESCRIPTION,
+  },
+  {
+    key: 'intake_channel_conflict_check_enabled',
+    value: INTAKE_CHANNEL_CONFLICT_CHECK_ENABLED,
+    description: INTAKE_CHANNEL_CONFLICT_CHECK_DESCRIPTION,
   },
   {
     key: 'attachment_kinds_by_place',

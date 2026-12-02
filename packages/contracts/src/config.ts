@@ -150,4 +150,7 @@ export const PUBLIC_SETTING_KEYS = [
   'attachment_kinds_by_place',
   // FB-32 (N19-04; provisional, off): whether the intake offers "Salesforce says X, Use this" hints.
   'intake_sf_suggestions_enabled',
+  // FB-34 (N1201-02, N1201-04; provisional): the end user / distributor limit, the channel-conflict check (off).
+  'intake_end_user_distributor_max_length',
+  'intake_channel_conflict_check_enabled',
 ] as const;

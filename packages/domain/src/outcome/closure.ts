@@ -73,3 +73,24 @@ export function isClosureComplete(row: {
     }).length === 0
   );
 }
+
+/**
+ * FB-34 (N1201-01): the longest "Competitor lost to" (characters), as the decision contract's
+ * `competitor` (max 200) and the `quote_outcome_competitor_length_check` constraint.
+ */
+export const OUTCOME_COMPETITOR_MAX_LENGTH = 200;
+
+/**
+ * FB-34 (N1201-01): the reportable "Competitor lost to" a closing decision writes on the quote
+ * (`quote.outcome_competitor`). Only a closure as Lost (`closeAs` = `lost`) carries one: a competitor
+ * sent with any other outcome stays in the decision's payload only (as before FB-34). Trimmed, capped at
+ * 200 characters; a blank is null. Migration 0060 backfills closed Lost quotes the same way.
+ */
+export function outcomeCompetitor(
+  closeAs: string | null | undefined,
+  competitor: unknown,
+): string | null {
+  if (closeAs !== 'lost' || typeof competitor !== 'string') return null;
+  const trimmed = competitor.trim();
+  return trimmed ? trimmed.slice(0, OUTCOME_COMPETITOR_MAX_LENGTH) : null;
+}

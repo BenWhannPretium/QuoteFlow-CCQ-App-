@@ -117,6 +117,9 @@ export const REQUOTE_COPIED_FIELDS = [
   'sfProductSpecs',
   'sfProductSpecsStatus',
   'customer',
+  // FB-34 (N1201-02): the end user and the distributor or filler.
+  'endUserName',
+  'distributorOrFillerName',
   'market',
   'subMarket',
   'description',
@@ -173,7 +176,8 @@ export interface RequoteSourceItem {
 /**
  * The new draft's items: each old item's product fields under a new key (from `newKey`), linking to every
  * drawing the old item held or linked to (FB-19's way, nothing copied). Keys from the old quote never
- * reach the new draft, so the new quote's items are new rows.
+ * reach the new draft, so the new quote's items are new rows. FB-34 (N1201-04): the channel-conflict
+ * answer is not copied (a new quote needs a new check).
  */
 export function requoteItems(
   items: readonly RequoteSourceItem[],
@@ -184,11 +188,13 @@ export function requoteItems(
       key: _old,
       linkedDrawingIds: _l,
       duplicatedFrom: _d,
+      noChannelConflictConfirmed: _c,
       ...fields
     } = item.fields as Record<string, unknown> & {
       key?: unknown;
       linkedDrawingIds?: unknown;
       duplicatedFrom?: unknown;
+      noChannelConflictConfirmed?: unknown;
     };
     const drawings = [...new Set([...item.ownDrawingIds, ...item.linkedDrawingIds])];
     return {

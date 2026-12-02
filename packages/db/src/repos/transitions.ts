@@ -1,4 +1,4 @@
-import { asQuoteId, asUserId, computeHoldMs, toSnakeCase } from '@ccq/domain';
+import { asQuoteId, asUserId, computeHoldMs, outcomeCompetitor, toSnakeCase } from '@ccq/domain';
 import type { HoldInterval, QuoteState, Role, TransitionEffects } from '@ccq/domain';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull } from 'drizzle-orm';
 
@@ -378,6 +378,10 @@ export async function persistTransition(
   // Re-entering INTAKE (a G1/G2 Rework) hands the quote back to the KAM: it is no longer submitted
   // until they resubmit it from a rework draft (B-08). The original submit stays in stage_history.
   const backToKam = effects.stageHistory.enter?.stageKey === INTAKE_STAGE_KEY;
+  const competitor =
+    closing && effects.closure
+      ? outcomeCompetitor(effects.closure.outcome, record.payload?.competitor)
+      : null;
   const [updated] = await db
     .update(quote)
     .set({
@@ -401,6 +405,9 @@ export async function persistTransition(
             outcomeReasonCode: effects.closure.outcomeReasonCode,
             closureOwnerId: effects.closure.closureOwnerId,
             closedAt: effects.closure.closedAt,
+            // FB-34 (N1201-01): the reportable "Competitor lost to", from the decision, on a Lost
+            // closure only (any other closure clears it). The decision's payload keeps its own copy.
+            outcomeCompetitor: competitor,
           }
         : {}),
     })
@@ -435,6 +442,7 @@ export async function persistTransition(
       version: effects.nextVersion,
       gateKey: record.gateKey,
       outcomeKey: record.outcomeKey,
+      ...(competitor ? { outcomeCompetitor: competitor } : {}),
     },
     ip: audit.ip ?? null,
     userAgent: audit.userAgent ?? null,

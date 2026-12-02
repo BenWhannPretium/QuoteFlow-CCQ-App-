@@ -62,6 +62,13 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   'customer.name': { label: 'Customer (Salesforce Account)', step: 2 },
   // FB-15: the "no Salesforce Account" notice is on step 2, where its Fix lands.
   'customer.sf_account_id': { label: 'Salesforce Account', step: 2 },
+  // FB-34 (N1201-02, N1201-04).
+  end_user_name: { label: 'End user', step: 2 },
+  distributor_or_filler_name: { label: 'Distributor or filler', step: 2 },
+  no_channel_conflict_confirmed: {
+    label: 'No conflict with existing sales channels or distribution agreements for this product',
+    step: 3,
+  },
   ship_to: { label: 'Ship / fill destination', step: 2 },
   'ship_to.line1': { label: 'Destination street', step: 2 },
   'ship_to.city': { label: 'Destination city', step: 2 },
@@ -407,15 +414,17 @@ export function routeItemPatch(
 
 /**
  * F-084 "duplicate and change only the container fields": a copy of every product field (the label gets
- * "(copy)") and of the item's drawings, as links to the same files.
+ * "(copy)") and of the item's drawings, as links to the same files. FB-34: not the channel-conflict answer.
  */
 export function duplicateItem(
   item: IntakeItemData,
   ownDrawingIds: readonly string[],
 ): IntakeItemData {
   const label = item.label?.trim();
+  // FB-34 (N1201-04): a different product needs its own channel-conflict check, so it is not copied.
+  const { noChannelConflictConfirmed: _channel, ...fields } = item;
   return {
-    ...item,
+    ...fields,
     key: newItemKey(),
     label: label ? `${label} (copy)`.slice(0, ITEM_LABEL_MAX) : null,
     duplicatedFrom: item.key,

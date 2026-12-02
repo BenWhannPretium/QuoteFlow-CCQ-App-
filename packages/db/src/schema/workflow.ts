@@ -457,6 +457,19 @@ export const quote = documented(
         'FB-02 (F-075, D-017 option B): variants the customer wants priced (limit: intake_variants_note_max_length). No data-model branching; structured scenarios are F-056.',
         KAM,
       ),
+      // FB-34 (N1201-02, provisional): who the product is for and who the customer buys through or who
+      // fills it. Optional free text, request level; not scored, not in any gate rule, not read from or
+      // written to Salesforce. No database length check: intake_end_user_distributor_max_length is the limit.
+      endUserName: c(
+        text('end_user_name'),
+        'FB-34 (N1201-02, provisional): the end user, the brand the product is for when that is not the customer. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce.',
+        KAM,
+      ),
+      distributorOrFillerName: c(
+        text('distributor_or_filler_name'),
+        'FB-34 (N1201-02, provisional): the distributor the customer buys through, or the filler who fills the product, when that applies. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce.',
+        KAM,
+      ),
       // FB-11 (D-032, F-080, F-063 dunnage only, F-085): commercial inputs at intake. All optional.
       // The customer-funding answer is the existing tooling_funding_model column (the Commercial panel edits it too).
       requestedPaymentTerms: c(
@@ -902,6 +915,11 @@ export const quote = documented(
         KAM,
       ),
       closedAt: c(timestamptz('closed_at'), 'When the quote closed.', SYSTEM),
+      outcomeCompetitor: c(
+        text('outcome_competitor'),
+        'FB-34 (N1201-01): "Competitor lost to", the free text named on the G5 Lost decision (trimmed, at most 200 characters), written in the closing transaction; null for any other closure. The closing decision keeps its own copy in gate_decision.payload.competitor. Migration 0060 backfilled quotes closed Lost before FB-34.',
+        KAM,
+      ),
       // Salesforce status (set by the SF sync; nothing is deleted)
       sfStatusFlag: c(
         text('sf_status_flag'),
@@ -968,6 +986,11 @@ export const quote = documented(
       check(
         'quote_closure_complete_check',
         sql`${t.status} <> 'closed' or (${t.outcome} is not null and ${t.outcomeReasonCode} is not null and ${t.closureOwnerId} is not null)`,
+      ),
+      // FB-34 (N1201-01): as the decision contract's competitor (max 200).
+      check(
+        'quote_outcome_competitor_length_check',
+        sql`${t.outcomeCompetitor} is null or char_length(${t.outcomeCompetitor}) <= 200`,
       ),
       check(
         'quote_sf_status_flag_check',
@@ -1169,6 +1192,11 @@ export const quoteItem = documented(
         text('sf_product_spec_id'),
         'FB-19: the Salesforce Opportunity_Product_Specifications__c row the item was added from; null when typed.',
         SF,
+      ),
+      noChannelConflictConfirmed: c(
+        boolean('no_channel_conflict_confirmed'),
+        'FB-34 (N1201-04, provisional): the KAM confirmed there is no conflict with existing sales channels or distribution agreements for this item. Asked only while intake_channel_conflict_check_enabled is on (seeded off): null = not asked or not answered, true = ticked, false = shown and left unticked at submit. Optional; never defaulted to checked; not copied by a re-quote or a duplicated item; not written to Salesforce.',
+        KAM,
       ),
     },
     (t) => [

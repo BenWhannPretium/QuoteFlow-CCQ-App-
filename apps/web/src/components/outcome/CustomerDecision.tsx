@@ -199,7 +199,7 @@ export function ClosureCard({ closure }: { closure: CustomerDecisionDetail['clos
                 : null,
             },
             ...(closure.competitor
-              ? [{ id: 'competitor', label: 'Competitor', value: closure.competitor }]
+              ? [{ id: 'competitor', label: 'Competitor lost to', value: closure.competitor }]
               : []),
             ...(closure.note ? [{ id: 'note', label: 'Note', value: closure.note }] : []),
           ]}
