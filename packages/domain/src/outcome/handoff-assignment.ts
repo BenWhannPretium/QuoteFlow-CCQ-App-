@@ -1,6 +1,4 @@
 import { DomainError } from '../errors';
-import { proposalCalendarDate } from '../final-review/release';
-import type { Role } from '../types/roles';
 import {
   HANDOFF_STAGE_KEYS,
   type HandoffInput,
@@ -8,6 +6,8 @@ import {
   type ReceivingRoleOption,
 } from './handoff';
 import { COMMIT_STAGE_KEY } from './report';
+import { proposalCalendarDate } from '../final-review/release';
+import type { Role } from '../types/roles';
 
 /**
  * FB-36 (Dec 1 QuoteFlow Sync up; Bailey Schmitt; provisional): who receives an award.

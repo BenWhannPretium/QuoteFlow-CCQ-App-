@@ -19,6 +19,15 @@ const PHONE = { width: 390, height: 844 };
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * Open a page with a full load. The same address with `#handoff` again is only a hash change in the
+ * browser (no reload), so the persona or theme a test just set would not apply.
+ */
+async function open(page: Page, url: string) {
+  await page.goto('about:blank');
+  await page.goto(url);
+}
+
 const SWITCHES = ['handoff_npi_assignment_enabled', 'handoff_csr_assignment_enabled'] as const;
 
 async function setSwitches(request: APIRequestContext, value: boolean) {
@@ -65,7 +74,7 @@ async function checkLayouts(page: Page, persona: string, url: string) {
     await signInAs(page, persona, theme);
     for (const size of [LAPTOP, PHONE]) {
       await page.setViewportSize(size);
-      await page.goto(url);
+      await open(page, url);
       await expect(page.getByTestId('handoff-card')).toBeVisible();
       const where = `${persona} ${theme} ${size.width}`;
       expect(await sideways(page), where).toBeLessThanOrEqual(0);
@@ -86,7 +95,7 @@ test('with both switches off the hand-off card is as before', async ({ page, req
   await setSwitches(request, false);
   const qn = await awardedQuote(request);
   await signInAs(page, 'kam');
-  await page.goto(`/quotes/${qn}?tab=overview#handoff`);
+  await open(page, `/quotes/${qn}?tab=overview#handoff`);
   const card = page.getByTestId('handoff-card');
   await expect(card.getByLabel('Receiving contact', { exact: true })).toBeVisible();
   await expect(card.getByRole('checkbox', { name: /Hand-off accepted/ })).toBeVisible();
@@ -110,7 +119,7 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
 
   // ── The KAM: the acceptance controls are gone; the quote waits on the NPI hand-off lead ──
   await signInAs(page, 'kam');
-  await page.goto(url);
+  await open(page, url);
   let card = page.getByTestId('handoff-card');
   await expect(card.getByTestId('handoff-npi-status')).toHaveText(
     'Waiting for the NPI hand-off lead to assign an NPI project engineer.',
@@ -128,7 +137,7 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
   // ── The NPI hand-off lead assigns ──
   await checkLayouts(page, 'npi-lead', url);
   await signInAs(page, 'npi-lead');
-  await page.goto(url);
+  await open(page, url);
   await expect(page.getByTestId('quote-next-step')).toHaveAttribute('data-your-move', 'true');
   card = page.getByTestId('handoff-card');
   const npi = card.getByTestId('handoff-npi');
@@ -146,7 +155,7 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
 
   // ── The KAM advances G6: the quote closes Won with nobody ticking the old box ──
   await signInAs(page, 'kam');
-  await page.goto(url);
+  await open(page, url);
   await expect(page.getByTestId('quote-next-step')).toHaveAttribute('data-waiting-on', 'kam');
   await page.getByRole('button', { name: 'Commit and hand off' }).click();
   const g6 = page.getByRole('dialog');
@@ -160,7 +169,7 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
   // ── A CSR lead assigns the CSR (on the Closed – Won quote) ──
   await checkLayouts(page, 'csr-lead', url);
   await signInAs(page, 'csr-lead');
-  await page.goto(url);
+  await open(page, url);
   const csrBlock = page.getByTestId('handoff-card').getByTestId('handoff-csr');
   await expect(csrBlock.getByTestId('handoff-csr-status')).toHaveText('CSR: not assigned yet');
   await csrBlock.getByLabel('Assign a CSR').selectOption({ label: csr.displayName });
@@ -169,7 +178,7 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
 
   // ── The CSR sees the quote and that it is theirs ──
   await signInAs(page, 'csr');
-  await page.goto(url);
+  await open(page, url);
   await expect(page.getByTestId('handoff-card').getByTestId('handoff-csr-status')).toContainText(
     `CSR: ${csr.displayName}`,
   );
