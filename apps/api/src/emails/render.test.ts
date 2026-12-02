@@ -71,6 +71,11 @@ const FIXTURES: Record<string, Record<string, string>> = {
   'quote.capacity_assigned': { reassigned: 'no', plant: 'Aurora', machine: 'EBM' },
   'quote.capacity_ready': { plant: 'Aurora', machine: 'EBM' },
   'quote.capacity_blocked': { actor: 'Faron Example', assignee: 'yes' },
+  // FB-36 (N1201-11, N1201-12)
+  'quote.handoff_npi_review': { kind: 'npi', actor: 'Dana Whitfield' },
+  'quote.handoff_csr_review': { kind: 'csr', actor: 'Dana Whitfield' },
+  'quote.handoff_assigned': { part: 'npi', actor: 'Avery Lead' },
+  'quote.handoff_accepted': { engineer: 'Robin Vale', accepted: 'yes', actor: 'Avery Lead' },
 };
 
 describe('subjects', () => {

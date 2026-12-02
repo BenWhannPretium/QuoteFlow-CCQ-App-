@@ -416,3 +416,62 @@ export async function deliverPlanned(
   }));
   return createNotifications(tx, drafts, opts.log);
 }
+
+// ── FB-36 (N1201-11, N1201-12; provisional): who receives an award ────────────────────────────────
+
+/** FB-36: the award's notice to the NPI hand-off lead(s) (`npi`) or the CSR leads (`csr`). */
+export function composeAwardReview(
+  kind: 'npi' | 'csr',
+  quoteNumber: string,
+  actorName: string | null,
+): { title: string; body: string; payload: Record<string, string> } {
+  return kind === 'npi'
+    ? {
+        title: `${quoteNumber} was awarded: assign an NPI project engineer`,
+        body: 'The customer’s award is recorded. Review the hand-off and assign an NPI project engineer (post-award); the assignment accepts the hand-off.',
+        payload: { kind, ...(actorName ? { actor: actorName } : {}) },
+      }
+    : {
+        title: `${quoteNumber} was awarded: assign a CSR`,
+        body: 'The customer’s award is recorded. Assign the CSR who looks after this customer.',
+        payload: { kind, ...(actorName ? { actor: actorName } : {}) },
+      };
+}
+
+/** FB-36: the notices of an assignment: the person assigned, and (NPI only) the quote's KAM. */
+export function composeHandoffAssignment(
+  d: Pick<Delivery, 'type'>,
+  input: {
+    kind: 'npi' | 'csr';
+    quoteNumber: string;
+    assigneeName: string;
+    actorName: string | null;
+    /** This assignment recorded the hand-off acceptance. */
+    accepted: boolean;
+  },
+): { title: string; body: string; payload: Record<string, string> } {
+  const n = input.quoteNumber;
+  const by = input.actorName ? ` Assigned by ${input.actorName}.` : '';
+  const actor = input.actorName ? { actor: input.actorName } : {};
+  if (d.type === HANDOFF_TYPES.handoffAccepted) {
+    return input.accepted
+      ? {
+          title: `${n} was accepted by the NPI team: ${input.assigneeName} is assigned`,
+          body: `The NPI hand-off lead assigned ${input.assigneeName} as the NPI project engineer (post-award), which accepts the hand-off.${by}`,
+          payload: { ...actor, engineer: input.assigneeName, accepted: 'yes' },
+        }
+      : {
+          title: `${n}: ${input.assigneeName} is the NPI project engineer`,
+          body: `The NPI hand-off lead assigned ${input.assigneeName} as the NPI project engineer (post-award).${by}`,
+          payload: { ...actor, engineer: input.assigneeName, accepted: 'no' },
+        };
+  }
+  return {
+    title: `You were assigned to ${n}`,
+    body:
+      input.kind === 'npi'
+        ? `You are the NPI project engineer (post-award) on this awarded quote.${by}`
+        : `You are the CSR on this awarded quote.${by}`,
+    payload: { ...actor, part: input.kind },
+  };
+}

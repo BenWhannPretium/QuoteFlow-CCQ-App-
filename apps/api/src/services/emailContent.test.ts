@@ -40,3 +40,17 @@ describe('quoteEmailPath: the engineering and capacity notices', () => {
     expect(quoteEmailPath('quote.progress', QN)).toBe(`/quotes/${QN}`);
   });
 });
+
+/** FB-36 (N1201-11, N1201-12): who receives an award. */
+describe('quoteEmailPath: the hand-off notices', () => {
+  it('opens the hand-off card on the Overview', () => {
+    for (const type of [
+      'quote.handoff_npi_review',
+      'quote.handoff_csr_review',
+      'quote.handoff_assigned',
+      'quote.handoff_accepted',
+    ]) {
+      expect(quoteEmailPath(type, QN)).toBe(`/quotes/${QN}?tab=overview#handoff`);
+    }
+  });
+});

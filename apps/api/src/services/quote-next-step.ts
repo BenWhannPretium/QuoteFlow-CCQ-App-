@@ -1,5 +1,11 @@
 import type { QuoteDetail, QuoteNextStep } from '@ccq/contracts';
-import { ROI_OWNER_ROLES, nextStep, type Actor, type WorkflowConfig } from '@ccq/domain';
+import {
+  ROI_OWNER_ROLES,
+  awaitingNpiAssignment,
+  nextStep,
+  type Actor,
+  type WorkflowConfig,
+} from '@ccq/domain';
 
 /** The parts of the quote detail the next step is read from (everything but the next step itself). */
 export type NextStepSource = Pick<
@@ -14,7 +20,9 @@ export type NextStepSource = Pick<
   | 'engineering'
   | 'quoting'
   | 'commercial'
->;
+> &
+  /** FB-36: the hand-off and its assignments (optional: absent reads as "not waiting on the NPI lead"). */
+  Partial<Pick<QuoteDetail, 'customerDecision'>>;
 
 /**
  * UX-002: "whose move is it", from the quote detail the caller is about to get. Every input is something
@@ -27,6 +35,10 @@ export function quoteNextStep(
   quote: NextStepSource,
 ): QuoteNextStep {
   const { engineering, quoting } = quote;
+  // FB-36 (N1201-11): the hand-off waits on the NPI hand-off lead while it is not accepted (the same
+  // fact G6's COMMITTED rule reads), with the setting on.
+  const npi = quote.customerDecision?.handoffAssignment?.npi;
+  const handoff = quote.customerDecision?.handoff ?? null;
   // FB-22: in Engineering "submitted" means every part is in; when the engineer is a lead (D2) only the
   // production scheduler's part was submitted.
   const submittedAt = (review: QuoteDetail['engineering']['leadReview']) =>
@@ -77,6 +89,15 @@ export function quoteNextStep(
       // The fallback uploaders (the pricing lead, Admin) may upload it; the step is its owner's.
       canUpload:
         quoting.steps.roi.canUpload && actor.roles.some((role) => ROI_OWNER_ROLES.includes(role)),
+    },
+    handoff: {
+      awaitingNpi: awaitingNpiAssignment({
+        enabled: npi?.enabled === true,
+        stageKey: quote.stageKey,
+        completedAt: handoff?.completedAt ?? null,
+        hasRecord: handoff !== null,
+      }),
+      canAssignNpi: npi?.canAssign === true,
     },
     // A gate is decidable when the caller is offered an outcome that nothing blocks.
     decidableGateKeys: [

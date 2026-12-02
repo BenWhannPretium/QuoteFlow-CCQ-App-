@@ -4,7 +4,15 @@
  * itself (which opens on the reader's own work: UX-012).
  */
 export type NotificationTarget =
-  'engineering' | 'capacity' | 'quoting' | 'review' | 'commercial' | 'qualify' | 'quote' | 'rework';
+  | 'engineering'
+  | 'capacity'
+  | 'quoting'
+  | 'review'
+  | 'commercial'
+  | 'qualify'
+  | 'quote'
+  | 'rework'
+  | 'handoff';
 
 export function notificationTarget(type: string): NotificationTarget {
   // FB-15 (W13-05): a send-back opens the KAM's rework at the review step, at the field to fix.
@@ -35,6 +43,15 @@ export function notificationTarget(type: string): NotificationTarget {
   // bare quote would open a pricer on the Quoting tab, away from what the notice is about.
   if (type === 'quote.terms_exception_requested' || type === 'quote.terms_exception_decided') {
     return 'commercial';
+  }
+  // FB-36 (N1201-11, N1201-12): who receives an award: the hand-off card (Overview, `#handoff`).
+  if (
+    type === 'quote.handoff_npi_review' ||
+    type === 'quote.handoff_csr_review' ||
+    type === 'quote.handoff_assigned' ||
+    type === 'quote.handoff_accepted'
+  ) {
+    return 'handoff';
   }
   return 'quote';
 }

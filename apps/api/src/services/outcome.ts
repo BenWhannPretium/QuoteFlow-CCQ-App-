@@ -1,5 +1,6 @@
 import {
   OUTCOME_PROBLEM_CODES,
+  type HandoffAssignBody,
   type HandoffBody,
   type HandoffResponse,
   type MyProposalsResponse,
@@ -8,8 +9,12 @@ import {
 } from '@ccq/contracts';
 import type { DbOrTx, Tx } from '@ccq/db';
 import {
+  findUserById,
   getHandoffRecord,
+  getQuoteById,
   getQuoteSummaryByNumber,
+  getSetting,
+  getUserWithRoles,
   insertActivityEvent,
   listGateDecisionsWithNames,
   listOpenProposals,
@@ -22,20 +27,42 @@ import {
 import {
   COMMIT_STAGE_KEY,
   CUSTOMER_DECISION_STAGE_KEY,
+  HANDOFF_CSR_ASSIGNMENT_SETTING,
+  HANDOFF_NPI_ASSIGNMENT_SETTING,
+  NO_HANDOFF_ASSIGNMENTS,
+  asUserId,
   assertCan,
+  handoffAcceptanceLockErrors,
   handoffFromAward,
   parseWorkflowConfig,
+  planCsrAssigned,
   planHandoff,
+  planHandoffAssignment,
+  planHandoffReviewRequested,
+  planNpiEngineerAssigned,
   sortOpenProposals,
   summarizeOutcomes,
   type Actor,
+  type HandoffAssignmentKind,
+  type HandoffAssignments,
   type HandoffValues,
   type TransitionEffects,
   type WorkflowConfig,
 } from '@ccq/domain';
 import type { FastifyBaseLogger } from 'fastify';
 
-import { customerDecisionView, handoffValues, sfStageDto, validityDto } from './outcome-view';
+import {
+  composeAwardReview,
+  composeHandoffAssignment,
+  deliverPlanned,
+} from './handoff-notifications';
+import {
+  customerDecisionView,
+  handoffAssignments,
+  handoffValues,
+  sfStageDto,
+  validityDto,
+} from './outcome-view';
 import { ServiceProblem, problemErrors } from './problem';
 import { summaryDto, type QuoteReadService } from './quotes';
 import { recordAudit, type AuditMeta } from '../plugins/audit';
@@ -74,6 +101,33 @@ function handoffColumns(v: HandoffValues) {
     cerReadyBy: v.cerReadyBy,
   };
 }
+
+/** FB-36: the six assignment columns (the `handoff_record` row shape). */
+function assignmentColumns(a: HandoffAssignments) {
+  return {
+    npiEngineerId: a.npiEngineerId,
+    npiAssignedBy: a.npiAssignedBy,
+    npiAssignedAt: a.npiAssignedAt,
+    csrUserId: a.csrUserId,
+    csrAssignedBy: a.csrAssignedBy,
+    csrAssignedAt: a.csrAssignedAt,
+  };
+}
+
+/** FB-36: the permission, the refusal and the timeline event of each assignment. */
+const ASSIGNMENT = {
+  npi: {
+    permission: 'handoff.review',
+    denied:
+      'Only the NPI hand-off lead or an admin can assign the NPI project engineer (handoff.review)',
+    event: 'handoff_npi_assigned',
+  },
+  csr: {
+    permission: 'handoff.assignCsr',
+    denied: 'Only a CSR lead or an admin can assign the CSR (handoff.assignCsr)',
+    event: 'handoff_csr_assigned',
+  },
+} as const;
 
 /**
  * B-13 customer decision: "My open proposals", the Awarded hand-off record and the outcomes report.
@@ -164,6 +218,21 @@ export class OutcomeService {
         );
       }
       const current = await getHandoffRecord(tx, q.id);
+      // FB-36 (B.4): with the NPI hand-off lead's assignment switched on, it records the acceptance, so
+      // the four acceptance controls are refused here; the rest of the card saves as before.
+      const locked = handoffAcceptanceLockErrors({
+        enabled: ctx.outcome.npiAssignmentEnabled,
+        current: handoffValues(current),
+        edit: body,
+      });
+      if (locked.length > 0) {
+        throw new OutcomeError(
+          422,
+          OUTCOME_PROBLEM_CODES.rejected,
+          'The NPI hand-off lead’s assignment records the hand-off acceptance',
+          { errors: problemErrors(locked) },
+        );
+      }
       const plan = planHandoff({
         stageKey: q.stageKey,
         current: handoffValues(current),
@@ -236,6 +305,145 @@ export class OutcomeService {
     });
   }
 
+  /**
+   * FB-36: PUT /quotes/:qn/handoff/npi-engineer (`handoff.review`) and /handoff/csr
+   * (`handoff.assignCsr`). Assign or change the NPI project engineer (post-award) or the CSR of an
+   * awarded quote, while the setting is on. The NPI assignment accepts an open hand-off (G6's
+   * `COMMITTED` rule then passes with nobody ticking the old box); on one already accepted by hand it
+   * records only the engineer. Audited (before and after), on the timeline, and the people concerned
+   * are told once each, all in this transaction.
+   */
+  async assignHandoff(
+    withTx: OutcomeWithTx,
+    actor: Actor,
+    quoteNumber: string,
+    kind: HandoffAssignmentKind,
+    body: HandoffAssignBody,
+    meta: AuditMeta,
+  ): Promise<HandoffResponse> {
+    const now = this.now();
+    const spec = ASSIGNMENT[kind];
+    return withTx(async (tx) => {
+      const [ctx, workflow] = await Promise.all([
+        this.opts.quotes.context(tx, actor, now),
+        OutcomeService.workflow(tx),
+      ]);
+      const row = await getQuoteSummaryByNumber(tx, quoteNumber);
+      if (!row) {
+        throw new OutcomeError(404, OUTCOME_PROBLEM_CODES.notFound, `No quote ${quoteNumber}`);
+      }
+      const q = row.quote;
+      const state = (await loadQuoteState(tx, q.id))!;
+      try {
+        assertCan(actor, spec.permission, state);
+      } catch {
+        throw new OutcomeError(403, OUTCOME_PROBLEM_CODES.notPermitted, spec.denied);
+      }
+      const current = await getHandoffRecord(tx, q.id);
+      const assignee = await getUserWithRoles(tx, body.userId);
+      const plan = planHandoffAssignment({
+        kind,
+        enabled:
+          kind === 'npi' ? ctx.outcome.npiAssignmentEnabled : ctx.outcome.csrAssignmentEnabled,
+        stageKey: q.stageKey,
+        current: handoffValues(current),
+        assignments: handoffAssignments(current),
+        assignee: assignee
+          ? {
+              id: assignee.id,
+              displayName: assignee.displayName,
+              active: assignee.active,
+              roles: assignee.roles,
+            }
+          : null,
+        actorId: actor.userId,
+        now,
+        receivingRoles: ctx.outcome.receivingRoles,
+      });
+      if (!plan.ok) {
+        throw new OutcomeError(
+          plan.status,
+          OUTCOME_PROBLEM_CODES.rejected,
+          plan.errors[0]?.message ?? 'The assignment was not saved',
+          { errors: problemErrors(plan.errors) },
+        );
+      }
+
+      if (!plan.unchanged && current && assignee) {
+        await upsertHandoffRecord(tx, {
+          quoteId: q.id,
+          ...handoffColumns(plan.values),
+          ...assignmentColumns(plan.assignments),
+          updatedBy: actor.userId,
+          updatedAt: now,
+          createdBy: current.createdBy ?? actor.userId,
+        });
+        const previous = plan.previousId ? await findUserById(tx, plan.previousId) : undefined;
+        await insertActivityEvent(tx, {
+          quoteId: q.id,
+          type: spec.event,
+          actorId: actor.userId,
+          at: now,
+          payload: {
+            from: plan.previousId,
+            fromName: previous?.displayName ?? null,
+            to: assignee.id,
+            toName: assignee.displayName,
+            ...(kind === 'npi' ? { accepted: plan.accepted } : {}),
+          },
+          createdBy: actor.userId,
+        });
+        await recordAudit(tx, actor, meta, {
+          at: now,
+          action: 'update',
+          entity: 'handoff_record',
+          entityId: current.id,
+          quoteId: q.id,
+          before: { ...handoffValues(current), ...handoffAssignments(current) },
+          after: {
+            ...plan.values,
+            ...plan.assignments,
+            source: kind === 'npi' ? 'handoff:npi_assignment' : 'handoff:csr_assignment',
+          },
+        });
+        const actorName = (await findUserById(tx, actor.userId))?.displayName ?? null;
+        const entries =
+          kind === 'npi'
+            ? planNpiEngineerAssigned(asUserId(assignee.id), { kamUserId: asUserId(q.kamUserId) })
+            : planCsrAssigned(asUserId(assignee.id));
+        await deliverPlanned(
+          tx,
+          entries,
+          actor.userId,
+          (d) =>
+            composeHandoffAssignment(d, {
+              kind,
+              quoteNumber: q.quoteNumber,
+              assigneeName: assignee.displayName,
+              actorName,
+              accepted: plan.accepted,
+            }),
+          q.id,
+          { at: now, log: this.opts.log },
+        );
+      }
+
+      const raw = await listGateDecisionsWithNames(tx, q.id);
+      return {
+        customerDecision: await customerDecisionView(tx, {
+          actor,
+          workflow,
+          settings: ctx.outcome,
+          now,
+          quote: q,
+          state,
+          sfStage: row.sfStage,
+          decisions: raw,
+        }),
+      };
+    });
+  }
+
   /** GET /admin/reports/outcomes: counts by outcome and reason, win rate (expired excluded), capture rate. */
   async report(withTx: OutcomeWithTx): Promise<OutcomesReport> {
     const now = this.now();
@@ -269,6 +477,10 @@ export class OutcomeService {
  * with the evidence (the reason code), the acceptance date and the document link, so the KAM only adds
  * the CER and who receives it. B-26: the award moves the quote to Commit & Hand Off (it no longer
  * closes it); G6 closes it Won. Returns whether a record was opened.
+ *
+ * FB-36: a new award (after a re-quote, too) starts with nobody assigned, and, while each setting is on,
+ * tells the NPI hand-off lead(s) and the CSR leads to assign. Never at an earlier gate and never for any
+ * other outcome; with both settings off nothing is sent, exactly as before.
  */
 export async function onCustomerOutcome(
   tx: DbOrTx,
@@ -292,10 +504,40 @@ export async function onCustomerOutcome(
   await upsertHandoffRecord(tx, {
     quoteId: input.quoteId,
     ...handoffColumns(values),
+    ...assignmentColumns(NO_HANDOFF_ASSIGNMENTS),
     updatedBy: input.actorId,
     updatedAt: input.now,
     createdAt: input.now,
     createdBy: input.actorId,
   });
+  await deliverAwardReviewNotices(tx, input);
   return true;
+}
+
+/** FB-36 (B.1, C.1): the award's notices to the reviewers, each behind its own setting (seeded off). */
+async function deliverAwardReviewNotices(
+  tx: DbOrTx,
+  input: { quoteId: string; actorId: string; now: Date },
+): Promise<void> {
+  const [npiOn, csrOn] = await Promise.all([
+    getSetting(tx, HANDOFF_NPI_ASSIGNMENT_SETTING),
+    getSetting(tx, HANDOFF_CSR_ASSIGNMENT_SETTING),
+  ]);
+  const kinds: HandoffAssignmentKind[] = [];
+  if (npiOn === true) kinds.push('npi');
+  if (csrOn === true) kinds.push('csr');
+  if (kinds.length === 0) return;
+  const quote = await getQuoteById(tx, input.quoteId);
+  if (!quote) return;
+  const actorName = (await findUserById(tx, input.actorId))?.displayName ?? null;
+  for (const kind of kinds) {
+    await deliverPlanned(
+      tx,
+      planHandoffReviewRequested(kind),
+      input.actorId,
+      () => composeAwardReview(kind, quote.quoteNumber, actorName),
+      input.quoteId,
+      { at: input.now },
+    );
+  }
 }

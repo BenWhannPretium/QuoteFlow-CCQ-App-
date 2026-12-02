@@ -89,6 +89,36 @@ export const HandoffRecord = z.object({
 });
 export type HandoffRecord = z.infer<typeof HandoffRecord>;
 
+/** FB-36: a person the NPI hand-off lead or a CSR lead may assign (active, holding the role). */
+export const HandoffPerson = z.object({ id: z.string(), displayName: z.string() });
+export type HandoffPerson = z.infer<typeof HandoffPerson>;
+
+/**
+ * FB-36 (N1201-11, N1201-12; provisional): one assignment on the hand-off card, the NPI project engineer
+ * (post-award) or the CSR. `enabled` is its app setting (`handoff_npi_assignment_enabled`,
+ * `handoff_csr_assignment_enabled`, seeded off); while off the card shows nothing of it and the route
+ * refuses. `canAssign`: the caller may assign or change it now (the permission on the quote, the setting
+ * on, the award recorded). `candidates`: the active users holding the role (PostAward or Csr), listed only
+ * for a caller who may assign; a user appears once they have signed in. `help`: the configured help line.
+ */
+export const HandoffAssignmentPart = z.object({
+  enabled: z.boolean(),
+  assigneeId: z.string().nullable(),
+  assigneeName: z.string().nullable(),
+  assignedByName: z.string().nullable(),
+  assignedAt: z.string().nullable(),
+  canAssign: z.boolean(),
+  candidates: z.array(HandoffPerson),
+  help: z.string().nullable(),
+});
+export type HandoffAssignmentPart = z.infer<typeof HandoffAssignmentPart>;
+
+export const HandoffAssignment = z.object({
+  npi: HandoffAssignmentPart,
+  csr: HandoffAssignmentPart,
+});
+export type HandoffAssignment = z.infer<typeof HandoffAssignment>;
+
 /** `QuoteDetail.customerDecision`: the Customer Decision header, the closure and the hand-off. */
 export const CustomerDecisionDetail = z.object({
   proposalIssuedAt: z.string().nullable(),
@@ -101,6 +131,8 @@ export const CustomerDecisionDetail = z.object({
   handoff: HandoffRecord.nullable(),
   /** The quote is in Commit & Hand Off (or Closed – Won) and the caller holds handoff.edit on it. */
   canEditHandoff: z.boolean(),
+  /** FB-36: the NPI project engineer and CSR assignments (absent from older responses = both off). */
+  handoffAssignment: HandoffAssignment.optional(),
   /** B-26: the latest customer response is a counter within range ("In negotiation"). */
   inNegotiation: z.boolean(),
   /** The caller may name a closure owner other than the default (outcome.assignOwner). */
@@ -167,6 +199,14 @@ export const HandoffBody = z
 export type HandoffBody = z.infer<typeof HandoffBody>;
 
 export const HandoffResponse = z.object({ customerDecision: CustomerDecisionDetail });
+
+/**
+ * FB-36: PUT /quotes/:qn/handoff/npi-engineer (`handoff.review`) and /handoff/csr (`handoff.assignCsr`):
+ * assign or change the person. The user must be active and hold PostAward (an NPI project engineer,
+ * post-award) or Csr.
+ */
+export const HandoffAssignBody = z.object({ userId: z.uuid() }).strict();
+export type HandoffAssignBody = z.infer<typeof HandoffAssignBody>;
 export type HandoffResponse = z.infer<typeof HandoffResponse>;
 
 // ── Outcomes report (admin) ──────────────────────────────────────────────────────────────────────

@@ -123,6 +123,49 @@ const COPY: Record<string, Copy> = {
       ),
     cta: 'Open the quote',
   },
+  // FB-36 (N1201-11, N1201-12; provisional): who receives an award. `actor` and `engineer` are names.
+  'quote.handoff_npi_review': {
+    phrase: 'was awarded: assign an NPI project engineer',
+    context: 'Commit & Hand Off',
+    heading: 'An award needs an NPI project engineer',
+    action: () =>
+      'The customer’s award is recorded. Review the hand-off and assign an NPI project engineer (post-award); the assignment accepts the hand-off.',
+    cta: 'Open the hand-off',
+  },
+  'quote.handoff_csr_review': {
+    phrase: 'was awarded: assign a CSR',
+    context: 'Commit & Hand Off',
+    heading: 'An award needs a CSR',
+    action: () => 'The customer’s award is recorded. Assign the CSR who looks after this customer.',
+    cta: 'Open the hand-off',
+  },
+  'quote.handoff_assigned': {
+    phrase: 'is assigned to you',
+    context: 'Commit & Hand Off',
+    heading: 'You were assigned to an awarded quote',
+    action: (p) =>
+      sentence(
+        p.part === 'csr'
+          ? 'You are the CSR on this awarded quote.'
+          : 'You are the NPI project engineer (post-award) on this awarded quote.',
+        p.actor && `Assigned by ${p.actor}.`,
+      ),
+    cta: 'Open the quote',
+  },
+  'quote.handoff_accepted': {
+    phrase: (p) =>
+      p.accepted === 'yes' ? 'was accepted by the NPI team' : 'has a new NPI project engineer',
+    context: 'Commit & Hand Off',
+    heading: 'The NPI team accepted your hand-off',
+    action: (p) =>
+      sentence(
+        p.engineer
+          ? `The NPI hand-off lead assigned ${p.engineer} as the NPI project engineer (post-award).`
+          : 'The NPI hand-off lead assigned an NPI project engineer (post-award).',
+        p.accepted === 'yes' && 'That accepts the hand-off, so Commit & Hand Off can be decided.',
+      ),
+    cta: 'Open the hand-off',
+  },
   // FB-16 (W13-15, W13-17): the production scheduler and capacity. `plant` and `machine` are labels.
   'quote.capacity_assigned': {
     phrase: 'capacity is assigned to you',

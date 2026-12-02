@@ -56,6 +56,7 @@ import {
   type GenerateOfferLetterBody,
   MyProposalsResponse,
   OutcomesReport,
+  type HandoffAssignBody,
   type HandoffBody,
   FinalReviewQueueResponse,
   PricingQueueResponse,
@@ -467,6 +468,14 @@ export const api = {
   myProposals: () => getJson('/api/v1/quotes/mine/proposals', MyProposalsResponse),
   updateHandoff: (quoteNumber: string, body: HandoffBody) =>
     getJson(`${quotePath(quoteNumber)}/handoff`, HandoffResponse, { method: 'PUT', body }),
+  // FB-36 (N1201-11, N1201-12): the NPI hand-off lead assigns the NPI project engineer, a CSR lead the CSR.
+  assignHandoffNpiEngineer: (quoteNumber: string, body: HandoffAssignBody) =>
+    getJson(`${quotePath(quoteNumber)}/handoff/npi-engineer`, HandoffResponse, {
+      method: 'PUT',
+      body,
+    }),
+  assignHandoffCsr: (quoteNumber: string, body: HandoffAssignBody) =>
+    getJson(`${quotePath(quoteNumber)}/handoff/csr`, HandoffResponse, { method: 'PUT', body }),
   outcomesReport: () => getJson('/api/v1/admin/reports/outcomes', OutcomesReport),
   // FB-26 (N17-30): the linked re-quote of an expired quote, and its "From the expired quote" panel.
   startRequote: (quoteNumber: string, body: RequoteBody) =>
