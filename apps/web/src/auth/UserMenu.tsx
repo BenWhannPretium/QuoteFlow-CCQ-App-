@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { roleLabel } from '@/landing/landings';
 import { isThemePreference } from '@/theme/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -69,7 +70,7 @@ export function UserMenu() {
                 key={role}
                 className="bg-secondary text-secondary-foreground rounded-pill px-2 py-0.5 text-xs font-medium"
               >
-                {role}
+                {roleLabel(role)}
               </span>
             ))}
           </p>

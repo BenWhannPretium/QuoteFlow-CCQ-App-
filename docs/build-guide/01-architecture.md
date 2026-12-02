@@ -88,9 +88,14 @@ quoteflow-ccq-app-/
 | `CCQ.Approver` | `SG-CCQ-Approver` | Final Review approver(s), still to be named (D-10) | G4 approve or decline (note required). |
 | `CCQ.Leadership` | `SG-CCQ-Leadership` | Sarah Brennan, ELT, commercial leadership | Read everything, including analytics and the override log. **Cannot** change figures. |
 | `CCQ.Admin` | `SG-CCQ-Admin` | Knowledge Steward + EI build team (Ben, Tre) | Manage config (value lists, weights, reason codes, stage labels, thresholds) and user data scopes. Every change is versioned. |
-| *(P2)* `CCQ.PostAward` | `SG-CCQ-PostAward` | Nicole Donnelly, Anne DeSmet | Read Awarded quotes and the hand-off view. |
+| `CCQ.PostAward`: **NPI project engineer (post-award)** (FB-35 relabel; the key keeps its name. **Group not created yet**, IT action, `06` A4d) | `SG-CCQ-PostAward` | Nicole Donnelly, Anne DeSmet (the architecture guide's list; Bailey's inventory to confirm) | Reads a quote **from the award on** (Commit & Hand Off and Closed – Won; until FB-35 Closed – Won only), every figure on it and its offer letters. Edits nothing (may comment). Assigned to an award by the NPI hand-off lead from FB-36. |
+| `CCQ.NpiLead` (FB-35, N1201-13, provisional; **Entra app role and group not created yet**, IT action, `06` A4d) | `SG-CCQ-NpiLead` | **NPI hand-off lead** (Bailey named Danielle Leu) | Reads a quote from the award on, as PostAward. Edits nothing yet: reviewing an award and assigning the NPI project engineer (post-award) is FB-36. |
+| `CCQ.CsrLead` (FB-35, N1201-13, provisional; **not created yet**, `06` A4d) | `SG-CCQ-CsrLead` | **CSR leads**: the customer success managers and the sales associate manager (names in Bailey's notes, not in the repo) | Reads a quote from the award on, as PostAward. Edits nothing yet: the first pass on an award and assigning the CSR is FB-36. |
+| `CCQ.Csr` (FB-35, N1201-13, provisional; **not created yet**, `06` A4d) | `SG-CCQ-Csr` | **CSRs** (customer success reps); whether sales associates count is a question for Bailey | Reads a quote from the award on, as PostAward. Edits nothing. |
 
 A user can hold more than one role, and the effective permissions are the union of those roles.
+
+**The hand-off roles (FB-35, N1201-13, provisional).** `PostAward`, `NpiLead`, `CsrLead` and `Csr` (`HANDOFF_ROLES`, `packages/domain/src/types/roles.ts`) hold the same three grants: `quote.read` and `offer.read` qualified to the stages `COMMIT_HANDOFF` and `AWARDED` (`HANDOFF_READ_STAGE_KEYS`), and `quote.read.commercialFields` (rule 2). Left out on purpose until someone asks: queues, `export.csv`, `analytics.read`, `attachment.upload` and `feedback.submit` ("Report an issue"). Not decided, so not built: whether any of them sees a quote earlier, whether CSR leads and CSRs are one role, and who backs up the NPI hand-off lead.
 
 ### 3.2 Data scope
 
@@ -101,6 +106,7 @@ Data scope is stored in `user_scope`: `{ scope_type: all | region | owner | acco
   1. by the policy function in `packages/domain/policy`
   2. by Postgres RLS, using `current_setting('app.user_id')` and `app.roles`, which the API sets per transaction
 - **Salesforce opportunities follow the same scope (L-6).** CCQ reads Salesforce as one integration user, so Salesforce's own sharing doesn't apply per person. RLS on `sf_opportunity_snapshot` (`app_opportunity_visible`, migration 0021) shows an opportunity to: the roles that see every quote; a KAM or Engineer whose scope covers it (`all`; `region` = the Salesforce owner's CCQ region; `account_list` = its account); a KAM who owns it in Salesforce; and anyone who can see a quote linked to it. Live Salesforce results (search fallback, detail) pass the same SQL function before they are returned or stored.
+- **FB-35:** the hand-off roles are scoped by the **stage**, not by `user_scope`. RLS (`app_quote_visible`, migration 0061) shows them every quote in Commit & Hand Off and Closed – Won whatever their scope, and the policy function agrees: `can()` checks each role's grant with that role's own scope, and a hand-off role's scope is its `quote.read` stage qualifier. They are **not** in `app_sees_all_quotes`. A user who holds another role keeps that role's scope for that role's grants: a region-scoped KAM who is also a CSR reads an award outside the region as CSR and still cannot edit it as KAM.
 - **FB-16:** a `ProductionScheduler` follows their data scope as an `Engineer` does. Under the `owner` scope they see the quotes they are assigned to as scheduler (`quote.assigned_scheduler_id`), in the policy function (`assignedSchedulerId` on the resource) and in RLS (`app_quote_visible` has a sixth argument since migration 0045; quote child tables follow the parent).
 
 ### 3.3 Field sensitivity
@@ -120,6 +126,8 @@ Fields tagged `sensitivity: 'commercial'` (the registry is kept for a future res
 
 ### 3.4 Permission matrix (source of truth: `packages/domain/src/policy/matrix.ts`)
 
+*FB-35 (2026-12-02, N1201-13, provisional): three new roles, **NpiLead**, **CsrLead** and **Csr**, and `PostAward` (the NPI project engineer, post-award) widened from Closed – Won to Commit & Hand Off. The four hold only `quote.read` and `offer.read` (stages `COMMIT_HANDOFF`, `AWARDED`) and `quote.read.commercialFields`: the last column below. They pass the `quote.read` floor of six write routes (comments, gate decisions, assignment, override revert, attachment removal, the terms-exception decision); each service checks the action's own grant, so only a comment goes through ("a comment is open to anyone who can read the quote"). They read the pricing-app history (`GET /pricing/history`, `pricing_history_record` RLS) like every role that holds `quote.read.commercialFields`. No new permission: assigning people is FB-36's.*
+
 *FB-20 (2026-11-16, provisional; Bailey to confirm): two new permissions. **`offer.read`** (every role that reads the quote; PostAward on Awarded quotes): `GET /quotes/:qn/offer-letter`, the readiness, preview and earlier letters. **`offer.generate`** (KAM own, SalesLeader, Pricing, PricingLead, Admin): `POST /quotes/:qn/offer-letter`. The letter file downloads through the attachment route (`quote.read`, audited).*
 
 *FB-16 (2026-11-14, D-008 open, provisional): new role **ProductionScheduler** (`quote.read`, `quote.read.commercialFields`, `engQueue.read`, and `capacity.edit` / `capacity.signoff` on the quotes they are assigned to as scheduler) and new permission **`capacity.edit`** (EngLead; Engineer on assigned quotes; ProductionScheduler as the assigned scheduler), the gate of `PUT /quotes/:qn/capacity-evidence` (it used `engReview.edit`). A new grant qualifier `{ kind: 'assignedScheduler' }` means `resource.assignedSchedulerId === actor.userId`. `POST /quotes/:qn/assignment` (`queue.assign`) also sets the scheduler; `POST /quotes/:qn/eng-review/send-back` (`gate.G2.decide`) takes a target; `POST /quotes/:qn/gates/G2/decisions` accepts `capacityApproved` from a decider who holds `capacity.signoff`.*
@@ -135,54 +143,54 @@ Fields tagged `sensitivity: 'commercial'` (the registry is kept for a future res
 
 *FB-03 (2026-11-05): no new permission. `GET /quotes/:qn/capacity-evidence.csv` uses `quote.read` (the floor of the Engineering tab it exports) and is audited as an `export`; the "Ready for CER development" box on the hand-off record uses `handoff.edit`.*
 
-| Permission | KAM | SalesLeader | EngLead | Engineer | Prod. Scheduler | Pricing | PricingLead | Finance | Approver | Leadership | Admin |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| quote.create (intake) | ✔ | ✔ | | | | | | | | | ✔ |
-| quote.read (in scope) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| quote.read.commercialFields (every role since 2026-10-30, PostAward too) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| gate.G1.decide | | ✔ | | | | | | | | | |
-| engQueue.read (B-10: the engineering queue page) | | | ✔ | ✔ | ✔ | | | | | ✔ | ✔ |
-| queue.assign / reassign | | | ✔ | | | | | | | | ✔ |
-| engReview.edit (assigned) | | | ✔ | ✔ | | | | | | | |
-| gate.G2.decide | | | ✔ | | | | | | | | |
-| pricingQueue.read (B-11: the pricing queue page) | | | | | | ✔ | ✔ | | | ✔ | ✔ |
-| quoting.edit | | | | | | ✔ | ✔ | | | | |
-| gate.G3.submit (2026-10-30: the pricing lead only, like G2; FB-07: "Price approved") | | | | | | | ✔ | | | | |
-| roi.upload (FB-07, F-083: the ROI model, Quoting step 2; the pricing lead is a provisional fallback until Pricing and Finance agree to remove it; the Finance role exists since 2026-11-10, A-032) | | | | | | | ✔ | ✔ | | | ✔ |
-| payback.request (FB-21, N17-21; Ben 2026-11-18: ask Finance for a payback model or withdraw the request; provisional) | | | | | | assigned as pricer | ✔ | | | | |
-| finalReview.read (B-12: the Final Review queue, Approvals tab) | | | | | | | | | ✔ | ✔ | ✔ |
-| gate.G4.decide | | | | | | | | | ✔ | | |
-| finalReview.signoff (FB-08, F-082: extra sign-offs; the rule is seeded off, A-035) | | ✔ | | | | | | | | ✔ | |
-| outcome.record | ✔ (own) | ✔ | | | | | | | | | |
-| quote.requote (FB-26, N17-30: start a linked re-quote of an expired quote; provisional) | ✔ (own) | ✔ | | | | | | | | | |
-| outcome.assignOwner (B-13: name a closure owner other than the default) | | ✔ | | | | | | | | | |
-| handoff.edit (B-13: the hand-off record; B-26: in Commit & Hand Off) | ✔ (own) | ✔ | | | | | | | | | ✔ |
-| offer.read (FB-20: the offer letters; PostAward on Awarded quotes) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| offer.generate (FB-20: generate the offer letter after Final Review) | ✔ (own) | ✔ | | | | ✔ | ✔ | | | | ✔ |
-| override.request (the matrix; per field it is narrowed by `overridable_fields`: priority tier = SalesLeader only, FB-04) | ✔ | ✔ | ✔ | | | ✔ | ✔ | | | | |
-| override.approve | | ✔ | ✔ (priority, queue) | | | | | | | | ✔ |
-| override.revert | | ✔ | ✔ | | | | | | | | ✔ |
-| overrideLog.read | | | | | | | | | | ✔ | ✔ |
-| audit.read (B-09: audit viewer, usage report) | | | | | | | | | | ✔ | ✔ |
-| attachment.upload | ✔ | ✔ | ✔ | ✔ | | ✔ | ✔ | | | | |
-| attachment.removeAny (B-16: remove anyone's file; an uploader may remove their own within 24 h) | | | | | | | | | | | ✔ |
-| export.csv | ✔ (scope) | ✔ | ✔ | | | ✔ | ✔ | | ✔ | ✔ | ✔ |
-| analytics.read (FB-18: it also decides who sees the Command Center's Analytics view; the holders are unchanged) | | ✔ | ✔ | | | ✔ | ✔ | | ✔ | ✔ | ✔ |
-| config.read (B-19: every Admin configuration screen, read-only) | | | | | | | | | | ✔ | ✔ |
-| config.manage | | | | | | | | | | | ✔ |
-| pricingQueue.assign (B-26: assign / reassign pricers) | | | | | | | ✔ | | | | ✔ |
-| capacity.edit (FB-16: the capacity evidence rows) | | | ✔ | ✔ (assigned) | ✔ (assigned as scheduler) | | | | | | |
-| capacity.signoff (B-26: G2 capacity sign-off; FB-16: the assigned scheduler, or the lead, who can also give it inside the G2 decision) | | | ✔ | | ✔ (assigned as scheduler) | | | | | | |
-| capitalFlag.edit (B-26: capital likely) | ✔ (own) | ✔ | ✔ | ✔ (assigned) | | ✔ | ✔ | | | | |
-| terms.edit (B-26: terms check, Legal review record; FB-08: payment terms, milestones, capital-terms pre-fill) | ✔ (own) | ✔ | | | | ✔ | ✔ | | | | |
-| terms.engineering.edit (FB-08, F-021: MOQ and tooling funding) | | | ✔ | ✔ (assigned) | | | | | | | |
-| terms.finalize (FB-08, F-068: confirm the capital terms) | | | | | | | | | ✔ (in Final Review) | | |
-| terms.exception.decide (FB-08, T-007: non-standard payment terms; FB-31: the tiers of terms_exception_routes that name it, Net 45 in the seed) | | | | | | | ✔ | | | | |
-| terms.exception.decide.senior (FB-31, N19-07: the senior tier, Net 60 and above in the seed; Leadership stands in for the CFO) | | | | | | | | | | ✔ | |
-| gate.G6.decide (B-26: Commit & Hand Off) | ✔ (own) | ✔ | | | | | | | | | |
-| quote.escalate (B-26: raise an escalation) | ✔ (own) | ✔ | ✔ | ✔ (assigned) | | ✔ | ✔ | | ✔ | | ✔ |
-| feedback.submit (B-23: "Report an issue") | ✔ | ✔ | ✔ | ✔ | | ✔ | ✔ | | ✔ | ✔ | ✔ |
-| feedback.triage (B-23: Admin → Feedback; reports can show commercial figures) | | | | | | | | | | | ✔ |
+| Permission | KAM | SalesLeader | EngLead | Engineer | Prod. Scheduler | Pricing | PricingLead | Finance | Approver | Leadership | Admin | Hand-off roles (FB-35: PostAward, NpiLead, CsrLead, Csr) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| quote.create (intake) | ✔ | ✔ | | | | | | | | | ✔ | |
+| quote.read (in scope) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | Commit & Hand Off, Closed – Won |
+| quote.read.commercialFields (every role since 2026-10-30, the hand-off roles too) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| gate.G1.decide | | ✔ | | | | | | | | | | |
+| engQueue.read (B-10: the engineering queue page) | | | ✔ | ✔ | ✔ | | | | | ✔ | ✔ | |
+| queue.assign / reassign | | | ✔ | | | | | | | | ✔ | |
+| engReview.edit (assigned) | | | ✔ | ✔ | | | | | | | | |
+| gate.G2.decide | | | ✔ | | | | | | | | | |
+| pricingQueue.read (B-11: the pricing queue page) | | | | | | ✔ | ✔ | | | ✔ | ✔ | |
+| quoting.edit | | | | | | ✔ | ✔ | | | | | |
+| gate.G3.submit (2026-10-30: the pricing lead only, like G2; FB-07: "Price approved") | | | | | | | ✔ | | | | | |
+| roi.upload (FB-07, F-083: the ROI model, Quoting step 2; the pricing lead is a provisional fallback until Pricing and Finance agree to remove it; the Finance role exists since 2026-11-10, A-032) | | | | | | | ✔ | ✔ | | | ✔ | |
+| payback.request (FB-21, N17-21; Ben 2026-11-18: ask Finance for a payback model or withdraw the request; provisional) | | | | | | assigned as pricer | ✔ | | | | | |
+| finalReview.read (B-12: the Final Review queue, Approvals tab) | | | | | | | | | ✔ | ✔ | ✔ | |
+| gate.G4.decide | | | | | | | | | ✔ | | | |
+| finalReview.signoff (FB-08, F-082: extra sign-offs; the rule is seeded off, A-035) | | ✔ | | | | | | | | ✔ | | |
+| outcome.record | ✔ (own) | ✔ | | | | | | | | | | |
+| quote.requote (FB-26, N17-30: start a linked re-quote of an expired quote; provisional) | ✔ (own) | ✔ | | | | | | | | | | |
+| outcome.assignOwner (B-13: name a closure owner other than the default) | | ✔ | | | | | | | | | | |
+| handoff.edit (B-13: the hand-off record; B-26: in Commit & Hand Off) | ✔ (own) | ✔ | | | | | | | | | ✔ | |
+| offer.read (FB-20: the offer letters; FB-35: the hand-off roles from the award on) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | Commit & Hand Off, Closed – Won |
+| offer.generate (FB-20: generate the offer letter after Final Review) | ✔ (own) | ✔ | | | | ✔ | ✔ | | | | ✔ | |
+| override.request (the matrix; per field it is narrowed by `overridable_fields`: priority tier = SalesLeader only, FB-04) | ✔ | ✔ | ✔ | | | ✔ | ✔ | | | | | |
+| override.approve | | ✔ | ✔ (priority, queue) | | | | | | | | ✔ | |
+| override.revert | | ✔ | ✔ | | | | | | | | ✔ | |
+| overrideLog.read | | | | | | | | | | ✔ | ✔ | |
+| audit.read (B-09: audit viewer, usage report) | | | | | | | | | | ✔ | ✔ | |
+| attachment.upload | ✔ | ✔ | ✔ | ✔ | | ✔ | ✔ | | | | | |
+| attachment.removeAny (B-16: remove anyone's file; an uploader may remove their own within 24 h) | | | | | | | | | | | ✔ | |
+| export.csv | ✔ (scope) | ✔ | ✔ | | | ✔ | ✔ | | ✔ | ✔ | ✔ | |
+| analytics.read (FB-18: it also decides who sees the Command Center's Analytics view; the holders are unchanged) | | ✔ | ✔ | | | ✔ | ✔ | | ✔ | ✔ | ✔ | |
+| config.read (B-19: every Admin configuration screen, read-only) | | | | | | | | | | ✔ | ✔ | |
+| config.manage | | | | | | | | | | | ✔ | |
+| pricingQueue.assign (B-26: assign / reassign pricers) | | | | | | | ✔ | | | | ✔ | |
+| capacity.edit (FB-16: the capacity evidence rows) | | | ✔ | ✔ (assigned) | ✔ (assigned as scheduler) | | | | | | | |
+| capacity.signoff (B-26: G2 capacity sign-off; FB-16: the assigned scheduler, or the lead, who can also give it inside the G2 decision) | | | ✔ | | ✔ (assigned as scheduler) | | | | | | | |
+| capitalFlag.edit (B-26: capital likely) | ✔ (own) | ✔ | ✔ | ✔ (assigned) | | ✔ | ✔ | | | | | |
+| terms.edit (B-26: terms check, Legal review record; FB-08: payment terms, milestones, capital-terms pre-fill) | ✔ (own) | ✔ | | | | ✔ | ✔ | | | | | |
+| terms.engineering.edit (FB-08, F-021: MOQ and tooling funding) | | | ✔ | ✔ (assigned) | | | | | | | | |
+| terms.finalize (FB-08, F-068: confirm the capital terms) | | | | | | | | | ✔ (in Final Review) | | | |
+| terms.exception.decide (FB-08, T-007: non-standard payment terms; FB-31: the tiers of terms_exception_routes that name it, Net 45 in the seed) | | | | | | | ✔ | | | | | |
+| terms.exception.decide.senior (FB-31, N19-07: the senior tier, Net 60 and above in the seed; Leadership stands in for the CFO) | | | | | | | | | | ✔ | | |
+| gate.G6.decide (B-26: Commit & Hand Off) | ✔ (own) | ✔ | | | | | | | | | | |
+| quote.escalate (B-26: raise an escalation) | ✔ (own) | ✔ | ✔ | ✔ (assigned) | | ✔ | ✔ | | ✔ | | ✔ | |
+| feedback.submit (B-23: "Report an issue") | ✔ | ✔ | ✔ | ✔ | | ✔ | ✔ | | ✔ | ✔ | ✔ | |
+| feedback.triage (B-23: Admin → Feedback; reports can show commercial figures) | | | | | | | | | | | ✔ | |
 
 > The G1 decider (D-06), the override approver (blueprint gap) and the Final Review approver (D-10) are **open decisions**. The matrix is seeded into the `role_permission` table, but **route checks read `matrix.ts`**, so changing who approves is a one-line `matrix.ts` change plus a re-seed (B-04 and B-19 notes in `03`). Making the table the control is a security change that needs a decision first (B-19).
 
@@ -599,7 +607,7 @@ Why mirroring and not the alternatives:
 | ECE | Engineering cost estimate |
 | CER | Capital expenditure request (Apex). Linked by ID only in MVP. |
 | PTF | Customer price-quote form. Pricing valid 30 days per the template. |
-| NPI / NPD | **Pre-award** upfront engineering (Jim Zweifel's team) unless stated otherwise. Post-award is Nicole Donnelly and Anne DeSmet. |
+| NPI / NPD | **Pre-award** upfront engineering (Jim Zweifel's team) unless stated otherwise. Post-award is Nicole Donnelly and Anne DeSmet. In a hand-off (FB-35, `feedback-2026-12-01.md`), the *NPI project engineer (post-award)* is the `PostAward` role and the *NPD project engineer (pre-award)* is upfront engineering (`EngLead`, `Engineer`); the *NPI hand-off lead* (`NpiLead`) assigns the NPI project engineer. |
 | OEE | Overall equipment effectiveness. The template defaults to 85%; capacity says ~70%. **No default in CCQ** (D-08). |
 | G1–G6 | Gate decisions (see §4.1). G6 Commit & Hand Off was added in B-26. |
 | Pass-through | A quote below `pricing_pass_through` that needs no Pricing approval at G3 (B-26, D-24). |

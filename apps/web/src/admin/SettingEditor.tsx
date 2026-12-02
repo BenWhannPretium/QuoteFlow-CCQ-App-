@@ -1,5 +1,5 @@
 import type { AdminSetting, AdminUser } from '@ccq/contracts';
-import { ROLES, type RequiredRule } from '@ccq/domain';
+import { HANDOFF_ROLES, ROLES, type RequiredRule } from '@ccq/domain';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
 
@@ -154,7 +154,8 @@ function RoleChecks({
     <fieldset className="grid content-start gap-1" disabled={disabled}>
       <legend className="text-xs font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-3">
-        {ROLES.filter((r) => r !== 'PostAward').map((role) => (
+        {/* The hand-off roles (FB-35) work after the award: none of these settings routes to them. */}
+        {ROLES.filter((r) => !HANDOFF_ROLES.includes(r)).map((role) => (
           <label key={role} className="flex min-h-11 items-center gap-1.5 text-xs sm:min-h-9">
             <input
               type="checkbox"

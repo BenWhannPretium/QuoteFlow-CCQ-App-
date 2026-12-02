@@ -1,4 +1,5 @@
 import type { Permission } from '../types/permissions';
+import { HANDOFF_READ_STAGE_KEYS } from '../types/roles';
 import type { Role } from '../types/roles';
 
 /**
@@ -24,6 +25,8 @@ const own: Qualifier = { kind: 'own' };
 const assigned: Qualifier = { kind: 'assigned' };
 const assignedScheduler: Qualifier = { kind: 'assignedScheduler' };
 const assignedPricer: Qualifier = { kind: 'assignedPricer' };
+/** FB-35 (provisional): from the award on, Commit & Hand Off and Closed – Won (`HANDOFF_READ_STAGE_KEYS`). */
+const handoffStages: Qualifier = { kind: 'stages', stageKeys: HANDOFF_READ_STAGE_KEYS };
 
 /**
  * Architecture §3.4 as data. Seeded into `role_permission` (B-03), but route checks read this file, so
@@ -34,7 +37,11 @@ const assignedPricer: Qualifier = { kind: 'assignedPricer' };
  * Reading notes:
  * - `engReview.edit (assigned)`: the EngLead owns the queue and is unrestricted; the Engineer is limited to assigned quotes.
  * - `override.approve ✔ (priority, queue)` for EngLead: limited to the priority_tier and queue_position fields.
- * - PostAward (P2) reads Awarded quotes only.
+ * - FB-35 (N1201-13, provisional): the hand-off roles (`HANDOFF_ROLES`: PostAward, the NPI project
+ *   engineer (post-award); NpiLead; CsrLead; Csr) read a quote and its offer letters from the award on
+ *   (Commit & Hand Off and Closed – Won) and every figure on it (rule 2), and edit nothing. Left out on
+ *   purpose until someone asks: queues, export.csv, analytics.read, attachment.upload, feedback.submit.
+ *   Assigning the NPI project engineer and the CSR is FB-36.
  * - FB-16 (W13-15, D-008 open, provisional): the ProductionScheduler reads quotes and the engineering
  *   queue, and edits the capacity rows and signs capacity off on the quotes they are assigned to as
  *   scheduler (`assignedScheduler`). They cannot edit the engineer's solution, pack-out or two-step fields.
@@ -57,7 +64,12 @@ export const PERMISSION_MATRIX: Readonly<
     Finance: true,
     // FB-16 (W13-15): the production scheduler reads quotes (RLS narrows an owner scope to their own).
     ProductionScheduler: true,
-    PostAward: { kind: 'stages', stageKeys: ['AWARDED'] },
+    // FB-35 (N1201-13, provisional): the hand-off roles read a quote from the award on (Commit & Hand Off
+    // and Closed – Won), not earlier. PostAward read Closed – Won only until FB-35.
+    PostAward: handoffStages,
+    NpiLead: handoffStages,
+    CsrLead: handoffStages,
+    Csr: handoffStages,
   },
   // 2026-10-30 (Ben): every role that reads a quote sees its pricing, margin and capital figures.
   // No role may enter data it then cannot see (an Engineer's preliminary capital and capacity
@@ -76,6 +88,10 @@ export const PERMISSION_MATRIX: Readonly<
     // FB-16: rule 2. The scheduler enters capacity figures, so reads every figure on the quote.
     ProductionScheduler: true,
     PostAward: true,
+    // FB-35: rule 2. Every role that reads a quote sees every figure on it.
+    NpiLead: true,
+    CsrLead: true,
+    Csr: true,
   },
   'gate.G1.decide': { SalesLeader: true },
   // B-10: the engineering queue page. EngLead owns it, an Engineer sees it read-only next to their
@@ -142,7 +158,11 @@ export const PERMISSION_MATRIX: Readonly<
     Admin: true,
     Finance: true,
     ProductionScheduler: true,
-    PostAward: { kind: 'stages', stageKeys: ['AWARDED'] },
+    // FB-35: the hand-off roles read the letters of the quotes they read (from the award on).
+    PostAward: handoffStages,
+    NpiLead: handoffStages,
+    CsrLead: handoffStages,
+    Csr: handoffStages,
   },
   'offer.generate': { KAM: own, SalesLeader: true, Pricing: true, PricingLead: true, Admin: true },
   // B-26: G6 Commit & Hand Off (Stage 6). The KAM records it on their own quotes, a sales leader on any
@@ -243,7 +263,7 @@ export const PERMISSION_MATRIX: Readonly<
   // B-19: the admin configuration console. Leadership reads every screen; only Admin changes config.
   'config.read': { Leadership: true, Admin: true },
   'config.manage': { Admin: true },
-  // B-23: the in-app "Report an issue" button (every MVP role; PostAward is P2) and the
+  // B-23: the in-app "Report an issue" button (every MVP role; not the hand-off roles, FB-35) and the
   // Admin → Feedback triage page. Reports can hold screenshots of commercial figures, so triage is
   // Admin only.
   'feedback.submit': {

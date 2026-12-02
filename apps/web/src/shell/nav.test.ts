@@ -2,7 +2,13 @@ import type { MeResponse } from '@ccq/contracts';
 import { ROLES, permissionsForRoles, type Role } from '@ccq/domain';
 import { describe, expect, it } from 'vitest';
 
-import { landingFor, landingRolesFor } from '@/landing/landings';
+import {
+  LANDINGS,
+  LANDING_PRECEDENCE,
+  landingFor,
+  landingRolesFor,
+  roleLabel,
+} from '@/landing/landings';
 
 import { isNavItemActive, navItemsFor, splitTabs, type NavItem } from './nav';
 
@@ -43,6 +49,16 @@ describe('navItemsFor (from the seeded permission matrix)', () => {
     [
       ['SalesLeader', 'Approver'],
       ['home', 'intake', 'proposals', 'qualify', 'pipeline', 'approvals'],
+    ],
+    // FB-35 (N1201-13): the hand-off roles read quotes from the award on; no queue, as Finance.
+    [['PostAward'], ['home', 'pipeline']],
+    [['NpiLead'], ['home', 'pipeline']],
+    [['CsrLead'], ['home', 'pipeline']],
+    [['Csr'], ['home', 'pipeline']],
+    // A KAM who is also a CSR keeps the KAM's items.
+    [
+      ['KAM', 'Csr'],
+      ['home', 'intake', 'proposals', 'pipeline'],
     ],
   ])('%j → %j', (roles, expected) => {
     expect(keys(...roles)).toEqual(expected);
@@ -201,5 +217,38 @@ describe('landing', () => {
     // B-26: a pricing lead who also prices lands on the triage view first.
     expect(landingFor(['Pricing', 'PricingLead'])?.role).toBe('PricingLead');
     expect(landingFor(['PricingLead'])?.action?.permission).toBe('pricingQueue.assign');
+  });
+
+  it('FB-35: every role has a landing; the hand-off roles land on static cards under their names', () => {
+    for (const role of ROLES) expect(landingFor([role])?.role, role).toBe(role);
+    expect(LANDING_PRECEDENCE.toSorted()).toEqual([...ROLES].sort());
+    expect((['PostAward', 'NpiLead', 'CsrLead', 'Csr'] as const).map((r) => roleLabel(r))).toEqual([
+      'NPI project engineer (post-award)',
+      'NPI hand-off lead',
+      'CSR lead',
+      'CSR',
+    ]);
+    for (const role of ['PostAward', 'NpiLead', 'CsrLead', 'Csr'] as const) {
+      const landing = LANDINGS[role];
+      expect(landing.cards, role).toHaveLength(3);
+      expect(landing.action, role).toEqual({
+        label: 'Find an awarded quote',
+        to: '/quotes',
+        permission: 'quote.read',
+      });
+      // Copy names roles and work, never a stage or gate label (those are config).
+      const copy = [
+        landing.title,
+        landing.description,
+        ...landing.cards!.flatMap((c) => [c.title, c.description]),
+      ];
+      for (const text of copy) {
+        expect(text, text).not.toMatch(/\bG[1-6]\b|Commit|Hand Off|Closed|Won\b|Customer Decision/);
+      }
+    }
+    // The work after the award comes after everything else for a multi-role user.
+    expect(landingFor(['Csr', 'KAM'])?.role).toBe('KAM');
+    expect(landingFor(['Csr', 'NpiLead'])?.role).toBe('NpiLead');
+    expect(roleLabel('NoSuchRole')).toBe('NoSuchRole');
   });
 });

@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  HANDOFF_ROLES,
   holdsPermission,
   PERMISSION_MATRIX,
   PERMISSIONS,
@@ -117,20 +118,21 @@ describe('permission matrix (static)', () => {
   });
 });
 
-describe('PostAward (P2: no dev persona, so not in the integration matrix)', () => {
-  // The role is live (matrix, RLS, token mapping), so pin what it reaches: a new grant fails here until
-  // it is reviewed. RLS limits its quotes to AWARDED (packages/db/test/rls.int.test.ts).
-  // FB-20 (reviewed 2026-11-16): offer.read, the offer letters of an awarded quote (read-only).
+describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) => {
+  // The hand-off roles (PostAward, the NPI project engineer (post-award); NpiLead; CsrLead; Csr) read a
+  // quote from the award on, so pin what they reach: a new grant fails here until it is reviewed. RLS
+  // limits their quotes to Commit & Hand Off and Closed – Won (packages/db/test/fb35-migration).
+  // FB-20 (reviewed 2026-11-16): offer.read, the offer letters of a quote they read (read-only).
   const READS = ['offer.read', 'quote.read', 'quote.read.commercialFields'];
 
   it('holds the read permissions and nothing else', () => {
-    expect([...permissionsForRoles(['PostAward'])].sort()).toEqual(READS);
+    expect([...permissionsForRoles([role])].sort()).toEqual(READS);
   });
 
   it('passes only route gates that are quote reads', () => {
-    const postAward = { roles: ['PostAward' as const] };
+    const actor = { roles: [role] };
     const passes = (p: string | undefined) =>
-      isMatrixPermission(p ?? '') && holdsPermission(postAward, p as Permission);
+      isMatrixPermission(p ?? '') && holdsPermission(actor, p as Permission);
     const gates = ROUTE_REGISTRY.filter(
       (r) => passes(r.permission) && (!r.requires || passes(r.requires)),
     ).map((r) => r.permission);
@@ -140,16 +142,14 @@ describe('PostAward (P2: no dev persona, so not in the integration matrix)', () 
     ).map((r) => `${r.method} ${r.route}`);
     // Actions behind the `quote.read` floor: the service checks the action's own grant on the quote
     // (a comment is open to anyone who can read the quote).
-    expect(writes.sort()).toMatchInlineSnapshot(`
-      [
-        "DELETE /api/v1/attachments/:id",
-        "POST /api/v1/overrides/:id/revert",
-        "POST /api/v1/quotes/:quoteNumber/assignment",
-        "POST /api/v1/quotes/:quoteNumber/comments",
-        "POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions",
-        "POST /api/v1/quotes/:quoteNumber/terms/exception/decision",
-      ]
-    `);
+    expect(writes.sort()).toEqual([
+      'DELETE /api/v1/attachments/:id',
+      'POST /api/v1/overrides/:id/revert',
+      'POST /api/v1/quotes/:quoteNumber/assignment',
+      'POST /api/v1/quotes/:quoteNumber/comments',
+      'POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions',
+      'POST /api/v1/quotes/:quoteNumber/terms/exception/decision',
+    ]);
   });
 });
 

@@ -66,7 +66,10 @@ const PERSONA: Record<Role, string> = {
   Approver: 'approver',
   Leadership: 'leadership',
   Admin: 'admin',
-  PostAward: 'admin',
+  PostAward: 'post-award',
+  NpiLead: 'npi-lead',
+  CsrLead: 'csr-lead',
+  Csr: 'csr',
 };
 
 let free: string[] = [];

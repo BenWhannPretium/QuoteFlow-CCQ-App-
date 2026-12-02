@@ -1,23 +1,13 @@
+import type { Role } from '@ccq/domain';
+
 /**
  * Role landing pages (F-02): the "My work" view of the Command Center (FB-18, W13-29). The header, the
  * call to action and the order of roles live here; the dashboard blocks themselves come from
- * `GET /api/v1/dashboards/:role` (B-17, `Dashboards.tsx`). Roles without a data dashboard (Admin,
- * Post-award) keep the static cards below.
+ * `GET /api/v1/dashboards/:role` (B-17, `Dashboards.tsx`). Roles without a data dashboard (Admin, the
+ * hand-off roles) keep the static cards below.
  * Copy here names roles and work, never stage or gate labels: those come from config.
  */
-export type LandingRole =
-  | 'KAM'
-  | 'SalesLeader'
-  | 'EngLead'
-  | 'Engineer'
-  | 'ProductionScheduler'
-  | 'Pricing'
-  | 'PricingLead'
-  | 'Finance'
-  | 'Approver'
-  | 'Leadership'
-  | 'Admin'
-  | 'PostAward';
+export type LandingRole = Role;
 
 export interface LandingCard {
   title: string;
@@ -164,14 +154,113 @@ export const LANDINGS: Record<LandingRole, LandingDefinition> = {
       { title: 'Users and roles', description: 'Who has which QuoteFlow role.' },
     ],
   },
+  // FB-35 (N1201-13, provisional): the hand-off roles read a quote from the moment the customer's award
+  // is recorded, and edit nothing. Assigning the NPI project engineer and the CSR comes with FB-36. No
+  // data dashboard: the action opens the Pipeline, which lists only the quotes they may read.
+  // PostAward is the NPI project engineer (post-award); its key and Entra role keep the old name.
   PostAward: {
     role: 'PostAward',
-    roleLabel: 'Post-award',
+    roleLabel: 'NPI project engineer (post-award)',
     title: 'Awarded quotes',
-    description: 'Quotes handed over after award.',
-    cards: [{ title: 'Recently awarded', description: 'New handoffs, newest first.' }],
+    description:
+      'The quotes customers have awarded, from the moment the award is recorded: what was agreed, the figures and the files.',
+    action: { label: 'Find an awarded quote', to: '/quotes', permission: 'quote.read' },
+    cards: [
+      {
+        title: 'What you can see',
+        description:
+          'Every quote from the moment the customer’s award is recorded, with all its figures, files and offer letters. You do not see a quote before the award.',
+      },
+      {
+        title: 'Coming next',
+        description:
+          'With the next release, the NPI hand-off lead assigns you to the awards you will run, and you are told when they do.',
+      },
+      {
+        title: 'What you don’t do',
+        description: 'You read the quote and may comment on it. You cannot change anything on it.',
+      },
+    ],
+  },
+  NpiLead: {
+    role: 'NpiLead',
+    roleLabel: 'NPI hand-off lead',
+    title: 'Awards to hand off',
+    description:
+      'The quotes customers have awarded, from the moment the award is recorded, ready for an NPI project engineer.',
+    action: { label: 'Find an awarded quote', to: '/quotes', permission: 'quote.read' },
+    cards: [
+      {
+        title: 'What you can see',
+        description:
+          'Every quote from the moment the customer’s award is recorded, with all its figures, files and offer letters. You do not see a quote before the award.',
+      },
+      {
+        title: 'Coming next',
+        description:
+          'With the next release, you are told when an award is recorded, review it and assign the NPI project engineer (post-award) here.',
+      },
+      {
+        title: 'What you don’t do',
+        description:
+          'Until then you read the quote and may comment on it. You cannot change anything on it.',
+      },
+    ],
+  },
+  CsrLead: {
+    role: 'CsrLead',
+    roleLabel: 'CSR lead',
+    title: 'Awards for customer success',
+    description:
+      'The quotes customers have awarded, from the moment the award is recorded, so you get the first pass and the details first-hand.',
+    action: { label: 'Find an awarded quote', to: '/quotes', permission: 'quote.read' },
+    cards: [
+      {
+        title: 'What you can see',
+        description:
+          'Every quote from the moment the customer’s award is recorded, with all its figures, files and offer letters. You do not see a quote before the award.',
+      },
+      {
+        title: 'Coming next',
+        description:
+          'With the next release, you are told when an award is recorded and assign the CSR (or a sales associate) here.',
+      },
+      {
+        title: 'What you don’t do',
+        description:
+          'Until then you read the quote and may comment on it. You cannot change anything on it.',
+      },
+    ],
+  },
+  Csr: {
+    role: 'Csr',
+    roleLabel: 'CSR',
+    title: 'Awarded quotes',
+    description:
+      'The quotes customers have awarded, from the moment the award is recorded, so you have the details first-hand, not from the sales rep.',
+    action: { label: 'Find an awarded quote', to: '/quotes', permission: 'quote.read' },
+    cards: [
+      {
+        title: 'What you can see',
+        description:
+          'Every quote from the moment the customer’s award is recorded, with all its figures, files and offer letters. You do not see a quote before the award.',
+      },
+      {
+        title: 'Coming next',
+        description:
+          'With the next release, your CSR lead assigns you to the awards you will look after, and you are told when they do.',
+      },
+      {
+        title: 'What you don’t do',
+        description: 'You read the quote and may comment on it. You cannot change anything on it.',
+      },
+    ],
   },
 };
+
+/** The role's name on screen (the landing eyebrow, the role tabs, the account menu, the usage report). */
+export const roleLabel = (role: string): string =>
+  (LANDINGS as Record<string, LandingDefinition | undefined>)[role]?.roleLabel ?? role;
 
 /**
  * Which landing a multi-role user sees first: the role with the most time-critical work.
@@ -189,7 +278,11 @@ export const LANDING_PRECEDENCE: readonly LandingRole[] = [
   'KAM',
   'Leadership',
   'Admin',
+  // FB-35: the hand-off roles come last: their work starts after the award.
+  'NpiLead',
+  'CsrLead',
   'PostAward',
+  'Csr',
 ];
 
 const isLandingRole = (role: string): role is LandingRole => role in LANDINGS;

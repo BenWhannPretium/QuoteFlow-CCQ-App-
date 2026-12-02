@@ -120,7 +120,7 @@ export interface NextStepFacts {
   decidableGateKeys: readonly string[];
 }
 
-/** Admin and PostAward act for support or after the award: a quote never waits on them. */
+/** Admin and the hand-off roles (PostAward, NpiLead, CsrLead, Csr) act for support or after the award: a quote never waits on them. */
 const ROLE_PARTY: Readonly<Partial<Record<Role, NextStepParty>>> = {
   KAM: 'kam',
   SalesLeader: 'sales_leader',

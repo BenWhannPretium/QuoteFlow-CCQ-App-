@@ -1,4 +1,4 @@
-import { holdsPermission, type Permission, type Role } from '@ccq/domain';
+import { ROLES, holdsPermission, type Permission, type Role } from '@ccq/domain';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -22,30 +22,15 @@ import { freshSfDatabase } from '../sf-helpers';
  *   as `/quotes/mine/...` vs `/quotes/:quoteNumber/...`, would test the wrong gate).
  *
  * Not covered here, by design: qualified grants (KAM "own", Engineer "assigned", ProductionScheduler
- * "assigned as scheduler", Pricing "assigned as pricer", EngLead override "fields", PostAward "stages") and data scope. They pass the route gate and are enforced per
- * resource by `assertCan` in the services and by Postgres RLS; the per-feature integration tests
- * (outcome, engineering, overrides, pipeline, ...) prove them with owner/non-owner quotes. Neither is
- * PostAward: it is P2 and has no dev persona yet (its single grant is `quote.read` on AWARDED quotes).
+ * "assigned as scheduler", Pricing "assigned as pricer", EngLead override "fields", the hand-off roles'
+ * "stages") and data scope. They pass the route gate and are enforced per resource by `assertCan` in the
+ * services and by Postgres RLS; the per-feature integration tests (outcome, engineering, overrides,
+ * pipeline, fb35-handoff-roles, ...) prove them with owner/non-owner quotes and quotes in each stage.
  */
 
-/**
- * The eleven MVP roles (B-26 added PricingLead, FB-07 Finance, FB-16 ProductionScheduler; PostAward is P2
- * and has no persona yet).
- */
-const ROLES: Role[] = [
-  'KAM',
-  'SalesLeader',
-  'EngLead',
-  'Engineer',
-  'ProductionScheduler',
-  'Pricing',
-  'PricingLead',
-  'Finance',
-  'Approver',
-  'Leadership',
-  'Admin',
-];
-
+// Every role in ROLES has a single-role persona (B-26 added PricingLead, FB-07 Finance, FB-16
+// ProductionScheduler; FB-35 gave PostAward, the NPI project engineer (post-award), its persona and added
+// NpiLead, CsrLead and Csr), so the sweep runs for every role.
 const holds = (role: Role, p: Permission) => holdsPermission({ roles: [role] }, p);
 
 const allowed = (r: RegisteredRoute, role: Role) =>

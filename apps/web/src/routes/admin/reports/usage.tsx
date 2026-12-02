@@ -25,7 +25,11 @@ const ROLE_LABEL: Record<string, string> = {
   Approver: 'Approver',
   Leadership: 'Leadership',
   Admin: 'Admin',
-  PostAward: 'Post-award',
+  // FB-35 (N1201-13): PostAward is the NPI project engineer (post-award), and the three hand-off roles.
+  PostAward: 'NPI project engineer (post-award)',
+  NpiLead: 'NPI hand-off lead',
+  CsrLead: 'CSR lead',
+  Csr: 'CSR',
 };
 
 type Range = { from?: string | undefined; to?: string | undefined };

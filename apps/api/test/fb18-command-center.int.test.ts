@@ -17,7 +17,7 @@ import {
   type IntakeDraftData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import { holdsPermission, type Role } from '@ccq/domain';
+import { ROLES, holdsPermission, type Role } from '@ccq/domain';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -32,7 +32,8 @@ import { testConfig } from '../src/test-utils';
  * - W13-26: a quote on hold comes first in its stage on the dashboards, with the hold's reason, owner
  *   and review date, and the hold goes when the hold ends.
  * - W13-29: merging Analytics into the Command Center changed no permission. Every role opens exactly
- *   the dashboards and analytics routes its permissions allow (PostAward is P2 and has no persona).
+ *   the dashboards and analytics routes its permissions allow (every role in ROLES has a persona since
+ *   FB-35).
  * - W13-31: every quote summary (the queues, the pipeline, the review summary) carries the Salesforce
  *   link once an Admin sets the URL, and null before that.
  */
@@ -40,21 +41,6 @@ let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 const clock = new Date('2026-11-03T15:00:00Z');
 const as = (role: Role) => asRole(app, role);
-
-/** The roles that have a dev persona (the matrix test's list). */
-const ROLES: Role[] = [
-  'KAM',
-  'SalesLeader',
-  'EngLead',
-  'Engineer',
-  'ProductionScheduler',
-  'Pricing',
-  'PricingLead',
-  'Finance',
-  'Approver',
-  'Leadership',
-  'Admin',
-];
 
 let free: string[] = [];
 const nextFree = () => {

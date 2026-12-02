@@ -22,6 +22,8 @@ describe('first-run welcome card', () => {
     for (const role of Object.keys(LANDINGS)) expect(welcomeJobsFor(role), role).not.toBeNull();
     expect(welcomeJobsFor('Finance')).not.toBeNull();
     expect(welcomeJobsFor('ProductionScheduler')).not.toBeNull();
+    for (const role of ['NpiLead', 'CsrLead', 'Csr'])
+      expect(welcomeJobsFor(role), role).not.toBeNull();
   });
 
   it('gives each role three one-line jobs, each with where it is done', () => {

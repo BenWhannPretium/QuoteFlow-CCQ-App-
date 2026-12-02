@@ -505,8 +505,8 @@ describe('FB-23: locks and who may edit', () => {
     );
     ok(await putReview(qn, body(2), 'EngLead'));
     let n = 3;
-    // PostAward is P2 and has no dev persona (it holds no engReview.edit; matrix.int.test.ts covers the gate).
-    for (const role of ROLES.filter((r) => r !== 'PostAward')) {
+    // Every role has a dev persona since FB-35 (the hand-off roles cannot read a quote in Engineering).
+    for (const role of ROLES) {
       const res = await putReview(qn, body(n++), role);
       if (role === 'EngLead' || role === 'Engineer') {
         expect(res.statusCode, `${role}: ${res.body}`).toBe(200);

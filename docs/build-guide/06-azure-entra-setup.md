@@ -49,7 +49,7 @@
 | App Insights / Log Analytics | `appi-quoteflow-test` / `log-quoteflow-test` | |
 | Deploy identity | `id-quoteflow-deploy` | Used by GitHub Actions; no password |
 | App registrations | `QuoteFlow-API`, `QuoteFlow-SPA` | |
-| Groups | `SG-CCQ-KAM`, `SG-CCQ-SalesLeader`, `SG-CCQ-EngLead`, `SG-CCQ-Engineer`, `SG-CCQ-Pricing`, `SG-CCQ-PricingLead` (B-26), `SG-CCQ-Finance` (FB-07, A4b), `SG-CCQ-ProductionScheduler` (FB-16, A4c, not created yet), `SG-CCQ-Approver`, `SG-CCQ-Leadership`, `SG-CCQ-Admin` | `SG-CCQ-PostAward` later (P2) |
+| Groups | `SG-CCQ-KAM`, `SG-CCQ-SalesLeader`, `SG-CCQ-EngLead`, `SG-CCQ-Engineer`, `SG-CCQ-Pricing`, `SG-CCQ-PricingLead` (B-26), `SG-CCQ-Finance` (FB-07, A4b), `SG-CCQ-ProductionScheduler` (FB-16, A4c, not created yet), `SG-CCQ-Approver`, `SG-CCQ-Leadership`, `SG-CCQ-Admin`, and the hand-off groups `SG-CCQ-NpiLead`, `SG-CCQ-CsrLead`, `SG-CCQ-Csr`, `SG-CCQ-PostAward` (FB-35, A4d, not created yet) | `SG-CCQ-PostAward` was "later (P2)" until FB-35 |
 
 ### 0.4 Running order for the hour
 
@@ -199,6 +199,35 @@ az ad app update --id $API_APP_ID --app-roles @roles.json
 az ad app show --id $API_APP_ID --query "appRoles[].value" -o tsv   # now includes CCQ.ProductionScheduler
 ```
 Then run the A8 loop with `R=ProductionScheduler` only; for the test environment, repeat A8a steps 1 and 2 for this one role (`CCQ.Test.ProductionScheduler`, `SG-CCQ-Test-ProductionScheduler`). **Check:** a scheduler signs out and in; the account menu shows **Production scheduler**, home is **Capacity requests**, the menu is **Home**, **Capacity requests** and **Pipeline**. The engineering lead then finds them under "Production scheduler (optional)" in the assign dialog (a user appears there after their first sign-in). **Data scope:** give a scheduler the `owner` scope if they should see only the quotes they are assigned to; with the default scope they read the whole pipeline, as an engineer does.
+
+### A4d. Adding the hand-off roles (FB-35: `CCQ.NpiLead`, `CCQ.CsrLead`, `CCQ.Csr`, and the `SG-CCQ-PostAward` group; provisional) ⏳ IT action, not done yet
+
+Dec 1 feedback (N1201-13, Bailey Schmitt): when a customer's award is recorded, the **NPI hand-off lead** reviews it and assigns an **NPI project engineer (post-award)**; the **CSR leads** (the customer success managers and the sales associate manager) get the first pass and assign a **CSR**. The four roles read a quote **from the award on** (Commit & Hand Off and Closed – Won), every figure on it and its offer letters, and edit nothing (`packages/domain/src/policy/matrix.ts`: `quote.read` and `offer.read` on those two stages, `quote.read.commercialFields`). The NPI project engineer (post-award) is the existing role `CCQ.PostAward` (created in A4, no group yet); its key does not change, only its name on screen. The assignments themselves (and who is told) come with FB-36. **The code is ready; the Entra steps are not done.** Until IT creates the app roles and the groups, the roles work only where dev sign-in is on (local development and the automated tests, personas `npi-lead`, `csr-lead`, `csr`, `post-award`). `rolesFromClaim` already accepts any known `CCQ.` role, so nothing in the app changes when the roles exist. The roles are provisional: whether CSR leads and CSRs stay two roles, and who holds each, are Bailey's to confirm, from her inventory of the people in these roles.
+
+Same steps as A4a, with these values (three new app roles; **`CCQ.PostAward` already exists**, so it needs only its group):
+
+| Display name | Value (exact spelling and case) | Description | Group (security, direct members) | Test tenant (A8a, A9) |
+|---|---|---|---|---|
+| `CCQ NPI Hand-off Lead` | `CCQ.NpiLead` | "NPI hand-off lead: reads awarded quotes and assigns the NPI project engineer (post-award)" | `SG-CCQ-NpiLead`: the NPI hand-off lead(s) | `CCQ.Test.NpiLead`, `SG-CCQ-Test-NpiLead` |
+| `CCQ CSR Lead` | `CCQ.CsrLead` | "CSR lead: reads awarded quotes and assigns the CSR" | `SG-CCQ-CsrLead`: the customer success managers and the sales associate manager | `CCQ.Test.CsrLead`, `SG-CCQ-Test-CsrLead` |
+| `CCQ CSR` | `CCQ.Csr` | "CSR: reads the quotes customers have awarded" | `SG-CCQ-Csr`: the CSRs | `CCQ.Test.Csr`, `SG-CCQ-Test-Csr` |
+| `CCQ Post-Award` (exists since A4; leave its display name: Entra refuses to change an enabled role, and the app shows its own label) | `CCQ.PostAward` | as in A4 | `SG-CCQ-PostAward`: the NPI project engineers (post-award) | `CCQ.Test.PostAward` (exists if A8a ran after A4), `SG-CCQ-Test-PostAward` |
+
+- **Enterprise applications → QuoteFlow-API → Users and groups**: `SG-CCQ-NpiLead` → role **CCQ NPI Hand-off Lead**; `SG-CCQ-CsrLead` → **CCQ CSR Lead**; `SG-CCQ-Csr` → **CCQ CSR**; `SG-CCQ-PostAward` → **CCQ Post-Award**.
+- Every group is **not created yet**. Members come from Bailey's inventory (Ben hands it to IT with this request); none is named here.
+
+```bash
+uuid() { cat /proc/sys/kernel/random/uuid; }
+az ad app show --id $API_APP_ID --query appRoles > roles-current.json
+jq --arg a "$(uuid)" --arg b "$(uuid)" --arg c "$(uuid)" '. + [
+  {"allowedMemberTypes":["User"],"value":"CCQ.NpiLead","displayName":"CCQ NPI Hand-off Lead","description":"NPI hand-off lead: reads awarded quotes and assigns the NPI project engineer (post-award)","id":$a,"isEnabled":true},
+  {"allowedMemberTypes":["User"],"value":"CCQ.CsrLead","displayName":"CCQ CSR Lead","description":"CSR lead: reads awarded quotes and assigns the CSR","id":$b,"isEnabled":true},
+  {"allowedMemberTypes":["User"],"value":"CCQ.Csr","displayName":"CCQ CSR","description":"CSR: reads the quotes customers have awarded","id":$c,"isEnabled":true}
+]' roles-current.json > roles.json
+az ad app update --id $API_APP_ID --app-roles @roles.json
+az ad app show --id $API_APP_ID --query "appRoles[].value" -o tsv   # now includes CCQ.NpiLead, CCQ.CsrLead, CCQ.Csr
+```
+Then run the A8 loop with `for R in NpiLead CsrLead Csr PostAward` only; for the test environment, repeat A8a steps 1 and 2 for these four roles (`CCQ.Test.<R>`, `SG-CCQ-Test-<R>`; A8a step 1 adds the `CCQ.Test.` copy of each new role). **Check:** a hand-off lead signs out and in; the account menu shows **NPI hand-off lead**, home is **Awards to hand off**, the menu is **Command Center** and **Pipeline**, and the Pipeline lists only quotes in Commit & Hand Off and Closed – Won. A CSR lead sees **CSR lead** and **Awards for customer success**; a CSR sees **CSR** and **Awarded quotes**; an NPI project engineer sees **NPI project engineer (post-award)** and **Awarded quotes**. **A user appears in the assignment lists of FB-36 only after their first sign-in.** **Data scope:** none needed. The four roles see the quotes from the award on whatever their scope (RLS, migration 0061); a scope set for another role the same person holds keeps applying to that role.
 
 ### A5. [IT] Lock the API to assigned people only
 
