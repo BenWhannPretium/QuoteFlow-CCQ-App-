@@ -80,6 +80,8 @@ export default defineConfig({
         'fb32.spec.ts',
         // FB-33 (Nov 19 feedback): words on screen.
         'fb33.spec.ts',
+        // FB-34 (Dec 1 feedback): end user, distributor or filler, the channel box, competitor lost to.
+        'fb34.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',
