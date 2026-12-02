@@ -1447,3 +1447,79 @@ describe('DR-cross-cutting-01: concurrent gate decisions', () => {
     ]);
   });
 });
+
+describe('FB-34 (N1201-01, N1201-03): "Competitor lost to" is reportable; every outcome keeps its note', () => {
+  const payloadOf = async (qn: string, outcomeKey: string) =>
+    ((await decisions(qn, 'G5')).find((d) => d.outcomeKey === outcomeKey)?.payload ?? {}) as {
+      competitor?: unknown;
+    };
+
+  it('a Lost decision writes quote.outcome_competitor (trimmed) and keeps the payload; the view reads it', async () => {
+    const qn = await inCustomerDecision();
+    const res = await g5(qn, {
+      outcomeKey: 'lost',
+      reasonCode: 'price',
+      competitor: '  Synthetic Rival Plastics  ',
+      note: 'Lost on unit price; the tooling was not the issue',
+    });
+    ok(res);
+    expect((await quoteRow(qn)).outcomeCompetitor).toBe('Synthetic Rival Plastics');
+    expect((await payloadOf(qn, 'lost')).competitor).toBe('Synthetic Rival Plastics');
+    const { quote } = GateDecisionResponse.parse(res.json());
+    // N1201-03: the note recorded with the closing decision comes back on the closure.
+    expect(quote.customerDecision.closure).toMatchObject({
+      competitor: 'Synthetic Rival Plastics',
+      note: 'Lost on unit price; the tooling was not the issue',
+    });
+    // The quote analytics view carries it (and its T-SQL twin, checked by fabricTwins.test.ts).
+    const [row] = await db.db.execute<{ outcome_competitor: string | null }>(
+      sql`select outcome_competitor from analytics_quote where quote_number = ${qn}`,
+    );
+    expect(row?.outcome_competitor).toBe('Synthetic Rival Plastics');
+    // The audit of the closing transition names it too.
+    const [audit] = await db.db.execute<{ after: { outcomeCompetitor?: string } }>(sql`
+      select a.after from audit_event a join quote q on q.id = a.quote_id
+      where q.quote_number = ${qn} and a.entity = 'quote' and a.action = 'stage_change'
+      order by a.at desc limit 1`);
+    expect(audit?.after.outcomeCompetitor).toBe('Synthetic Rival Plastics');
+  });
+
+  it('the closure falls back to the payload for a quote closed before the column existed', async () => {
+    const qn = await inCustomerDecision();
+    ok(await g5(qn, { outcomeKey: 'lost', reasonCode: 'price', competitor: 'Synthetic Rival' }));
+    await db.db.execute(sql`update quote set outcome_competitor = null where quote_number = ${qn}`);
+    expect((await detail(qn)).customerDecision.closure?.competitor).toBe('Synthetic Rival');
+  });
+
+  it('a competitor sent with another outcome stays in the payload only (the server still accepts it)', async () => {
+    const awarded = await inCustomerDecision();
+    ok(
+      await g5(awarded, {
+        outcomeKey: 'awarded',
+        reasonCode: 'po',
+        acceptedAt: today(),
+        acceptanceDocumentUrl: 'https://pretium.sharepoint.example/po-5512.pdf',
+        competitor: 'Synthetic Rival',
+      }),
+    );
+    expect((await quoteRow(awarded)).outcomeCompetitor).toBeNull();
+    expect((await payloadOf(awarded, 'awarded')).competitor).toBe('Synthetic Rival');
+
+    const expired = await inCustomerDecision();
+    ok(
+      await g5(expired, {
+        outcomeKey: 'expired',
+        reasonCode: 'no_response',
+        note: 'Customer went quiet; project shelved',
+        competitor: 'Synthetic Rival',
+      }),
+    );
+    expect(await closure(expired)).toMatchObject({ outcome: 'expired' });
+    expect((await quoteRow(expired)).outcomeCompetitor).toBeNull();
+    expect((await payloadOf(expired, 'expired')).competitor).toBe('Synthetic Rival');
+    // N1201-03: an Expired closure brings its note back too.
+    expect((await detail(expired)).customerDecision.closure?.note).toBe(
+      'Customer went quiet; project shelved',
+    );
+  });
+});
