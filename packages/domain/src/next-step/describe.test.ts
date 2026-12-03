@@ -45,40 +45,52 @@ describe('describeNextStep (FB-36, N1201-05)', () => {
     }
   });
 
-  it('every state, for every party, place, part and gate, yields a plain sentence', () => {
-    const gates = [null, ...hybridConfig.gates.map((g) => g.key)];
-    let checked = 0;
-    for (const state of NEXT_STEP_STATES) {
-      for (const waitingOn of NEXT_STEP_PARTIES) {
-        for (const place of [null, ...NEXT_STEP_PLACES]) {
-          for (const part of [undefined, ...NEXT_STEP_PARTS]) {
-            for (const yourMove of [false, true]) {
-              for (const gateKey of gates) {
-                const text = describeNextStep(
-                  step({
-                    state,
-                    waitingOn,
-                    place,
-                    part,
-                    yourMove,
-                    gateKey,
-                    personName: 'A. Person',
-                  }),
-                  gateKey ? 'Some gate' : null,
-                );
-                const where = `${state}/${waitingOn}/${String(place)}/${String(part)}/${String(gateKey)}`;
-                expect(text.trim().length, where).toBeGreaterThan(0);
-                expect(text, where).toMatch(/\.$/);
-                expect(text, where).not.toMatch(/undefined|null|\[object/);
-                checked++;
+  // Thousands of combinations: the checks run in plain JS and the test asserts once at the end, so a
+  // busy CI runner stays well inside the timeout. Every failure names its combination.
+  it(
+    'every state, for every party, place, part and gate, yields a plain sentence',
+    {
+      timeout: 30_000,
+    },
+    () => {
+      const gates = [null, ...hybridConfig.gates.map((g) => g.key)];
+      const failures: string[] = [];
+      let checked = 0;
+      for (const state of NEXT_STEP_STATES) {
+        for (const waitingOn of NEXT_STEP_PARTIES) {
+          for (const place of [null, ...NEXT_STEP_PLACES]) {
+            for (const part of [undefined, ...NEXT_STEP_PARTS]) {
+              for (const yourMove of [false, true]) {
+                for (const gateKey of gates) {
+                  const text = describeNextStep(
+                    step({
+                      state,
+                      waitingOn,
+                      place,
+                      part,
+                      yourMove,
+                      gateKey,
+                      personName: 'A. Person',
+                    }),
+                    gateKey ? 'Some gate' : null,
+                  );
+                  const where = `${state}/${waitingOn}/${String(place)}/${String(part)}/yourMove=${String(yourMove)}/${String(gateKey)}`;
+                  if (text.trim().length === 0) failures.push(`${where}: empty`);
+                  if (!/\.$/.test(text)) failures.push(`${where}: no full stop: ${text}`);
+                  if (/undefined|null|\[object/.test(text)) {
+                    failures.push(`${where}: leaks a placeholder: ${text}`);
+                  }
+                  checked++;
+                }
               }
             }
           }
         }
       }
-    }
-    expect(checked).toBeGreaterThan(1000);
-  });
+      expect(failures).toEqual([]);
+      expect(checked).toBeGreaterThan(1000);
+    },
+  );
 
   it('every step the engine returns, at every stage of the seeded workflow, yields a sentence', () => {
     for (const { key: stageKey } of hybridConfig.stages) {
