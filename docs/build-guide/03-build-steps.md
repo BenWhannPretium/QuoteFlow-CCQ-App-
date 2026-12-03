@@ -2151,6 +2151,60 @@ If Power Query isn't wanted, paste the CSV rows into the tab instead. The CSV an
   - **Verified (local, Windows, Postgres 16 on 5453)**: `pnpm lint`, `pnpm typecheck`, `pnpm build`; domain unit (2,848), db unit (91), api unit, web unit (509, quick-start regenerated); `pnpm release:upgrade-check` ok (origin/main `072f474`'s 62 migrations, then 0062; API healthy with `"db":"up"`); db integration `fb36-migration`; api integration `fb36-handoff-assignment` and, unchanged, `outcome`, `fb35-handoff-roles`, `permissions` (every role, both routes), `ux-next-step`, `notifications`, `fb05-notifications`, `workflow-integrity`, `timeline`, `admin-config`, `config`, `fb26-requote`, `fb18-command-center` (run together, four `outcome` tests timed out at 15 s under load and one left an opportunity in use; run alone, `outcome` and `notifications` passed 87/87); Playwright on ports 3230 / 3231 / 4193: `fb36.spec.ts` (2, 1366 × 768 and 390 px, light and dark, axe clean), and `outcome`, `fb26`, `notifications-handoff`, `ux-quote-header`, `mobile`, `final-review`, `fb35` (31 of 32; the one failure is `fb35.spec.ts` looking for an existing quote in Engineering, which a fresh e2e database does not have when that spec runs alone). `pnpm verify` stopped at `@ccq/integrations` unit tests on the workbook reader this step does not touch (`exportReader.test.ts`, the known local-only flake, and, in one run, `cellReader.test.ts`'s multi-MB timing test), as in FB-35; the rest was then run with `--continue`: every other unit suite passes (domain 2,848, db 91, api 286, web 509, contracts 20, scripts 12), db integration 341 of 341 (after the `fb35-migration` fix above), api integration 3,247 of 3,248 (the one failure is the known local-only `.xlsx` refusal test in `pricing-history.int.test.ts`), `pnpm build` ok. CI is the arbiter.
   - **Re-verified after the review fixes (head after `9e13e72f`)**: `pnpm lint`, `pnpm typecheck`, `pnpm build`; `pnpm release:upgrade-check` ok (origin/main `072f474`'s 62 migrations, then 0062; API healthy with `"db":"up"`); unit: domain 2,851, db 91, api 286, web 509, contracts 20 (integrations: only the known local-only `exportReader.test.ts` flake); api integration `fb36-handoff-assignment` (12, the two new review cases included) and `outcome` (unchanged): 65 of 65.
 
+## Nov 30 to Dec 3 feedback (FB-37 to FB-39, added 2026-12-03)
+
+**Source:** this week's testing sessions with Bailey Schmitt (Mon Nov 30: test plan, NPD record with Danielle Leu, Salesforce fields with John Kraus, wrap-up; Wed Dec 2: UAT review and hands-on wrap-up; Thu Dec 3: paired UAT), plus a defect Ben hit on Dec 3 that is in no transcript (N1203-01, the Legal review that will not clear). Each item has an **N1203** ID, its triage and what the code did on 2026-12-03 in [`feedback/inputs/feedback-2026-12-03.md`](feedback/inputs/feedback-2026-12-03.md), written from the Teams **auto-generated transcripts**. The prompts are in [`prompts/feedback/`](prompts/feedback/); every one follows [`FB-37-to-39-ground-rules.md`](prompts/feedback/FB-37-to-39-ground-rules.md), and [`ORCHESTRATOR-FB-37-to-39.md`](prompts/feedback/ORCHESTRATOR-FB-37-to-39.md) runs them **one after another**.
+
+**Decided this week (Bailey, with Ben):** the Legal review defect is a must-fix; mark required fields on Commercial terms; the funding model appears once, under MOQ & tooling funding; ordinary form validation (red outlines, a reason, an error summary) instead of a silent grey button on rework; try a "flag a field" prototype before deciding; the Engineering lead no longer signs off capacity; a promise date at Commit & Hand Off; keep offering every opportunity record type, behind a setting; file names with special characters must work (a developer test, not a user test).
+
+### Steps and run order
+
+| Step | Scope | Items | Order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-37** | Final Review and Commercial terms: reproduce and fix the Legal review that will not clear (stale Final Review summary after a terms save; Legal errors not under their fields); required markers on Commercial terms from config; one funding model; one capital-terms line; a decide link at the end of Commercial terms; the future proposal date flagged as you type; Capital terms and the Exception card easier to find | N1203-01 to N1203-07 | **1** | Opus 5.5 · high | A must-fix at the release gate, and the screens the approvers use in UAT |
+| **FB-38** | Send-back and rework: Submit says what is missing instead of sitting grey; the scope question at the top with the asterisk; the cleared price approval explained; a "flag a field" prototype **switched off** | N1203-08 to N1203-11 | **2**, after FB-37 merges | Opus 5.5 · high | The intake, a decision dialog, a new table and a permission |
+| **FB-39** | Only the scheduler signs off capacity; a promise date at hand-off (provisional permission); a record-type filter for the opportunity picker **seeded to offer every type**; RFC 5987 download names and a PDF that opens; the re-quote's Salesforce reminder and stale link | N1203-12 to N1203-17 | **3**, after FB-38 merges | Opus 5.5 · high | Security (a permission removed and one added), a Salesforce read query, schema |
+
+**Order:** one builder at a time. After **every** merge the orchestrator waits for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before it starts the next step. **Migrations:** FB-37 none expected; FB-38 0063; FB-39 0064; each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (CLAUDE.md rule 12; the floor was 1795150000010 on 2026-12-03). No step is allowed to write to a real Salesforce org.
+
+**Not built (waiting on a decision, later, or not code):** the roles restructure (N1203-18); approver backups (N1203-19); the Salesforce write-back timing and a catch-up write after switch-on, which would change the P0 decision of 2026-11-19 (N1203-20, Sarah Brennan); Fabric and Oleg's questions (N1203-21); Capital Parts Required, the customer's target price, several CERs per quote and the other open field-mapping items (N1203-22); the LD-02 finance-review rule for a Pretium-funded amortized quote (N1203-23); quoting before an opportunity exists (N1203-24); a re-check prompt when a drawing arrives (N1203-25); a fill-in-test-data helper (N1203-26).
+
+**Actions outside the code:**
+- **Ben:** check the test site's `g4_required_checks` and the blocked quote's Legal date (FB-37's questions); after FB-38, switch on `field_flags_enabled` in the test site only for Bailey to try; after FB-39, set `salesforce_opportunity_record_types` only when Bailey has the list; ask Oliver Kade for Azure DevOps access (N1203-27, blocks go-live); restore the `SG-CCQ-*` memberships changed during UAT.
+- **Bailey:** the questions each PR lists; the record types with Sarah's delegate; who enters the promise date; the market leaders' answers from the Dec 1 record.
+
+### FB-37: Final Review and Commercial terms · Ben (Opus 5.5 · high)
+- **Why:** the Legal review blocked a release although it was filled in (N1203-01); approvers could not see what is required, saw the funding model and the capital-terms confirmation twice, and could not find some sections (N1203-02 to N1203-07).
+- **Done when:**
+  - [ ] the four Legal cases are tests; the failing ones on `main` are fixed; every Commercial terms save refreshes Final Review; Legal errors show under their fields; the Legal line says exactly what is missing
+  - [ ] the Commercial terms tab marks as required exactly what Final Review requires, from config; nothing new is required
+  - [ ] the funding model appears once on the Commercial terms tab and once on Final Review, and Engineering and the approver can still change it
+  - [ ] each Final Review blocker appears once in the list; the capital terms are one line naming what is unanswered
+  - [ ] "Review and decide" at the bottom of the Commercial terms tab; the future proposal date is flagged as you type; Capital terms has a heading on Final Review and the Exception card sits by the payment terms
+  - [ ] `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-37-final-review-commercial-terms.md`
+
+### FB-38: Send-back and rework · Ben (Opus 5.5 · high)
+- **Why:** on a rework the KAM met a grey button with no reason, the required scope question sat unseen at the bottom, and a note cannot point at fields (N1203-08 to N1203-10); a send-back cleared the price approval and nobody has said whether it should (N1203-11).
+- **Done when:**
+  - [ ] "Submit to CCQ" says what is missing (summary, red outlines, focus) instead of sitting grey; any remaining disabled button shows its reason
+  - [ ] the scope question is at the top of the review step with the asterisk, explained, and in the error summary
+  - [ ] the cleared price approval is explained in the close-out, with a question if nothing asked for it
+  - [ ] flag-a-field works end to end behind `field_flags_enabled` (**off**); off changes nothing (a test); one new permission with allowed and denied tests; audited; Fabric-safe
+  - [ ] migration 0063 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-38-send-back-rework.md`
+
+### FB-39: Capacity sign-off, promise date, record types, file names, re-quote · Ben (Opus 5.5 · high)
+- **Why:** the Engineering lead and the scheduler are distinct sign-offs (N1203-12); NPI needs the first committed launch date (N1203-13); the picker should be limited by record type without a code change (N1203-14); files with special characters must open (N1203-15); two re-quote loose ends from UAT (N1203-16, N1203-17).
+- **Done when:**
+  - [ ] only the assigned production scheduler signs off capacity, on the tab and in no decision; the lead is told to assign a scheduler; the pinned tests changed deliberately and are listed
+  - [ ] the promise date is on the hand-off card, provisional permission, changes audited with a reason, in the analytics view and its twin
+  - [ ] `salesforce_opportunity_record_types` exists, seeded `[]` (changes nothing, a test pins the SOQL); a list filters both searches; nothing was run against the real org
+  - [ ] names with special characters upload and open; `filename*` is RFC 5987; a PDF opens from its link
+  - [ ] the re-quote close sets the Salesforce reminder; the old quote shows "Re-quoted as …" without a reload
+  - [ ] migration 0064 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-39-capacity-handoff-salesforce-files.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
