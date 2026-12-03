@@ -261,6 +261,41 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | 3 | One letter per quote, a pricing row per item (FB-19) | FB-20: one table row per item; each generation is a new letter number |
 | 4 | The wording is not approved: it is provisional config, and every letter carries "DRAFT: wording not yet approved by Legal" in its header until an Admin records Legal's approval | FB-20: `offer_letter_template`, `offer_letter_wording_approved` (false) |
 
+**Provisional values FB-36 seeded (built 2026-12-02; PR [#137](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/137)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `handoff_npi_assignment_enabled` = **false** (the NPI hand-off lead's assignment is the acceptance) | `app_setting` (seed `packages/db/seeds/config/settings.ts`; migration 0062) | IT creating `CCQ.NpiLead` and its group (`06` A4d); Bailey confirming the design | Bailey Schmitt, then an Admin switches it on |
+| `handoff_csr_assignment_enabled` = **false** (a CSR lead assigns the CSR) | `app_setting`; 0062 | IT creating `CCQ.CsrLead`, `CCQ.Csr`; Bailey; how a CSR is chosen for a plant | Bailey Schmitt |
+| Help lines `handoff_npi_help_text`, `handoff_csr_help_text` | `app_setting`; 0062 | Wording | Bailey Schmitt |
+| `handoff.review`: NpiLead (Commit & Hand Off, Closed – Won) and Admin; `handoff.assignCsr`: CsrLead (same stages) and Admin | `matrix.ts`; `role_permission` rows (`provisional = true`) | Whether Admin should keep the fallback; whether anyone else assigns | Bailey Schmitt, Ben Whann |
+| The award (G5 Awarded), not Final Review or G6, tells the reviewers; Admin is never told | `onCustomerOutcome`; `handoffReviewerRoles` | Bailey (question 2) | Bailey Schmitt |
+| The KAM is told on an NPI assignment, not on a CSR assignment | `planNpiEngineerAssigned`, `planCsrAssigned` | Bailey (question 3) | Bailey Schmitt |
+| The receiving role filled in by the assignment is `npi_post_award_pm` ("NPI post-award technical PM") when configured | `NPI_RECEIVING_ROLE_CODE` | Bailey (question 5: rename or remove the list) | Bailey Schmitt |
+| Notice and screen wording ("assign an NPI project engineer", "accepted by the NPI team", "Waiting for the NPI hand-off lead…") and the next-step sentence | `handoff-notifications.ts`, `render.ts`, `HandoffAssignments.tsx`, `describe.ts` | Bailey (question 7 for the next-step wording) | Bailey Schmitt |
+
+**Provisional values FB-35 seeded (built 2026-12-02; PR [#136](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/136)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| Three roles: NPI hand-off lead (`NpiLead`), CSR lead (`CsrLead`), CSR (`Csr`); CSR lead and CSR kept as two roles | `ROLES` (`packages/domain/src/types/roles.ts`); role CHECKs (migration 0061) | Bailey: one role or two; whether sales associates count as CSRs | Bailey Schmitt |
+| `PostAward` **is** the NPI project engineer (post-award); no second role | `roles.ts`, labels in `landings.ts` | Bailey: same people as today's `PostAward` (Nicole Donnelly, Anne DeSmet) | Bailey Schmitt |
+| The four read from the award on: stages `COMMIT_HANDOFF` and `AWARDED` (`PostAward` was `AWARDED` only) | `matrix.ts` `quote.read` / `offer.read` qualifier; `role_permission` rows (`provisional = true`); RLS `app_quote_visible` | Bailey: should any of them see a quote earlier (e.g. from Final Review approval)? | Bailey Schmitt |
+| The four see every figure, read the pricing-app history, and hold no other grant (no queue, export, analytics, upload, "Report an issue") | `matrix.ts`; `pricing_history_record_app_select` | Bailey: "Report an issue" for these roles (question 6) | Bailey Schmitt, Ben Whann |
+| Their data scope is the stage, not `user_scope` | `can.ts` `roleInScope`; RLS | none (follows the visibility decision) | Ben Whann |
+| Entra app roles `CCQ.NpiLead`, `CCQ.CsrLead`, `CCQ.Csr`; groups `SG-CCQ-NpiLead`, `SG-CCQ-CsrLead`, `SG-CCQ-Csr`, `SG-CCQ-PostAward` | `06-azure-entra-setup.md` A4d (not created) | IT (and Bailey's inventory for members) | IT, Ben Whann |
+| Comments allowed for the hand-off roles, as for every role that reads a quote (`POST /quotes/:qn/comments` sits behind the `quote.read` floor; pinned in `routeMatrix.test.ts`; UAT `security-access.md` step 21d) | No grant of its own: follows `quote.read` | Bailey: may they comment before FB-36, or read only? (question 7) | Bailey Schmitt |
+| Screen names and copy ("NPI hand-off lead", "CSR lead", "CSR", "NPI project engineer (post-award)"; the landing cards) | `apps/web/src/landing/landings.ts`, `welcome.ts`, quick-start | Bailey: wording | Bailey Schmitt |
+
+**Provisional values FB-34 seeded (built 2026-12-02; PR [#135](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/135)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `intake_end_user_distributor_max_length` | 200 characters (one limit for both fields) | Whether the fields are names or kinds (a pick-list would replace the limit) | Bailey Schmitt |
+| `intake_channel_conflict_check_enabled` | `false` (off: nothing shown or stored) | The Market Leaders' answer: should a KAM confirm "no channel conflict", per item or per quote | Bailey Schmitt |
+| `intake_field_help.end_user_name` | "The brand or company the product is for, when that is not the customer (for example a retail brand). Optional." | Wording | Bailey Schmitt |
+| `intake_field_help.distributor_or_filler_name` | "Who the customer buys through, or who fills the product, when that applies. Optional." | Wording; whether the filler is a name or a kind | Bailey Schmitt |
+
 **Provisional values FB-33 seeded (built 2026-11-19; PR [#124](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/124)).**
 
 | Value | Seed | Waits on | Who signs off |
