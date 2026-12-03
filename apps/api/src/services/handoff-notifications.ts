@@ -454,15 +454,17 @@ export function composeHandoffAssignment(
   const by = input.actorName ? ` Assigned by ${input.actorName}.` : '';
   const actor = input.actorName ? { actor: input.actorName } : {};
   if (d.type === HANDOFF_TYPES.handoffAccepted) {
+    // Worded from whoever assigned (the NPI hand-off lead, or an Admin), never assumed.
+    const who = input.actorName ?? 'Someone';
     return input.accepted
       ? {
           title: `${n} was accepted by the NPI team: ${input.assigneeName} is assigned`,
-          body: `The NPI hand-off lead assigned ${input.assigneeName} as the NPI project engineer (post-award), which accepts the hand-off.${by}`,
+          body: `${who} assigned ${input.assigneeName} as the NPI project engineer (post-award), which accepts the hand-off.`,
           payload: { ...actor, engineer: input.assigneeName, accepted: 'yes' },
         }
       : {
           title: `${n}: ${input.assigneeName} is the NPI project engineer`,
-          body: `The NPI hand-off lead assigned ${input.assigneeName} as the NPI project engineer (post-award).${by}`,
+          body: `${who} assigned ${input.assigneeName} as the NPI project engineer (post-award).`,
           payload: { ...actor, engineer: input.assigneeName, accepted: 'no' },
         };
   }

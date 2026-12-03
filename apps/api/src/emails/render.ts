@@ -156,12 +156,11 @@ const COPY: Record<string, Copy> = {
     phrase: (p) =>
       p.accepted === 'yes' ? 'was accepted by the NPI team' : 'has a new NPI project engineer',
     context: 'Commit & Hand Off',
-    heading: 'The NPI team accepted your hand-off',
+    heading: 'An NPI project engineer is assigned to your hand-off',
     action: (p) =>
       sentence(
-        p.engineer
-          ? `The NPI hand-off lead assigned ${p.engineer} as the NPI project engineer (post-award).`
-          : 'The NPI hand-off lead assigned an NPI project engineer (post-award).',
+        // Worded from whoever assigned (the NPI hand-off lead, or an Admin).
+        `${p.actor ?? 'Someone'} assigned ${p.engineer ?? 'an NPI project engineer'} as the NPI project engineer (post-award).`,
         p.accepted === 'yes' && 'That accepts the hand-off, so Commit & Hand Off can be decided.',
       ),
     cta: 'Open the hand-off',

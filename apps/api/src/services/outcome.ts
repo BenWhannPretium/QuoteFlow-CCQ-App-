@@ -240,6 +240,8 @@ export class OutcomeService {
         actorId: actor.userId,
         now,
         receivingRoles: ctx.outcome.receivingRoles,
+        // FB-36: while the NPI assignment records the acceptance, its fields are not re-validated.
+        acceptanceLocked: ctx.outcome.npiAssignmentEnabled,
       });
       if (!plan.ok) {
         const status = plan.errors.some((e) => e.code === 'NOT_AWARDED') ? 409 : 422;

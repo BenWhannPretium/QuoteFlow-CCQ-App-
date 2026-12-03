@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { HANDOFF_RECEIVING_ROLES_SEED, handoffFromAward, type HandoffValues } from './handoff';
+import {
+  HANDOFF_RECEIVING_ROLES_SEED,
+  handoffFromAward,
+  planHandoff,
+  type HandoffValues,
+} from './handoff';
 import {
   CSR_ROLE,
   NO_HANDOFF_ASSIGNMENTS,
@@ -402,5 +407,52 @@ describe('who is told (FB-36 notices)', () => {
         d.asAssignee,
       ]),
     ).toEqual([['csr-1', HANDOFF_TYPES.handoffAssigned, true]]);
+  });
+});
+
+describe('planHandoff with the acceptance locked (FB-36 review: never stuck after an assignment)', () => {
+  const ONLY_CA = [{ code: 'commercial_activation', label: 'Commercial Activation' }];
+  const assigned = (receivingRoles = HANDOFF_RECEIVING_ROLES_SEED) => {
+    const p = plan({ receivingRoles });
+    if (!p.ok) throw new Error('assignment');
+    return p.values;
+  };
+  const save = (current: HandoffValues, receivingRoles: typeof ONLY_CA, locked: boolean) =>
+    planHandoff({
+      stageKey: 'COMMIT_HANDOFF',
+      current,
+      edit: { cerStatus: 'not_required', notes: 'Synthetic' },
+      actorId: KAM,
+      now: LATER,
+      receivingRoles,
+      acceptanceLocked: locked,
+    });
+
+  it('saves the rest of the card when the assignment left the receiving role empty', () => {
+    const current = assigned(ONLY_CA);
+    expect(current.receivingRole).toBeNull();
+    const p = save(current, ONLY_CA, true);
+    expect(p.ok).toBe(true);
+    expect(p.ok && p.values).toMatchObject({
+      cerStatus: 'not_required',
+      completedAt: NOW,
+      completedBy: LEAD,
+      receivingRole: null,
+    });
+  });
+
+  it('saves when an Admin removed the stored receiving role from the list after the assignment', () => {
+    const current = assigned();
+    expect(current.receivingRole).toBe('npi_post_award_pm');
+    const p = save(current, ONLY_CA, true);
+    expect(p.ok && p.values.receivingRole).toBe('npi_post_award_pm');
+  });
+
+  it('without the lock (the setting off) the checks are exactly as before', () => {
+    const empty = save(assigned(ONLY_CA), ONLY_CA, false);
+    expect(empty.ok).toBe(false);
+    expect(!empty.ok && empty.errors.map((e) => e.field)).toEqual(['receivingRole']);
+    const removed = save(assigned(), ONLY_CA, false);
+    expect(!removed.ok && removed.errors.map((e) => e.field)).toEqual(['receivingRole']);
   });
 });

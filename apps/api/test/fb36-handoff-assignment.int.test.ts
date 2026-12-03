@@ -700,3 +700,73 @@ describe('handoff_csr_assignment_enabled on: a CSR lead assigns the CSR (N1201-1
     });
   });
 });
+
+describe('an acceptance made by an assignment holds whatever handoff_receiving_roles says (review blocker)', () => {
+  const ONLY_CA = [{ code: 'commercial_activation', label: 'Commercial Activation' }];
+  async function withReceivingRoles(value: unknown, fn: () => Promise<void>) {
+    const [before] = await db.db.execute<{ value: unknown }>(
+      sql`select value from app_setting where key = 'handoff_receiving_roles'`,
+    );
+    await db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'handoff_receiving_roles'`,
+    );
+    try {
+      await fn();
+    } finally {
+      await db.db.execute(
+        sql`update app_setting set value = ${JSON.stringify(before!.value)}::jsonb where key = 'handoff_receiving_roles'`,
+      );
+    }
+  }
+  const saveCer = (qn: string) =>
+    persona('kam').put(`/api/v1/quotes/${qn}/handoff`, {
+      cerStatus: 'not_required',
+      notes: 'Synthetic note',
+    });
+
+  it('the code is missing from the list: the assignment accepts with no role, the KAM saves the CER, G6 closes Won', async () => {
+    await npi(true);
+    const qn = await inCommit();
+    await withReceivingRoles(ONLY_CA, async () => {
+      ok(await assignNpi(qn, 'npi-lead', 'post-award'), 200);
+      expect(await handoffRow(qn)).toMatchObject({
+        receivingRole: null,
+        completedBy: await userId('npi-lead'),
+      });
+      ok(await saveCer(qn), 200);
+      expect(await handoffRow(qn)).toMatchObject({
+        cerStatus: 'not_required',
+        receivingRole: null,
+      });
+      ok(await decide(qn, 'G6', { outcomeKey: 'advance', reasonCode: 'po' }, 'kam'));
+    });
+    expect(await quoteRow(qn)).toMatchObject({ stageKey: 'AWARDED', status: 'closed' });
+  });
+
+  it('an Admin removes the stored code after the assignment: the KAM still saves the CER', async () => {
+    await npi(true);
+    const qn = await inCommit();
+    ok(await assignNpi(qn, 'admin', 'post-award'), 200);
+    expect((await handoffRow(qn)).receivingRole).toBe('npi_post_award_pm');
+    // The KAM's notice names whoever assigned (here an Admin), not "the NPI hand-off lead".
+    const [kamNotice] = await db.db
+      .select({ body: schema.notification.body })
+      .from(schema.notification)
+      .where(
+        and(
+          eq(schema.notification.quoteId, (await quoteRow(qn)).id),
+          eq(schema.notification.type, 'quote.handoff_accepted'),
+          eq(schema.notification.channel, 'in_app'),
+        ),
+      );
+    expect(kamNotice!.body).not.toMatch(/NPI hand-off lead/);
+    await withReceivingRoles(ONLY_CA, async () => {
+      ok(await saveCer(qn), 200);
+      ok(await decide(qn, 'G6', { outcomeKey: 'advance', reasonCode: 'po' }, 'kam'));
+    });
+    expect(await handoffRow(qn)).toMatchObject({
+      cerStatus: 'not_required',
+      receivingRole: 'npi_post_award_pm',
+    });
+  });
+});
