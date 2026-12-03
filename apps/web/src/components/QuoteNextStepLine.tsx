@@ -91,6 +91,19 @@ export function QuoteNextStepLine({
           {action.label}
         </Link>
       )}
+      {/* FB-36: the hand-off card on the Overview, where the NPI hand-off lead assigns. */}
+      {action?.kind === 'handoff' && (
+        <Link
+          to="/quotes/$quoteNumber"
+          params={{ quoteNumber: quote.quoteNumber }}
+          search={{ tab: 'overview' }}
+          hash="handoff"
+          replace
+          className={cn(buttonVariants({ size: 'sm' }))}
+        >
+          {action.label}
+        </Link>
+      )}
     </div>
   );
 }

@@ -26,6 +26,8 @@ export const NEXT_STEP_PARTIES = [
   'leadership',
   'customer',
   'nobody',
+  // FB-36 (N1201-11): the NPI hand-off lead, while the hand-off waits for an NPI project engineer.
+  'npi_lead',
 ] as const;
 export type NextStepParty = (typeof NEXT_STEP_PARTIES)[number];
 
@@ -42,11 +44,23 @@ export const NEXT_STEP_STATES = [
   'at_gate',
   'on_hold',
   'closed',
+  /**
+   * FB-36 (N1201-11): in Commit & Hand Off, with `handoff_npi_assignment_enabled` on, the hand-off is not
+   * accepted yet and waits for the NPI hand-off lead to assign an NPI project engineer (post-award).
+   */
+  'handoff_review',
 ] as const;
 export type NextStepState = (typeof NEXT_STEP_STATES)[number];
 
 /** Where the next step is done: the intake wizard, a work tab of the quote, or the gate's decision. */
-export const NEXT_STEP_PLACES = ['intake', 'engineering', 'quoting', 'decision'] as const;
+export const NEXT_STEP_PLACES = [
+  'intake',
+  'engineering',
+  'quoting',
+  'decision',
+  // FB-36: the hand-off card (Overview, `#handoff`).
+  'handoff',
+] as const;
 export type NextStepPlace = (typeof NEXT_STEP_PLACES)[number];
 
 /**
@@ -118,9 +132,19 @@ export interface NextStepFacts {
   payback: { waiting: boolean; canUpload: boolean };
   /** Gates the reader is offered here with at least one outcome that nothing blocks. */
   decidableGateKeys: readonly string[];
+  /**
+   * FB-36 (N1201-11): the hand-off still waits on the NPI hand-off lead (`awaitingNpiAssignment`: the
+   * setting is on, the quote is in Commit & Hand Off and the hand-off is not accepted, the same fact G6's
+   * `COMMITTED` rule reads), and whether the server would accept the reader's assignment. Absent = no.
+   */
+  handoff?: { awaitingNpi: boolean; canAssignNpi: boolean };
 }
 
-/** Admin and the hand-off roles (PostAward, NpiLead, CsrLead, Csr) act for support or after the award: a quote never waits on them. */
+/**
+ * Admin and the hand-off roles PostAward, CsrLead and Csr act for support or after the award: a quote
+ * never waits on them. FB-36: it waits on the NPI hand-off lead (NpiLead) while the hand-off has no NPI
+ * project engineer and is not accepted (only with `handoff_npi_assignment_enabled` on).
+ */
 const ROLE_PARTY: Readonly<Partial<Record<Role, NextStepParty>>> = {
   KAM: 'kam',
   SalesLeader: 'sales_leader',
@@ -132,6 +156,7 @@ const ROLE_PARTY: Readonly<Partial<Record<Role, NextStepParty>>> = {
   Finance: 'finance',
   Approver: 'approver',
   Leadership: 'leadership',
+  NpiLead: 'npi_lead',
 };
 
 /** The party of the first role that has one (the matrix lists a permission's main role first). */
@@ -257,6 +282,20 @@ export function nextStep(config: WorkflowConfig, facts: NextStepFacts): NextStep
       : { ...inProgress, yourMove: own };
   }
 
+  // FB-36 (N1201-11): until the NPI hand-off lead assigns an NPI project engineer, the hand-off is not
+  // accepted and G6 cannot advance: the quote waits on the lead. Once accepted (by the assignment, or by
+  // hand) it waits on G6's decider as before. Admin may assign too, but a quote never waits on Admin.
+  if (facts.handoff?.awaitingNpi) {
+    const lead = partyOfRoles(rolesWithPermission('handoff.review'));
+    return {
+      ...base,
+      waitingOn: lead,
+      state: 'handoff_review',
+      place: 'handoff',
+      yourMove: facts.handoff.canAssignNpi && inParty(lead),
+    };
+  }
+
   if (gate) {
     // A gate whose outcomes are the customer's answer waits on the customer; the decider records it.
     const customer = config.outcomes.some(
@@ -278,3 +317,4 @@ export function nextStep(config: WorkflowConfig, facts: NextStepFacts): NextStep
   // A stage with no gate: its owner works it.
   return { ...base, waitingOn: ownerParty, state: 'in_progress' };
 }
+export * from './describe';

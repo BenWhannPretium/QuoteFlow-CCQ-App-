@@ -36,6 +36,7 @@ import { quoteQueryKey, sfReminderKey } from '../GateDecisionDialog';
 import { KeyValueGrid } from '../KeyValueGrid';
 import { timelineQueryKey } from '../Overrides';
 import { SalesforceLink } from '../SalesforceLink';
+import { CsrAssignment, NpiAcceptance, npiAssignmentOn } from './HandoffAssignments';
 import { HandoffCer } from './HandoffCer';
 import { StartRequote } from './Requote';
 
@@ -365,6 +366,9 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
 
   const h = cd.handoff;
   const editable = cd.canEditHandoff;
+  // FB-36 (N1201-11): with the NPI hand-off lead's assignment on, it records the acceptance, so the four
+  // acceptance controls give way to a read-only block (the server refuses changes to them too).
+  const npiOn = npiAssignmentOn(quote);
   const dirty = (Object.keys(form) as (keyof HandoffForm)[]).some((k) => form[k] !== stored[k]);
 
   return (
@@ -405,10 +409,13 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
         )}
         <MasterDataNotice quote={quote} />
         <p className="text-muted-foreground text-sm">
-          The customer said yes. Two things are left before the quote closes as won: record the
-          capital request (CER) from Apex (its status, ID and approval date), and name the team that
-          accepted the hand-off. The CER must be approved or not required.
+          {npiOn
+            ? 'The customer said yes. Two things are left before the quote closes as won: record the capital request (CER) from Apex (its status, ID and approval date), and the NPI hand-off lead assigns an NPI project engineer, which accepts the hand-off. The CER must be approved or not required.'
+            : 'The customer said yes. Two things are left before the quote closes as won: record the capital request (CER) from Apex (its status, ID and approval date), and name the team that accepted the hand-off. The CER must be approved or not required.'}
         </p>
+        {/* FB-36 (N1201-11, N1201-12): each shows only while its setting is on. */}
+        <NpiAcceptance quote={quote} />
+        <CsrAssignment quote={quote} />
         {/* FB-26 (N17-32): the CER tool and template links, and the CER proof. */}
         <HandoffCer quote={quote} />
         {!editable ? (
@@ -430,13 +437,18 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
                   ? `Yes${h.cerReadyByName ? ` · ${h.cerReadyByName}` : ''}${h.cerReadyAt ? ` · ${absoluteTime(h.cerReadyAt)}` : ''}`
                   : 'No',
               },
-              {
-                id: 'role',
-                label: 'Receiving role',
-                value: h?.receivingRoleOther ?? h?.receivingRoleLabel,
-              },
-              { id: 'contact', label: 'Receiving contact', value: h?.receivingContactName },
-              { id: 'on', label: 'Accepted-by date', value: h?.acceptedOn },
+              // FB-36: with the NPI assignment on, the acceptance block above says who and when.
+              ...(npiOn
+                ? []
+                : [
+                    {
+                      id: 'role',
+                      label: 'Receiving role',
+                      value: h?.receivingRoleOther ?? h?.receivingRoleLabel,
+                    },
+                    { id: 'contact', label: 'Receiving contact', value: h?.receivingContactName },
+                    { id: 'on', label: 'Accepted-by date', value: h?.acceptedOn },
+                  ]),
               { id: 'notes', label: 'Notes', value: h?.notes },
             ]}
           />
@@ -535,23 +547,25 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
                   />
                 )}
               </Field>
-              <Field label="Receiving role" error={errorFor(errors, 'receivingRole')}>
-                {(id) => (
-                  <NativeSelect
-                    id={id}
-                    value={form.receivingRole}
-                    onChange={(e) => set('receivingRole')(e.target.value)}
-                  >
-                    <option value="">Choose…</option>
-                    {cd.receivingRoles.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
-              {form.receivingRole === 'other' && (
+              {!npiOn && (
+                <Field label="Receiving role" error={errorFor(errors, 'receivingRole')}>
+                  {(id) => (
+                    <NativeSelect
+                      id={id}
+                      value={form.receivingRole}
+                      onChange={(e) => set('receivingRole')(e.target.value)}
+                    >
+                      <option value="">Choose…</option>
+                      {cd.receivingRoles.map((r) => (
+                        <option key={r.code} value={r.code}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Field>
+              )}
+              {!npiOn && form.receivingRole === 'other' && (
                 <Field label="Receiving team" error={errorFor(errors, 'receivingRoleOther')}>
                   {(id) => (
                     <Input
@@ -562,25 +576,29 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
                   )}
                 </Field>
               )}
-              <Field label="Receiving contact" error={errorFor(errors, 'receivingContactName')}>
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={form.receivingContactName}
-                    onChange={(e) => set('receivingContactName')(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field label="Accepted-by date" error={errorFor(errors, 'acceptedOn')}>
-                {(id) => (
-                  <Input
-                    id={id}
-                    type="date"
-                    value={form.acceptedOn}
-                    onChange={(e) => set('acceptedOn')(e.target.value)}
-                  />
-                )}
-              </Field>
+              {!npiOn && (
+                <Field label="Receiving contact" error={errorFor(errors, 'receivingContactName')}>
+                  {(id) => (
+                    <Input
+                      id={id}
+                      value={form.receivingContactName}
+                      onChange={(e) => set('receivingContactName')(e.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+              {!npiOn && (
+                <Field label="Accepted-by date" error={errorFor(errors, 'acceptedOn')}>
+                  {(id) => (
+                    <Input
+                      id={id}
+                      type="date"
+                      value={form.acceptedOn}
+                      onChange={(e) => set('acceptedOn')(e.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
             </div>
             <Field label="Notes" error={errorFor(errors, 'notes')}>
               {(id) => (
@@ -591,18 +609,20 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
                 />
               )}
             </Field>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--primary)]"
-                checked={form.complete}
-                onChange={(e) => set('complete')(e.target.checked)}
-              />
-              Hand-off accepted by the receiving team
-              <span className="text-muted-foreground text-xs">
-                Needs the receiving role, contact and accepted-by date.
-              </span>
-            </label>
+            {!npiOn && (
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={form.complete}
+                  onChange={(e) => set('complete')(e.target.checked)}
+                />
+                Hand-off accepted by the receiving team
+                <span className="text-muted-foreground text-xs">
+                  Needs the receiving role, contact and accepted-by date.
+                </span>
+              </label>
+            )}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -625,7 +645,7 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
                 {h.cerReadyAt ? ` on ${absoluteTime(h.cerReadyAt)}` : ''}.
               </p>
             )}
-            {h?.completed && h.completedByName && (
+            {!npiOn && h?.completed && h.completedByName && (
               <p className="text-muted-foreground text-xs" data-testid="handoff-completed-by">
                 Confirmed by {h.completedByName}
                 {h.completedAt ? ` on ${absoluteTime(h.completedAt)}` : ''}.

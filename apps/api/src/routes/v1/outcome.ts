@@ -1,4 +1,5 @@
 import {
+  HandoffAssignBody,
   HandoffBody,
   HandoffResponse,
   MyProposalsResponse,
@@ -70,6 +71,63 @@ export const outcomeRoutes: FastifyPluginAsyncZod<{
           withTx(req),
           requireActor(req),
           req.params.quoteNumber,
+          req.body,
+          auditMeta(req),
+        ),
+      ),
+  );
+
+  // FB-36 (N1201-11, N1201-12; provisional): who receives an award. Floors: handoff.review (NpiLead on
+  // quotes from the award on, Admin) and handoff.assignCsr (CsrLead likewise, Admin), checked again on
+  // the quote. Refused (409) while the app setting is off.
+  app.put(
+    '/quotes/:quoteNumber/handoff/npi-engineer',
+    {
+      config: { permission: 'handoff.review' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'Assign or change the NPI project engineer (post-award) of an awarded quote (Commit & Hand Off or Closed – Won): an active user holding PostAward. The first assignment accepts the hand-off (accepted-by date, receiving contact; G6 then passes its acceptance rule); on a hand-off already accepted by hand only the engineer is recorded. Audited; the engineer and the KAM are told. 409 while handoff_npi_assignment_enabled is off, outside the two stages or before the award; 422 for a user without the role',
+        security,
+        params: QuoteNumberParams,
+        body: HandoffAssignBody,
+        response: { 200: HandoffResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.assignHandoff(
+          withTx(req),
+          requireActor(req),
+          req.params.quoteNumber,
+          'npi',
+          req.body,
+          auditMeta(req),
+        ),
+      ),
+  );
+
+  app.put(
+    '/quotes/:quoteNumber/handoff/csr',
+    {
+      config: { permission: 'handoff.assignCsr' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'Assign or change the CSR of an awarded quote (Commit & Hand Off or Closed – Won): an active user holding Csr. Never needed to close the quote. Audited; the CSR is told. 409 while handoff_csr_assignment_enabled is off, outside the two stages or before the award; 422 for a user without the role',
+        security,
+        params: QuoteNumberParams,
+        body: HandoffAssignBody,
+        response: { 200: HandoffResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.assignHandoff(
+          withTx(req),
+          requireActor(req),
+          req.params.quoteNumber,
+          'csr',
           req.body,
           auditMeta(req),
         ),

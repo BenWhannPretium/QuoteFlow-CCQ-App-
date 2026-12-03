@@ -74,7 +74,9 @@ export function GateRail({ stageKey, className }: { stageKey: string; className?
                 narrow to wrap whole words, and the stage badge above names the stage in full. */}
             <span
               className={cn(
-                'spec-label block truncate pr-3 text-[0.625rem] lg:pr-2 lg:whitespace-normal',
+                // `relative`: the screen-reader "(current)" is clipped by this label, so the last stage
+                // (Commit & Hand Off) never pushes the page sideways on a phone (FB-36).
+                'spec-label relative block truncate pr-3 text-[0.625rem] lg:pr-2 lg:whitespace-normal',
                 state === 'current'
                   ? closed
                     ? 'text-foreground'

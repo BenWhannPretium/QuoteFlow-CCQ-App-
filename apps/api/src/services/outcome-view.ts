@@ -2,6 +2,8 @@ import type {
   ClosureSummary,
   CodeLabel,
   CustomerDecisionDetail,
+  HandoffAssignment,
+  HandoffAssignmentPart,
   HandoffRecord,
   SfStageComparison,
   ValidityStatus,
@@ -12,6 +14,7 @@ import type { DbOrTx } from '@ccq/db';
 import {
   getHandoffRecord,
   getSetting,
+  listActiveUsersWithRoles,
   listCurrentModelVersions,
   listSfStageMap,
   listUsersByIds,
@@ -21,7 +24,15 @@ import {
 } from '@ccq/db/repos';
 import {
   ACCEPTANCE_EVIDENCE_TYPES,
+  CSR_ROLE,
   CUSTOMER_DECISION_STAGE_KEY,
+  HANDOFF_CSR_ASSIGNMENT_SETTING,
+  HANDOFF_CSR_HELP_SEED,
+  HANDOFF_CSR_HELP_SETTING,
+  HANDOFF_NPI_ASSIGNMENT_SETTING,
+  HANDOFF_NPI_HELP_SEED,
+  HANDOFF_NPI_HELP_SETTING,
+  NPI_ENGINEER_ROLE,
   HANDOFF_RECEIVING_ROLES_SEED,
   HANDOFF_STAGE_KEYS,
   NEGOTIATING_OUTCOME,
@@ -38,6 +49,7 @@ import {
   validityStatus,
   type Actor,
   type DomainError,
+  type HandoffAssignments,
   type HandoffValues,
   type QuoteState,
   type ReceivingRoleOption,
@@ -68,20 +80,44 @@ export interface OutcomeSettings {
   cerToolUrl: string;
   cerTemplateUrl: string;
   cerProofRequired: boolean;
+  /**
+   * FB-36 (N1201-11, N1201-12; provisional, seeded off): the NPI hand-off lead assigns the NPI project
+   * engineer (and that accepts the hand-off); a CSR lead assigns the CSR. Only `true` switches one on.
+   */
+  npiAssignmentEnabled: boolean;
+  csrAssignmentEnabled: boolean;
+  npiHelp: string;
+  csrHelp: string;
 }
 
 export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> {
-  const [days, roles, map, instanceUrl, outcomeStages, cerTool, cerTemplate, cerProof] =
-    await Promise.all([
-      getSetting(db, 'validity_warning_days'),
-      getSetting(db, 'handoff_receiving_roles'),
-      listSfStageMap(db),
-      getSetting(db, 'salesforce_instance_url'),
-      getSetting(db, 'sf_outcome_stage_names'),
-      getSetting(db, 'cer_tool_url'),
-      getSetting(db, 'cer_template_url'),
-      getSetting(db, 'handoff_cer_proof_required'),
-    ]);
+  const [
+    days,
+    roles,
+    map,
+    instanceUrl,
+    outcomeStages,
+    cerTool,
+    cerTemplate,
+    cerProof,
+    npiOn,
+    csrOn,
+    npiHelp,
+    csrHelp,
+  ] = await Promise.all([
+    getSetting(db, 'validity_warning_days'),
+    getSetting(db, 'handoff_receiving_roles'),
+    listSfStageMap(db),
+    getSetting(db, 'salesforce_instance_url'),
+    getSetting(db, 'sf_outcome_stage_names'),
+    getSetting(db, 'cer_tool_url'),
+    getSetting(db, 'cer_template_url'),
+    getSetting(db, 'handoff_cer_proof_required'),
+    getSetting(db, HANDOFF_NPI_ASSIGNMENT_SETTING),
+    getSetting(db, HANDOFF_CSR_ASSIGNMENT_SETTING),
+    getSetting(db, HANDOFF_NPI_HELP_SETTING),
+    getSetting(db, HANDOFF_CSR_HELP_SETTING),
+  ]);
   // FB-26 (N17-32): display only: a malformed link is hidden rather than breaking the quote page.
   const cerLink = (v: unknown, key: string) => {
     try {
@@ -126,6 +162,10 @@ export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> 
     cerToolUrl: cerLink(cerTool, 'cer_tool_url'),
     cerTemplateUrl: cerLink(cerTemplate, 'cer_template_url'),
     cerProofRequired: cerProof === true,
+    npiAssignmentEnabled: npiOn === true,
+    csrAssignmentEnabled: csrOn === true,
+    npiHelp: typeof npiHelp === 'string' && npiHelp.trim() ? npiHelp : HANDOFF_NPI_HELP_SEED,
+    csrHelp: typeof csrHelp === 'string' && csrHelp.trim() ? csrHelp : HANDOFF_CSR_HELP_SEED,
   };
 }
 
@@ -187,6 +227,21 @@ export function handoffValues(row: HandoffRecordRow | null | undefined): Handoff
     completedBy: row.completedBy,
     cerReadyAt: row.cerReadyAt,
     cerReadyBy: row.cerReadyBy,
+  };
+}
+
+/** FB-36: a stored hand-off row's six assignment columns. */
+export function handoffAssignments(
+  row: HandoffRecordRow | null | undefined,
+): HandoffAssignments | null {
+  if (!row) return null;
+  return {
+    npiEngineerId: row.npiEngineerId,
+    npiAssignedBy: row.npiAssignedBy,
+    npiAssignedAt: row.npiAssignedAt,
+    csrUserId: row.csrUserId,
+    csrAssignedBy: row.csrAssignedBy,
+    csrAssignedAt: row.csrAssignedAt,
   };
 }
 
@@ -314,6 +369,10 @@ export async function customerDecisionView(
       handoff?.cerReadyBy,
       handoff?.updatedBy,
       handoff?.createdBy,
+      handoff?.npiEngineerId,
+      handoff?.npiAssignedBy,
+      handoff?.csrUserId,
+      handoff?.csrAssignedBy,
     ].filter((id): id is string => !!id),
   );
   // FB-26 (N17-32): the current CER proof (versioned), once the hand-off exists.
@@ -323,6 +382,54 @@ export async function customerDecisionView(
   const proofBy = proof ? (await listUsersByIds(db, [proof.uploadedBy]))[0] : undefined;
   const names = new Map(people.map((p) => [p.id, p.displayName]));
   const canEditHandoff = handoffStage && can(actor, 'handoff.edit', state);
+  // FB-36: an assignment can be made once the award opened the record, while its setting is on.
+  const canAssignNpi =
+    !!handoff && settings.npiAssignmentEnabled && can(actor, 'handoff.review', state);
+  const canAssignCsr =
+    !!handoff && settings.csrAssignmentEnabled && can(actor, 'handoff.assignCsr', state);
+  const [npiCandidates, csrCandidates] = await Promise.all([
+    canAssignNpi ? listActiveUsersWithRoles(db, [NPI_ENGINEER_ROLE]) : [],
+    canAssignCsr ? listActiveUsersWithRoles(db, [CSR_ROLE]) : [],
+  ]);
+  const nameOf = (id: string | null | undefined) => (id ? (names.get(id) ?? null) : null);
+  const part = (
+    enabled: boolean,
+    assigneeId: string | null,
+    by: string | null,
+    at: Date | null,
+    canAssign: boolean,
+    candidates: { id: string; displayName: string }[],
+    help: string,
+  ): HandoffAssignmentPart => ({
+    enabled,
+    assigneeId: enabled ? assigneeId : null,
+    assigneeName: enabled ? nameOf(assigneeId) : null,
+    assignedByName: enabled ? nameOf(by) : null,
+    assignedAt: enabled ? iso(at) : null,
+    canAssign,
+    candidates,
+    help: enabled ? help : null,
+  });
+  const handoffAssignment: HandoffAssignment = {
+    npi: part(
+      settings.npiAssignmentEnabled,
+      handoff?.npiEngineerId ?? null,
+      handoff?.npiAssignedBy ?? null,
+      handoff?.npiAssignedAt ?? null,
+      canAssignNpi,
+      npiCandidates,
+      settings.npiHelp,
+    ),
+    csr: part(
+      settings.csrAssignmentEnabled,
+      handoff?.csrUserId ?? null,
+      handoff?.csrAssignedBy ?? null,
+      handoff?.csrAssignedAt ?? null,
+      canAssignCsr,
+      csrCandidates,
+      settings.csrHelp,
+    ),
+  };
   return {
     proposalIssuedAt: iso(q.proposalIssuedAt),
     validity: validityDto(q.validityUntil, now, settings),
@@ -336,6 +443,7 @@ export async function customerDecisionView(
     ),
     handoff: handoff ? handoffDto(handoff, settings, workflow, names) : null,
     canEditHandoff,
+    handoffAssignment,
     inNegotiation:
       q.stageKey === CUSTOMER_DECISION_STAGE_KEY &&
       q.status !== 'closed' &&

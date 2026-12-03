@@ -801,4 +801,21 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/admin/salesforce/writeback/preview?quoteNumber=${SAMPLE_QUOTE}`,
     permission: 'config.read',
   },
+  // FB-36 (N1201-11, N1201-12; provisional): who receives an award. handoff.review (NpiLead on quotes from
+  // the award on, Admin) and handoff.assignCsr (CsrLead likewise, Admin); the service checks the quote
+  // again (fb36-handoff-assignment.int.test.ts), so allowed roles get 404 on the sample quote.
+  {
+    method: 'PUT',
+    route: '/api/v1/quotes/:quoteNumber/handoff/npi-engineer',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/handoff/npi-engineer`,
+    permission: 'handoff.review',
+    sampleBody: { userId: SAMPLE_CONFIG_ID },
+  },
+  {
+    method: 'PUT',
+    route: '/api/v1/quotes/:quoteNumber/handoff/csr',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/handoff/csr`,
+    permission: 'handoff.assignCsr',
+    sampleBody: { userId: SAMPLE_CONFIG_ID },
+  },
 ];

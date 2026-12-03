@@ -28,6 +28,14 @@ import {
   TWO_STEP_PLANT_MACHINE_TYPES_SEED,
   ENG_QUEUE_SETTINGS_SEED,
   HANDOFF_RECEIVING_ROLES_SEED,
+  HANDOFF_CSR_ASSIGNMENT_ENABLED_SEED,
+  HANDOFF_CSR_ASSIGNMENT_SETTING,
+  HANDOFF_CSR_HELP_SEED,
+  HANDOFF_CSR_HELP_SETTING,
+  HANDOFF_NPI_ASSIGNMENT_ENABLED_SEED,
+  HANDOFF_NPI_ASSIGNMENT_SETTING,
+  HANDOFF_NPI_HELP_SEED,
+  HANDOFF_NPI_HELP_SETTING,
   VALIDITY_WARNING_DAYS_SEED,
   SF_OUTCOME_STAGE_NAMES_SEED,
   OVERRIDE_SETTINGS_SEED,
@@ -135,6 +143,20 @@ export const INTAKE_END_USER_DISTRIBUTOR_DESCRIPTION =
 export const INTAKE_CHANNEL_CONFLICT_CHECK_ENABLED = false;
 export const INTAKE_CHANNEL_CONFLICT_CHECK_DESCRIPTION =
   'FB-34 (N1201-04, Bailey Schmitt): when on, each item of the intake shows one optional, unchecked box: "No conflict with existing sales channels or distribution agreements for this product" (Salesforce\'s "No channel conflict confirmed"). It is never ticked for the KAM and never required. When off, nothing is shown or stored. Provisional and off until Bailey Schmitt hears from the Market Leaders whether a KAM should take this step. Nothing is written to Salesforce.';
+
+/**
+ * FB-36 (N1201-11, N1201-12): who receives an award. Both switches are provisional and OFF until IT
+ * creates the Entra roles (06 A4d) and Bailey Schmitt confirms. Existing environments get the same rows
+ * and words from migration 0062.
+ */
+export const HANDOFF_NPI_ASSIGNMENT_DESCRIPTION =
+  'FB-36 (N1201-11, Bailey Schmitt): when on, the customer\'s award tells the NPI hand-off lead(s) to review the hand-off and assign an NPI project engineer (post-award); the assignment is the hand-off acceptance (the accepted-by date), the engineer and the KAM are told, and the KAM no longer ticks "Hand-off accepted by the receiving team". When off, the hand-off works as before FB-36: the KAM records the acceptance. Provisional and off until IT creates the NPI hand-off lead role (06 A4d) and Bailey Schmitt confirms the design.';
+export const HANDOFF_CSR_ASSIGNMENT_DESCRIPTION =
+  "FB-36 (N1201-12, Bailey Schmitt): when on, the customer's award tells the CSR leads to assign a CSR, and the hand-off card shows the CSR. It never holds up closing the quote. When off, nothing about CSRs is shown or sent. Provisional and off until IT creates the CSR lead and CSR roles (06 A4d), Bailey Schmitt confirms, and the question of how a CSR is chosen for a plant is answered.";
+export const HANDOFF_NPI_HELP_DESCRIPTION =
+  'FB-36 (N1201-11): the help line above "NPI project engineer (post-award)" on the hand-off card, shown only while handoff_npi_assignment_enabled is on. Provisional wording (Bailey Schmitt).';
+export const HANDOFF_CSR_HELP_DESCRIPTION =
+  'FB-36 (N1201-12): the help line above "CSR" on the hand-off card, shown only while handoff_csr_assignment_enabled is on. Provisional wording (Bailey Schmitt).';
 
 /**
  * FB-24 (N17-01, D-18): where the ship-to is pre-filled from, in order; the first with a city and a state
@@ -571,6 +593,27 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
     key: 'intake_channel_conflict_check_enabled',
     value: INTAKE_CHANNEL_CONFLICT_CHECK_ENABLED,
     description: INTAKE_CHANNEL_CONFLICT_CHECK_DESCRIPTION,
+  },
+  // ── FB-36 (N1201-11, N1201-12). Provisional, OFF; existing environments get them from migration 0062.
+  {
+    key: HANDOFF_NPI_ASSIGNMENT_SETTING,
+    value: HANDOFF_NPI_ASSIGNMENT_ENABLED_SEED,
+    description: HANDOFF_NPI_ASSIGNMENT_DESCRIPTION,
+  },
+  {
+    key: HANDOFF_CSR_ASSIGNMENT_SETTING,
+    value: HANDOFF_CSR_ASSIGNMENT_ENABLED_SEED,
+    description: HANDOFF_CSR_ASSIGNMENT_DESCRIPTION,
+  },
+  {
+    key: HANDOFF_NPI_HELP_SETTING,
+    value: HANDOFF_NPI_HELP_SEED,
+    description: HANDOFF_NPI_HELP_DESCRIPTION,
+  },
+  {
+    key: HANDOFF_CSR_HELP_SETTING,
+    value: HANDOFF_CSR_HELP_SEED,
+    description: HANDOFF_CSR_HELP_DESCRIPTION,
   },
   {
     key: 'attachment_kinds_by_place',

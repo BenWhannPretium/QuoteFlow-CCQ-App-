@@ -339,6 +339,24 @@ export function describeEvent(
           : `Assigned to ${str(p.toName) ?? 'an engineer'}`,
         kind: 'system',
       };
+    // FB-36 (N1201-11): the NPI hand-off lead's assignment; the first one accepts the hand-off.
+    case 'handoff_npi_assigned':
+      return {
+        title: str(p.from)
+          ? `NPI project engineer changed from ${str(p.fromName) ?? 'someone'} to ${str(p.toName) ?? 'someone'}`
+          : p.accepted === true
+            ? `Hand-off accepted: NPI project engineer ${str(p.toName) ?? 'assigned'}`
+            : `NPI project engineer assigned: ${str(p.toName) ?? 'someone'}`,
+        kind: 'system',
+      };
+    // FB-36 (N1201-12): a CSR lead assigned the CSR.
+    case 'handoff_csr_assigned':
+      return {
+        title: str(p.from)
+          ? `CSR changed from ${str(p.fromName) ?? 'someone'} to ${str(p.toName) ?? 'someone'}`
+          : `CSR assigned: ${str(p.toName) ?? 'someone'}`,
+        kind: 'system',
+      };
     // FB-16 (W13-15): the second assignee, who works the capacity part.
     case 'scheduler_assigned':
       return {

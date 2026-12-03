@@ -108,6 +108,18 @@ export function NotificationRow({
         >
           {content}
         </Link>
+      ) : kind === 'handoff' ? (
+        // FB-36: the hand-off card on the Overview, where the NPI project engineer and the CSR are assigned.
+        <Link
+          to="/quotes/$quoteNumber"
+          params={params}
+          search={{ tab: 'overview' }}
+          hash="handoff"
+          onClick={open}
+          className={rowClass}
+        >
+          {content}
+        </Link>
       ) : (
         <Link to="/quotes/$quoteNumber" params={params} onClick={open} className={rowClass}>
           {content}

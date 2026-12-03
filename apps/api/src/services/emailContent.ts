@@ -47,6 +47,14 @@ const ENGINEERING_TYPES = new Set([
  */
 const CAPACITY_TYPES = new Set(['quote.capacity_assigned', 'quote.capacity_ready']);
 
+/** FB-36: the award's notices and the assignments open the hand-off card (Overview, `#handoff`). */
+const HANDOFF_CARD_TYPES = new Set([
+  'quote.handoff_npi_review',
+  'quote.handoff_csr_review',
+  'quote.handoff_assigned',
+  'quote.handoff_accepted',
+]);
+
 /** Where a quote's email deep link goes (the path after `APP_BASE_URL`), by notification type. */
 export function quoteEmailPath(
   type: string,
@@ -78,6 +86,8 @@ export function quoteEmailPath(
   // FB-25 (N18-17): a quote to qualify opens To qualify with its card expanded.
   if (type === 'quote.to_qualify') return toQualifyPath(quoteNumber);
   if (CAPACITY_TYPES.has(type)) return `/quotes/${n}?tab=capacity`;
+  // FB-36 (N1201-11, N1201-12): who receives an award: the hand-off card on the Overview.
+  if (HANDOFF_CARD_TYPES.has(type)) return `/quotes/${n}?tab=overview#handoff`;
   // FB-22 (N17-14), FB-30: the other part of an engineering review was submitted: the tab of that part
   // (the step's rule). The type is in-app only today, so no email carries this link yet.
   if (type === 'quote.part_submitted') {

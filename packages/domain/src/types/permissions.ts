@@ -25,6 +25,11 @@ export const PERMISSIONS = [
   'quote.requote',
   'outcome.assignOwner',
   'handoff.edit',
+  // FB-36 (N1201-11, provisional): the NPI hand-off lead assigns (or changes) the NPI project engineer
+  // (post-award) on an awarded quote; the assignment records the hand-off acceptance.
+  'handoff.review',
+  // FB-36 (N1201-12, provisional): a CSR lead assigns (or changes) the CSR on an awarded quote.
+  'handoff.assignCsr',
   // FB-20 (F-070): read a quote's offer letters, and generate one after Final Review.
   'offer.read',
   'offer.generate',

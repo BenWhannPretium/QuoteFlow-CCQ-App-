@@ -212,6 +212,14 @@ export function planHandoff(input: {
   actorId: string;
   now: Date;
   receivingRoles: readonly ReceivingRoleOption[];
+  /**
+   * FB-36 (B.4): the NPI hand-off lead's assignment records the acceptance
+   * (`handoff_npi_assignment_enabled` on), so the acceptance fields cannot change here
+   * (`handoffAcceptanceLockErrors` refuses it first). They are then not required or re-checked against
+   * `handoff_receiving_roles`: an assignment may leave the receiving role empty (the code is not in the
+   * list) and an Admin may edit the list later, and neither may stop the rest of the card from saving.
+   */
+  acceptanceLocked?: boolean;
 }): HandoffPlan {
   const { current, edit, now } = input;
   const errors: DomainError[] = [];
@@ -291,7 +299,11 @@ export function planHandoff(input: {
   } else {
     next.cerApprovedOn = null;
   }
-  if (next.receivingRole && !input.receivingRoles.some((r) => r.code === next.receivingRole)) {
+  if (
+    !input.acceptanceLocked &&
+    next.receivingRole &&
+    !input.receivingRoles.some((r) => r.code === next.receivingRole)
+  ) {
     errors.push(
       new DomainError(
         'INVALID_VALUE',
@@ -322,7 +334,7 @@ export function planHandoff(input: {
 
   const wasComplete = !!current?.completedAt;
   const complete = edit.complete ?? wasComplete;
-  if (complete) {
+  if (complete && !input.acceptanceLocked) {
     const missing: [keyof typeof next, string][] = [
       ['receivingRole', 'the receiving role'],
       ['receivingContactName', 'the receiving contact'],

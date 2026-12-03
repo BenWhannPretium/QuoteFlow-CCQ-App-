@@ -69,9 +69,19 @@ async function handoffGrants(tx: Tx) {
   );
 }
 
-/** What the policy matrix (the control) holds for the hand-off roles, as role_permission rows. */
-function matrixGrants() {
+/**
+ * Permissions a later migration adds for the hand-off roles: FB-36's assignments come from 0062
+ * (fb36-migration.int.test.ts), so 0061 does not insert them.
+ */
+const LATER_PERMISSIONS = new Set(['handoff.review', 'handoff.assignCsr']);
+
+/**
+ * What the policy matrix (the control) holds for the hand-off roles, as role_permission rows.
+ * `only0061`: without the permissions later migrations add.
+ */
+function matrixGrants(only0061 = false) {
   return Object.entries(PERMISSION_MATRIX)
+    .filter(([permission]) => !only0061 || !LATER_PERMISSIONS.has(permission))
     .flatMap(([permission, byRole]) =>
       Object.entries(byRole)
         .filter(([role]) => HANDOFF_ROLES.includes(role as Role))
@@ -100,7 +110,7 @@ describe('migration 0061 (FB-35 hand-off roles): the data half', () => {
       await runMigration(tx);
       await runMigration(tx); // idempotent
       const grants = await handoffGrants(tx);
-      expect(grants.map((r) => [r.g, r.qualifier])).toEqual(matrixGrants());
+      expect(grants.map((r) => [r.g, r.qualifier])).toEqual(matrixGrants(true));
       expect(grants.every((r) => r.provisional)).toBe(true);
       expect(grants.filter((r) => r.g.endsWith(':quote.read')).map((r) => r.qualifier)).toEqual([
         NEW,

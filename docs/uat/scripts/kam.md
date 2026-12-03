@@ -317,6 +317,21 @@ Added for the Nov 19 feedback (N19-04, Sarah Brennan). The Color hint is **off**
 | 141 | (Admin turns the setting on first.) On step 3 under **Color** for an opportunity whose Salesforce **Color** is "Natural". | "Color in Salesforce says "Natural"." and a **Use this** button; nothing is chosen for you. **Use this** picks Natural, tags it **from Salesforce** and offers the way back. With the setting off, or a Salesforce color that is not on the list, there is no hint. | | |
 | 142 | Is anything still typed twice (in Salesforce and here) that a KAM would expect QuoteFlow to know? Which of these should Zachary confirm first (market, sub-market, container size, neck finish, finished-good type)? | Write the answers in Notes; they go to `docs/build-guide/feedback/salesforce-prefill-candidates.md`. | | |
 
+## FB-36: who receives an award (2026-12-02; when the roles are in place)
+
+Added for the Dec 1 feedback (N1201-11, N1201-12, N1201-05, Bailey Schmitt). **Run this part only when the roles are in place**: IT has created the NPI hand-off lead, CSR lead and CSR roles (`06` A4d), someone holds each, and an Admin has turned on **Admin → Settings → `handoff_npi_assignment_enabled`** and **`handoff_csr_assignment_enabled`** (both are **off** until then; with them off, Part G runs exactly as before). The NPI project engineer (post-award) and the CSR must each have signed in to QuoteFlow once, or they are not in the lists.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 143 | As the KAM, record **Awarded** on a quote of yours (as in steps 49-50). Open the quote. | The **Commit & hand off** card has an **NPI project engineer (post-award)** block: "Waiting for the NPI hand-off lead to assign an NPI project engineer." There is **no** Receiving role, Receiving contact, Accepted-by date or "Hand-off accepted by the receiving team" box. The line under the stage tracker reads "Waiting on: the NPI hand-off lead. Next: assign an NPI project engineer (post-award)." With the CSR switch on, a **CSR** block reads "CSR: not assigned yet". | | |
+| 144 | Set **CER status** to **Not required** and click **Save hand-off**. Then click **Commit and hand off** and choose **Advance (close Won)**. | "Hand-off saved". The dialog still lists "The receiving team accepted the hand-off" as missing: the NPI hand-off lead has not assigned anyone yet. Close the dialog. | | |
+| 145 | As the **NPI hand-off lead**, open the notice "CCQ-… was awarded: assign an NPI project engineer" (bell and email). | It opens the quote at the hand-off card. The line under the stage tracker says "Waiting on you." with **Assign an NPI project engineer**. | | |
+| 146 | Choose the NPI project engineer in **Assign an NPI project engineer** and click **Assign**. | "NPI project engineer assigned". The block reads "Accepted <today> · NPI project engineer <name> · assigned by <you>". The timeline shows "Hand-off accepted: NPI project engineer <name>". The engineer is told "You were assigned to CCQ-…"; the KAM is told "CCQ-… was accepted by the NPI team: <name> is assigned". | | |
+| 147 | As the KAM, **Commit and hand off** → **Advance (close Won)** → **Record decision**. | Nothing is missing; the quote closes **Closed – Won** without anyone ticking the old box. | | |
+| 148 | As a **CSR lead**, open the notice "CCQ-… was awarded: assign a CSR". Choose a CSR in **Assign a CSR** and click **Assign**. | "CSR assigned"; the block reads "CSR: <name> · assigned by <you> on <time>". The CSR is told; the KAM is not. Closing the quote never waited for a CSR. | | |
+| 149 | As the **CSR**, open the notice. | The quote opens at the hand-off card; the CSR block names you. You cannot assign anyone. | | |
+| 150 | Is "the NPI hand-off lead's assignment is the acceptance" right? Should the KAM still be able to accept by hand when nobody holds the role? Should the KAM be told when a CSR is assigned, or a CSR be required before closing won? How should a CSR be chosen: by plant, or from a list? | Write the answers in Notes for Bailey. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

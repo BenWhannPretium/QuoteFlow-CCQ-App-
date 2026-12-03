@@ -272,6 +272,35 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'boolean',
     z_('handoff_cer_proof_required', z.boolean()),
   ),
+  // FB-36 (N1201-11, N1201-12; provisional, seeded off): who receives an award.
+  spec(
+    'handoff_npi_assignment_enabled',
+    'proposal',
+    'The NPI hand-off lead assigns an NPI project engineer (post-award) after the award, and that assignment accepts the hand-off (off = the KAM records the acceptance)',
+    'boolean',
+    z_('handoff_npi_assignment_enabled', z.boolean()),
+  ),
+  spec(
+    'handoff_csr_assignment_enabled',
+    'proposal',
+    'A CSR lead assigns a CSR after the award (never holds up closing the quote; off = no CSR shown or sent)',
+    'boolean',
+    z_('handoff_csr_assignment_enabled', z.boolean()),
+  ),
+  spec(
+    'handoff_npi_help_text',
+    'proposal',
+    'Help line above "NPI project engineer (post-award)" on the hand-off card',
+    'text',
+    z_('handoff_npi_help_text', z.string().trim().min(1).max(500)),
+  ),
+  spec(
+    'handoff_csr_help_text',
+    'proposal',
+    'Help line above "CSR" on the hand-off card',
+    'text',
+    z_('handoff_csr_help_text', z.string().trim().min(1).max(500)),
+  ),
   spec(
     'sf_outcome_stage_names',
     'proposal',

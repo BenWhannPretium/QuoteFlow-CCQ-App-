@@ -75,6 +75,9 @@ const EXPECTED: Record<string, Role[]> = {
   'quote.requote': ['SalesLeader'],
   'outcome.assignOwner': ['SalesLeader'],
   'handoff.edit': ['SalesLeader', 'Admin'],
+  // FB-36 (provisional): NpiLead / CsrLead hold them stage-qualified (checked below); Admin unrestricted.
+  'handoff.review': ['Admin'],
+  'handoff.assignCsr': ['Admin'],
   // FB-20 (F-070, provisional): every quote reader sees the offer letters (PostAward on Awarded
   // quotes, stage-qualified); KAM own, SalesLeader, Pricing, PricingLead and Admin generate one.
   'offer.read': [
@@ -170,8 +173,23 @@ describe('permission matrix', () => {
   it.each(HANDOFF_ROLES)('%s (a hand-off role) has no grant other than reading quotes', (role) => {
     const granted = PERMISSIONS.filter((p) => rolesWithPermission(p).includes(role));
     // FB-20 (reviewed 2026-11-16): offer.read, the letters of a quote it reads (read-only). FB-35: the
-    // three new hand-off roles hold exactly what PostAward holds.
-    expect(granted).toEqual(['quote.read', 'quote.read.commercialFields', 'offer.read']);
+    // three new hand-off roles hold exactly what PostAward holds. FB-36: the NPI hand-off lead assigns
+    // the NPI project engineer, a CSR lead the CSR; nothing else.
+    const fb36: Partial<Record<string, string[]>> = {
+      NpiLead: ['handoff.review'],
+      CsrLead: ['handoff.assignCsr'],
+    };
+    expect(granted).toEqual([
+      'quote.read',
+      'quote.read.commercialFields',
+      ...(fb36[role] ?? []),
+      'offer.read',
+    ]);
+  });
+
+  it('FB-36: the assignment permissions go to the leads and Admin, nobody else', () => {
+    expect(rolesWithPermission('handoff.review')).toEqual(['NpiLead', 'Admin']);
+    expect(rolesWithPermission('handoff.assignCsr')).toEqual(['CsrLead', 'Admin']);
   });
 });
 
@@ -322,15 +340,25 @@ describe('qualified grants', () => {
     },
   );
 
-  it.each(HANDOFF_ROLES)('%s edits nothing, in any stage', (role) => {
-    const actor = makeActor(role, { userId: KAM_ID });
-    const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read'];
-    for (const stage of [...READABLE, ...NOT_READABLE]) {
-      for (const permission of PERMISSIONS.filter((p) => !reads.includes(p))) {
-        expect(can(actor, permission, makeQuote(stage)), `${stage} / ${permission}`).toBe(false);
+  it.each(HANDOFF_ROLES)(
+    '%s edits nothing, in any stage (FB-36: but its own assignment)',
+    (role) => {
+      const actor = makeActor(role, { userId: KAM_ID });
+      const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read'];
+      // FB-36: the NPI hand-off lead's and a CSR lead's assignment, from the award on.
+      const own: Partial<Record<string, string>> = {
+        NpiLead: 'handoff.review',
+        CsrLead: 'handoff.assignCsr',
+      };
+      for (const stage of [...READABLE, ...NOT_READABLE]) {
+        for (const permission of PERMISSIONS.filter((p) => !reads.includes(p))) {
+          expect(can(actor, permission, makeQuote(stage)), `${stage} / ${permission}`).toBe(
+            permission === own[role] && READABLE.includes(stage),
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   it('unions permissions across roles', () => {
     const both = makeActor(['KAM', 'Approver']);

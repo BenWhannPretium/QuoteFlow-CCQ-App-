@@ -2451,8 +2451,40 @@ export const handoffRecord = documented(
         'FB-03 (F-064): who ticked "Ready for CER development".',
       ),
       updatedBy: c(userRef('updated_by'), 'B-13: who last edited the record.'),
+      // FB-36 (N1201-11, N1201-12; provisional, behind handoff_npi_assignment_enabled and
+      // handoff_csr_assignment_enabled). Reset to null when a new award reopens the record; the audit
+      // trail keeps earlier assignments.
+      npiEngineerId: c(
+        userRef('npi_engineer_id'),
+        'FB-36 (N1201-11): the NPI project engineer (post-award, role PostAward) the NPI hand-off lead assigned. The first assignment is the hand-off acceptance. Null until assigned.',
+      ),
+      npiAssignedBy: c(
+        userRef('npi_assigned_by'),
+        'FB-36: who assigned the NPI project engineer (the NPI hand-off lead, or an Admin).',
+      ),
+      npiAssignedAt: c(
+        timestamptz('npi_assigned_at'),
+        'FB-36: when the NPI project engineer was last assigned (a change updates it; the accepted-by date stays the first).',
+      ),
+      csrUserId: c(
+        userRef('csr_user_id'),
+        'FB-36 (N1201-12): the CSR (role Csr) a CSR lead assigned. Never needed to close the quote. Null until assigned.',
+      ),
+      csrAssignedBy: c(
+        userRef('csr_assigned_by'),
+        'FB-36: who assigned the CSR (a CSR lead, or an Admin).',
+      ),
+      csrAssignedAt: c(timestamptz('csr_assigned_at'), 'FB-36: when the CSR was last assigned.'),
     },
     (t) => [
+      check(
+        'handoff_record_npi_assignment_check',
+        sql`(${t.npiEngineerId} is null) = (${t.npiAssignedAt} is null) and (${t.npiAssignedBy} is null) = (${t.npiAssignedAt} is null)`,
+      ),
+      check(
+        'handoff_record_csr_assignment_check',
+        sql`(${t.csrUserId} is null) = (${t.csrAssignedAt} is null) and (${t.csrAssignedBy} is null) = (${t.csrAssignedAt} is null)`,
+      ),
       check(
         'handoff_record_cer_ready_consistency_check',
         sql`(${t.cerReadyAt} is null) = (${t.cerReadyBy} is null)`,
