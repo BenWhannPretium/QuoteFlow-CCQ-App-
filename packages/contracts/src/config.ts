@@ -153,4 +153,8 @@ export const PUBLIC_SETTING_KEYS = [
   // FB-34 (N1201-02, N1201-04; provisional): the end user / distributor limit, the channel-conflict check (off).
   'intake_end_user_distributor_max_length',
   'intake_channel_conflict_check_enabled',
+  // FB-38 (N1203-10; provisional, off): flag a field, and its note limit (the quote page asks for flags
+  // only while it is on).
+  'field_flags_enabled',
+  'field_flag_note_max_length',
 ] as const;
