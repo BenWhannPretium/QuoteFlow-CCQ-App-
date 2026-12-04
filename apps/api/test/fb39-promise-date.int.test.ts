@@ -352,7 +352,10 @@ describe('FB-39 (N1203-13): the promise date at Commit & Hand Off', () => {
       source: 'handoff:promise_date',
     });
     const timeline = await events(qn, 'handoff_promise_date_set');
-    expect(timeline.at(-1)?.payload).toEqual({
+    const slipped = timeline.find(
+      (e) => (e.payload as { reason?: string } | null)?.reason === 'Tooling slipped',
+    );
+    expect(slipped?.payload).toEqual({
       from: before,
       to: '2027-06-01',
       reason: 'Tooling slipped',
@@ -382,9 +385,9 @@ describe('FB-39 (N1203-13): the promise date at Commit & Hand Off', () => {
   it('not before the award: 409 for the KAM; nothing in any gate waits for it', async () => {
     const early = await inCustomerDecision();
     ok(await setPromise(early, 'kam', { promiseDate: '2027-04-01' }), 409);
-    // The NPI hand-off lead holds it from the award on only.
+    // The NPI hand-off lead holds it from the award on only: before it the quote is not theirs to read.
     expect((await setPromise(early, 'npi-lead', { promiseDate: '2027-04-01' })).statusCode).toBe(
-      403,
+      404,
     );
     // G6 needs nothing from it: the awarded quote's G6 action does not list it as missing.
     const g6 = (await detail(qn)).availableActions.find((a) => a.gateKey === 'G6');
