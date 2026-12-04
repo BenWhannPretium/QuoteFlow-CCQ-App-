@@ -187,8 +187,13 @@ test('closing through "Start a linked re-quote" sets the Salesforce reminder; th
 }) => {
   test.setTimeout(240_000);
   const { engineerId, pricingId } = await people(request);
-  // Released 40 days ago: the 30-day validity (seed) is over; still open at Customer Decision.
-  const old = await quoteInCustomerDecision(request, engineerId, pricingId, { issuedDaysAgo: 40 });
+  // Released 40 days ago: the 30-day validity (seed) is over; still open at Customer Decision. On an
+  // opportunity that already has another quote, so this test takes none of the free ones the intake
+  // specs pick from (a linked re-quote is not asked to confirm a separate quote, FB-26).
+  const old = await quoteInCustomerDecision(request, engineerId, pricingId, {
+    issuedDaysAgo: 40,
+    preferShared: true,
+  });
 
   await signInAs(page, 'kam');
   await page.goto(`/quotes/${old}`);

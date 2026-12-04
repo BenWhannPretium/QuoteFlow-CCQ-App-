@@ -117,6 +117,9 @@ test('the engineer and the scheduler each submit; the lead is told and decides f
     .getByRole('button', { name: 'Submit capacity to engineering lead' })
     .click();
   await expect(tab.getByTestId('eng-part-scheduler')).toContainText('Submitted');
+  // The toast mounts after the refetch that shows "Submitted": wait for it, so axe does not measure it
+  // part-way through its fade-in.
+  await expect(sched.getByText(/^Submitted to the /).first()).toBeVisible();
   expect(await seriousViolations(sched)).toEqual([]);
   await sched.goto('/queue/engineering');
   await expect(
