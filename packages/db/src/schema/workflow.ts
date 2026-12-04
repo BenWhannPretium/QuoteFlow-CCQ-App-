@@ -2605,3 +2605,61 @@ export const g4Signoff = documented(
       'FB-08 (F-082): extra Final Review sign-offs (e.g. sales leader, then leadership when the customer funds capital). Off until A-035.',
   },
 );
+
+/**
+ * FB-38 (N1203-10; Ben Whann, Bailey Schmitt, 2026-12-02; provisional, behind `field_flags_enabled`, seeded
+ * off): "flag a field". A reviewer who may send the quote back to the KAM flags an intake answer with a short
+ * note; the send-back attaches the open flags (`gate_decision_id`); the KAM's resubmit clears the attached
+ * ones (`cleared_at`, `cleared_by` null = the system). A person clears their own open flag
+ * (`cleared_by` = them). Never deleted. Fabric (rule 10): text, uuid and timestamptz only.
+ */
+export const quoteFieldFlag = documented(
+  pgTable(
+    'quote_field_flag',
+    {
+      ...baseColumns(),
+      quoteId: c(quoteRef(), 'Quote (for row-level security).'),
+      fieldKey: c(
+        text('field_key').notNull(),
+        'The intake field flagged: the wizard field key (snake_case, e.g. market, resin, est_annual_volume; FLAGGABLE_INTAKE_FIELDS in packages/domain/src/field-flags).',
+      ),
+      itemKey: c(
+        text('item_key'),
+        "For an item's field, the item (its quote_item id); null for a request-level field.",
+      ),
+      note: c(
+        text('note').notNull(),
+        'What to fix, in the flagger\'s words (1 to 500 characters; the limit in use is app_setting field_flag_note_max_length).',
+      ),
+      flaggedBy: c(userRef('flagged_by').notNull(), 'Who flagged it.'),
+      flaggedAt: c(timestamptz('flagged_at').notNull(), 'When it was flagged (or its note last changed).'),
+      gateDecisionId: c(
+        uuid('gate_decision_id').references(() => gateDecision.id, { onDelete: 'restrict' }),
+        'The send-back to the KAM it went with; null while it is not sent.',
+      ),
+      clearedAt: c(timestamptz('cleared_at'), 'When it was cleared; null while open.'),
+      clearedBy: c(
+        userRef('cleared_by'),
+        "Who cleared it (the flagger); null with cleared_at set = cleared by the system on the KAM's resubmit.",
+      ),
+    },
+    (t) => [
+      index('quote_field_flag_quote_idx').on(t.quoteId),
+      index('quote_field_flag_decision_idx').on(t.gateDecisionId),
+      check(
+        'quote_field_flag_note_check',
+        sql`char_length(${t.note}) between 1 and 500`,
+      ),
+      check(
+        'quote_field_flag_cleared_check',
+        sql`${t.clearedBy} is null or ${t.clearedAt} is not null`,
+      ),
+    ],
+  ),
+  {
+    area: 'workflow',
+    owner: KAM,
+    description:
+      'FB-38 (N1203-10, provisional, off until Bailey Schmitt has tried it): intake answers flagged for the KAM before a send-back, each with a note. Attached to the send-back decision, shown to the KAM on the rework, cleared on resubmit.',
+  },
+);

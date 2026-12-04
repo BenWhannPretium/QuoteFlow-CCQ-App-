@@ -11,7 +11,7 @@ Columns marked *Commercial* are stripped server-side for roles without `quote.re
 
 - **Identity and access (`schema/identity.ts`):** [`app_user`](#app_user), [`role_permission`](#role_permission), [`user_preference`](#user_preference), [`user_role`](#user_role), [`user_scope`](#user_scope)
 - **Reference and config (`schema/config.ts`):** [`app_setting`](#app_setting), [`gate_definition`](#gate_definition), [`gate_outcome_definition`](#gate_outcome_definition), [`reason_code`](#reason_code), [`scoring_model`](#scoring_model), [`segregation_rule`](#segregation_rule), [`sf_stage_map`](#sf_stage_map), [`stage_definition`](#stage_definition), [`transition_rule`](#transition_rule), [`value_list`](#value_list)
-- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
+- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
 - **Events and audit (`schema/events.ts`):** [`activity_event`](#activity_event), [`audit_event`](#audit_event), [`audit_event_fabric`](#audit_event_fabric), [`feedback`](#feedback), [`notification`](#notification)
 - **Integration (`schema/integration.ts`):** [`integration_run`](#integration_run), [`pricing_history_record`](#pricing_history_record), [`sf_writeback_outbox`](#sf_writeback_outbox)
 
@@ -1043,6 +1043,32 @@ Intake drafts (B-07). Visible to the creator and Admin only; becomes a quote on 
 **Checks:** `quote_draft_rework_or_requote_check`, `quote_draft_step_check`, `quote_draft_submitted_consistency_check`
 
 **Indexes:** `quote_draft_owner_idx`, `quote_draft_one_open_rework_uidx`, `quote_draft_one_open_requote_uidx`
+
+### quote_field_flag
+
+FB-38 (N1203-10, provisional, off until Bailey Schmitt has tried it): intake answers flagged for the KAM before a send-back, each with a note. Attached to the send-back decision, shown to the KAM on the rework, cleared on resubmit.
+
+**Owner:** KAM
+
+| Column | Type | Null | Default | References | Meaning | Owner |
+|---|---|---|---|---|---|---|
+| `id` | uuid | no | app-generated |  | Primary key. UUID v7, generated in app code. | CCQ (system) |
+| `created_at` | timestamp with time zone | no | now() |  | When the row was created (UTC). | CCQ (system) |
+| `updated_at` | timestamp with time zone | no | now() |  | When the row was last changed (UTC). | CCQ (system) |
+| `created_by` | uuid | yes |  | app_user.id | User who created the row; null for system jobs and seeds. | CCQ (system) |
+| `quote_id` | uuid | no |  | quote.id | Quote (for row-level security). | KAM |
+| `field_key` | text | no |  |  | The intake field flagged: the wizard field key (snake_case, e.g. market, resin, est_annual_volume; FLAGGABLE_INTAKE_FIELDS in packages/domain/src/field-flags). | KAM |
+| `item_key` | text | yes |  |  | For an item's field, the item (its quote_item id); null for a request-level field. | KAM |
+| `note` | text | no |  |  | What to fix, in the flagger's words (1 to 500 characters; the limit in use is app_setting field_flag_note_max_length). | KAM |
+| `flagged_by` | uuid | no |  | app_user.id | Who flagged it. | KAM |
+| `flagged_at` | timestamp with time zone | no |  |  | When it was flagged (or its note last changed). | KAM |
+| `gate_decision_id` | uuid | yes |  | gate_decision.id | The send-back to the KAM it went with; null while it is not sent. | KAM |
+| `cleared_at` | timestamp with time zone | yes |  |  | When it was cleared; null while open. | KAM |
+| `cleared_by` | uuid | yes |  | app_user.id | Who cleared it (the flagger); null with cleared_at set = cleared by the system on the KAM's resubmit. | KAM |
+
+**Checks:** `quote_field_flag_note_check`, `quote_field_flag_cleared_check`
+
+**Indexes:** `quote_field_flag_quote_idx`, `quote_field_flag_decision_idx`
 
 ### quote_hold
 
