@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 import { seriousViolations } from './axe';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-05 (F-079, F-034). A KAM sees "Returned to you" in the notification bell after Pricing sends the
 // quote back to them (G3 → KAM), and a comment alerts the assigned engineer. Earlier stages are driven
@@ -59,7 +59,7 @@ test('a KAM sees "Returned to you" in the bell after a G3 rework, with the reaso
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await ok(
     request.post(`/api/v1/quotes/${qn}/pricing-assignment`, {

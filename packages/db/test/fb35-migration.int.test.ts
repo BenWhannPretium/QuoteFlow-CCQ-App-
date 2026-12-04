@@ -71,9 +71,10 @@ async function handoffGrants(tx: Tx) {
 
 /**
  * Permissions a later migration adds for the hand-off roles: FB-36's assignments come from 0062
- * (fb36-migration.int.test.ts), so 0061 does not insert them.
+ * (fb36-migration.int.test.ts) and FB-39's promise date from 0064 (fb39-migration.int.test.ts), so
+ * 0061 does not insert them.
  */
-const LATER_PERMISSIONS = new Set(['handoff.review', 'handoff.assignCsr']);
+const LATER_PERMISSIONS = new Set(['handoff.review', 'handoff.assignCsr', 'handoff.promiseDate']);
 
 /**
  * What the policy matrix (the control) holds for the hand-off roles, as role_permission rows.

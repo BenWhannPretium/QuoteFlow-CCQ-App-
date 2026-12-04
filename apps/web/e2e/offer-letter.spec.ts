@@ -10,7 +10,7 @@ import { seriousViolations } from './axe';
 import { as, ok } from './customer-decision';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { freeOpportunities, isoDaysFromNow, submitQuote } from './quotes';
+import { freeOpportunities, isoDaysFromNow, signOffCapacity, submitQuote } from './quotes';
 
 // FB-20 (F-070): the customer offer letter. A quote before Final Review shows no offer letter card
 // (UX-012); a KAM opens an approved three-item quote, types the Attention line and Part #s, sees the prices read from
@@ -117,7 +117,7 @@ async function approvedThreeItemQuote(request: APIRequestContext): Promise<strin
       ],
     });
   }
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
 
   // Quoting: the models, then the synthetic costing workbook with a price per item (version 2).

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, Textarea } from '@/components/ui/input';
 import { api, isApiError } from '@/lib/api';
+import { rememberSfOutcome, sfOutcomeSentence } from '@/lib/sf-reminder';
 import { absoluteTime, calendarDate } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -87,6 +88,9 @@ export function RequoteLinks({ quote }: { quote: QuoteDetail }) {
  * "Start a linked re-quote": on a quote closed as "No response / Expired", or open at Customer Decision
  * with its validity passed (then it is closed as expired first, so the reason is asked for).
  */
+/** The G5 outcome "Start a linked re-quote" records first on a lapsed open quote (No response / Expired). */
+const EXPIRED_OUTCOME = 'expired';
+
 export function StartRequote({ quote }: { quote: QuoteDetail }) {
   const r = quote.requote;
   const navigate = useNavigate();
@@ -95,7 +99,7 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
   const [note, setNote] = useState('');
   const closeFirst = r?.startFrom === 'open_lapsed';
   const reasons =
-    quote.availableActions.find((a) => a.gateKey === 'G5' && a.outcomeKey === 'expired')
+    quote.availableActions.find((a) => a.gateKey === 'G5' && a.outcomeKey === EXPIRED_OUTCOME)
       ?.reasonCodes ?? [];
   const [reasonCode, setReasonCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -107,11 +111,17 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
       }),
     onSuccess: async (res) => {
       setOpen(false);
+      // FB-39 (N1203-16): closing the quote as expired here is a customer outcome like the Record outcome
+      // dialog's, so it sets the same "Update the Salesforce opportunity" reminder (the same write) and the
+      // toast says the same sentence.
+      if (res.recordedExpired) rememberSfOutcome(qc, quote.quoteNumber, EXPIRED_OUTCOME);
       toast.success({
         title: res.recordedExpired
           ? `${quote.quoteNumber} closed as expired; re-quote draft started`
           : 'Re-quote draft started',
-        description: 'Check every value, then submit it.',
+        description: `Check every value, then submit it.${
+          res.recordedExpired ? sfOutcomeSentence(quote.customerDecision, EXPIRED_OUTCOME) : ''
+        }`,
       });
       await Promise.all([
         qc.invalidateQueries({ queryKey: quoteQueryKey(quote.quoteNumber) }),

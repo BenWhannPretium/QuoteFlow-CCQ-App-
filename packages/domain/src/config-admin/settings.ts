@@ -46,6 +46,7 @@ import {
   parseQuoteItemsMax,
 } from '../intake/items';
 import { MIN_SPEC_KEYS } from '../intake/product-facts';
+import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
 import {
@@ -867,6 +868,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Legacy ERF number format (transition only)',
     'json',
     notNull('pricing_ref_formats', parsePricingRefFormats),
+  ),
+  // FB-39 (N1203-14; provisional, seeded [] = every type): which opportunity record types the intake offers.
+  spec(
+    'salesforce_opportunity_record_types',
+    'integrations',
+    'Salesforce opportunity record types the intake offers (empty = every type; after a change, run Admin → Integrations → Full re-sync)',
+    'json',
+    z_('salesforce_opportunity_record_types', sfOpportunityRecordTypesSchema),
   ),
   spec(
     'salesforce_new_opportunity_url',

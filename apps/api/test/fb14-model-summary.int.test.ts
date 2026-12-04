@@ -17,6 +17,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareBom, uploadModel, uploadModelFile, XLSX } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -134,7 +135,7 @@ async function inQuoting(): Promise<string> {
     }),
     200,
   );
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }), 200);
+  await signOffCapacity(app, qn);
   // FB-17 (W13-22): capital is needed (the capital figure is above $0), so the Advance needs the BOM,
   // flags the quote capital likely and with that asks for the payback model. Before FB-17 this was the
   // G2 outcome "Advance – capital required".

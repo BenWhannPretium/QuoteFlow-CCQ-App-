@@ -52,6 +52,10 @@ const wasInserted = sql<boolean>`(xmax = 0)`;
  * skipped (so re-running a sync window is idempotent), unless it was marked deleted and SF returned it
  * again (undeleted from the recycle bin). `force` rewrites unchanged rows too: a full re-sync after a
  * field-map change, when SF hasn't touched the records.
+ *
+ * FB-39 (N1203-14): `record_type_sf` is written only by rows that carry `recordTypeSf` (the sync read the
+ * record type, because `salesforce_opportunity_record_types` holds names). Rows without it leave the
+ * stored value alone, so a delta sync or a detail read never blanks a record type a full sync wrote.
  */
 export async function upsertSfOpportunities(
   db: DbOrTx,
@@ -60,12 +64,17 @@ export async function upsertSfOpportunities(
 ): Promise<UpsertCounts> {
   if (rows.length === 0) return { inserted: 0, updated: 0, unchanged: 0 };
   const s = sfOpportunitySnapshot;
+  const withRecordType = rows.some((r) => r.recordTypeSf !== undefined);
   const written = await db
     .insert(s)
     .values(rows)
     .onConflictDoUpdate({
       target: s.sfOpportunityId,
-      set: { ...excludedSet(s, SNAPSHOT_FIELDS), updatedAt: new Date() },
+      set: {
+        ...excludedSet(s, SNAPSHOT_FIELDS),
+        ...(withRecordType ? excludedSet(s, ['recordTypeSf'] as const) : {}),
+        updatedAt: new Date(),
+      },
       ...(opts.force
         ? {}
         : {
@@ -109,6 +118,11 @@ export interface SnapshotSearch {
   owner?: { emails: string[]; aliases: string[] } | undefined;
   openOnly: boolean;
   limit: number;
+  /**
+   * FB-39 (N1203-14): `salesforce_opportunity_record_types`. Empty or absent: no filter (as before).
+   * Otherwise only these record type names, and rows whose record type is not known yet (null).
+   */
+  recordTypes?: readonly string[] | undefined;
 }
 
 /**
@@ -127,6 +141,12 @@ export function searchSfOpportunitySnapshots(db: DbOrTx, p: SnapshotSearch) {
     );
   }
   if (p.openOnly) where.push(eq(s.isClosed, false));
+  if (p.recordTypes && p.recordTypes.length > 0) {
+    // A row synced before the list was set has no record type until a full sync: it is offered, so
+    // setting the list never hides every opportunity. Names compare without case, as SOQL does.
+    const names = p.recordTypes.map((n) => n.toLowerCase());
+    where.push(sql`(${s.recordTypeSf} is null or lower(${s.recordTypeSf}) in ${names})`);
+  }
   if (p.owner) {
     const emails = p.owner.emails.length ? p.owner.emails : [''];
     const aliases = p.owner.aliases.length ? p.owner.aliases : [''];

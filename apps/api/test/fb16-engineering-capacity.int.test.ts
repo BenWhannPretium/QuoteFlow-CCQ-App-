@@ -24,8 +24,9 @@ import { testConfig } from '../src/test-utils';
 /**
  * FB-16 (W13-12 … W13-21): Engineering & Capacity. The plant-filtered "Process & machine type" pick and
  * the derived process type, the pack-out rule, the Production Scheduler as the second assignee who owns
- * capacity, the block that returns the work to the engineer, the lead's send-back to either person, and
- * the lead's capacity approval inside the G2 decision.
+ * capacity, the block that returns the work to the engineer, and the lead's send-back to either person.
+ * FB-39 (N1203-12): only the scheduler signs capacity off; the lead's approval inside the G2 decision is
+ * gone.
  */
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -354,7 +355,8 @@ describe('FB-16 B: pack-out (W13-14)', () => {
     try {
       const on = (await detail(qn)).availableActions.find((a) => a.outcomeKey === 'proceed')!;
       expect(on.missing.map((m) => m.field)).toContain('pack_out_units');
-      const refused = await decide(qn, { outcomeKey: 'proceed', capacityApproved: true });
+      // FB-39 (N1203-12): no "Capacity approved" tick here: the lead no longer signs capacity off.
+      const refused = await decide(qn, { outcomeKey: 'proceed' });
       ok(refused, 422);
       expect(errorPaths(refused)).toContain('/pack_out_units');
       // Not a forward outcome: a hold is never held up by the pack-out.
@@ -590,29 +592,63 @@ describe('FB-16 D: the lead sends back to either person (W13-19)', () => {
   });
 });
 
-describe('FB-16 E: the lead approves capacity in the G2 decision (W13-18)', () => {
-  it('G2 Advance with "Capacity approved" signs it off and moves the quote in one step', async () => {
+describe('FB-16 E, FB-39: only the production scheduler signs capacity off (W13-18, N1203-12)', () => {
+  it('the lead gets no tick, is refused on the tab and in the decision, and the Missing line names the scheduler', async () => {
     const qn = await inEngineering();
-    ok(await assign(qn, { engineerId: await userId('Engineer') }));
+    const engineer = await userId('Engineer');
+    ok(await assign(qn, { engineerId: engineer }));
     ok(await putReview(qn, SOLUTION));
-    ok(await putRows(qn, [await row({ analystId: await userId('Engineer') })], 'Engineer'));
+    ok(await putRows(qn, [await row({ analystId: engineer })], 'Engineer'));
 
     const proceed = (await detail(qn)).availableActions.find((a) => a.outcomeKey === 'proceed')!;
-    expect(proceed.capacityApproval).toBe(true);
-    expect(proceed.missing.map((m) => m.field)).not.toContain('capacity_signoff_status');
+    expect(proceed.capacityApproval).toBe(false);
+    expect(proceed.missing.find((m) => m.field === 'capacity_signoff_status')?.message).toContain(
+      'Capacity sign-off by the production scheduler',
+    );
 
-    // Without the tick the sign-off is still missing.
+    // The tick the lead used to send is refused; without it the sign-off is still missing.
+    const ticked = await decide(qn, { outcomeKey: 'proceed', capacityApproved: true });
+    ok(ticked, 422);
+    expect(errorPaths(ticked)).toContain('/capacityApproved');
     const without = await decide(qn, { outcomeKey: 'proceed' });
     ok(without, 422);
     expect(errorPaths(without)).toContain('/capacity_signoff_status');
+    // Nor can the lead (or the engineer) sign it off on the tab.
+    ok(await signOff(qn, { status: 'approved' }, 'EngLead'), 403);
+    ok(await signOff(qn, { status: 'approved' }, 'Engineer'), 403);
+    expect(await g2Decisions(qn)).toBe(0);
 
+    // The lead assigns a production scheduler, who signs off; then G2 Advance moves the quote.
+    ok(
+      await assign(qn, { engineerId: engineer, schedulerId: await userId('ProductionScheduler') }),
+    );
+    ok(await signOff(qn, { status: 'approved' }));
     tick();
-    const res = await decide(qn, { outcomeKey: 'proceed', capacityApproved: true });
+    const res = await decide(qn, { outcomeKey: 'proceed' });
     ok(res, 201);
     expect(GateDecisionResponse.parse(res.json()).quote.stageKey).toBe('QUOTING');
     expect((await detail(qn)).engineering.capacitySignoff.status).toBe('approved');
     expect(await eventTypes(qn)).toContain('capacity_signoff');
     expect(await g2Decisions(qn)).toBe(1);
+  });
+
+  it('a sign-off the lead recorded before FB-39 still stands', async () => {
+    const qn = await inEngineering();
+    const engineer = await userId('Engineer');
+    ok(await assign(qn, { engineerId: engineer }));
+    ok(await putReview(qn, SOLUTION));
+    ok(await putRows(qn, [await row({ analystId: engineer })], 'Engineer'));
+    // As the lead's sign-off was stored before the change (nothing is migrated).
+    await db.db.execute(sql`
+      update eng_review r set capacity_signoff_status = 'approved',
+        capacity_signoff_by = ${await userId('EngLead')}, capacity_signoff_at = now()
+      from quote q, quote_item i
+      where q.id = r.quote_id and i.id = r.quote_item_id and q.quote_number = ${qn} and i.item_no = 1`);
+    expect((await detail(qn)).engineering.capacitySignoff.status).toBe('approved');
+    const proceed = (await detail(qn)).availableActions.find((a) => a.outcomeKey === 'proceed')!;
+    expect(proceed.missing.map((m) => m.field)).not.toContain('capacity_signoff_status');
+    tick();
+    ok(await decide(qn, { outcomeKey: 'proceed' }), 201);
   });
 
   it('once capacity is signed the tick is not offered, and sending it is refused', async () => {

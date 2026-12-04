@@ -13,6 +13,7 @@ import type { Role } from '@ccq/domain';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { answerToolingCommitment, confirmCapitalTerms, prepareModels } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -169,7 +170,7 @@ async function inFinalReview(): Promise<string> {
       ],
     }),
   );
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }));
+  await signOffCapacity(app, qn);
   ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'EngLead'), 201);
   tick();
   await prepareModels(app, qn);

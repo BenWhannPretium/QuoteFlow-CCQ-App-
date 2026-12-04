@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { seriousViolations } from './axe';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-22 (N17-11, N17-14, N17-16; record D2): the engineer and the production scheduler each submit their
 // part to the engineering lead; the lead is told once both are in and decides from "Go to the decision";
@@ -108,11 +108,18 @@ test('the engineer and the scheduler each submit; the lead is told and decides f
   await row.getByLabel('Utilization before %').fill('60');
   await capacity.getByRole('button', { name: 'Save capacity evidence' }).click();
   await expect(sched.getByText('Capacity evidence saved')).toBeVisible();
+  // FB-39 (N1203-12): capacity is signed off by the scheduler, on this tab, never by the lead.
+  const signoff = sched.getByTestId('capacity-signoff');
+  await signoff.getByRole('button', { name: 'Approve capacity' }).click();
+  await expect(signoff.getByTestId('capacity-signoff-status')).toContainText('Capacity approved');
   await tab
     .getByTestId('capacity-submit')
     .getByRole('button', { name: 'Submit capacity to engineering lead' })
     .click();
   await expect(tab.getByTestId('eng-part-scheduler')).toContainText('Submitted');
+  // The toast mounts after the refetch that shows "Submitted": wait for it, so axe does not measure it
+  // part-way through its fade-in.
+  await expect(sched.getByText(/^Submitted to the /).first()).toBeVisible();
   expect(await seriousViolations(sched)).toEqual([]);
   await sched.goto('/queue/engineering');
   await expect(
@@ -131,7 +138,8 @@ test('the engineer and the scheduler each submit; the lead is told and decides f
   await lead.locator('#decision').getByTestId('decide-gate').click();
   const dialog = lead.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Advance', exact: true }).check();
-  await dialog.getByRole('checkbox', { name: /Capacity approved/ }).check();
+  // FB-39: no "Capacity approved" box for the lead; the scheduler signed capacity off.
+  await expect(dialog.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Record decision' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(lead.getByTestId('quote-detail')).toHaveAttribute('data-stage', 'QUOTING');
@@ -177,6 +185,8 @@ test('D2: an engineering lead assigned as the engineer decides G2 on their own w
       },
     ],
   });
+  // FB-39 (N1203-12): only a production scheduler signs capacity off, so one is assigned and signs.
+  await signOffCapacity(request, quoteNumber);
 
   const page = await open(browser, 'eng-lead-engineer');
   await page.goto(`/quotes/${quoteNumber}?tab=engineering`);
@@ -189,7 +199,8 @@ test('D2: an engineering lead assigned as the engineer decides G2 on their own w
   await page.locator('#decision').getByTestId('decide-gate').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Advance', exact: true }).check();
-  await dialog.getByRole('checkbox', { name: /Capacity approved/ }).check();
+  // FB-39: no "Capacity approved" box for the lead; the scheduler signed capacity off.
+  await expect(dialog.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Record decision' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('quote-detail')).toHaveAttribute('data-stage', 'QUOTING');

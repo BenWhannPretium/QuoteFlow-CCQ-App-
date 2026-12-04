@@ -20,9 +20,13 @@ export interface SalesforceReader {
 
   /**
    * Opportunities with `SystemModstamp > since` (all of them when `since` is null), oldest first,
-   * one page at a time so a full load never sits in memory.
+   * one page at a time so a full load never sits in memory. FB-39 (N1203-14): `recordType` also reads
+   * each opportunity's record type (`SfOpportunity.recordType`), while the record-types setting holds names.
    */
-  listChangedOpportunities(since: Date | null): AsyncIterable<SfOpportunityRecord[]>;
+  listChangedOpportunities(
+    since: Date | null,
+    opts?: { recordType?: boolean | undefined },
+  ): AsyncIterable<SfOpportunityRecord[]>;
 
   /** Ids of opportunities deleted in `[start, end]`. SF keeps ~30 days; older starts are clamped. */
   listDeletedOpportunityIds(start: Date, end: Date): Promise<string[]>;
@@ -37,6 +41,11 @@ export interface SearchOpportunitiesParams {
   ownerEmail?: string | undefined;
   openOnly: boolean;
   limit: number;
+  /**
+   * FB-39 (N1203-14): `salesforce_opportunity_record_types`. Empty or absent: every type, and the record
+   * type is not read (as before). Otherwise only these types, each result carrying its `recordType`.
+   */
+  recordTypes?: readonly string[] | undefined;
 }
 
 /** An opportunity as read, with its account and the raw SF payload (kept in the snapshot `raw`). */

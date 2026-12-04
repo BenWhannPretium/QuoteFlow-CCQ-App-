@@ -65,6 +65,11 @@ export const SfOpportunity = z.object({
   /** ISO timestamp; drives the delta sync. */
   systemModstamp: z.string().nullable(),
   dataQuality: z.array(SfDataQualityFlag),
+  /**
+   * FB-39 (N1203-14): the record type name (`RecordType.Name`). Read only while the
+   * `salesforce_opportunity_record_types` setting holds names; absent otherwise (as before FB-39).
+   */
+  recordType: z.string().nullable().optional(),
 });
 export type SfOpportunity = z.infer<typeof SfOpportunity>;
 

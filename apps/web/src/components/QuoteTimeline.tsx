@@ -16,7 +16,7 @@ import { stageLabel, usePublicConfig } from '@/config/public-config';
 import { api, isApiError } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { holdEndedSummary, holdSummary } from '@/lib/hold-text';
-import { absoluteTime } from '@/lib/time';
+import { absoluteTime, calendarDate } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { valueListLabel } from '@/lib/value-label';
@@ -357,6 +357,20 @@ export function describeEvent(
           : `CSR assigned: ${str(p.toName) ?? 'someone'}`,
         kind: 'system',
       };
+    // FB-39 (N1203-13): the promise date on the hand-off; a change carries its reason.
+    case 'handoff_promise_date_set': {
+      const from = str(p.from);
+      const to = str(p.to);
+      return {
+        title: !from
+          ? `Promise date set: ${calendarDate(to)}`
+          : !to
+            ? `Promise date cleared (was ${calendarDate(from)})`
+            : `Promise date changed from ${calendarDate(from)} to ${calendarDate(to)}`,
+        detail: str(p.reason) ? <p>{str(p.reason)}</p> : undefined,
+        kind: 'system',
+      };
+    }
     // FB-16 (W13-15): the second assignee, who works the capacity part.
     case 'scheduler_assigned':
       return {

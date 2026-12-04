@@ -14,7 +14,13 @@ import {
 
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, isoDaysFromNow, submitQuote } from './quotes';
+import {
+  DEV_USER_HEADER,
+  freeOpportunities,
+  isoDaysFromNow,
+  signOffCapacity,
+  submitQuote,
+} from './quotes';
 
 // UX-018 (docs/audit/03-ux-proposals.md, approved 2026-11-17): the accessibility pass. WCAG 2.2 AA on
 // the pages people use every day, as the role that uses them:
@@ -157,7 +163,7 @@ async function makeQuotes(request: APIRequestContext): Promise<Quotes> {
     await post(qn, 'gates/G1/decisions', 'sales-leader', { outcomeKey: 'advance' });
     await put(qn, 'eng-review', 'eng-lead', solution);
     await put(qn, 'capacity-evidence', 'eng-lead', capacity);
-    await put(qn, 'capacity-signoff', 'eng-lead', { status: 'approved' });
+    await signOffCapacity(request, qn);
     await post(qn, 'gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
     return qn;
   };

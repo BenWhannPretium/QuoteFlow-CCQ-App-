@@ -19,6 +19,7 @@ import type { Role } from '@ccq/domain';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareBom } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -998,9 +999,9 @@ describe('G2 Feasible solution? (generic gate route)', () => {
         rows: [await capacityRow()],
       });
     }
-    // B-26: the capacity owner's sign-off (seeded to the EngLead).
+    // B-26, FB-39: the assigned production scheduler's sign-off.
     if (over.signoff !== false && over.capacity !== false) {
-      await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' });
+      await signOffCapacity(app, qn);
     }
     return qn;
   }
@@ -1023,7 +1024,7 @@ describe('G2 Feasible solution? (generic gate route)', () => {
         rows: [await capacityRow()],
       }),
     );
-    await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' });
+    await signOffCapacity(app, qn);
     const q = await quoteRow(qn);
     await db.db.execute(
       sql`update capacity_evidence set assumed_effectiveness_pct = 0, utilization_after_pct = null where quote_id = ${q.id}`,
@@ -1066,10 +1067,10 @@ describe('G2 Feasible solution? (generic gate route)', () => {
     ]);
     // B-26: every option carries its definition.
     expect(d.availableActions.every((a) => (a.helpText ?? '').length > 20)).toBe(true);
-    // FB-16 (W13-18): the lead holds capacity.signoff and approves a not-yet-signed capacity inside the
-    // decision, so the sign-off is not "missing" for them (the decision still needs the tick, below).
+    // FB-39 (N1203-12): the lead no longer holds capacity.signoff, so there is no in-decision approval
+    // and the production scheduler's sign-off is "missing" for the lead like any other field.
     const proceed = d.availableActions.find((a) => a.outcomeKey === 'proceed')!;
-    expect(proceed.capacityApproval).toBe(true);
+    expect(proceed.capacityApproval).toBe(false);
     expect(proceed.missing.map((m) => m.field)).toEqual([
       'process_type',
       'machine_type',
@@ -1077,6 +1078,7 @@ describe('G2 Feasible solution? (generic gate route)', () => {
       'cavitation',
       'cycle_time_s',
       'capacity_evidence',
+      'capacity_signoff_status',
       // FB-17 (W13-22): the preliminary capital figure, and the BOM while capital is not ruled out.
       'prelim_capital_usd',
       'eng_capital_needed,equipment_bom_on_file',
@@ -1105,7 +1107,12 @@ describe('G2 Feasible solution? (generic gate route)', () => {
     expect(errorPaths(await decide(qn, 'G2', { outcomeKey: 'proceed' }))).toEqual([
       '/capacity_signoff_status',
     ]);
-    await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' });
+    // FB-39: the lead cannot sign; the assigned production scheduler does.
+    expect(
+      (await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }))
+        .statusCode,
+    ).toBe(403);
+    await signOffCapacity(app, qn);
     for (const role of ['Engineer', 'KAM', 'SalesLeader', 'Admin'] as Role[]) {
       expect((await decide(qn, 'G2', { outcomeKey: 'proceed' }, role)).statusCode, role).toBe(403);
     }
@@ -1404,15 +1411,24 @@ describe('G2 Feasible solution? (generic gate route)', () => {
 });
 
 describe('B-26: capacity sign-off (deck slide 11)', () => {
-  it('the capacity owner approves or blocks; a block needs a note and stops G2 Advance', async () => {
+  it('the assigned production scheduler approves or blocks; a block needs a note and stops G2 Advance', async () => {
     const qn = await inQueue();
     await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, SOLUTION);
     await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-evidence`, {
       rows: [await capacityRow()],
     });
     const url = `/api/v1/quotes/${qn}/capacity-signoff`;
-    expect((await as('EngLead').put(url, { status: 'blocked' })).statusCode).toBe(422);
-    const blocked = await as('EngLead').put(url, { status: 'blocked', note: 'Line 4 is full' });
+    // FB-39 (N1203-12): with no scheduler assigned, nobody can sign (the lead included).
+    expect((await as('EngLead').put(url, { status: 'approved' })).statusCode).toBe(403);
+    expect((await as('ProductionScheduler').put(url, { status: 'approved' })).statusCode).toBe(403);
+    const assigned = await as('EngLead').post(`/api/v1/quotes/${qn}/assignment`, {
+      engineerId: await userId('Engineer'),
+      schedulerId: await userId('ProductionScheduler'),
+    });
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    const scheduler = as('ProductionScheduler');
+    expect((await scheduler.put(url, { status: 'blocked' })).statusCode).toBe(422);
+    const blocked = await scheduler.put(url, { status: 'blocked', note: 'Line 4 is full' });
     expect(blocked.statusCode, blocked.body).toBe(200);
     expect(EngineeringDetail.parse(blocked.json()).capacitySignoff).toMatchObject({
       status: 'blocked',
@@ -1421,17 +1437,17 @@ describe('B-26: capacity sign-off (deck slide 11)', () => {
     expect(errorPaths(await decide(qn, 'G2', { outcomeKey: 'proceed' }))).toEqual([
       '/capacity_signoff_status',
     ]);
-    for (const role of ['Engineer', 'KAM', 'Pricing', 'Admin'] as Role[]) {
+    for (const role of ['EngLead', 'Engineer', 'KAM', 'Pricing', 'Admin'] as Role[]) {
       expect((await as(role).put(url, { status: 'approved' })).statusCode, role).toBe(403);
     }
     const approved = EngineeringDetail.parse(
-      (await as('EngLead').put(url, { status: 'approved' })).json(),
+      (await scheduler.put(url, { status: 'approved' })).json(),
     );
     expect(approved.capacitySignoff.status).toBe('approved');
     expect(approved.capacitySignoff.byName).not.toBeNull();
     expect((await decide(qn, 'G2', { outcomeKey: 'proceed' })).statusCode).toBe(201);
     // Out of the queue: 409.
-    expect((await as('EngLead').put(url, { status: null })).statusCode).toBe(409);
+    expect((await scheduler.put(url, { status: null })).statusCode).toBe(409);
   });
 
   // FB-22 (N17-12): Supply chain and Technical concept joined the legacy notes: no new writes.
@@ -1671,7 +1687,7 @@ describe('lead review (2026-10-30): the engineer submits to the engineering lead
     expect((await detail(qn)).engineering.leadReview.status).toBe('none');
 
     // The lead may decide G2 without a submission (they can fill anything in themselves).
-    await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' });
+    await signOffCapacity(app, qn);
     const g2 = await decide(qn, 'G2', { outcomeKey: 'proceed' });
     expect(g2.statusCode, g2.body).toBe(201);
     expect(GateDecisionResponse.parse(g2.json()).quote.stageKey).toBe('QUOTING');

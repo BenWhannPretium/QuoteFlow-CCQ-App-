@@ -13,6 +13,7 @@ import { FakeMailTransport } from '@ccq/integrations';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareModels } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -258,7 +259,7 @@ async function inEngineering(): Promise<string> {
 async function inQuoting(): Promise<string> {
   const qn = await inEngineering();
   await engineeringFields(qn, 'EngLead', await userId('Engineer'));
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }), 200);
+  await signOffCapacity(app, qn);
   ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'EngLead'));
   tick();
   return qn;
@@ -361,10 +362,7 @@ describe('F-079: advances tell the next owner and the KAM, once each', () => {
     expect(await inAppTo(qn, 'quote.lead_review_update')).toEqual([kam]);
     expect(await emailTo(qn, 'quote.lead_review_update')).toEqual([]);
 
-    ok(
-      await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }),
-      200,
-    );
+    await signOffCapacity(app, qn);
     ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'EngLead'));
     const pricingLeads = await usersWithRole('PricingLead');
     const told = await inAppTo(qn, 'quote.ready_for_quoting');
@@ -561,10 +559,7 @@ describe('F-079: every rework and return', () => {
     const engineer = await userId('Engineer');
     ok(await as('EngLead').post(`/api/v1/quotes/${qn}/assignment`, { engineerId: engineer }), 200);
     await engineeringFields(qn, 'EngLead', engineer);
-    ok(
-      await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }),
-      200,
-    );
+    await signOffCapacity(app, qn);
     ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'EngLead'));
     tick();
     await pricingDone(qn);

@@ -2,6 +2,7 @@ import {
   OUTCOME_PROBLEM_CODES,
   type HandoffAssignBody,
   type HandoffBody,
+  type HandoffPromiseDateBody,
   type HandoffResponse,
   type MyProposalsResponse,
   type OpenProposal,
@@ -21,6 +22,7 @@ import {
   listOutcomeReportRows,
   loadQuoteState,
   loadWorkflowConfigInput,
+  updateHandoffPromiseDate,
   updateQuote,
   upsertHandoffRecord,
 } from '@ccq/db/repos';
@@ -40,6 +42,7 @@ import {
   planHandoffAssignment,
   planHandoffReviewRequested,
   planNpiEngineerAssigned,
+  planPromiseDate,
   sortOpenProposals,
   summarizeOutcomes,
   type Actor,
@@ -446,6 +449,98 @@ export class OutcomeService {
     });
   }
 
+  /**
+   * FB-39 (N1203-13; provisional): PUT /quotes/:qn/handoff/promise-date (`handoff.promiseDate`: the KAM
+   * on their own quotes, a sales leader, the NPI hand-off lead, an Admin). Sets, changes or clears the
+   * promise date on an awarded quote's hand-off record, and nothing else. The first date needs no reason;
+   * a change to one already set does. On the timeline (both dates and the reason) and audited (before and
+   * after, with the reason). The same date again changes nothing.
+   */
+  async putPromiseDate(
+    withTx: OutcomeWithTx,
+    actor: Actor,
+    quoteNumber: string,
+    body: HandoffPromiseDateBody,
+    meta: AuditMeta,
+  ): Promise<HandoffResponse> {
+    const now = this.now();
+    return withTx(async (tx) => {
+      const [ctx, workflow] = await Promise.all([
+        this.opts.quotes.context(tx, actor, now),
+        OutcomeService.workflow(tx),
+      ]);
+      const row = await getQuoteSummaryByNumber(tx, quoteNumber);
+      if (!row) {
+        throw new OutcomeError(404, OUTCOME_PROBLEM_CODES.notFound, `No quote ${quoteNumber}`);
+      }
+      const q = row.quote;
+      const state = (await loadQuoteState(tx, q.id))!;
+      try {
+        assertCan(actor, 'handoff.promiseDate', state);
+      } catch {
+        throw new OutcomeError(
+          403,
+          OUTCOME_PROBLEM_CODES.notPermitted,
+          'Only the quote’s KAM, a sales leader, the NPI hand-off lead or an admin can set the promise date (handoff.promiseDate)',
+        );
+      }
+      const current = await getHandoffRecord(tx, q.id);
+      const plan = planPromiseDate({
+        stageKey: q.stageKey,
+        hasRecord: !!current,
+        current: current?.promiseDate ?? null,
+        promiseDate: body.promiseDate,
+        reason: body.reason,
+      });
+      if (!plan.ok) {
+        throw new OutcomeError(
+          plan.status,
+          OUTCOME_PROBLEM_CODES.rejected,
+          plan.errors[0]?.message ?? 'The promise date was not saved',
+          { errors: problemErrors(plan.errors) },
+        );
+      }
+      if (plan.changed && current) {
+        await updateHandoffPromiseDate(tx, q.id, {
+          promiseDate: plan.to,
+          updatedBy: actor.userId,
+          updatedAt: now,
+        });
+        await insertActivityEvent(tx, {
+          quoteId: q.id,
+          type: 'handoff_promise_date_set',
+          actorId: actor.userId,
+          at: now,
+          payload: { from: plan.from, to: plan.to, reason: plan.reason },
+          createdBy: actor.userId,
+        });
+        await recordAudit(tx, actor, meta, {
+          at: now,
+          action: 'update',
+          entity: 'handoff_record',
+          entityId: current.id,
+          quoteId: q.id,
+          before: { promiseDate: plan.from },
+          after: { promiseDate: plan.to, reason: plan.reason, source: 'handoff:promise_date' },
+        });
+      }
+
+      const raw = await listGateDecisionsWithNames(tx, q.id);
+      return {
+        customerDecision: await customerDecisionView(tx, {
+          actor,
+          workflow,
+          settings: ctx.outcome,
+          now,
+          quote: q,
+          state,
+          sfStage: row.sfStage,
+          decisions: raw,
+        }),
+      };
+    });
+  }
+
   /** GET /admin/reports/outcomes: counts by outcome and reason, win rate (expired excluded), capture rate. */
   async report(withTx: OutcomeWithTx): Promise<OutcomesReport> {
     const now = this.now();
@@ -507,6 +602,9 @@ export async function onCustomerOutcome(
     quoteId: input.quoteId,
     ...handoffColumns(values),
     ...assignmentColumns(NO_HANDOFF_ASSIGNMENTS),
+    // FB-39 (N1203-13): a new award opens a new hand-off, so its promise date starts empty too (the audit
+    // trail keeps the earlier one).
+    promiseDate: null,
     updatedBy: input.actorId,
     updatedAt: input.now,
     createdAt: input.now,

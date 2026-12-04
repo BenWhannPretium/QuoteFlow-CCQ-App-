@@ -1,6 +1,7 @@
 import {
   ACCOUNT_FIELDS,
   OPPORTUNITY_FIELDS,
+  OPPORTUNITY_RECORD_TYPE_FIELD,
   OPPORTUNITY_OBJECT,
   PRODUCT_SPEC_FIELDS,
   PRODUCT_SPEC_OBJECT,
@@ -45,15 +46,30 @@ export const likeContains = (term: string) =>
 /** SOQL datetime literal (unquoted, UTC, second precision). */
 export const dateTimeLiteral = (at: Date) => at.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-/** Opportunity fields plus the account's name and ship-to through the Account relationship. */
-export function opportunitySelect(available: AvailableFields = {}): string {
+/** FB-39 (N1203-14): read the record type too (only while the record-types setting holds names). */
+export interface RecordTypeOption {
+  recordType?: boolean | undefined;
+}
+
+/**
+ * Opportunity fields plus the account's name and ship-to through the Account relationship. FB-39: with
+ * `recordType`, `RecordType.Name` too; without it the list is exactly as before.
+ */
+export function opportunitySelect(
+  available: AvailableFields = {},
+  opts: RecordTypeOption = {},
+): string {
   const opp = resolvedFields(OPPORTUNITY_FIELDS, available[OPPORTUNITY_OBJECT] ?? null);
   const acct = resolvedFields(ACCOUNT_FIELDS, available[ACCOUNT_OBJECT] ?? null);
   const viaAccount: Record<string, FieldRef | null> = {};
   for (const [key, ref] of Object.entries(acct)) {
     viaAccount[`account_${key}`] = ref ? { path: `Account.${ref.path}` } : null;
   }
-  return selectList({ ...opp, ...viaAccount });
+  return selectList({
+    ...opp,
+    ...viaAccount,
+    ...(opts.recordType ? { recordType: OPPORTUNITY_RECORD_TYPE_FIELD } : {}),
+  });
 }
 
 export interface SearchSoqlParams {
@@ -61,6 +77,11 @@ export interface SearchSoqlParams {
   ownerEmail?: string | undefined;
   openOnly: boolean;
   limit: number;
+  /**
+   * FB-39 (N1203-14): `salesforce_opportunity_record_types`. Empty or absent: no filter and no record type
+   * read (the query is exactly as before). Otherwise only these record type names.
+   */
+  recordTypes?: readonly string[] | undefined;
 }
 
 /** Every term must match the opportunity name or the account name. */
@@ -70,9 +91,13 @@ export function searchSoql(p: SearchSoqlParams, available: AvailableFields = {})
   );
   if (p.ownerEmail) where.push(`Owner.Email = ${literal(p.ownerEmail)}`);
   if (p.openOnly) where.push('IsClosed = false');
+  const recordTypes = p.recordTypes ?? [];
+  if (recordTypes.length > 0) {
+    where.push(`${OPPORTUNITY_RECORD_TYPE_FIELD.path} IN (${recordTypes.map(literal).join(', ')})`);
+  }
   const limit = Math.max(1, Math.min(200, Math.trunc(p.limit)));
   return (
-    `SELECT ${opportunitySelect(available)} FROM ${OPPORTUNITY_OBJECT}` +
+    `SELECT ${opportunitySelect(available, { recordType: recordTypes.length > 0 })} FROM ${OPPORTUNITY_OBJECT}` +
     (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
     ` ORDER BY SystemModstamp DESC LIMIT ${limit}`
   );
@@ -81,9 +106,16 @@ export function searchSoql(p: SearchSoqlParams, available: AvailableFields = {})
 export const opportunityByIdSoql = (id: string, available: AvailableFields = {}) =>
   `SELECT ${opportunitySelect(available)} FROM ${OPPORTUNITY_OBJECT} WHERE Id = ${literal(assertSfId(id))} LIMIT 1`;
 
-/** Delta query. Ordered by SystemModstamp so a partial run still advances in order. */
-export const changedOpportunitiesSoql = (since: Date | null, available: AvailableFields = {}) =>
-  `SELECT ${opportunitySelect(available)} FROM ${OPPORTUNITY_OBJECT}` +
+/**
+ * Delta query. Ordered by SystemModstamp so a partial run still advances in order. FB-39: `recordType`
+ * reads the record type too (while the record-types setting holds names).
+ */
+export const changedOpportunitiesSoql = (
+  since: Date | null,
+  available: AvailableFields = {},
+  opts: RecordTypeOption = {},
+) =>
+  `SELECT ${opportunitySelect(available, opts)} FROM ${OPPORTUNITY_OBJECT}` +
   (since ? ` WHERE SystemModstamp > ${dateTimeLiteral(since)}` : '') +
   ' ORDER BY SystemModstamp ASC, Id ASC';
 

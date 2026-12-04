@@ -15,6 +15,7 @@ import type { Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -469,7 +470,7 @@ describe('FB-22 E (D2): an engineering lead decides G2 on their own work', () =>
     leadEngineerId = me.user.id;
   });
 
-  it('assigned as the engineer, with no scheduler: no submit to anyone, and G2 is theirs to decide', async () => {
+  it('assigned as the engineer, with no scheduler: no submit to anyone; capacity waits for a scheduler (FB-39), then G2 is theirs', async () => {
     const qn = await inEngineering();
     ok(await assign(qn, { engineerId: leadEngineerId }));
     ok(await asLeadEngineer.post(`/api/v1/quotes/${qn}/eng-review/accept`));
@@ -488,10 +489,21 @@ describe('FB-22 E (D2): an engineering lead decides G2 on their own work', () =>
     const proceed = d.availableActions.find(
       (a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed',
     );
-    expect(proceed?.missing).toEqual([]);
+    // FB-39 (N1203-12): the lead no longer signs capacity off, in the decision or on the tab: the
+    // production scheduler's sign-off is what is missing, and the old tick is refused.
+    expect(proceed?.missing.map((m) => m.field)).toEqual(['capacity_signoff_status']);
+    expect(proceed?.capacityApproval).toBe(false);
+    ok(
+      await asLeadEngineer.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
+        outcomeKey: 'proceed',
+        capacityApproved: true,
+      }),
+      422,
+    );
+    // The lead assigns a production scheduler (keeping themselves as the engineer), who signs off.
+    await signOffCapacity(app, qn);
     const res = await asLeadEngineer.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
       outcomeKey: 'proceed',
-      capacityApproved: true,
     });
     ok(res, 201);
     expect(GateDecisionResponse.parse(res.json()).quote.stageKey).toBe('QUOTING');
@@ -517,10 +529,11 @@ describe('FB-22 E (D2): an engineering lead decides G2 on their own work', () =>
     expect(d.engineering.leadReview.status).toBe('submitted');
     const item = (await queue('EngLead', '?review=ready')).items.find((i) => i.quoteNumber === qn);
     expect(item?.leadReview).toBe('submitted');
+    // FB-39 (N1203-12): the scheduler signs capacity off; the lead then decides.
+    await signOffCapacity(app, qn);
     ok(
       await asLeadEngineer.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
         outcomeKey: 'proceed',
-        capacityApproved: true,
       }),
       201,
     );

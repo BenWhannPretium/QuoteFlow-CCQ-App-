@@ -1,6 +1,7 @@
 import {
   HandoffAssignBody,
   HandoffBody,
+  HandoffPromiseDateBody,
   HandoffResponse,
   MyProposalsResponse,
   OutcomesReport,
@@ -128,6 +129,35 @@ export const outcomeRoutes: FastifyPluginAsyncZod<{
           requireActor(req),
           req.params.quoteNumber,
           'csr',
+          req.body,
+          auditMeta(req),
+        ),
+      ),
+  );
+
+  // FB-39 (N1203-13; provisional): the promise date on the hand-off. Its own route and permission
+  // (handoff.promiseDate: the KAM on their own quotes, SalesLeader, the NPI hand-off lead, Admin), so the
+  // NPI hand-off lead sets it without holding handoff.edit. Checked again on the quote.
+  app.put(
+    '/quotes/:quoteNumber/handoff/promise-date',
+    {
+      config: { permission: 'handoff.promiseDate' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'Set, change or clear the promise date of an awarded quote (Commit & Hand Off or Closed – Won): the launch date first committed to the customer after the award, kept apart from the Salesforce close date. Changing or clearing one already set needs a reason. Only this field changes; audited with both dates and the reason. 409 before the award or outside the two stages; 422 for a change without a reason',
+        security,
+        params: QuoteNumberParams,
+        body: HandoffPromiseDateBody,
+        response: { 200: HandoffResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.putPromiseDate(
+          withTx(req),
+          requireActor(req),
+          req.params.quoteNumber,
           req.body,
           auditMeta(req),
         ),

@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 import { as, ok } from './customer-decision';
 import { signInAs } from './personas';
-import { freeOpportunities, isoDaysFromNow, submitQuote } from './quotes';
+import { freeOpportunities, isoDaysFromNow, signOffCapacity, submitQuote } from './quotes';
 
 /**
  * The quote header, as approved in docs/audit/03-ux-proposals.md (2026-11-17): UX-002 (whose move it
@@ -234,7 +234,7 @@ async function quoteInQuoting(request: APIRequestContext): Promise<string> {
       },
     ],
   });
-  await put('capacity-signoff', { status: 'approved' });
+  await signOffCapacity(request, quoteNumber);
   await decide(request, quoteNumber, 'G2', 'eng-lead', { outcomeKey: 'proceed' });
   return quoteNumber;
 }

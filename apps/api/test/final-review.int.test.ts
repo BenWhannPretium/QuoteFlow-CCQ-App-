@@ -15,6 +15,7 @@ import { addCalendarDays, proposalCalendarDate, type Role } from '@ccq/domain';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, prepareBom, prepareModels } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -221,7 +222,7 @@ async function inFinalReview(o: Opts = {}) {
     200,
   );
   // B-26: the capacity owner's sign-off before G2.
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }), 200);
+  await signOffCapacity(app, qn);
   // FB-06 (F-058) / FB-17: capital needed (and the historical "Capital required") needs the equipment
   // BOM on file.
   if (prelimCapitalUsd > 0) await prepareBom(app, qn);

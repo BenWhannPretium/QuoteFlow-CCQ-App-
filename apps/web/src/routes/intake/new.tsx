@@ -611,11 +611,16 @@ function Wizard({
         ['pricing-queue'],
         notificationsQueryKey,
         // FB-26 (N17-30): the expired quote now says "Re-quoted as …".
-        ...(initial.requote
-          ? [quoteQueryKey(initial.requote.quoteNumber), ['timeline', initial.requote.quoteNumber]]
-          : []),
+        ...(initial.requote ? [['timeline', initial.requote.quoteNumber]] : []),
       ]) {
         void qc.invalidateQueries({ queryKey: key });
+      }
+      // FB-39 (N1203-17): the expired quote's cached page still said "Continue the re-quote draft" when
+      // the KAM followed the link back from the new quote (UAT run 2, KAM-46). Drop it (with its re-quote
+      // section) rather than mark it stale, so the old page can only open on what the server says now:
+      // "Re-quoted as …".
+      if (initial.requote) {
+        qc.removeQueries({ queryKey: quoteQueryKey(initial.requote.quoteNumber) });
       }
       window.scrollTo({ top: 0 });
     },

@@ -11,6 +11,7 @@ import type { Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareBom, uploadModel } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -137,7 +138,7 @@ async function engineered(qn: string, prelimCapitalUsd: number) {
     }),
     200,
   );
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }), 200);
+  await signOffCapacity(app, qn);
   if (prelimCapitalUsd > 0) await prepareBom(app, qn);
 }
 

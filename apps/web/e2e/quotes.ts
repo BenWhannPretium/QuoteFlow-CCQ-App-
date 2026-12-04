@@ -41,6 +41,12 @@ const sharedOpportunities = new Set<string>();
 export async function freeOpportunities(
   request: APIRequestContext,
   count: number,
+  /**
+   * FB-39: a spec whose quote is built through the API and never needs the intake picker can take
+   * opportunities that already have a quote first, leaving the free ones (a fixed pool of 87) to the
+   * specs that pick one in the intake UI. Free ones are used only when none is taken yet.
+   */
+  opts: { preferShared?: boolean } = {},
 ): Promise<string[]> {
   const drafted = await draftedOpportunities(request);
   const found = new Set<string>();
@@ -64,6 +70,12 @@ export async function freeOpportunities(
       else if (o.activeQuote) taken.add(o.id);
     }
     if (found.size >= count + 5) break;
+    if (opts.preferShared && taken.size >= count + 5) break;
+  }
+  if (opts.preferShared && taken.size >= count) {
+    const shared = shuffled([...taken]).slice(0, count + 5);
+    for (const id of shared) sharedOpportunities.add(id);
+    return shared;
   }
   // Shuffle so parallel / repeated runs don't race for the same opportunity.
   const free = shuffled([...found]).slice(0, count + 5);
@@ -215,4 +227,45 @@ export async function submitQuote(
     return ((await submit.json()) as { quoteNumber: string }).quoteNumber;
   }
   throw new Error('no free Salesforce opportunity for the e2e spec');
+}
+
+/**
+ * FB-39 (N1203-12): only the production scheduler assigned to the quote signs capacity off (the
+ * engineering lead no longer can). Setups that need a signed-off capacity call this: the lead assigns the
+ * seeded production scheduler (keeping the engineer already assigned, else the seeded engineer), and the
+ * scheduler signs off.
+ */
+export async function signOffCapacity(
+  request: APIRequestContext,
+  quoteNumber: string,
+  data: Record<string, unknown> = { status: 'approved' },
+) {
+  const headers = (persona: string) => ({ [DEV_USER_HEADER]: persona });
+  const idOf = async (persona: string) => {
+    const me = await request.get('/api/v1/me', { headers: headers(persona) });
+    return ((await me.json()) as { user: { id: string } }).user.id;
+  };
+  const quote = await request.get(`/api/v1/quotes/${quoteNumber}`, {
+    headers: headers('eng-lead'),
+  });
+  expect(quote.status(), await quote.text()).toBe(200);
+  const eng = (
+    (await quote.json()) as {
+      engineering: { assignedEngineerId: string | null; assignedSchedulerId: string | null };
+    }
+  ).engineering;
+  const schedulerId = await idOf('production-scheduler');
+  if (eng.assignedSchedulerId !== schedulerId) {
+    const assigned = await request.post(`/api/v1/quotes/${quoteNumber}/assignment`, {
+      headers: headers('eng-lead'),
+      data: { engineerId: eng.assignedEngineerId ?? (await idOf('engineer')), schedulerId },
+    });
+    expect(assigned.status(), await assigned.text()).toBe(200);
+  }
+  const res = await request.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, {
+    headers: headers('production-scheduler'),
+    data,
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  return res;
 }

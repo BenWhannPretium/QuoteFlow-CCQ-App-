@@ -17,6 +17,7 @@ import type { Role } from '@ccq/domain';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareBom, prepareModels } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -113,11 +114,9 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
 }
 
 /** A quote Engineering cleared into Quoting with the given G2 outcome. */
-/** B-26: the capacity owner's G2 sign-off (seeded to the EngLead). */
+/** B-26, FB-39: the assigned production scheduler's G2 sign-off. */
 async function signOff(qn: string) {
-  const res = await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, {
-    status: 'approved',
-  });
+  const res = await signOffCapacity(app, qn);
   expect(res.statusCode, res.body).toBe(200);
 }
 

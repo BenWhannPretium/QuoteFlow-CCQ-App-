@@ -267,8 +267,10 @@ export function gateActionsFor(
       referenced.includes('decision_note') &&
       evaluateQuoteRules(a.requiredFields, { ...derived.fields, validity_lapsed: lapsed }).length >
         0;
-    // FB-16 (W13-18): a lead who holds capacity.signoff approves a not-yet-signed capacity inside the
-    // decision (the required checkbox), so the sign-off is not "missing" for them. A block is.
+    // FB-16 (W13-18): a decider who holds capacity.signoff approves a not-yet-signed capacity inside the
+    // decision (the required checkbox), so the sign-off is not "missing" for them. A block is. FB-39
+    // (N1203-12): the engineering lead no longer holds it, so for them it stays "missing" until the
+    // production scheduler signs.
     const capacityApproval = canApproveCapacityInDecision(ctx.actor, derived, a.requiredFields);
     const missing = [
       // FB-19: per item where a rule reads an item's engineering facts.

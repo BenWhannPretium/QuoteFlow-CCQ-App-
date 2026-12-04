@@ -17,6 +17,7 @@ import { addCalendarDays, proposalCalendarDate } from '@ccq/domain';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, multipart, prepareModels } from './model-helpers';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -179,10 +180,7 @@ async function inCustomerDecision() {
     }),
     200,
   );
-  ok(
-    await persona('eng-lead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }),
-    200,
-  );
+  await signOffCapacity(app, qn);
   ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'eng-lead'));
   tick();
   await prepareModels(app, qn);

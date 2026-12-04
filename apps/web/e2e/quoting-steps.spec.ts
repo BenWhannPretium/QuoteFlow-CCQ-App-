@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 import { seriousViolations } from './axe';
 import { SYNTHETIC_XLSX, uploadBom, uploadModel } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-07 (D-001, decided Nov 9; F-031, F-032, F-074, F-081, F-083; T-034): costing, then payback, then price
 // approved, as steps inside Quoting. The pricer uploads the costing model (two versions), Finance uploads
@@ -57,7 +57,7 @@ async function inQuoting(
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   // FB-06 (F-058) / FB-17: capital needed needs the equipment BOM on file.
   if (capital === 'needed') await uploadBom(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });

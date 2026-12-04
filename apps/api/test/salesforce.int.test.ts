@@ -367,3 +367,63 @@ describe('opportunity visibility follows CCQ data scope (L-6)', () => {
     expect(admin.items.map((i) => i.id).sort()).toEqual(['006SYNscopeMine01', '006SYNscopeTheirs']);
   });
 });
+
+describe('FB-39 (N1203-14): the opportunity record types the intake offers', () => {
+  const KEY = 'salesforce_opportunity_record_types';
+  const version = async () =>
+    (
+      await db.db.execute<{ version: number }>(
+        sql`select version from app_setting where key = ${KEY}`,
+      )
+    )[0]!.version;
+  const setTypes = async (value: unknown) =>
+    asRole(app, 'Admin').patch(`/api/v1/admin/config/settings/${KEY}`, {
+      version: await version(),
+      changeReason: 'FB-39 test: limit the record types',
+      value,
+    });
+  const ids = (body: SfOpportunitySearchResponse) => body.items.map((i) => i.id);
+
+  it('the Admin list is validated: names, once each', async () => {
+    for (const bad of [[''], ['Stock', 'stock'], 'Stock', [3]]) {
+      expect((await setTypes(bad)).statusCode, JSON.stringify(bad)).toBe(422);
+    }
+  });
+
+  it('empty changes nothing; with names both searches offer only those types (and rows not typed yet)', async () => {
+    const open = fixture.opportunities.filter((o) => !o.IsClosed);
+    const [npd, stock, untyped] = open.map((o) => o.Id as string);
+    const nameOf = (id: string) =>
+      encodeURIComponent(String(fixture.opportunities.find((o) => o.Id === id)!.Name));
+    const baseline = await search('Admin', 'q=&openOnly=false&limit=50');
+
+    // As a full re-sync would leave it: two rows typed, the rest not yet.
+    await db.db.execute(
+      sql`update sf_opportunity_snapshot set record_type_sf = case sf_opportunity_id
+            when ${npd} then 'New Product Development' when ${stock} then 'Stock' end
+          where sf_opportunity_id in (${npd}, ${stock})`,
+    );
+    // Salesforce has the same types (the live search reads them there).
+    reader.put({ ...reader.raw(npd!)!, RecordType: { Name: 'New Product Development' } });
+    reader.put({ ...reader.raw(stock!)!, RecordType: { Name: 'Stock' } });
+    // Still empty: the same results as before.
+    expect(ids(await search('Admin', 'q=&openOnly=false&limit=50'))).toEqual(ids(baseline));
+    expect(ids(await search('Admin', `q=${nameOf(stock!)}&openOnly=false`))).toContain(stock);
+
+    expect((await setTypes(['new product development'])).statusCode).toBe(200);
+    try {
+      expect(ids(await search('Admin', `q=${nameOf(npd!)}&openOnly=false`))).toContain(npd);
+      // No record type yet: still offered, so setting the list never hides every opportunity.
+      expect(ids(await search('Admin', `q=${nameOf(untyped!)}&openOnly=false`))).toContain(untyped);
+      // Neither the snapshot nor the live search (under 5 snapshot hits) offers another type.
+      const other = await search('Admin', `q=${nameOf(stock!)}&openOnly=false`);
+      expect(ids(other)).not.toContain(stock);
+      const live = await search('Admin', 'q=&openOnly=false&limit=50');
+      expect(ids(live)).not.toContain(stock);
+    } finally {
+      expect((await setTypes([])).statusCode).toBe(200);
+    }
+    // An opportunity already linked to a quote stays linked: only the search filters.
+    expect((await detail(stock!, 'Admin')).statusCode).toBe(200);
+  });
+});

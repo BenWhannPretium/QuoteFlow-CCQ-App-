@@ -94,21 +94,37 @@ export class FakeSalesforceReader implements SalesforceReader {
     return Promise.resolve();
   }
 
-  private record(raw: Raw): SfOpportunityRecord | null {
-    return mapOpportunityRecord(raw, this.options);
+  /**
+   * Map a stored record as SOQL would return it. FB-39: the record type comes back only when the query
+   * asked for it (`recordType`), so with the record-types setting empty the fake returns exactly what it
+   * did before, even for a fixture record that has one.
+   */
+  private record(raw: Raw, recordType = false): SfOpportunityRecord | null {
+    if (recordType) {
+      return mapOpportunityRecord(
+        'RecordType' in raw ? raw : { ...raw, RecordType: null },
+        this.options,
+      );
+    }
+    const { RecordType: _ignored, ...rest } = raw;
+    return mapOpportunityRecord(rest, this.options);
   }
 
   async searchOpportunities(p: SearchOpportunitiesParams): Promise<SfOpportunity[]> {
     await this.enter('searchOpportunities');
     const terms = searchTerms(p.q);
     const ownerEmail = p.ownerEmail?.toLowerCase();
+    // FB-39 (N1203-14): as `RecordType.Name IN (…)` in SOQL (case-insensitive; no record type never matches).
+    const recordTypes = (p.recordTypes ?? []).map((t) => t.toLowerCase());
     const scored: { o: SfOpportunity; score: number }[] = [];
     for (const raw of this.opportunities.values()) {
-      const rec = this.record(raw);
+      const rec = this.record(raw, recordTypes.length > 0);
       if (!rec) continue;
       const o = rec.opportunity;
       if (p.openOnly && o.isClosed) continue;
       if (ownerEmail && o.ownerEmail !== ownerEmail) continue;
+      if (recordTypes.length > 0 && !recordTypes.includes(o.recordType?.toLowerCase() ?? ''))
+        continue;
       const text = `${o.name} ${o.accountName ?? ''}`;
       let score = 0;
       let all = true;
@@ -141,7 +157,10 @@ export class FakeSalesforceReader implements SalesforceReader {
     return raw ? mapAccount(raw) : null;
   }
 
-  async *listChangedOpportunities(since: Date | null): AsyncIterable<SfOpportunityRecord[]> {
+  async *listChangedOpportunities(
+    since: Date | null,
+    opts: { recordType?: boolean | undefined } = {},
+  ): AsyncIterable<SfOpportunityRecord[]> {
     await this.enter('listChangedOpportunities');
     const sinceIso = since?.toISOString() ?? null;
     const changed = [...this.opportunities.values()]
@@ -151,7 +170,7 @@ export class FakeSalesforceReader implements SalesforceReader {
     for (let i = 0; i < changed.length; i += PAGE_SIZE) {
       const page = changed
         .slice(i, i + PAGE_SIZE)
-        .map(({ raw }) => this.record(raw))
+        .map(({ raw }) => this.record(raw, opts.recordType === true))
         .filter((r): r is SfOpportunityRecord => r !== null);
       yield page;
     }

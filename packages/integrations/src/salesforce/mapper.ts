@@ -9,6 +9,7 @@ import type {
 import {
   ACCOUNT_FIELDS,
   OPPORTUNITY_FIELDS,
+  OPPORTUNITY_RECORD_TYPE_FIELD,
   PRODUCT_SPEC_FIELDS,
   readPath,
   type FieldRef,
@@ -115,7 +116,13 @@ export function mapOpportunity(record: Raw, options: MapOptions = {}): SfOpportu
     shipToLocations: str(get(record, f.shipToLocations)),
     systemModstamp: timestamp(get(record, f.systemModstamp)),
   };
-  return { ...base, dataQuality: opportunityQualityFlags(base, options) };
+  // FB-39 (N1203-14): only when the query selected it (the record-types setting holds names). A record
+  // with no record type (the org's master type) reads as null; a record not asked for it has none.
+  const recordType =
+    'RecordType' in record
+      ? { recordType: str(readPath(record, OPPORTUNITY_RECORD_TYPE_FIELD.path)) }
+      : {};
+  return { ...base, ...recordType, dataQuality: opportunityQualityFlags(base, options) };
 }
 
 /** Structured address, or null when every part is blank. The first street line is kept. */

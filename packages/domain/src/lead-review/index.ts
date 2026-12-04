@@ -33,7 +33,7 @@ export interface LeadReviewSpec {
   workPermission: Permission;
   /**
    * Fields that are not the assignee's step, left out of the assignee's check: G2's capacity sign-off is
-   * the lead's; FB-07, Quoting's ROI model is Finance's (the pricer submits the costing, the lead waits
+   * the production scheduler's (FB-39); FB-07, Quoting's ROI model is Finance's (the pricer submits the costing, the lead waits
    * for the ROI before confirming the price).
    */
   leadOnlyFields: readonly string[];

@@ -416,6 +416,45 @@ describe('with the local store (FILESTORE_MODE=local)', () => {
     );
   });
 
+  // FB-39 (N1203-15, KAM-18): names with special characters upload, keep their display name and download
+  // with a header a browser accepts (`filename*` strictly RFC 5987, an ASCII `filename=` fallback).
+  it.each([
+    'Line 4 bottle drawing.pdf',
+    'Mold #12 rev B.pdf',
+    'A&B tooling quote.pdf',
+    "O'Brien quote (1).pdf",
+    'Crème brûlée jar – ébauche.pdf',
+    '瓶子图纸 v2.pdf',
+  ])('round trip on the local store: %s', async (name) => {
+    const res = await upload(`/api/v1/quotes/${qn}/attachments`, { name, content: PDF });
+    expect(res.statusCode, res.body).toBe(201);
+    const { item } = AttachmentUploadResponse.parse(res.json());
+    expect(item.fileName).toBe(name);
+    // The storage key has no character a store or a URL could misread (`#` becomes `_`).
+    expect(item.storedName).not.toMatch(/[#"*:<>?/\\|%]/);
+    expect(await readFile(join(filesRoot, 'local', 'CCQ', qn, item.storedName!))).toEqual(PDF);
+    expect((await list('Engineer')).body!.items.find((i) => i.id === item.id)?.fileName).toBe(name);
+
+    const link = AttachmentDownloadResponse.parse(
+      (
+        await asRole(app, 'Engineer').get(`/api/v1/attachments/${item.id}/download?format=json`)
+      ).json(),
+    );
+    expect(link.fileName).toBe(name);
+    const file = await app.inject({ method: 'GET', url: link.url });
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect(file.rawPayload).toEqual(PDF);
+    const header = String(file.headers['content-disposition']);
+    const [, fallback, star] =
+      /^attachment; filename="([\x20-\x21\x23-\x5b\x5d-\x7e]*)"; filename\*=UTF-8''(.+)$/.exec(
+        header,
+      ) ?? [];
+    expect(fallback, header).toBeDefined();
+    expect(star).toMatch(/^(?:[A-Za-z0-9!#$&+\-.^_`|~]|%[0-9A-F]{2})+$/);
+    expect(decodeURIComponent(star!)).toBe(name);
+  });
+
   it("an owner-scoped KAM can neither list nor download another KAM's files (404, nothing audited)", async () => {
     const [item] = (await list()).body!.items;
     const ownerKam = await userId(app, 'KAM', 'owner');

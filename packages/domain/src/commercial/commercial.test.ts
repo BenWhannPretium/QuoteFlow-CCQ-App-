@@ -661,39 +661,56 @@ describe('escalations and the Process Owner (B-26)', () => {
 });
 
 describe('capacity sign-off (B-26, slide 11)', () => {
-  const quote = makeQuote('ENG_REVIEW');
+  // FB-39 (N1203-12): the capacity owner is the production scheduler assigned to the quote (the
+  // makeActor default user), no longer the EngLead.
+  const quote = makeQuote('ENG_REVIEW', { assignedSchedulerId: OTHER_ID });
+  const scheduler = makeActor('ProductionScheduler');
 
-  it('the capacity owner (EngLead, provisional) approves or blocks; blocking needs a note', () => {
-    expect(planCapacitySignoff(makeActor('EngLead'), quote, { status: 'approved' })).toEqual({
+  it('the assigned production scheduler approves or blocks; blocking needs a note', () => {
+    expect(planCapacitySignoff(scheduler, quote, { status: 'approved' })).toEqual({
       ok: true,
       status: 'approved',
       note: null,
       // FB-16 (W13-17): only a new block sends the work back to the engineer.
       returnsToEngineer: false,
     });
-    const blocked = planCapacitySignoff(makeActor('EngLead'), quote, { status: 'blocked' });
+    const blocked = planCapacitySignoff(scheduler, quote, { status: 'blocked' });
     expect(!blocked.ok && blocked.errors.map((e) => e.code)).toEqual(['NOTE_REQUIRED']);
-    expect(
-      planCapacitySignoff(makeActor('EngLead'), quote, { status: 'blocked', note: 'Line full' }).ok,
-    ).toBe(true);
-    expect(planCapacitySignoff(makeActor('EngLead'), quote, { status: null })).toMatchObject({
+    expect(planCapacitySignoff(scheduler, quote, { status: 'blocked', note: 'Line full' }).ok).toBe(
+      true,
+    );
+    expect(planCapacitySignoff(scheduler, quote, { status: null })).toMatchObject({
       ok: true,
       status: null,
     });
   });
 
-  it('only in Engineering Review, and only by the capacity owner', () => {
+  it('only in Engineering Review, and only by the assigned production scheduler', () => {
     const engineer = planCapacitySignoff(
       makeActor('Engineer'),
       makeQuote('ENG_REVIEW', { assignedEngineerId: OTHER_ID }),
       { status: 'approved' },
     );
     expect(!engineer.ok && engineer.errors.map((e) => e.code)).toEqual(['NOT_PERMITTED']);
-    const wrong = planCapacitySignoff(makeActor('EngLead'), makeQuote('QUOTING'), {
-      status: 'approved',
-    });
+    // FB-39: the lead, another scheduler and Admin are refused.
+    for (const actor of [
+      makeActor('EngLead'),
+      makeActor('Admin'),
+      makeActor('ProductionScheduler', { userId: KAM_ID }),
+    ]) {
+      const refused = planCapacitySignoff(actor, quote, { status: 'approved' });
+      expect(!refused.ok && refused.errors.map((e) => e.code)).toEqual(['NOT_PERMITTED']);
+      expect(!refused.ok && refused.errors[0]!.message).toBe(
+        'Only the production scheduler assigned to the quote signs off capacity',
+      );
+    }
+    const wrong = planCapacitySignoff(
+      scheduler,
+      makeQuote('QUOTING', { assignedSchedulerId: OTHER_ID }),
+      { status: 'approved' },
+    );
     expect(!wrong.ok && wrong.errors.map((e) => e.code)).toEqual(['WRONG_STAGE']);
-    const bad = planCapacitySignoff(makeActor('EngLead'), quote, { status: 'maybe' });
+    const bad = planCapacitySignoff(scheduler, quote, { status: 'maybe' });
     expect(!bad.ok && bad.errors.map((e) => e.field)).toEqual(['status']);
   });
 });

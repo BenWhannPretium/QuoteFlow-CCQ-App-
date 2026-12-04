@@ -27,7 +27,8 @@ import { recordAudit, type AuditMeta } from '../plugins/audit';
  *
  * - the Capacity sign-off card (PUT /quotes/:qn/capacity-signoff): approve, block or undo;
  * - a block, which also returns the work to the engineer at once (`returnForCapacityBlock`);
- * - the engineering lead's "Capacity approved (I'm signing it off)" inside the G2 decision.
+ * - "Capacity approved (I'm signing it off)" inside the G2 decision, for a decider holding
+ *   `capacity.signoff` (FB-39: since the engineering lead no longer holds it, nobody in the seeded matrix).
  */
 
 /** The editable eng_review columns of a row (or all null), in the DTO's camelCase. */

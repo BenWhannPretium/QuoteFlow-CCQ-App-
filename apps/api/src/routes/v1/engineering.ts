@@ -115,7 +115,7 @@ export const engineeringRoutes: FastifyPluginAsyncZod<{ service: EngineeringServ
       schema: {
         tags: ['engineering'],
         summary:
-          "B-26: the capacity owner's G2 sign-off (approved / blocked; a block needs a note). G2 Advance needs it approved. Recorded and audited. FB-16: the production scheduler assigned to the quote, or the engineering lead; a block returns the work to the engineer at once and notifies the engineer, the lead and the KAM",
+          "B-26: the capacity owner's G2 sign-off (approved / blocked; a block needs a note). G2 Advance needs it approved. Recorded and audited. FB-16, FB-39: the production scheduler assigned to the quote only (not the engineering lead); a block returns the work to the engineer at once and notifies the engineer, the lead and the KAM",
         security,
         params: QuoteNumberParams,
         body: CapacitySignoffBody,

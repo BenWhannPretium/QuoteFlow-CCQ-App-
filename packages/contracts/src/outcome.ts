@@ -86,6 +86,12 @@ export const HandoffRecord = z.object({
   cerReadyByName: z.string().nullable(),
   updatedAt: z.string(),
   updatedByName: z.string().nullable(),
+  /**
+   * FB-39 (N1203-13, provisional): the promise date (`YYYY-MM-DD`), the launch date first committed to
+   * the customer after the award, kept apart from the Salesforce close date. Null until set. Absent in
+   * responses from before FB-39.
+   */
+  promiseDate: z.string().nullable().optional(),
 });
 export type HandoffRecord = z.infer<typeof HandoffRecord>;
 
@@ -131,6 +137,12 @@ export const CustomerDecisionDetail = z.object({
   handoff: HandoffRecord.nullable(),
   /** The quote is in Commit & Hand Off (or Closed – Won) and the caller holds handoff.edit on it. */
   canEditHandoff: z.boolean(),
+  /**
+   * FB-39 (N1203-13): the caller may set or change the promise date now (`handoff.promiseDate` on the
+   * quote: the KAM on their own, a sales leader, the NPI hand-off lead, an Admin; the hand-off record
+   * exists). Absent = no.
+   */
+  canSetPromiseDate: z.boolean().optional(),
   /** FB-36: the NPI project engineer and CSR assignments (absent from older responses = both off). */
   handoffAssignment: HandoffAssignment.optional(),
   /** B-26: the latest customer response is a counter within range ("In negotiation"). */
@@ -207,6 +219,21 @@ export const HandoffResponse = z.object({ customerDecision: CustomerDecisionDeta
  */
 export const HandoffAssignBody = z.object({ userId: z.uuid() }).strict();
 export type HandoffAssignBody = z.infer<typeof HandoffAssignBody>;
+
+/** FB-39: the longest reason for changing a promise date already set (the domain checks it too). */
+export const PROMISE_DATE_REASON_MAX = 500;
+
+/**
+ * FB-39 (N1203-13): PUT /quotes/:qn/handoff/promise-date (`handoff.promiseDate`). `promiseDate` null
+ * clears it. Changing or clearing a date already set needs `reason`; the first date does not.
+ */
+export const HandoffPromiseDateBody = z
+  .object({
+    promiseDate: z.iso.date().nullable(),
+    reason: z.string().max(PROMISE_DATE_REASON_MAX).nullable().optional(),
+  })
+  .strict();
+export type HandoffPromiseDateBody = z.infer<typeof HandoffPromiseDateBody>;
 export type HandoffResponse = z.infer<typeof HandoffResponse>;
 
 // ── Outcomes report (admin) ──────────────────────────────────────────────────────────────────────

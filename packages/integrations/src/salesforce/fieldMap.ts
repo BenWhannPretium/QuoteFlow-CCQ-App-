@@ -118,6 +118,14 @@ export const PRODUCT_SPEC_FIELDS = {
  * row on the draft (`sfProductSpecs`, for FB-19's items) and says when Salesforce sent none.
  */
 
+/**
+ * FB-39 (N1203-14): the opportunity's record type name (standard; Danielle Leu: reliable, e.g. "New Product
+ * Development" vs "Stock"). Not in OPPORTUNITY_FIELDS on purpose: it is selected only while the
+ * `salesforce_opportunity_record_types` setting holds names, so with the list empty every query is exactly
+ * as before. Not checked against the real org by this build (the live contract test does not read it).
+ */
+export const OPPORTUNITY_RECORD_TYPE_FIELD: FieldRef = { path: 'RecordType.Name' };
+
 export type OpportunityField = keyof typeof OPPORTUNITY_FIELDS;
 export type AccountField = keyof typeof ACCOUNT_FIELDS;
 export type ProductSpecField = keyof typeof PRODUCT_SPEC_FIELDS;

@@ -373,10 +373,12 @@ export class GateService {
           validity_days: proposal.validityDays,
         };
       }
-      // FB-16 (W13-18): the engineering lead signs capacity off with the G2 decision ("Capacity approved
-      // (I'm signing it off)"). Only while capacity is not yet signed (a block is never overridden here)
-      // and the decider holds capacity.signoff. The rules then run against the approved sign-off, and
-      // the sign-off is written just before the decision, in this transaction.
+      // FB-16 (W13-18): a decider who holds capacity.signoff signs capacity off with the G2 decision
+      // ("Capacity approved (I'm signing it off)"). Only while capacity is not yet signed (a block is never
+      // overridden here). The rules then run against the approved sign-off, and the sign-off is written
+      // just before the decision, in this transaction. FB-39 (N1203-12): only the assigned production
+      // scheduler holds capacity.signoff and they decide no gate, so with the seeded matrix nobody can, and
+      // `capacityApproved: true` is refused (422) for the engineering lead.
       const decisionRules = [
         ...gate.requiredFields,
         ...(workflow.outcomes.find((o) => o.gateKey === gateKey && o.key === body.outcomeKey)

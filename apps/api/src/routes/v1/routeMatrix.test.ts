@@ -121,23 +121,32 @@ describe('permission matrix (static)', () => {
 describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) => {
   // FB-36 (reviewed 2026-12-02): the NPI hand-off lead assigns the NPI project engineer, a CSR lead the
   // CSR, each on its own route (stage-qualified, switched by an app setting).
-  const FB36: Partial<Record<string, { permission: string; route: string }>> = {
-    NpiLead: {
-      permission: 'handoff.review',
-      route: 'PUT /api/v1/quotes/:quoteNumber/handoff/npi-engineer',
-    },
-    CsrLead: {
-      permission: 'handoff.assignCsr',
-      route: 'PUT /api/v1/quotes/:quoteNumber/handoff/csr',
-    },
+  // FB-39 (N1203-13, provisional): the NPI hand-off lead also sets the promise date, on its own route.
+  const FB36: Partial<Record<string, { permission: string; route: string }[]>> = {
+    NpiLead: [
+      {
+        permission: 'handoff.review',
+        route: 'PUT /api/v1/quotes/:quoteNumber/handoff/npi-engineer',
+      },
+      {
+        permission: 'handoff.promiseDate',
+        route: 'PUT /api/v1/quotes/:quoteNumber/handoff/promise-date',
+      },
+    ],
+    CsrLead: [
+      {
+        permission: 'handoff.assignCsr',
+        route: 'PUT /api/v1/quotes/:quoteNumber/handoff/csr',
+      },
+    ],
   };
-  const own = FB36[role];
+  const own = FB36[role] ?? [];
   // The hand-off roles (PostAward, the NPI project engineer (post-award); NpiLead; CsrLead; Csr) read a
   // quote from the award on, so pin what they reach: a new grant fails here until it is reviewed. RLS
   // limits their quotes to Commit & Hand Off and Closed – Won (packages/db/test/fb35-migration).
   // FB-20 (reviewed 2026-11-16): offer.read, the offer letters of a quote they read (read-only).
   const READS = ['offer.read', 'quote.read', 'quote.read.commercialFields'];
-  const HELD = [...READS, ...(own ? [own.permission] : [])].sort();
+  const HELD = [...READS, ...own.map((o) => o.permission)].sort();
 
   it('holds the read permissions and nothing else (FB-36: and its own assignment)', () => {
     expect([...permissionsForRoles([role])].sort()).toEqual(HELD);
@@ -164,7 +173,7 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
         'POST /api/v1/quotes/:quoteNumber/comments',
         'POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions',
         'POST /api/v1/quotes/:quoteNumber/terms/exception/decision',
-        ...(own ? [own.route] : []),
+        ...own.map((o) => o.route),
       ].sort(),
     );
   });

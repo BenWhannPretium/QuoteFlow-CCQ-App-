@@ -14,6 +14,7 @@ import {
   freeOpportunities,
   isoDaysFromNow,
   pickOpportunity,
+  signOffCapacity,
   submitQuote,
 } from './quotes';
 
@@ -101,7 +102,7 @@ async function inFinalReview(request: APIRequestContext, over: Record<string, un
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await prepareModels(request, qn);
   await put('pricing-record', 'pricing', {

@@ -47,10 +47,27 @@ function mapAzureError(err: unknown): never {
   throw new FileStoreError('UNAVAILABLE', 'Blob storage request failed', status);
 }
 
-/** `attachment; filename="…"; filename*=UTF-8''…` (RFC 6266), safe for any name. */
+/**
+ * The RFC 5987 / RFC 8187 `ext-value` of a name: UTF-8, every byte outside `attr-char` percent-encoded.
+ * FB-39 (N1203-15): `encodeURIComponent` leaves `'`, `(`, `)`, `*` and `!` as they are; `'`, `(`, `)` and
+ * `*` are not `attr-char`, so "O'Brien quote (1).pdf" made a header a browser may misread. They are
+ * encoded too (`!` is allowed; encoding it is harmless and keeps the rule simple).
+ */
+export function rfc5987Value(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+/**
+ * `attachment; filename="…"; filename*=UTF-8''…` (RFC 6266), safe for any name: an ASCII `filename=`
+ * fallback (non-ASCII, `"` and `\` become `_`) for old clients, and the exact name in `filename*`. Used
+ * for Blob downloads (the SAS's response header) and the local store's `/files/local` route.
+ */
 export function contentDisposition(fileName: string): string {
   const fallback = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${rfc5987Value(fileName)}`;
 }
 
 /**

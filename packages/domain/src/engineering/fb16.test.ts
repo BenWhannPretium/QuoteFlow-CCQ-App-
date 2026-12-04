@@ -57,6 +57,7 @@ import {
   planLeadReturned,
   resolveDeliveries,
 } from '../notifications/recipients';
+import { can } from '../policy';
 import { KAM_ID, OTHER_ID, makeActor, makeQuote } from '../test-utils';
 import { asUserId } from '../types/ids';
 import type { RequiredRule } from '../types/workflow-config';
@@ -805,10 +806,9 @@ describe('W13-17: a capacity block sends the work straight back to the engineer'
       planCapacitySignoff(scheduler, quote, { status: 'blocked', note: ' Line 4 is full ' }),
     ).toEqual({ ok: true, status: 'blocked', note: 'Line 4 is full', returnsToEngineer: true });
     expect(capacityBlockedNote('Line 4 is full')).toBe('Capacity blocked: Line 4 is full');
-    // The lead may block too.
-    expect(
-      planCapacitySignoff(lead, quote, { status: 'blocked', note: 'No press time' }),
-    ).toMatchObject({ ok: true, returnsToEngineer: true });
+    // FB-39 (N1203-12): the lead no longer signs capacity off, so cannot block it either.
+    const byLead = planCapacitySignoff(lead, quote, { status: 'blocked', note: 'No press time' });
+    expect(!byLead.ok && byLead.errors.map((e) => e.code)).toEqual(['NOT_PERMITTED']);
   });
 
   it('editing the note of an existing block, approving and clearing do not send it back again', () => {
@@ -869,7 +869,7 @@ describe('W13-17: a capacity block sends the work straight back to the engineer'
   });
 });
 
-describe('W13-18: the lead approves capacity inside "Decide feasibility"', () => {
+describe('W13-18, FB-39 (N1203-12): the lead no longer approves capacity inside "Decide feasibility"', () => {
   const advance = config.outcomes.find((o) => o.gateKey === 'G2' && o.key === 'proceed')!;
   const hold = config.outcomes.find((o) => o.gateKey === 'G2' && o.key === 'hold')!;
   const lead = makeActor('EngLead');
@@ -892,17 +892,20 @@ describe('W13-18: the lead approves capacity inside "Decide feasibility"', () =>
       },
     });
 
-  it('a not-yet-signed capacity is satisfiable for the lead; the rule itself is unchanged', () => {
+  it('a not-yet-signed capacity stays missing for the lead, and their tick is refused', () => {
     const quote = ready(null);
-    expect(canApproveCapacityInDecision(lead, quote, advance.requiredFields)).toBe(true);
-    // Without the tick the rule still fails; with it, nothing is missing.
+    expect(canApproveCapacityInDecision(lead, quote, advance.requiredFields)).toBe(false);
     expect(evaluateRules(advance.requiredFields, quote.fields).map((e) => e.field)).toEqual([
       CAPACITY_SIGNOFF_FIELD,
     ]);
-    expect(evaluateRules(advance.requiredFields, withCapacityApproved(quote.fields))).toEqual([]);
-    expect(capacityApprovalErrors(lead, quote, advance.requiredFields, true)).toEqual([]);
+    const errors = capacityApprovalErrors(lead, quote, advance.requiredFields, true);
+    expect(errors.map((e) => [e.code, e.field, e.message])).toEqual([
+      ['INVALID_VALUE', 'capacityApproved', 'Capacity cannot be signed off with this decision'],
+    ]);
     expect(capacityApprovalErrors(lead, quote, advance.requiredFields, undefined)).toEqual([]);
     expect(capacityApprovalErrors(lead, quote, advance.requiredFields, false)).toEqual([]);
+    // Once the scheduler has signed it off, the rule passes (the rule itself is unchanged).
+    expect(evaluateRules(advance.requiredFields, withCapacityApproved(quote.fields))).toEqual([]);
   });
 
   it('a block is never overridden in the decision: Advance stays unavailable', () => {
@@ -925,17 +928,31 @@ describe('W13-18: the lead approves capacity inside "Decide feasibility"', () =>
     ).toEqual(['Capacity cannot be signed off with this decision']);
   });
 
-  it('only someone holding capacity.signoff on the quote, and only in Engineering', () => {
+  it('only the assigned production scheduler holds capacity.signoff, and only in Engineering', () => {
     const quote = ready(null);
-    for (const role of ['Engineer', 'KAM', 'Admin', 'Leadership'] as const) {
+    for (const role of ['EngLead', 'Engineer', 'KAM', 'Admin', 'Leadership'] as const) {
       const actor = makeActor(role, { userId: ENGINEER_ID });
       expect(canApproveCapacityInDecision(actor, quote, advance.requiredFields), role).toBe(false);
     }
+    // The assigned scheduler could sign, but decides no gate; another scheduler cannot.
+    const scheduler = makeActor('ProductionScheduler', { userId: SCHEDULER_ID });
+    expect(canApproveCapacityInDecision(scheduler, quote, advance.requiredFields)).toBe(true);
+    expect(can(scheduler, 'gate.G2.decide', quote)).toBe(false);
+    const other = makeActor('ProductionScheduler', { userId: ENGINEER_ID });
+    expect(canApproveCapacityInDecision(other, quote, advance.requiredFields)).toBe(false);
     expect(
-      canApproveCapacityInDecision(lead, { ...quote, stageKey: 'QUOTING' }, advance.requiredFields),
+      canApproveCapacityInDecision(
+        scheduler,
+        { ...quote, stageKey: 'QUOTING' },
+        advance.requiredFields,
+      ),
     ).toBe(false);
     expect(
-      canApproveCapacityInDecision(lead, { ...quote, status: 'closed' }, advance.requiredFields),
+      canApproveCapacityInDecision(
+        scheduler,
+        { ...quote, status: 'closed' },
+        advance.requiredFields,
+      ),
     ).toBe(false);
   });
 });

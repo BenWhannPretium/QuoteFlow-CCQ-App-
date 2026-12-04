@@ -12,6 +12,7 @@ import { ROLES, type Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { uploadBom } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -427,7 +428,7 @@ describe('FB-23: locks and who may edit', () => {
         ],
       }),
     );
-    ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }));
+    await signOffCapacity(app, qn);
     ok(await uploadBom(app, qn), 201);
     ok(
       await as('EngLead').post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {

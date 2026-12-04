@@ -6,8 +6,9 @@ import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
 
 // FB-16 (W13-15, W13-17, W13-18, W13-19): the Production Scheduler owns the capacity part of a quote.
 // The engineering lead assigns them next to the engineer; a block goes straight back to the engineer
-// with the scheduler's note and the KAM is told; the lead can send work back to either person; and the
-// lead approves capacity inside "Decide feasibility" when nobody has signed it off yet.
+// with the scheduler's note and the KAM is told; the lead can send work back to either person. FB-39
+// (N1203-12): only the scheduler signs capacity off; the lead no longer approves it inside "Decide
+// feasibility".
 // (The plant-first "Process & machine type" pick, the as-you-type validation and the pack-out rule are
 // covered by engineering.spec.ts.)
 
@@ -152,7 +153,7 @@ test('the scheduler works capacity, blocks it, and the work goes straight back t
   await expect(g2.getByRole('radio', { name: 'Advance', exact: true })).toHaveCount(0);
 });
 
-test('the lead sends work back to the scheduler, then approves capacity inside "Decide feasibility"', async ({
+test('the lead sends work back to the scheduler; only the scheduler signs capacity off, then the lead decides', async ({
   browser,
   request,
 }) => {
@@ -203,22 +204,33 @@ test('the lead sends work back to the scheduler, then approves capacity inside "
   await expect(sched.getByTestId('notification-list')).toContainText(quoteNumber);
   await call('post', 'eng-review/submit-capacity', 'production-scheduler');
 
-  // ── Capacity is not signed off yet: the lead signs it off with the decision, in one step ──
+  // ── FB-39 (N1203-12): capacity is not signed off yet and the lead cannot sign it: the tab names who
+  // is missing, offers no "Decide feasibility" and no "Capacity approved" tick anywhere ──
   await lead.reload();
-  // The header offers the same decision; the tab's own button is the one under test.
+  const leadTab = lead.getByTestId('engineering-tab');
+  await expect(leadTab.getByTestId('decide-needed')).toContainText(
+    'Capacity sign-off by the production scheduler',
+  );
+  await expect(lead.getByRole('button', { name: 'Decide feasibility' })).toHaveCount(0);
+  await expect(lead.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
+  expect(await seriousViolations(lead)).toEqual([]);
+
+  // ── The scheduler signs capacity off on the Capacity tab ──
+  await sched.goto(`/quotes/${quoteNumber}?tab=capacity`);
+  const signoff = sched.getByTestId('capacity-signoff');
+  await signoff.getByRole('button', { name: 'Approve capacity' }).click();
+  await expect(signoff.getByTestId('capacity-signoff-status')).toContainText('Capacity approved');
+  expect(await seriousViolations(sched)).toEqual([]);
+
+  // ── Then the lead decides Advance ──
+  await lead.reload();
   await lead
     .getByTestId('engineering-tab')
     .getByRole('button', { name: 'Decide feasibility' })
     .click();
   const g2 = lead.getByRole('dialog');
   await g2.getByRole('radio', { name: 'Advance', exact: true }).check();
-  const tick = g2.getByRole('checkbox', { name: /Capacity approved \(I’m signing it off\)/ });
-  await expect(tick).toBeVisible();
-  // Required: without the tick the decision is not recorded.
-  await g2.getByRole('button', { name: 'Record decision' }).click();
-  await expect(g2.getByRole('alert')).toContainText('Tick “Capacity approved”');
-  await tick.check();
-  expect(await seriousViolations(lead)).toEqual([]);
+  await expect(g2.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
   await g2.getByRole('button', { name: 'Record decision' }).click();
   await expect(g2).toHaveCount(0);
   await expect(lead.getByTestId('quote-detail')).toHaveAttribute('data-stage', 'QUOTING');

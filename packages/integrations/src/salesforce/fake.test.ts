@@ -131,3 +131,48 @@ describe('FakeSalesforceReader over the synthetic fixture', () => {
     await expect(r.getOpportunity('006000000000000AAA')).rejects.toThrow('limit');
   });
 });
+
+describe('FB-39 (N1203-14): record types in the fake', () => {
+  async function withTypes() {
+    const r = reader();
+    const recs = await r.searchOpportunities({ q: '', openOnly: false, limit: 3 });
+    const [npd, stock, none] = recs.map((o) => r.raw(o.id)!);
+    r.put({ ...npd!, RecordType: { Name: 'New Product Development' } });
+    r.put({ ...stock!, RecordType: { Name: 'Stock' } });
+    return { r, npd: npd!.Id as string, stock: stock!.Id as string, none: none!.Id as string };
+  }
+
+  it('without a list, nothing changes: no record type is read, every type is offered', async () => {
+    const { r, npd, stock } = await withTypes();
+    const all = await r.searchOpportunities({ q: '', openOnly: false, limit: 500 });
+    expect(all).toHaveLength(102);
+    expect(all.every((o) => !('recordType' in o))).toBe(true);
+    expect(all.map((o) => o.id)).toEqual(expect.arrayContaining([npd, stock]));
+    const pages = [];
+    for await (const page of r.listChangedOpportunities(null)) pages.push(...page);
+    expect(pages.every((p) => !('recordType' in p.opportunity))).toBe(true);
+  });
+
+  it('with a list, the search offers only those types (case-insensitive)', async () => {
+    const { r, npd } = await withTypes();
+    const only = await r.searchOpportunities({
+      q: '',
+      openOnly: false,
+      limit: 500,
+      recordTypes: ['new product development'],
+    });
+    expect(only.map((o) => [o.id, o.recordType])).toEqual([[npd, 'New Product Development']]);
+  });
+
+  it('the sync, asked for the record type, carries it (null when the record has none)', async () => {
+    const { r, npd, none } = await withTypes();
+    const rows = [];
+    for await (const page of r.listChangedOpportunities(null, { recordType: true })) {
+      rows.push(...page);
+    }
+    expect(rows).toHaveLength(102);
+    const byId = new Map(rows.map((x) => [x.opportunity.id, x.opportunity.recordType]));
+    expect(byId.get(npd)).toBe('New Product Development');
+    expect(byId.get(none)).toBeNull();
+  });
+});

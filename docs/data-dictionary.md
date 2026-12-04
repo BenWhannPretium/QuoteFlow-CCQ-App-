@@ -655,6 +655,7 @@ Hand-off record (CR-41/42, B-13): opened by an award, completed in Commit & Hand
 | `csr_user_id` | uuid | yes |  | app_user.id | FB-36 (N1201-12): the CSR (role Csr) a CSR lead assigned. Never needed to close the quote. Null until assigned. | KAM |
 | `csr_assigned_by` | uuid | yes |  | app_user.id | FB-36: who assigned the CSR (a CSR lead, or an Admin). | KAM |
 | `csr_assigned_at` | timestamp with time zone | yes |  |  | FB-36: when the CSR was last assigned. | KAM |
+| `promise_date` | date | yes |  |  | FB-39 (N1203-13): the promise date, the launch date first committed to the customer after the award, kept apart from the Salesforce close date (which moves). Optional, in no gate rule. A change to a date already set needs a reason; both dates and the reason are in audit_event. Reset when a new award reopens the record. Null until set. | KAM |
 
 **Checks:** `handoff_record_npi_assignment_check`, `handoff_record_csr_assignment_check`, `handoff_record_cer_ready_consistency_check`, `handoff_record_acceptance_evidence_check`, `handoff_record_cer_status_check`, `handoff_record_completed_consistency_check`
 
@@ -1221,6 +1222,7 @@ Read-only copy of a Salesforce opportunity. Every quote links to one (DEC-12).
 | `data_quality` | text[] | no | [] |  | Mapper flags: amount_missing \| amount_suspect \| account_missing \| owner_missing \| close_date_missing. | CCQ (system) |
 | `raw` | jsonb | no | {} |  | Full SF payload as received, for troubleshooting. | Salesforce (read-only) |
 | `synced_at` | timestamp with time zone | no |  |  | When the snapshot was taken. | CCQ (system) |
+| `record_type_sf` | text | yes |  |  | FB-39 (N1203-14): the opportunity record type name (RecordType.Name), read only while app_setting salesforce_opportunity_record_types holds names. Null until then, and on a row the delta sync has not rewritten since the list was set (a full sync fills it). A null row is offered by the intake picker. | CCQ (system) |
 
 **Indexes:** `sf_opportunity_snapshot_name_trgm_idx`, `sf_opportunity_snapshot_account_name_trgm_idx`, `sf_opportunity_snapshot_owner_email_idx`
 

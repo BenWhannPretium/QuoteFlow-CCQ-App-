@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 
 import { prepareModels } from './models';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // Shared by the outcome (B-13) and FB-04 specs: takes a quote through the API to Customer Decision.
 
@@ -30,8 +30,10 @@ export async function quoteInFinalReview(
   request: APIRequestContext,
   engineerId: string,
   pricingId: string,
+  /** FB-39: take an opportunity that already has a quote first (see `freeOpportunities`). */
+  opts: { preferShared?: boolean } = {},
 ): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1, opts));
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -58,7 +60,7 @@ export async function quoteInFinalReview(
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, quoteNumber);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   // FB-07 (F-032): the costing model (and the ROI model when needed) before costing is attested.
   await prepareModels(request, quoteNumber);
@@ -79,9 +81,11 @@ export async function quoteInCustomerDecision(
   engineerId: string,
   pricingId: string,
   /** FB-26: released this many days ago (the actual send date), so the validity can already be over. */
-  opts: { issuedDaysAgo?: number } = {},
+  opts: { issuedDaysAgo?: number; preferShared?: boolean } = {},
 ): Promise<string> {
-  const quoteNumber = await quoteInFinalReview(request, engineerId, pricingId);
+  const quoteNumber = await quoteInFinalReview(request, engineerId, pricingId, {
+    ...(opts.preferShared ? { preferShared: true } : {}),
+  });
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

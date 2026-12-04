@@ -42,8 +42,8 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
   cavitation: 'Cavitation',
   cycle_time_s: 'Cycle time',
   capacity_evidence: 'At least one capacity evidence row',
-  capacity_signoff_status:
-    'Capacity approved (by the production scheduler, or by the engineering lead in the decision)',
+  // FB-39 (N1203-12): only the production scheduler signs capacity off.
+  capacity_signoff_status: 'Capacity sign-off by the production scheduler',
   // FB-16 (W13-14): only while `pack_out_rule.requireOneOf` is on (seeded off).
   pack_out_units: 'Pack-out: units per bag, per tray or per case (fill in one)',
   capacity_utilization_missing:

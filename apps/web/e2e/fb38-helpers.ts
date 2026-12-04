@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 import { seriousViolations } from './axe';
 import { as, ok } from './customer-decision';
-import { freeOpportunities, submitQuote } from './quotes';
+import { freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-38 (Dec 3 feedback, N1203-08 to N1203-10): helpers shared by fb38.spec.ts (flags off) and
 // fb38-flags.spec.ts (flags on, its own project: it switches a global setting). Synthetic data only.
@@ -57,7 +57,7 @@ export async function inQuoting(request: APIRequestContext) {
       },
     ],
   });
-  await put('capacity-signoff', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
       headers: as('eng-lead'),

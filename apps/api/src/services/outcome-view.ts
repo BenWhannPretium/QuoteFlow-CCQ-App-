@@ -330,6 +330,7 @@ function handoffDto(
     cerReadyByName: row.cerReadyBy ? (names.get(row.cerReadyBy) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),
     updatedByName: names.get(row.updatedBy ?? row.createdBy ?? '') ?? null,
+    promiseDate: row.promiseDate,
   };
 }
 
@@ -382,6 +383,9 @@ export async function customerDecisionView(
   const proofBy = proof ? (await listUsersByIds(db, [proof.uploadedBy]))[0] : undefined;
   const names = new Map(people.map((p) => [p.id, p.displayName]));
   const canEditHandoff = handoffStage && can(actor, 'handoff.edit', state);
+  // FB-39 (N1203-13): the promise date, in the hand-off stages once the award opened the record (as
+  // canEditHandoff; `planPromiseDate` answers 409 outside them).
+  const canSetPromiseDate = handoffStage && !!handoff && can(actor, 'handoff.promiseDate', state);
   // FB-36: an assignment can be made once the award opened the record, while its setting is on.
   const canAssignNpi =
     !!handoff && settings.npiAssignmentEnabled && can(actor, 'handoff.review', state);
@@ -443,6 +447,7 @@ export async function customerDecisionView(
     ),
     handoff: handoff ? handoffDto(handoff, settings, workflow, names) : null,
     canEditHandoff,
+    canSetPromiseDate,
     handoffAssignment,
     inNegotiation:
       q.stageKey === CUSTOMER_DECISION_STAGE_KEY &&

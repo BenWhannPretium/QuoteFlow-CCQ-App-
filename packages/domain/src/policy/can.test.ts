@@ -78,6 +78,8 @@ const EXPECTED: Record<string, Role[]> = {
   // FB-36 (provisional): NpiLead / CsrLead hold them stage-qualified (checked below); Admin unrestricted.
   'handoff.review': ['Admin'],
   'handoff.assignCsr': ['Admin'],
+  // FB-39 (N1203-13, provisional): KAM own and the NpiLead (stage-qualified) are checked below.
+  'handoff.promiseDate': ['SalesLeader', 'Admin'],
   // FB-20 (F-070, provisional): every quote reader sees the offer letters (PostAward on Awarded
   // quotes, stage-qualified); KAM own, SalesLeader, Pricing, PricingLead and Admin generate one.
   'offer.read': [
@@ -107,7 +109,8 @@ const EXPECTED: Record<string, Role[]> = {
   // FB-16: the Engineer (assigned) and the ProductionScheduler (assigned as scheduler) hold qualified
   // grants, which are not in this role-level view.
   'capacity.edit': ['EngLead'],
-  'capacity.signoff': ['EngLead'],
+  // FB-39 (N1203-12): the assigned production scheduler only (qualified); the EngLead lost it.
+  'capacity.signoff': [],
   'quote.escalate': ['SalesLeader', 'EngLead', 'Pricing', 'PricingLead', 'Approver', 'Admin'],
   'override.request': ['KAM', 'SalesLeader', 'EngLead', 'Pricing', 'PricingLead'],
   'override.approve': ['SalesLeader', 'Admin'],
@@ -188,9 +191,10 @@ describe('permission matrix', () => {
     const granted = PERMISSIONS.filter((p) => rolesWithPermission(p).includes(role));
     // FB-20 (reviewed 2026-11-16): offer.read, the letters of a quote it reads (read-only). FB-35: the
     // three new hand-off roles hold exactly what PostAward holds. FB-36: the NPI hand-off lead assigns
-    // the NPI project engineer, a CSR lead the CSR; nothing else.
+    // the NPI project engineer, a CSR lead the CSR; FB-39: the NPI hand-off lead also sets the promise
+    // date (a deliberate exception, provisional); nothing else.
     const fb36: Partial<Record<string, string[]>> = {
-      NpiLead: ['handoff.review'],
+      NpiLead: ['handoff.review', 'handoff.promiseDate'],
       CsrLead: ['handoff.assignCsr'],
     };
     expect(granted).toEqual([
@@ -204,6 +208,31 @@ describe('permission matrix', () => {
   it('FB-36: the assignment permissions go to the leads and Admin, nobody else', () => {
     expect(rolesWithPermission('handoff.review')).toEqual(['NpiLead', 'Admin']);
     expect(rolesWithPermission('handoff.assignCsr')).toEqual(['CsrLead', 'Admin']);
+  });
+
+  it('FB-39 (N1203-13): the promise date: KAM own, SalesLeader, the NPI hand-off lead at hand-off, Admin', () => {
+    expect(rolesWithPermission('handoff.promiseDate')).toEqual([
+      'KAM',
+      'SalesLeader',
+      'NpiLead',
+      'Admin',
+    ]);
+    const handoff = makeQuote('COMMIT_HANDOFF');
+    expect(can(makeActor('KAM', { userId: KAM_ID }), 'handoff.promiseDate', handoff)).toBe(true);
+    expect(can(makeActor('KAM'), 'handoff.promiseDate', handoff)).toBe(false); // not their quote
+    expect(can(makeActor('SalesLeader'), 'handoff.promiseDate', handoff)).toBe(true);
+    expect(can(makeActor('Admin'), 'handoff.promiseDate', handoff)).toBe(true);
+    expect(can(makeActor('NpiLead'), 'handoff.promiseDate', handoff)).toBe(true);
+    expect(can(makeActor('NpiLead'), 'handoff.promiseDate', makeQuote('AWARDED'))).toBe(true);
+    expect(can(makeActor('NpiLead'), 'handoff.promiseDate', makeQuote('QUOTING'))).toBe(false);
+    // No other post-award role, and nobody else.
+    for (const role of ROLES.filter(
+      (r) => !['KAM', 'SalesLeader', 'NpiLead', 'Admin'].includes(r),
+    )) {
+      expect(can(makeActor(role, { userId: KAM_ID }), 'handoff.promiseDate', handoff), role).toBe(
+        false,
+      );
+    }
   });
 });
 
@@ -308,7 +337,9 @@ describe('qualified grants', () => {
     expect(can(makeActor('Engineer'), 'capacity.edit', quote)).toBe(false);
     expect(can(engineer, 'capacity.signoff', quote)).toBe(false);
     expect(can(makeActor('EngLead'), 'capacity.edit', quote)).toBe(true);
-    expect(can(makeActor('EngLead'), 'capacity.signoff', quote)).toBe(true);
+    // FB-39 (N1203-12): the lead keeps the rows but no longer signs capacity off.
+    expect(can(makeActor('EngLead'), 'capacity.signoff', quote)).toBe(false);
+    expect(can(makeActor('Admin'), 'capacity.signoff', quote)).toBe(false);
   });
 
   it('override.approve: EngLead only for priority and queue overrides', () => {
@@ -360,14 +391,15 @@ describe('qualified grants', () => {
       const actor = makeActor(role, { userId: KAM_ID });
       const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read'];
       // FB-36: the NPI hand-off lead's and a CSR lead's assignment, from the award on.
-      const own: Partial<Record<string, string>> = {
-        NpiLead: 'handoff.review',
-        CsrLead: 'handoff.assignCsr',
+      // FB-39 (N1203-13): the NPI hand-off lead also sets the promise date (provisional).
+      const own: Partial<Record<string, string[]>> = {
+        NpiLead: ['handoff.review', 'handoff.promiseDate'],
+        CsrLead: ['handoff.assignCsr'],
       };
       for (const stage of [...READABLE, ...NOT_READABLE]) {
         for (const permission of PERMISSIONS.filter((p) => !reads.includes(p))) {
           expect(can(actor, permission, makeQuote(stage)), `${stage} / ${permission}`).toBe(
-            permission === own[role] && READABLE.includes(stage),
+            (own[role] ?? []).includes(permission) && READABLE.includes(stage),
           );
         }
       }
