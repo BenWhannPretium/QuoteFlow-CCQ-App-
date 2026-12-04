@@ -158,7 +158,9 @@
       scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
     }
     html:has([data-sticky-bottom]) {
-      scroll-padding-bottom: calc(15rem + env(safe-area-inset-bottom));
+      /* FB-38: 15rem left a control scrolled into view 1px under the Final Review decision bar where its
+         text renders a pixel taller (Linux fonts); 15.5rem leaves a few pixels to spare. */
+      scroll-padding-bottom: calc(15.5rem + env(safe-area-inset-bottom));
     }
   }
   @media (min-width: 40.0625rem) {
