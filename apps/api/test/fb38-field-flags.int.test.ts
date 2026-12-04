@@ -329,13 +329,13 @@ describe('switched on', () => {
         fieldKey: 'market',
         itemKey: null,
         note: 'Is it Food or Beverage?',
-        flaggedByName: expect.any(String),
+        flaggedByName: expect.any(String) as unknown,
       },
       {
         fieldKey: 'pcr_level',
         itemKey: itemId,
         note: 'Confirm the PCR level',
-        flaggedByName: expect.any(String),
+        flaggedByName: expect.any(String) as unknown,
       },
     ]);
     const [decision] = await db.db
