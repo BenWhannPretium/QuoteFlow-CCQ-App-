@@ -67,6 +67,7 @@ import {
 import { writeCapacitySignoff } from './capacity-signoff';
 import { finalReviewChecks, sendCapitalNotice } from './commercial';
 import { onEngQueueArrival } from './engineering-arrival';
+import { applyFieldFlagsOnDecision } from './field-flags';
 import { deliverDecisionNotifications } from './handoff-notifications';
 import type { AuditMeta } from './intake';
 import { onCustomerOutcome } from './outcome';
@@ -580,6 +581,14 @@ export class GateService {
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
+      });
+      // FB-38 (N1203-10; switched off in the seed): a send-back to the KAM sends the quote's open field
+      // flags with it; a decision that moves the quote on clears them. Same transaction as the decision.
+      await applyFieldFlagsOnDecision(tx, actor, meta, {
+        quoteId: row.quote.id,
+        enteredStageKey: effects.stageHistory.enter?.stageKey ?? null,
+        source: `gate:${gateKey}/${body.outcomeKey}`,
+        at: now,
       });
       if (body.holdUntil && effects.nextStatus === 'on_hold') {
         await updateQuote(tx, row.quote.id, { reviewDate: body.holdUntil });

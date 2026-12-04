@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { CommercialDetail } from './commercial';
 import { EngineeringDetail } from './eng-review';
+import { ReworkFieldFlag } from './field-flags';
 import { IntakeAddress } from './intake';
 import { CustomerDecisionDetail } from './outcome';
 import { QuoteOverridableField } from './overrides';
@@ -211,6 +212,11 @@ export const ReworkRequest = z.object({
   note: z.string().nullable(),
   decidedAt: z.string(),
   decidedByName: z.string().nullable(),
+  /**
+   * FB-38 (N1203-10): the fields the send-back flagged, each with its note. Only while
+   * `field_flags_enabled` is on; omitted otherwise.
+   */
+  flags: z.array(ReworkFieldFlag).optional(),
 });
 export type ReworkRequest = z.infer<typeof ReworkRequest>;
 

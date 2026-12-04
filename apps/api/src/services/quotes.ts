@@ -50,6 +50,7 @@ import {
 
 import { commercialView, loadCommercialSettings, type CommercialSettings } from './commercial';
 import { engineeringView, loadEngQueueSettings, loadPackOutRule } from './engineering-view';
+import { reworkFlagsFor } from './field-flags';
 import { loadReleaseSettings, type ReleaseSettings } from './final-review-view';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { engineeringSubmissionExtras } from './lead-review';
@@ -381,6 +382,18 @@ export function reworkRequestFor(
   };
 }
 
+/** FB-38 (N1203-10): the fields the send-back flagged, on the rework, while flags are switched on. */
+async function withReworkFlags(
+  db: DbOrTx,
+  rework: ReworkRequest | null,
+  rawDecisions: Awaited<ReturnType<typeof listGateDecisionsWithNames>>,
+): Promise<ReworkRequest | null> {
+  if (!rework) return null;
+  const sent = rawDecisions.find((d) => d.decision.targetStageKey === 'INTAKE');
+  const flags = await reworkFlagsFor(db, sent?.decision.id);
+  return flags ? { ...rework, flags } : rework;
+}
+
 export class QuoteReadService {
   constructor(
     private readonly scoring: ScoringService,
@@ -476,7 +489,7 @@ export class QuoteReadService {
         ctx.actor,
         { approverTiers: ctx.release.approverTiers },
       ),
-      rework: reworkRequestFor(workflow, q, decisions, raw),
+      rework: await withReworkFlags(db, reworkRequestFor(workflow, q, decisions, raw), raw),
       overridableFields: await quoteOverridableFields(
         db,
         { actor: ctx.actor, settings: ctx.overrides, kamCanSeePeerScores: ctx.kamCanSeePeerScores },
