@@ -119,6 +119,8 @@ test('the promise date on the hand-off card: set, then changed with a reason; re
 
   // A role that cannot set it reads it.
   await signInAs(page, 'post-award');
+  // A fresh document load (the next URL differs from this one by its hash only), so the persona switches.
+  await page.goto('about:blank');
   await page.goto(`/quotes/${qn}?tab=overview#handoff`);
   const readOnly = page.getByTestId('handoff-card').getByTestId('promise-date');
   await expect(readOnly.getByTestId('promise-date-value')).not.toContainText('Not set');

@@ -204,23 +204,16 @@ test('the lead sends work back to the scheduler; only the scheduler signs capaci
   await expect(sched.getByTestId('notification-list')).toContainText(quoteNumber);
   await call('post', 'eng-review/submit-capacity', 'production-scheduler');
 
-  // ── FB-39 (N1203-12): capacity is not signed off yet and the lead cannot sign it: the decision names
-  // who is missing and offers no "Capacity approved" tick ──
+  // ── FB-39 (N1203-12): capacity is not signed off yet and the lead cannot sign it: the tab names who
+  // is missing, offers no "Decide feasibility" and no "Capacity approved" tick anywhere ──
   await lead.reload();
-  // The header offers the same decision; the tab's own button is the one under test.
-  await lead
-    .getByTestId('engineering-tab')
-    .getByRole('button', { name: 'Decide feasibility' })
-    .click();
-  let g2 = lead.getByRole('dialog');
-  await g2.getByRole('radio', { name: 'Advance', exact: true }).check();
-  await expect(g2.getByTestId('completeness')).toContainText(
+  const leadTab = lead.getByTestId('engineering-tab');
+  await expect(leadTab.getByTestId('decide-needed')).toContainText(
     'Capacity sign-off by the production scheduler',
   );
-  await expect(g2.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
+  await expect(lead.getByRole('button', { name: 'Decide feasibility' })).toHaveCount(0);
+  await expect(lead.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
   expect(await seriousViolations(lead)).toEqual([]);
-  await lead.keyboard.press('Escape');
-  await expect(g2).toHaveCount(0);
 
   // ── The scheduler signs capacity off on the Capacity tab ──
   await sched.goto(`/quotes/${quoteNumber}?tab=capacity`);
@@ -235,7 +228,7 @@ test('the lead sends work back to the scheduler; only the scheduler signs capaci
     .getByTestId('engineering-tab')
     .getByRole('button', { name: 'Decide feasibility' })
     .click();
-  g2 = lead.getByRole('dialog');
+  const g2 = lead.getByRole('dialog');
   await g2.getByRole('radio', { name: 'Advance', exact: true }).check();
   await expect(g2.getByRole('checkbox', { name: /Capacity approved/ })).toHaveCount(0);
   await g2.getByRole('button', { name: 'Record decision' }).click();
