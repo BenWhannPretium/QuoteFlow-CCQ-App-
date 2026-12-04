@@ -16,6 +16,7 @@ import { addCalendarDays, proposalCalendarDate } from '@ccq/domain';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, prepareModels } from './model-helpers';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -181,10 +182,7 @@ async function inEngineering() {
     200,
   );
   // B-26: the capacity owner's sign-off before G2.
-  ok(
-    await persona('eng-lead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }),
-    200,
-  );
+  await signOffCapacity(app, qn);
   return qn;
 }
 

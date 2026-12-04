@@ -25,6 +25,7 @@ import type { Role } from '@ccq/domain';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { asRole, personaFor } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -609,15 +610,19 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     // Items 1 and 3 complete; item 2 has no capacity row yet.
     ok(await putRows(itemIds[0], [await row()]));
     ok(await putReview(solution({ itemId: itemIds[2] })));
-    ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }));
     let d = await detail(qn);
     expect(d.engineering.items.map((i) => i.toDo.length)).toEqual([0, 1, 0]);
     const proceed = d.availableActions.find(
       (a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed',
     )!;
-    expect(proceed.missing.map((m) => m.message)).toEqual([
-      expect.stringMatching(/^Item 2 \(24 oz bottle\): /),
-    ]);
+    // FB-39: and the production scheduler's capacity sign-off (signed below, once every item is done).
+    expect(proceed.missing.map((m) => m.message)).toHaveLength(2);
+    expect(proceed.missing.map((m) => m.message)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Item 2 \(24 oz bottle\): /),
+        'Capacity sign-off by the production scheduler',
+      ]),
+    );
     const early = await as('Engineer').post(`/api/v1/quotes/${qn}/eng-review/submit`);
     expect(early.statusCode).toBe(422);
     expect(early.body).toContain('Item 2 (24 oz bottle)');
@@ -640,6 +645,7 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     ok(await putRows(itemIds[1], [await row()]));
     d = await detail(qn);
     expect(d.engineering.items.map((i) => i.toDo)).toEqual([[], [], []]);
+    await signOffCapacity(app, qn);
     ok(await as('Engineer').post(`/api/v1/quotes/${qn}/eng-review/submit`));
     const decided = await as('EngLead').post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
       outcomeKey: 'proceed',

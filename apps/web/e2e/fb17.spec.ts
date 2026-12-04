@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 
 import { seriousViolations } from './axe';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-17 (W13-23 to W13-28): the decision dialog's four plain choices (Advance, Send back to…, Hold,
 // Stop), a send-back named by where the quote goes, a hold owned by the person who will clear it and
@@ -83,7 +83,7 @@ async function inQuoting(request: APIRequestContext) {
       },
     ],
   });
-  await put('capacity-signoff', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {
       headers: as('eng-lead'),

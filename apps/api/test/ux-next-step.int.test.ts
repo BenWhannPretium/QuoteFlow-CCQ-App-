@@ -11,6 +11,7 @@ import type { Role } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, prepareModels } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -363,11 +364,8 @@ describe('QuoteDetail.nextStep', () => {
     expect(withLead.nextStep!.since).not.toBeNull();
     expect(await step(qn, 'Engineer')).toMatchObject({ state: 'with_lead', yourMove: false });
 
-    // The lead signs capacity off and advances: Quoting, with no pricer yet.
-    ok(
-      await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }),
-      200,
-    );
+    // The scheduler signs capacity off (FB-39) and the lead advances: Quoting, with no pricer yet.
+    await signOffCapacity(app, qn);
     ok(await decide(qn, 'G2', 'EngLead', { outcomeKey: 'proceed' }));
     expect(await step(qn, 'PricingLead')).toMatchObject({
       waitingOn: 'pricing_lead',

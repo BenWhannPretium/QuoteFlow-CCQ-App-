@@ -338,3 +338,55 @@ describe('sfSync against the fake reader', () => {
     await scheduler.stop();
   });
 });
+
+describe('FB-39 (N1203-14): the record type, read only while the record-types list holds names', () => {
+  const s = sfOpportunitySnapshot;
+  const setTypes = (names: string[]) =>
+    db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(names)}::jsonb where key = 'salesforce_opportunity_record_types'`,
+    );
+  const recordType = async (id: string) =>
+    (await db.db.select({ t: s.recordTypeSf }).from(s).where(eq(s.sfOpportunityId, id)))[0]!.t;
+  const typed = async () =>
+    (
+      await db.db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(s)
+        .where(isNotNull(s.recordTypeSf))
+    )[0]!.n;
+
+  it('the delta sync leaves an unchanged row empty; a full re-sync fills it; an empty list keeps it', async () => {
+    reader = new FakeSalesforceReader(loadSyntheticFixture());
+    const [first] = await reader.searchOpportunities({ q: '', openOnly: true, limit: 1 });
+    const id = first!.id;
+    // Salesforce gains a record type without the record's SystemModstamp moving (as for every record
+    // already synced when the Admin sets the list).
+    reader.put({ ...reader.raw(id)!, RecordType: { Name: 'New Product Development' } });
+
+    // Seeded empty: the sync does not read the record type at all.
+    clock = hours(11);
+    expect((await runSfSync(deps(), { full: true })).outcome).toBe('succeeded');
+    expect(await typed()).toBe(0);
+
+    await setTypes(['New Product Development']);
+    try {
+      clock = hours(12);
+      const delta = await runSfSync(deps());
+      expect(delta.outcome).toBe('succeeded');
+      expect(await recordType(id)).toBeNull();
+      expect(await typed()).toBe(0);
+
+      clock = hours(13);
+      const full = await runSfSync(deps(), { full: true });
+      expect(full.outcome).toBe('succeeded');
+      expect(await recordType(id)).toBe('New Product Development');
+      expect(await typed()).toBe(1);
+    } finally {
+      await setTypes([]);
+    }
+    // Emptied again: the sync stops reading the record type and leaves the stored value alone.
+    clock = hours(14);
+    expect((await runSfSync(deps(), { full: true })).outcome).toBe('succeeded');
+    expect(await recordType(id)).toBe('New Product Development');
+  });
+});

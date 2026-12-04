@@ -216,7 +216,7 @@ describe('requirementLines', () => {
       { capacity_signoff_status: null },
     );
     expect(requirementLines(evaluateQuoteRules(rules, fields))).toEqual([
-      'Capacity approved (by the production scheduler, or by the engineering lead in the decision)',
+      'Capacity sign-off by the production scheduler',
       'Item 3 (UAT-B HDPE v3): Process & machine type',
       'Item 3 (UAT-B HDPE v3): Plant / site',
       'Item 3 (UAT-B HDPE v3): Cavitation',

@@ -5,7 +5,7 @@ import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { seriousViolations } from './axe';
 import { SYNTHETIC_XLSX, uploadBom } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // B-11: Pricing finds an engineering-cleared quote in the pricing queue, records the price approval
 // (references, basis, range, costing attestation) and capital readiness, and submits to Final Review
@@ -88,12 +88,7 @@ test('Pricing records the approval and submits to Final Review; the KAM reads th
     }),
   );
   // B-26: the capacity owner signs off before G2 can advance.
-  await ok(
-    request.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, {
-      headers: as('eng-lead'),
-      data: { status: 'approved' },
-    }),
-  );
+  await signOffCapacity(request, quoteNumber);
   // FB-06 (F-058) / FB-17 (W13-22): capital is needed (the preliminary capital is above $0), so the
   // Advance needs the equipment BOM on file. "Advance – capital required" is switched off.
   await uploadBom(request, quoteNumber);
@@ -384,12 +379,7 @@ test('the pricing lead assigns a pricer from the Quoting tab and from the queue'
       },
     }),
   );
-  await ok(
-    request.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, {
-      headers: as('eng-lead'),
-      data: { status: 'approved' },
-    }),
-  );
+  await signOffCapacity(request, quoteNumber);
   await ok(
     request.post(`/api/v1/quotes/${quoteNumber}/gates/G2/decisions`, {
       headers: as('eng-lead'),

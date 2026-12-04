@@ -553,10 +553,11 @@ export const CAPACITY_SIGNOFF_FIELD = 'capacity_signoff_status';
  * shows the required checkbox "Capacity approved (I'm signing it off)", and the sign-off is recorded in
  * the decision's transaction.
  *
- * FB-39 (N1203-12): with `capacity.signoff` held only by the assigned production scheduler, who decides no
- * gate, this is false for every seeded role: the EngLead no longer approves capacity in "Decide
- * feasibility", and a `capacityApproved: true` decision is refused (`capacityApprovalErrors`). The check
- * stays matrix-driven, so the in-decision path follows the matrix if the business changes it again.
+ * FB-39 (N1203-12): `capacity.signoff` is held only by the production scheduler assigned to the quote, so
+ * the EngLead no longer approves capacity in "Decide feasibility", and their `capacityApproved: true`
+ * decision is refused (`capacityApprovalErrors`). The assigned scheduler passes this check but decides no
+ * gate, so no seeded decider sees the tick; only a person who is both the assigned scheduler and a G2
+ * decider would (they are the one who signs). The check stays matrix-driven.
  */
 export function canApproveCapacityInDecision(
   actor: Actor,

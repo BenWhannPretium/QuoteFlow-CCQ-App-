@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 import { seriousViolations } from './axe';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-01 T-026 (F-069, seen in the Nov 3 demo): on a 390 px phone, an Approver releases an offer whose
 // terms nobody has checked and whose Legal review (triggered by a tooling commitment) is not recorded.
@@ -57,7 +57,7 @@ async function uncheckedInFinalReview(request: APIRequestContext): Promise<strin
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   // FB-07 (F-032): the costing model (and the ROI model when needed) before costing is attested.
   await prepareModels(request, qn);

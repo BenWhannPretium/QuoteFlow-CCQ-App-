@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 import { seriousViolations } from './axe';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-01 (workflow integrity). T-001 (F-001): once the pricing lead approves G3, the pricing fields are
 // read-only for every role and say who locked them. T-005 (F-029 / F-030): the pricing lead sends the
@@ -57,7 +57,7 @@ async function pricedInQuoting(request: APIRequestContext): Promise<string> {
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await ok(
     request.post(`/api/v1/quotes/${qn}/pricing-assignment`, {

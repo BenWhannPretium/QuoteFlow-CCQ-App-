@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 
 import { prepareModels } from './models';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // Shared by the outcome (B-13) and FB-04 specs: takes a quote through the API to Customer Decision.
 
@@ -58,7 +58,7 @@ export async function quoteInFinalReview(
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, quoteNumber);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   // FB-07 (F-032): the costing model (and the ROI model when needed) before costing is attested.
   await prepareModels(request, quoteNumber);

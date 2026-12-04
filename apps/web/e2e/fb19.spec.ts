@@ -8,6 +8,7 @@ import {
   isoDaysFromNow,
   pickFirstFree,
   pickOpportunity,
+  signOffCapacity,
 } from './quotes';
 
 // FB-19 (W13-32 to W13-34): multi-item quotes. A KAM builds a three-item quote from the opportunity's
@@ -202,12 +203,7 @@ test('a KAM builds a three-item quote; Engineering works each item; G2 waits for
       }),
     );
   }
-  await ok(
-    await request.put(`/api/v1/quotes/${qn}/capacity-signoff`, {
-      headers: as('eng-lead'),
-      data: { status: 'approved' },
-    }),
-  );
+  await signOffCapacity(request, qn);
 
   // G2 is refused while item 3 has no solution, and the refusal names it.
   const refused = await request.post(`/api/v1/quotes/${qn}/gates/G2/decisions`, {

@@ -4,7 +4,7 @@ import { seriousViolations } from './axe';
 import { as, ok } from './customer-decision';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { freeOpportunities, submitQuote } from './quotes';
+import { freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-25 (N17-18, N17-25 to N17-29, N18-17, N18-18; Nov 17 and 18 feedback): the quote page and Final
 // Review. Synthetic data only; the quotes are created through the API.
@@ -49,7 +49,7 @@ async function inFinalReview(request: APIRequestContext): Promise<string> {
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await prepareModels(request, qn);
   await put('pricing-record', 'pricing', {

@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 import { seriousViolations } from './axe';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-08 (F-021, F-068; T-007, T-031) happy path through the UI:
 // the KAM agrees Net 45 on the Commercial panel (non-standard: an exception goes to the pricing lead),
@@ -59,7 +59,7 @@ async function inFinalReview(request: APIRequestContext, kamPersona = 'kam'): Pr
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await prepareModels(request, qn);
   await put('pricing-record', 'pricing', {

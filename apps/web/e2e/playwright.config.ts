@@ -88,6 +88,8 @@ export default defineConfig({
         'fb37.spec.ts',
         // FB-38 (Dec 3 feedback): say what is missing on submit; the scope question first; flags off.
         'fb38.spec.ts',
+        // FB-39 (Dec 2 and 3 feedback): the promise date, file names that open, the re-quote reminder.
+        'fb39.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',

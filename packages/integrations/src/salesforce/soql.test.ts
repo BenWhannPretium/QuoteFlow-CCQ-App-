@@ -8,6 +8,7 @@ import {
   dateTimeLiteral,
   likeContains,
   literal,
+  opportunityByIdSoql,
   opportunitySelect,
   productSpecsSoql,
   searchSoql,
@@ -107,5 +108,53 @@ describe('SOQL', () => {
     expect(
       productSpecsSoql('006000000000001AAA', { [PRODUCT_SPEC_OBJECT]: new Set(['Id', 'Name']) }),
     ).toBeNull();
+  });
+});
+
+describe('FB-39 (N1203-14): the opportunity record-type filter', () => {
+  // The SELECT list on main (FB-39 compared these strings with main's generator before pinning them).
+  const SELECT =
+    'SELECT Id, Name, AccountId, Account.Name, OwnerId, Owner.Name, Owner.Alias, Owner.Email, Amount, ' +
+    'CloseDate, StageName, IsClosed, IsWon, SystemModstamp, ERF_Number__c, Quote_Type__c, ' +
+    'Ship_to_Locations__c, Account.Id, Account.ShippingStreet, Account.ShippingCity, ' +
+    'Account.ShippingState, Account.ShippingPostalCode, Account.ShippingCountry FROM Opportunity';
+
+  it('an empty list (the seed) sends exactly the SOQL main sends', () => {
+    const search = { terms: ['pickle'], ownerEmail: 'kam@example.com', openOnly: true, limit: 25 };
+    const expected =
+      `${SELECT} WHERE (Name LIKE '%pickle%' OR Account.Name LIKE '%pickle%') AND ` +
+      "Owner.Email = 'kam@example.com' AND IsClosed = false ORDER BY SystemModstamp DESC LIMIT 25";
+    expect(searchSoql(search)).toBe(expected);
+    expect(searchSoql({ ...search, recordTypes: [] })).toBe(expected);
+    const since = new Date('2026-12-01T00:00:00Z');
+    const delta = `${SELECT} WHERE SystemModstamp > 2026-12-01T00:00:00Z ORDER BY SystemModstamp ASC, Id ASC`;
+    expect(changedOpportunitiesSoql(since)).toBe(delta);
+    expect(changedOpportunitiesSoql(since, {}, { recordType: false })).toBe(delta);
+    expect(changedOpportunitiesSoql(null)).toBe(`${SELECT} ORDER BY SystemModstamp ASC, Id ASC`);
+    expect(opportunitySelect({}, {})).toBe(opportunitySelect());
+    expect(opportunityByIdSoql('006000000000001AAA')).toBe(
+      `${SELECT} WHERE Id = '006000000000001AAA' LIMIT 1`,
+    );
+  });
+
+  it('with names, the search reads RecordType.Name and filters on it (names escaped)', () => {
+    const soql = searchSoql({
+      terms: ['pickle'],
+      openOnly: true,
+      limit: 25,
+      recordTypes: ['New Product Development', "Kam's"],
+    });
+    expect(soql).toContain(', RecordType.Name FROM Opportunity');
+    expect(soql).toContain(
+      "AND IsClosed = false AND RecordType.Name IN ('New Product Development', 'Kam\\'s') ORDER BY",
+    );
+  });
+
+  it('with names, the sync reads the record type but does not filter (every row is kept)', () => {
+    const soql = changedOpportunitiesSoql(null, {}, { recordType: true });
+    expect(soql).toBe(
+      `${SELECT.replace(' FROM', ', RecordType.Name FROM')} ORDER BY SystemModstamp ASC, Id ASC`,
+    );
+    expect(soql).not.toContain(' IN (');
   });
 });

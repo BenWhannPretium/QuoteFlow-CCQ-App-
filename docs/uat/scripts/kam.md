@@ -345,6 +345,20 @@ Added for the Dec 3 feedback (N1203-08 to N1203-10, Bailey Schmitt). Steps 151 t
 | 155 | Click **Fix and resubmit**. Under "What to fix:" in the notice, click a flagged answer. | The link opens the right step with that answer selected; the answer is outlined and shows the note. The other flagged answer is outlined too. | | |
 | 156 | Fix them and click **Submit to CCQ**. Open the quote. | Resubmitted. The banner is gone and the flags are cleared: the engineering lead sees no flag on the at-a-glance card. Write in Notes whether the flags were clear enough to act on, and whether you would rather have flags, the note alone, or both. | | |
 
+## FB-39: the promise date, file names, the re-quote reminder and record types (2026-12-04)
+
+Added for the Dec 2 and Dec 3 feedback (N1203-13 to N1203-17, Bailey Schmitt). All provisional. Steps 162 and 163 need an Admin to have set **Admin → Settings → `salesforce_opportunity_record_types`** (empty until Sarah Brennan's delegate names the record types) and then run **Admin → Integrations → Full re-sync**; with the list empty every opportunity is offered, as before.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 157 | Open a quote of yours that is **Awarded** (Commit & Hand Off). In the **Commit & hand off** card find **Promise date**. Pick a date and click **Save promise date**. | "Promise date saved". No reason was asked for the first date. The line under it reads "The launch date first committed to the customer". | | |
+| 158 | Change the date. Try to save, then write a reason and save. | **Save promise date** stays disabled until **Why does the promise date change?** is filled in. Then it saves; the **Timeline** shows the old date, the new date and your reason. | | |
+| 159 | As the post-award role (or any role that cannot set it), open the same quote. | The promise date shows, read-only. On a quote that is not awarded yet there is no promise date to set. | | |
+| 160 | On any quote of yours, **Attachments** → upload a PDF whose name holds `#`, `&`, an apostrophe, brackets or an accented letter (for example "Mold #12 – O'Brien & Co (1).pdf"). Then click it. | The row shows the name as you gave it, and the file opens or downloads under that name. (Files copied to SharePoint keep SharePoint's own rules: `#` and some other characters become `_` there.) | | |
+| 161 | On an open quote whose validity has passed, click **Start a linked re-quote**, pick a reason and start it. Go back to the old quote. Then submit the re-quote and, without reloading, open the old quote from **Re-quote of** on the new one. | The message after starting says to update the Salesforce opportunity, as **Record outcome** does. The old quote shows the Salesforce update reminder and **Continue the re-quote draft**. After the re-quote is submitted the old quote shows "Re-quoted as <new quote>" and the draft line is gone, with no reload. | | |
+| 162 | (Record types set.) Start a new intake and search for an opportunity of a record type that is not on the list, then for one that is. | Only opportunities of the listed record types are offered (and, from the stored list, any the sync has not typed yet). | | |
+| 163 | Is the promise date the right date, and should the KAM, the sales leader and the NPI hand-off lead be the ones to set it? Which record types should intake offer? Are SharePoint's changed names acceptable? | Write the answers in Notes for Bailey. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

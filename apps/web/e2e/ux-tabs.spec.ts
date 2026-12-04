@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from '@
 
 import { seriousViolations } from './axe';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // The quote page's tabs (UX proposals approved 2026-11-17, docs/audit/03-ux-proposals.md).
 // UX-001: values typed on the Engineering and Quoting tabs survive a look at another tab; "Submit to
@@ -85,7 +85,7 @@ async function inQuoting(request: APIRequestContext) {
   await call('post', 'gates/G1/decisions', 'sales-leader', { outcomeKey: 'advance' });
   await call('put', 'eng-review', 'eng-lead', SOLUTION);
   await call('put', 'capacity-evidence', 'eng-lead', { rows: [capacityRow(engineer.id)] });
-  await call('put', 'capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, quoteNumber);
   await call('post', 'gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   return { quoteNumber, call };
 }
@@ -362,7 +362,7 @@ test('UX-001: a decision waits for the save, and a failed refresh keeps what is 
   await call('post', 'gates/G1/decisions', 'sales-leader', { outcomeKey: 'advance' });
   await call('put', 'eng-review', 'eng-lead', SOLUTION);
   await call('put', 'capacity-evidence', 'eng-lead', { rows: [capacityRow(engineer.id)] });
-  await call('put', 'capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, quoteNumber);
 
   await signInAs(page, 'eng-lead');
   await page.goto(`/quotes/${quoteNumber}?tab=engineering`);

@@ -390,7 +390,8 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/quotes/${SAMPLE_QUOTE}/capacity-evidence.csv`,
     permission: 'quote.read',
   },
-  // B-26: the capacity owner's sign-off, and moving one engineer's open work to another.
+  // B-26: the capacity sign-off (FB-39: the assigned production scheduler only), and moving one
+  // engineer's open work to another.
   {
     method: 'PUT',
     route: '/api/v1/quotes/:quoteNumber/capacity-signoff',
@@ -817,6 +818,15 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/quotes/${SAMPLE_QUOTE}/handoff/csr`,
     permission: 'handoff.assignCsr',
     sampleBody: { userId: SAMPLE_CONFIG_ID },
+  },
+  // FB-39 (N1203-13, provisional): the promise date on the hand-off card. The service checks the quote
+  // (fb39-promise-date.int.test.ts), so allowed roles get 404 on the sample quote.
+  {
+    method: 'PUT',
+    route: '/api/v1/quotes/:quoteNumber/handoff/promise-date',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/handoff/promise-date`,
+    permission: 'handoff.promiseDate',
+    sampleBody: { promiseDate: '2027-04-01' },
   },
   // FB-38 (N1203-10; provisional, switched off): flag an intake answer for the KAM. Reading is quote.read;
   // writing is quote.flagField (the roles that decide a gate), then the service checks the switch (409 off)

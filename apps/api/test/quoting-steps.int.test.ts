@@ -13,6 +13,7 @@ import type { Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { prepareBom, uploadModel } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -143,7 +144,7 @@ async function inQuoting(g2: 'proceed' | 'capital_needed' | 'capital_required' =
     }),
     200,
   );
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }), 200);
+  await signOffCapacity(app, qn);
   // FB-06 (F-058) / FB-17: capital needed (and the historical "Capital required") needs the equipment
   // BOM on file.
   if (g2 !== 'proceed') await prepareBom(app, qn);

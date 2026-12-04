@@ -11,7 +11,7 @@ import {
 import { seriousViolations } from './axe';
 import { prepareModels } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), the decisions area:
 // - UX-004 (a): a quote that is already on hold is not offered Hold again.
@@ -215,7 +215,7 @@ async function inFinalReviewUnconfirmed(request: APIRequestContext): Promise<str
       },
     ],
   });
-  await put('capacity-signoff', 'eng-lead', { status: 'approved' });
+  await signOffCapacity(request, qn);
   await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
   await prepareModels(request, qn);
   await put('pricing-record', 'pricing', {

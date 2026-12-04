@@ -16,6 +16,7 @@ import { ROLES, type Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { uploadBom } from './model-helpers';
 import { asRole, personaFor } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -154,7 +155,7 @@ async function readyForG2(qn: string) {
       ],
     }),
   );
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }));
+  await signOffCapacity(app, qn);
 }
 
 beforeAll(async () => {

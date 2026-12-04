@@ -216,3 +216,44 @@ export async function submitQuote(
   }
   throw new Error('no free Salesforce opportunity for the e2e spec');
 }
+
+/**
+ * FB-39 (N1203-12): only the production scheduler assigned to the quote signs capacity off (the
+ * engineering lead no longer can). Setups that need a signed-off capacity call this: the lead assigns the
+ * seeded production scheduler (keeping the engineer already assigned, else the seeded engineer), and the
+ * scheduler signs off.
+ */
+export async function signOffCapacity(
+  request: APIRequestContext,
+  quoteNumber: string,
+  data: Record<string, unknown> = { status: 'approved' },
+) {
+  const headers = (persona: string) => ({ [DEV_USER_HEADER]: persona });
+  const idOf = async (persona: string) => {
+    const me = await request.get('/api/v1/me', { headers: headers(persona) });
+    return ((await me.json()) as { user: { id: string } }).user.id;
+  };
+  const quote = await request.get(`/api/v1/quotes/${quoteNumber}`, {
+    headers: headers('eng-lead'),
+  });
+  expect(quote.status(), await quote.text()).toBe(200);
+  const eng = (
+    (await quote.json()) as {
+      engineering: { assignedEngineerId: string | null; assignedSchedulerId: string | null };
+    }
+  ).engineering;
+  const schedulerId = await idOf('production-scheduler');
+  if (eng.assignedSchedulerId !== schedulerId) {
+    const assigned = await request.post(`/api/v1/quotes/${quoteNumber}/assignment`, {
+      headers: headers('eng-lead'),
+      data: { engineerId: eng.assignedEngineerId ?? (await idOf('engineer')), schedulerId },
+    });
+    expect(assigned.status(), await assigned.text()).toBe(200);
+  }
+  const res = await request.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, {
+    headers: headers('production-scheduler'),
+    data,
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  return res;
+}

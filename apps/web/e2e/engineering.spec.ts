@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seriousViolations } from './axe';
 import { SYNTHETIC_XLSX } from './models';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // B-10: the EngLead is alerted and assigns from the engineering queue; the Engineer accepts and
 // completes the Engineering Review with capacity evidence (B-26: plus the Equipment BOM and Supply
@@ -273,7 +273,7 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   );
   expect(await seriousViolations(eng)).toEqual([]);
 
-  // ── EngLead: signs off capacity (B-26), then decides G2 Advance ──
+  // ── EngLead: capacity is the production scheduler's to sign off (B-26, FB-39), then G2 Advance ──
   await lead.goto(`/quotes/${quoteNumber}?tab=engineering`);
   const leadTab = lead.getByTestId('engineering-tab');
   await expect(leadTab.getByLabel('Budgetary capital estimate (USD)')).toHaveValue('350000');
@@ -281,7 +281,11 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   await lead.getByRole('tab', { name: 'Capacity', exact: true }).click();
   const signoff = lead.getByTestId('capacity-tab').getByTestId('capacity-signoff');
   await expect(signoff.getByTestId('capacity-signoff-status')).toContainText('Not signed off yet');
-  await signoff.getByRole('button', { name: 'Approve capacity' }).click();
+  // FB-39 (N1203-12): the lead no longer signs; with no scheduler assigned, the card asks for one.
+  await expect(signoff.getByRole('button', { name: 'Approve capacity' })).toHaveCount(0);
+  await expect(signoff.getByTestId('capacity-assign-scheduler')).toBeVisible();
+  await signOffCapacity(request, quoteNumber);
+  await lead.reload();
   await expect(signoff.getByTestId('capacity-signoff-status')).toContainText('Capacity approved');
   await lead.getByRole('tab', { name: 'Engineering', exact: true }).click();
   await leadTab.getByRole('button', { name: 'Decide feasibility' }).click();

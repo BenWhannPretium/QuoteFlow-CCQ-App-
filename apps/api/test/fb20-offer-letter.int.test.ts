@@ -20,6 +20,7 @@ import {
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, uploadModelFile } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
@@ -185,7 +186,7 @@ async function inQuoting(n = 3, plants = ['AURORA', 'AURORA', 'BETHLEHEM']) {
       }),
     );
   }
-  ok(await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-signoff`, { status: 'approved' }));
+  await signOffCapacity(app, qn);
   ok(
     await as('EngLead').post(`/api/v1/quotes/${qn}/gates/G2/decisions`, { outcomeKey: 'proceed' }),
     201,
