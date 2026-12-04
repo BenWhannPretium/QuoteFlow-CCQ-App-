@@ -94,7 +94,9 @@ test.describe('FB-33 words on screen', () => {
     await checkLayouts(page, 'stock redirect');
 
     await page.getByRole('button', { name: /^Next/ }).click();
-    await expect(page.getByRole('button', { name: 'Submit to CCQ' })).toBeDisabled();
+    // FB-38 (N1203-08): Submit is not greyed out for a missing answer; pressing it lists what is missing.
+    await page.getByRole('button', { name: 'Submit to CCQ' }).click();
+    await expect(page.getByTestId('submit-error')).toBeVisible();
     await page.getByRole('button', { name: 'Discard draft' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard draft' }).click();
   });

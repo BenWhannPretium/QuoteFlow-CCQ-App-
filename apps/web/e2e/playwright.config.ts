@@ -86,6 +86,8 @@ export default defineConfig({
         'fb35.spec.ts',
         // FB-37 (Dec 3 feedback): Final Review and Commercial terms.
         'fb37.spec.ts',
+        // FB-38 (Dec 3 feedback): say what is missing on submit; the scope question first; flags off.
+        'fb38.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',
@@ -109,6 +111,14 @@ export default defineConfig({
       name: 'fb37-settings',
       testMatch: ['fb37-legal-required.spec.ts'],
       dependencies: ['shell', 'mobile', 'fb36'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
+      // FB-38 (N1203-10): `field_flags_enabled` on for the flag-a-field flow. A global app setting, so it
+      // runs after every other project and switches it off again when it ends.
+      name: 'fb38-flags',
+      testMatch: ['fb38-flags.spec.ts'],
+      dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings'],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {

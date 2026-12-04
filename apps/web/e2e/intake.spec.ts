@@ -260,7 +260,9 @@ test.describe('KAM intake', () => {
     await expect(status).toHaveAttribute('data-state', 'missing');
     await expect(status.getByTestId('min-spec-missing')).toHaveText(['Gram weight (g)']);
     await expect(page.getByTestId('blocking-list')).toContainText('Missing: gram weight.');
-    await expect(page.getByRole('button', { name: 'Submit to CCQ' })).toBeDisabled();
+    // FB-38 (N1203-08): Submit is not greyed out for a missing answer; pressing it lists what is missing.
+    await page.getByRole('button', { name: 'Submit to CCQ' }).click();
+    await expect(page.getByTestId('submit-error')).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
 
     // Fix jumps back to the field; filling it unblocks the submit.
@@ -350,7 +352,9 @@ test.describe('KAM intake', () => {
     await expect(blocking).toContainText('Customer-specified PCR level');
     await expect(blocking).toContainText('Additives is required');
     if (resinEditable) await expect(blocking).toContainText('Customer-specified resin and grade');
-    await expect(page.getByRole('button', { name: 'Submit to CCQ' })).toBeDisabled();
+    // FB-38 (N1203-08): Submit is not greyed out for a missing answer; pressing it lists what is missing.
+    await page.getByRole('button', { name: 'Submit to CCQ' }).click();
+    await expect(page.getByTestId('submit-error')).toBeVisible();
 
     // Give them on step 3; the quote submits and every reader sees them.
     await page.getByRole('button', { name: /Back/ }).click();
@@ -382,7 +386,9 @@ test.describe('KAM intake', () => {
       'Stock and stock-plus requests are handled in Salesforce',
     );
     await page.getByRole('button', { name: /^Next/ }).click();
-    await expect(page.getByRole('button', { name: 'Submit to CCQ' })).toBeDisabled();
+    // FB-38 (N1203-08): Submit is not greyed out for a missing answer; pressing it lists what is missing.
+    await page.getByRole('button', { name: 'Submit to CCQ' }).click();
+    await expect(page.getByTestId('submit-error')).toBeVisible();
     await page.getByRole('button', { name: 'Discard draft' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard draft' }).click();
   });
@@ -409,7 +415,9 @@ test.describe('KAM intake', () => {
     await expect(page.getByTestId('blocking-list')).toContainText(
       'Say why the ship-to differs from the customer default',
     );
-    await expect(page.getByRole('button', { name: 'Submit to CCQ' })).toBeDisabled();
+    // FB-38 (N1203-08): Submit is not greyed out for a missing answer; pressing it lists what is missing.
+    await page.getByRole('button', { name: 'Submit to CCQ' }).click();
+    await expect(page.getByTestId('submit-error')).toBeVisible();
     // Clean up: this draft is not needed.
     await page.getByRole('button', { name: 'Discard draft' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard draft' }).click();
