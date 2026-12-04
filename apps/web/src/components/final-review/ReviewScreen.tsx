@@ -374,6 +374,12 @@ function BlockerItem({ b, quoteNumber }: { b: ReleaseBlocker; quoteNumber: strin
           Answer it on the Commercial terms tab
         </CommercialLink>
       )}
+      {/* FB-37 (N1203-01): to the Legal review's date. */}
+      {b.fixAt === 'legal-review' && (
+        <CommercialLink quoteNumber={quoteNumber} hash="terms-legal-review">
+          Add it on the Commercial terms tab
+        </CommercialLink>
+      )}
       {b.fixAt === 'terms-legal' && <TermsLegalJump />}
       {b.fixAt === 'capital-term' && b.field && <TermsLegalJump field={b.field} />}
       {b.fixAt === 'quote' && (
@@ -467,23 +473,9 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
     >
       {/* FB-25 (N17-26, N17-27): what releasing the offer needs, marked as FB-15 marks required fields. */}
       <RequiredKey className="-mt-2" />
+      {/* FB-37 (N1203-03): the funding model is shown once, in the capital terms below. */}
       <KeyValueGrid
         items={[
-          {
-            id: 'funding',
-            label: 'Funding model',
-            // FB-15 (W13-09): with the customer's share from intake while funding is Shared.
-            value: [
-              t.toolingFundingModelLabel ?? t.toolingFundingModel,
-              customerShareText(
-                config?.valueLists,
-                t.toolingFundingModel,
-                s.intake.facts.customerSharePct,
-              ),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          },
           // FB-25 (N17-26, N18-02): required to release the offer (the KAM may answer it at intake).
           {
             id: 'tooling',
@@ -547,7 +539,17 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
             {t.legal.note ? `: ${t.legal.note}` : ''}
           </p>
         ) : (
-          t.legal.required && <p>No review recorded.</p>
+          // FB-37 (N1203-01): only the date counts, so say exactly what is missing.
+          t.legal.required && (
+            <p data-testid="review-legal-missing">
+              {t.legal.reviewerName
+                ? `Reviewed by ${t.legal.reviewerName}, but the date is not recorded: add the date Legal reviewed it.`
+                : 'No review recorded: add the date Legal reviewed it and who reviewed it.'}{' '}
+              <CommercialLink quoteNumber={quoteNumber} hash="terms-legal-review">
+                Add it on the Commercial terms tab
+              </CommercialLink>
+            </p>
+          )
         )}
       </div>
       <p className="text-sm font-medium" data-testid="review-terms-exception-required">
@@ -561,10 +563,9 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
           None: the payment terms are standard or not set.
         </p>
       )}
+      {/* FB-37 (N1203-04): the state ("Not confirmed by the approver yet.") is in the block; what blocks
+          the release is said once, in "What blocks the release". N1203-07: the block has a heading. */}
       <div data-testid="review-capital-terms" className="grid gap-1">
-        {required('terms_finalized') && !t.capital.finalizedAt && (
-          <p className="text-sm">Confirm the capital terms before you release the offer.</p>
-        )}
         <CapitalTerms
           quoteNumber={quoteNumber}
           view={t.capital}
@@ -572,6 +573,12 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
           onSaved={refresh}
           termsCheckedAt={t.checkedAt}
           markRequired={required('terms_finalized')}
+          // FB-15 (W13-09): the customer's share from intake while funding is Shared.
+          fundingNote={customerShareText(
+            config?.valueLists,
+            t.toolingFundingModel,
+            s.intake.facts.customerSharePct,
+          )}
         />
       </div>
       <AdditionalApprovals

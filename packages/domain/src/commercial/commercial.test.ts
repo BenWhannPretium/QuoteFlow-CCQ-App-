@@ -515,9 +515,14 @@ describe('terms (B-26, FB-08)', () => {
       legalRecordedBy: KAM_ID,
     });
     const bad = plan({ legal: { reviewedOn: '2026-12-01', reviewerName: ' ' } });
+    // FB-37 (N1203-01): JSON-pointer paths, the ones the form reads.
     expect(!bad.ok && bad.errors.map((e) => e.field).sort()).toEqual([
-      'legal.reviewedOn',
-      'legal.reviewerName',
+      'legal/reviewedOn',
+      'legal/reviewerName',
+    ]);
+    const noDate = plan({ legal: { reviewedOn: '', reviewerName: 'J. Legal' } });
+    expect(!noDate.ok && noDate.errors.map((e) => [e.field, e.message])).toEqual([
+      ['legal/reviewedOn', 'Add the date Legal reviewed it'],
     ]);
     const cleared = plan({ legal: null }, values(r));
     expect(cleared.ok && cleared.values.legalReviewedOn).toBeNull();

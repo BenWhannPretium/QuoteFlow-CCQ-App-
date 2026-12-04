@@ -84,6 +84,8 @@ export default defineConfig({
         'fb34.spec.ts',
         // FB-35 (Dec 1 feedback): the hand-off roles read from the award on.
         'fb35.spec.ts',
+        // FB-37 (Dec 3 feedback): Final Review and Commercial terms.
+        'fb37.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',
@@ -99,6 +101,14 @@ export default defineConfig({
       name: 'fb36',
       testMatch: ['fb36.spec.ts'],
       dependencies: ['shell', 'mobile'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
+      // FB-37 (N1203-01): `g4_required_checks` with the Legal review in it. A global app setting, so it
+      // runs after every other project (fb36 included) and puts the setting back when it ends.
+      name: 'fb37-settings',
+      testMatch: ['fb37-legal-required.spec.ts'],
+      dependencies: ['shell', 'mobile', 'fb36'],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {

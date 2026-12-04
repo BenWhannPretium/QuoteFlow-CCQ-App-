@@ -658,6 +658,8 @@ export async function commercialView(
       capital: capitalTermsView(q, actor, state, settings, termsLock.locked, name, workflow),
       exception,
       lock: await lockView(db, workflow, termsLock),
+      // FB-37 (N1203-02): what Final Review needs, for the tab's required markers.
+      requiredChecks: [...settings.derived.g4RequiredChecks],
     },
     legal: {
       required: derived.legal_review_required,

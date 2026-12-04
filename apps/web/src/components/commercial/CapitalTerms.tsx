@@ -29,6 +29,11 @@ import { KeyValueGrid, type KeyValueItem } from '../KeyValueGrid';
  * (`prefill`, terms.edit: everything but the funding model, which is Engineering's); the approver edits
  * and confirms them on the Final Review screen (`finalize`, terms.finalize). Changing one after the
  * confirmation clears it; G4 Advance needs the confirmation; the terms lock at G4 Approve.
+ *
+ * FB-37 (N1203-03): on the Commercial terms tab the funding model is shown once, under "MOQ & tooling
+ * funding" (`showFunding={false}` here); the Final Review screen keeps it in this block, where the
+ * approver changes it. N1203-07: the block has a real "Capital terms" heading, so a reader scanning Terms
+ * and Legal finds it.
  */
 
 export type CapitalTermsMode = 'prefill' | 'finalize' | 'readonly';
@@ -69,7 +74,12 @@ export const capitalTermFieldId = (term: string) => `capital-term-${term}`;
  * Read-only rows for the capital terms (the review screen and the Commercial panel). FB-25: with
  * `markRequired`, the terms `capital_terms_required` names carry the red required marker.
  */
-export function useCapitalTermItems(v: CapitalTermsView, markRequired = false): KeyValueItem[] {
+export function useCapitalTermItems(
+  v: CapitalTermsView,
+  markRequired = false,
+  /** FB-37: false leaves the funding model out (the Commercial terms tab shows it once, elsewhere). */
+  opts: { showFunding?: boolean; fundingNote?: string | null } = {},
+): KeyValueItem[] {
   // FB-31 (N19-08): a retired funding code ($0 CER, Shared) still shows its label.
   const fundingLabel = useFundingLabel(v.toolingFundingModel);
   const mold = useValueList('mold_ownership');
@@ -79,11 +89,15 @@ export function useCapitalTermItems(v: CapitalTermsView, markRequired = false): 
     <RequiredLabel required={markRequired && v.required.includes(term)}>{text}</RequiredLabel>
   );
   return [
-    {
-      id: 'cap-funding',
-      label: named('funding_model', 'Funding model'),
-      value: fundingLabel,
-    },
+    ...(opts.showFunding === false
+      ? []
+      : [
+          {
+            id: 'cap-funding',
+            label: named('funding_model', 'Funding model'),
+            value: [fundingLabel, opts.fundingNote].filter(Boolean).join(' · ') || null,
+          },
+        ]),
     {
       id: 'cap-mold',
       label: named('mold_ownership', 'Mold ownership'),
@@ -125,6 +139,8 @@ export function CapitalTerms({
   onSaved,
   termsCheckedAt = null,
   markRequired = false,
+  showFunding = true,
+  fundingNote = null,
 }: {
   quoteNumber: string;
   view: CapitalTermsView;
@@ -134,11 +150,15 @@ export function CapitalTerms({
   termsCheckedAt?: string | null;
   /**
    * FB-25 (N17-26, N17-27): mark the terms `capital_terms_required` names as required (Final Review only;
-   * nothing new is required earlier).
+   * nothing new is required earlier). FB-37 (N1203-02): the Commercial terms tab too, from the same rule.
    */
   markRequired?: boolean;
+  /** FB-37 (N1203-03): false on the Commercial terms tab (the funding model is under MOQ & tooling funding). */
+  showFunding?: boolean;
+  /** FB-37: shown with the funding model (the customer's share from intake while funding is Shared). */
+  fundingNote?: string | null;
 }) {
-  const items = useCapitalTermItems(view, markRequired);
+  const items = useCapitalTermItems(view, markRequired, { showFunding, fundingNote });
   // DR-approver-leadership-admin-01: say why an approver cannot confirm them on this quote.
   const blocked = view.finalizeBlockedReason ? (
     <p className="text-muted-foreground text-sm" data-testid="capital-terms-blocked">
@@ -148,7 +168,7 @@ export function CapitalTerms({
   if (mode === 'readonly') {
     return (
       <section aria-label="Capital terms" className="grid gap-2" data-testid="capital-terms">
-        <p className="text-sm font-medium">Capital terms</p>
+        <CapitalTermsHeading />
         {blocked}
         <KeyValueGrid items={items} />
       </section>
@@ -165,8 +185,19 @@ export function CapitalTerms({
         onSaved={onSaved}
         termsCheckedAt={termsCheckedAt}
         markRequired={markRequired}
+        showFunding={showFunding}
+        fundingNote={fundingNote}
       />
     </>
+  );
+}
+
+/** FB-37 (N1203-07): a heading a reader scanning the page (or a screen reader's heading list) finds. */
+function CapitalTermsHeading() {
+  return (
+    <h3 className="text-sm font-semibold" data-testid="capital-terms-heading">
+      Capital terms
+    </h3>
   );
 }
 
@@ -189,6 +220,8 @@ function CapitalTermsForm({
   onSaved,
   termsCheckedAt,
   markRequired,
+  showFunding,
+  fundingNote,
 }: {
   quoteNumber: string;
   view: CapitalTermsView;
@@ -196,6 +229,8 @@ function CapitalTermsForm({
   onSaved: (next: QuoteDetail) => Promise<void> | void;
   termsCheckedAt: string | null;
   markRequired: boolean;
+  showFunding: boolean;
+  fundingNote: string | null;
 }) {
   const req = (term: string) => markRequired && view.required.includes(term);
   // FB-31 (N19-08): the active options plus the quote's own retired one, so the select shows it.
@@ -218,7 +253,7 @@ function CapitalTermsForm({
   const save = useMutation({
     mutationFn: (finalized?: boolean) => {
       const body: TermsBody & CapitalTermsBody = {};
-      if (finalize && changed('toolingFundingModel'))
+      if (finalize && showFunding && changed('toolingFundingModel'))
         body.toolingFundingModel = text(form.toolingFundingModel);
       if (changed('termsMoldOwnership')) body.termsMoldOwnership = text(form.termsMoldOwnership);
       if (changed('termsAmortized')) body.termsAmortized = fromTri(form.termsAmortized);
@@ -277,7 +312,7 @@ function CapitalTermsForm({
       }}
     >
       <div className="grid gap-1">
-        <p className="text-sm font-medium">Capital terms</p>
+        <CapitalTermsHeading />
         <p className="text-muted-foreground text-xs">
           {finalize
             ? 'Edit them if needed, then confirm. Releasing the offer needs the confirmation; the terms lock when you approve.'
@@ -285,7 +320,7 @@ function CapitalTermsForm({
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {finalize && (
+        {finalize && showFunding && (
           <>
             <div id={capitalTermFieldId('funding_model')} className="grid">
               <Field
@@ -316,6 +351,14 @@ function CapitalTermsForm({
               options={funding}
               className="sm:col-span-2"
             />
+            {fundingNote && (
+              <p
+                className="text-muted-foreground text-xs sm:col-span-2"
+                data-testid="customer-share"
+              >
+                Customer share from intake: {fundingNote}.
+              </p>
+            )}
           </>
         )}
         <div id={capitalTermFieldId('mold_ownership')} className="grid">

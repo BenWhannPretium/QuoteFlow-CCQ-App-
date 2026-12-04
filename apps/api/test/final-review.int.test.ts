@@ -1285,6 +1285,71 @@ describe('B-26: the offer is ready before it is released (deck slide 13)', () =>
     ok(await decide(qn, { outcomeKey: 'approve' }));
   });
 
+  it('FB-37 (N1203-01): a refused Legal review names the field, and the summary follows a save', async () => {
+    const qn = await inFinalReview();
+    ok(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { termsToolingCommitment: true }),
+      200,
+    );
+    const put = (legal: Record<string, unknown>) =>
+      persona('kam').put(`/api/v1/quotes/${qn}/terms`, { legal });
+    const fields = (res: { json: () => unknown }) =>
+      (res.json() as { errors?: { path: string; message: string }[] }).errors ?? [];
+
+    // Each refusal is on its own field (a JSON pointer the screen puts under that field).
+    const noReviewer = await put({ reviewedOn: '2026-10-26', reviewerName: ' ' });
+    expect([400, 422]).toContain(noReviewer.statusCode);
+    expect(fields(noReviewer)).toEqual([expect.objectContaining({ path: '/legal/reviewerName' })]);
+    const future = await put({ reviewedOn: '2099-01-01', reviewerName: 'Legal reviewer' });
+    expect([400, 422]).toContain(future.statusCode);
+    expect(fields(future)).toEqual([
+      expect.objectContaining({
+        path: '/legal/reviewedOn',
+        message: 'The Legal review date cannot be in the future',
+      }),
+    ]);
+    const noDate = await put({ reviewedOn: '', reviewerName: 'Legal reviewer' });
+    expect([400, 422]).toContain(noDate.statusCode);
+    expect(fields(noDate).map((e) => e.path)).toEqual(['/legal/reviewedOn']);
+
+    // Blocked until the date is recorded; the review summary says so, then clears after the save.
+    const missing = (s: Awaited<ReturnType<typeof summary>>) =>
+      s.dto.availableActions
+        .find((a) => a.releasesProposal)!
+        .missing.map((m) => m.field)
+        .filter((f) => f.includes('legal_reviewed_on'));
+    expect(missing(await summary(qn))).toHaveLength(1);
+    ok(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
+        legal: { reviewedOn: '2026-10-26', reviewerName: 'Legal reviewer' },
+        checked: true,
+      }),
+      200,
+    );
+    expect(missing(await summary(qn))).toEqual([]);
+    ok(await decide(qn, { outcomeKey: 'approve' }));
+  });
+
+  it('FB-37 (N1203-03): at Final Review the approver changes the funding model through the capital terms', async () => {
+    const qn = await inFinalReview();
+    // The approver may not record the Legal review or the other terms (terms.edit is the KAM's side).
+    expect(
+      (
+        await as('Approver').put(`/api/v1/quotes/${qn}/terms`, {
+          legal: { reviewedOn: '2026-10-26', reviewerName: 'Legal reviewer' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    // The funding model alone, through the capital-terms route.
+    const res = await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+      toolingFundingModel: 'CUSTOMER_FUNDED',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(QuoteDetail.parse(res.json()).commercial.terms.toolingFundingModel).toBe(
+      'CUSTOMER_FUNDED',
+    );
+  });
+
   it('changing a term after the check clears it (no silent edits)', async () => {
     const qn = await inFinalReview();
     // FB-08: MOQ is Engineering's now; the tooling payment is a term the KAM changes.

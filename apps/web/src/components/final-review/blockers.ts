@@ -5,13 +5,20 @@ import { REQUIREMENT_LABELS, termsExceptionOpen, uniqueRequirements } from '@ccq
  * Where an item that blocks the release is fixed:
  * - `commercial`: the quote's Commercial terms tab (Sales, Pricing and the pricing lead record it there);
  * - `tooling-commitment`: the customer tooling commitment on that tab (FB-25);
+ * - `legal-review`: the Legal review's date on that tab (FB-37);
  * - `terms-legal`: the Terms and Legal section of the review screen (the approver's own confirmation);
  * - `capital-term`: one capital term in that section (FB-25: `field` names it);
  * - `quote`: somewhere else on the full quote;
  * - `none`: nothing to fill in (another approver has to decide).
  */
 export type FixAt =
-  'commercial' | 'tooling-commitment' | 'terms-legal' | 'capital-term' | 'quote' | 'none';
+  | 'commercial'
+  | 'tooling-commitment'
+  | 'legal-review'
+  | 'terms-legal'
+  | 'capital-term'
+  | 'quote'
+  | 'none';
 
 export interface ReleaseBlocker {
   /** The rule's field key (`missing[].field`), or `approver_tier`. */
@@ -29,7 +36,8 @@ export interface ReleaseBlocker {
  */
 const CHECK_FIELDS: Readonly<Record<string, FixAt>> = {
   terms_checked_at: 'commercial',
-  legal_reviewed_on: 'commercial',
+  // FB-37 (N1203-01): straight to the date field on the Commercial terms tab.
+  legal_reviewed_on: 'legal-review',
   terms_exception_open: 'commercial',
   terms_finalized_at: 'terms-legal',
   // FB-25 (N17-26): answered on the Commercial terms tab (or by the KAM at intake).
@@ -98,18 +106,6 @@ const REQUIRED_CHECKS: readonly {
 ];
 
 /**
- * FB-25 (N17-26, N17-27): the capital terms `capital_terms_required` names, in the words of the review
- * screen. Mold ownership and the tooling funding model are needed here, at Final Review, not earlier.
- */
-export const CAPITAL_TERM_NAMES: Readonly<Record<string, string>> = {
-  funding_model: 'Tooling funding model',
-  mold_ownership: 'Mold ownership',
-  amortization: 'Whether it is amortized',
-  min_supply: 'Minimum supply / shortfall terms',
-  agreement: 'Whether an agreement is in place',
-};
-
-/**
  * FB-25: the required capital terms still unanswered (the approver cannot confirm the capital terms
  * until they are). `fundingNotAnswered`: funding codes that are not an answer ("Not discussed").
  */
@@ -157,13 +153,10 @@ export function releaseBlockers(
   if (!s.inFinalReview) return [];
   const release = s.availableActions.find((a) => a.releasesProposal);
   if (release) {
-    return withSignoffs(
-      withCapitalTerms(
-        uniqueRequirements(release.missing).map((m) => blocker(m.field, m.message)),
-        s.termsAndLegal,
-        fundingNotAnswered,
-      ),
+    return finish(
+      uniqueRequirements(release.missing).map((m) => blocker(m.field, m.message)),
       s.termsAndLegal,
+      fundingNotAnswered,
     );
   }
   const out: ReleaseBlocker[] = [];
@@ -180,7 +173,42 @@ export function releaseBlockers(
       out.push(blocker(c.key, c.fallback));
     }
   }
-  return withSignoffs(withCapitalTerms(out, t, fundingNotAnswered), t);
+  return finish(out, t, fundingNotAnswered);
+}
+
+/**
+ * The capital terms as one line, the Legal review in exact words, the extra sign-offs, and (FB-37,
+ * N1203-04) each line once.
+ */
+function finish(
+  list: ReleaseBlocker[],
+  t: Terms,
+  fundingNotAnswered: readonly string[],
+): ReleaseBlocker[] {
+  const seen = new Set<string>();
+  return withSignoffs(withCapitalTerms(withLegal(list, t), t, fundingNotAnswered), t).filter(
+    (b) => {
+      if (seen.has(b.message)) return false;
+      seen.add(b.message);
+      return true;
+    },
+  );
+}
+
+/**
+ * FB-37 (N1203-01): only the date of the Legal review counts. When Legal's reviewer is recorded and the
+ * date is not, the line says that is what is missing.
+ */
+function withLegal(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
+  if (t.legal.reviewedOn || !t.legal.reviewerName) return list;
+  return list.map((b) =>
+    b.fixAt === 'legal-review'
+      ? {
+          ...b,
+          message: 'Add the date Legal reviewed it (who reviewed it is recorded, the date is not)',
+        }
+      : b,
+  );
 }
 
 /**
@@ -201,8 +229,22 @@ function withSignoffs(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
 }
 
 /**
- * FB-25 (N17-26, N17-27): when the capital-terms confirmation blocks, each required capital term still
- * unanswered is listed after it, with a way to that field.
+ * FB-37 (N1203-04): the capital terms in the words of one line ("Confirm the capital terms: mold
+ * ownership, minimum supply").
+ */
+export const CAPITAL_TERM_SHORT_NAMES: Readonly<Record<string, string>> = {
+  funding_model: 'funding model',
+  mold_ownership: 'mold ownership',
+  amortization: 'amortized or not',
+  min_supply: 'minimum supply',
+  agreement: 'agreement in place',
+};
+
+/**
+ * FB-25 (N17-26, N17-27), FB-37 (N1203-04): when the capital-terms confirmation blocks and required
+ * capital terms are still unanswered, the confirmation becomes one line that names them, with a way to
+ * the first one's field. With every term answered it stays "The approver's confirmation of the capital
+ * terms".
  */
 function withCapitalTerms(
   list: ReleaseBlocker[],
@@ -211,11 +253,13 @@ function withCapitalTerms(
 ): ReleaseBlocker[] {
   const at = list.findIndex((b) => b.fixAt === 'terms-legal');
   if (at < 0 || t.capital.finalizedAt) return list;
-  const terms = capitalTermsUnanswered(t, fundingNotAnswered).map((term): ReleaseBlocker => ({
-    key: `capital_term:${term}`,
-    message: `${CAPITAL_TERM_NAMES[term] ?? term} (needed to confirm the capital terms)`,
+  const terms = capitalTermsUnanswered(t, fundingNotAnswered);
+  if (terms.length === 0) return list;
+  const line: ReleaseBlocker = {
+    key: list[at]!.key,
+    message: `Confirm the capital terms: ${terms.map((term) => CAPITAL_TERM_SHORT_NAMES[term] ?? term).join(', ')}`,
     fixAt: 'capital-term',
-    field: term,
-  }));
-  return [...list.slice(0, at + 1), ...terms, ...list.slice(at + 1)];
+    field: terms[0]!,
+  };
+  return [...list.slice(0, at), line, ...list.slice(at + 1)];
 }

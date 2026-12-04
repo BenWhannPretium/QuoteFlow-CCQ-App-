@@ -232,6 +232,11 @@ export const CommercialDetail = z.object({
     exception: TermsExceptionView,
     /** FB-01 (F-001): read-only after G4 Advance, until a send-back reopens it. */
     lock: SectionLockView,
+    /**
+     * FB-37 (N1203-02): `g4_required_checks`, the checks that block G4 Advance (provisional, D-003), so
+     * the tab marks as required exactly what Final Review needs. The same list as the review summary's.
+     */
+    requiredChecks: z.array(z.string()),
   }),
   legal: z.object({
     /** A configured trigger applies (app_setting `legal_review_triggers`): G4 Advance needs the review. */

@@ -125,7 +125,8 @@ export function g4CheckWarnings(input: G4CheckInput): G4CheckWarning[] {
     out.push({
       code: 'LEGAL_REVIEW_NOT_RECORDED',
       severity: 'risk',
-      message: 'A Legal review is triggered but no review date is recorded',
+      // FB-37 (N1203-01): the date is what counts.
+      message: 'A Legal review is triggered but the date Legal reviewed it is not recorded',
     });
   }
   if (termsExceptionOpen(input.termsExceptionStatus) && !input.checks.includes('terms_exception')) {

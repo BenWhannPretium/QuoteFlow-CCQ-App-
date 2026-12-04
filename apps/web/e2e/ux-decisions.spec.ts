@@ -246,30 +246,28 @@ test('UX-010: the Final Review warnings footer names what blocks the release, an
   await expect(warnings.locator('li[data-code="TERMS_NOT_CHECKED"]')).toBeVisible();
   const blockers = warnings.getByTestId('review-blockers');
   await expect(blockers).toContainText('The offer cannot be released yet. This blocks it:');
-  // FB-25 (N17-26, N17-27): the confirmation, then each required capital term still unanswered.
-  await expect(blockers.getByRole('listitem')).toHaveCount(6);
+  // FB-25 (N17-26, N17-27), FB-37 (N1203-04): the confirmation and the required capital terms still
+  // unanswered, as one line. FB-37 changed this: it checked six lines (the confirmation, then one line
+  // per term).
   await expect(blockers.getByRole('listitem').first()).toContainText(
-    "The approver's confirmation of the capital terms",
+    /Confirm the capital terms: .*mold ownership/,
   );
-  await expect(blockers.getByRole('listitem').nth(2)).toContainText(
-    'Mold ownership (needed to confirm the capital terms)',
-  );
+  await expect(blockers.getByRole('listitem').filter({ hasText: 'capital terms' })).toHaveCount(1);
   // The old footer is gone while something blocks.
   await expect(warnings.getByTestId('review-warnings-footer')).toHaveCount(0);
   await expect(warnings).not.toContainText('none of them blocks it');
   expect(await seriousViolations(page)).toEqual([]);
   if (AUDIT_SCREENS) await page.screenshot({ path: screen('UX-010') });
 
-  // Where to fix it: the approver's own confirmation is on this page, and the link goes there.
-  const termsHeading = page
-    .getByTestId('review-terms-legal')
-    .getByRole('heading', { level: 2, name: 'Terms and Legal', exact: true });
-  await blockers.getByRole('button', { name: 'Go to Terms and Legal on this page' }).click();
-  await expect(termsHeading).toBeFocused();
-  await expect(termsHeading).toBeInViewport();
+  // Where to fix it: the approver's own confirmation is on this page, and the button goes to the first
+  // unanswered term. FB-37 (N1203-04) changed this: it went to the Terms and Legal heading.
+  await blockers.getByRole('button', { name: 'Go to the field' }).click();
+  const field = page.getByTestId('review-terms-legal').locator('select:focus');
+  await expect(field).toHaveCount(1);
+  await expect(field).toBeInViewport();
   // FB-25 (N17-25): the decision bar says so too, beside the one "Decide final review".
   await expect(page.getByTestId('decision-bar-blockers')).toContainText(
-    "The approver's confirmation of the capital terms",
+    'Confirm the capital terms',
   );
   // The decision dialog agrees: the same item is what is missing for Advance.
   await page
