@@ -139,10 +139,7 @@ const flagAudits = (quoteId: string) =>
     .select()
     .from(schema.auditEvent)
     .where(
-      and(
-        eq(schema.auditEvent.quoteId, quoteId),
-        eq(schema.auditEvent.entity, 'quote_field_flag'),
-      ),
+      and(eq(schema.auditEvent.quoteId, quoteId), eq(schema.auditEvent.entity, 'quote_field_flag')),
     )
     .orderBy(asc(schema.auditEvent.at), asc(schema.auditEvent.id));
 const firstItemId = async (quoteId: string) => {
@@ -256,23 +253,28 @@ describe('switched on', () => {
     expect(errorPaths(await bad({ fieldKey: 'resin', note: 'n' }, 422))).toEqual(['/itemKey']);
     expect(
       errorPaths(
-        await bad({ fieldKey: 'resin', itemKey: '019a0000-0000-7000-8000-0000000000ff', note: 'n' }, 422),
+        await bad(
+          { fieldKey: 'resin', itemKey: '019a0000-0000-7000-8000-0000000000ff', note: 'n' },
+          422,
+        ),
       ),
     ).toEqual(['/itemKey']);
-    expect(errorPaths(await bad({ fieldKey: 'pcr_level', itemKey: itemId, note: '  ' }, 422))).toEqual([
-      '/note',
-    ]);
+    expect(
+      errorPaths(await bad({ fieldKey: 'pcr_level', itemKey: itemId, note: '  ' }, 422)),
+    ).toEqual(['/note']);
     expect(
       errorPaths(await bad({ fieldKey: 'pcr_level', itemKey: itemId, note: 'x'.repeat(201) }, 422)),
     ).toEqual(['/note']);
     // The limit is the setting's.
     await setSetting('field_flag_note_max_length', 40);
-    expect(errorPaths(await bad({ fieldKey: 'pcr_level', itemKey: itemId, note: 'x'.repeat(41) }, 422))).toEqual([
-      '/note',
-    ]);
+    expect(
+      errorPaths(await bad({ fieldKey: 'pcr_level', itemKey: itemId, note: 'x'.repeat(41) }, 422)),
+    ).toEqual(['/note']);
     expect((await view(q.quoteNumber)).noteMaxLength).toBe(40);
     await setSetting('field_flag_note_max_length', 200);
-    expect(problemCode(await bad({ fieldKey: 'market', note: 'Again' }, 409))).toBe('already-flagged');
+    expect(problemCode(await bad({ fieldKey: 'market', note: 'Again' }, 409))).toBe(
+      'already-flagged',
+    );
   });
 
   it('the flagger edits and clears their own flag; each change is audited', async () => {
@@ -299,7 +301,9 @@ describe('switched on', () => {
     expect(row!.clearedBy).toBe(row!.flaggedBy);
     expect((await leader().delete(`${flagsUrl(q.quoteNumber)}/${id}`)).statusCode).toBe(409);
     // Not the sales leader's to change any more than anyone else's: the KAM is refused at the route.
-    expect((await kam().patch(`${flagsUrl(q.quoteNumber)}/${id}`, { note: 'x' })).statusCode).toBe(403);
+    expect((await kam().patch(`${flagsUrl(q.quoteNumber)}/${id}`, { note: 'x' })).statusCode).toBe(
+      403,
+    );
 
     const audits = (await flagAudits(q.quoteId)).filter((a) => a.entityId === id);
     expect(audits.map((a) => a.action)).toEqual(['create', 'update', 'update']);
@@ -321,8 +325,18 @@ describe('switched on', () => {
     expect(res.statusCode, res.body).toBe(201);
     const body = GateDecisionResponse.parse(res.json());
     expect(body.quote.rework?.flags).toEqual([
-      { fieldKey: 'market', itemKey: null, note: 'Is it Food or Beverage?', flaggedByName: expect.any(String) },
-      { fieldKey: 'pcr_level', itemKey: itemId, note: 'Confirm the PCR level', flaggedByName: expect.any(String) },
+      {
+        fieldKey: 'market',
+        itemKey: null,
+        note: 'Is it Food or Beverage?',
+        flaggedByName: expect.any(String),
+      },
+      {
+        fieldKey: 'pcr_level',
+        itemKey: itemId,
+        note: 'Confirm the PCR level',
+        flaggedByName: expect.any(String),
+      },
     ]);
     const [decision] = await db.db
       .select()
@@ -338,7 +352,9 @@ describe('switched on', () => {
     );
     expect(attachAudits).toHaveLength(2);
     // An attached flag is the decision's record: the flagger cannot change it.
-    expect((await leader().delete(`${flagsUrl(q.quoteNumber)}/${open[0]!.id}`)).statusCode).toBe(403);
+    expect((await leader().delete(`${flagsUrl(q.quoteNumber)}/${open[0]!.id}`)).statusCode).toBe(
+      403,
+    );
   });
 
   it("the KAM's rework lists them; the resubmit clears them (by the system, audited)", async () => {

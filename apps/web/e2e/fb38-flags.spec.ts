@@ -1,12 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import {
-  as,
-  checkLayouts,
-  inEngineering,
-  reworkAtReview,
-  setFieldFlags,
-} from './fb38-helpers';
+import { as, checkLayouts, inEngineering, reworkAtReview, setFieldFlags } from './fb38-helpers';
 import { signInAs } from './personas';
 
 // FB-38 (Dec 3 feedback, N1203-10): flag a field, end to end with `field_flags_enabled` on. A global

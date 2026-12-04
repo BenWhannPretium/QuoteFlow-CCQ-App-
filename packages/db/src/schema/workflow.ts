@@ -2629,10 +2629,13 @@ export const quoteFieldFlag = documented(
       ),
       note: c(
         text('note').notNull(),
-        'What to fix, in the flagger\'s words (1 to 500 characters; the limit in use is app_setting field_flag_note_max_length).',
+        "What to fix, in the flagger's words (1 to 500 characters; the limit in use is app_setting field_flag_note_max_length).",
       ),
       flaggedBy: c(userRef('flagged_by').notNull(), 'Who flagged it.'),
-      flaggedAt: c(timestamptz('flagged_at').notNull(), 'When it was flagged (or its note last changed).'),
+      flaggedAt: c(
+        timestamptz('flagged_at').notNull(),
+        'When it was flagged (or its note last changed).',
+      ),
       gateDecisionId: c(
         uuid('gate_decision_id').references(() => gateDecision.id, { onDelete: 'restrict' }),
         'The send-back to the KAM it went with; null while it is not sent.',
@@ -2646,10 +2649,7 @@ export const quoteFieldFlag = documented(
     (t) => [
       index('quote_field_flag_quote_idx').on(t.quoteId),
       index('quote_field_flag_decision_idx').on(t.gateDecisionId),
-      check(
-        'quote_field_flag_note_check',
-        sql`char_length(${t.note}) between 1 and 500`,
-      ),
+      check('quote_field_flag_note_check', sql`char_length(${t.note}) between 1 and 500`),
       check(
         'quote_field_flag_cleared_check',
         sql`${t.clearedBy} is null or ${t.clearedAt} is not null`,

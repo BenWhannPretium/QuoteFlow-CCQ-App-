@@ -16,7 +16,10 @@ const withName = {
 };
 
 /** The quote's open flags not yet sent with a send-back, oldest first, with the flagger's name. */
-export async function listOpenFieldFlags(db: DbOrTx, quoteId: string): Promise<FieldFlagWithName[]> {
+export async function listOpenFieldFlags(
+  db: DbOrTx,
+  quoteId: string,
+): Promise<FieldFlagWithName[]> {
   const rows = await db
     .select(withName)
     .from(quoteFieldFlag)
@@ -115,7 +118,10 @@ export async function clearFieldFlagsForQuote(
 }
 
 /** The quote's latest gate decision's id (the one a decision just persisted, inside its transaction). */
-export async function latestGateDecisionId(db: DbOrTx, quoteId: string): Promise<string | undefined> {
+export async function latestGateDecisionId(
+  db: DbOrTx,
+  quoteId: string,
+): Promise<string | undefined> {
   const [row] = await db
     .select({ id: gateDecision.id })
     .from(gateDecision)

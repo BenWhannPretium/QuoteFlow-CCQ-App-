@@ -5,10 +5,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { asPersona, persona, pgError, raw, testDb } from './helpers';
-import {
-  FIELD_FLAG_NOTE_MAX_DESCRIPTION,
-  FIELD_FLAGS_DESCRIPTION,
-} from '../seeds/config/settings';
+import { FIELD_FLAG_NOTE_MAX_DESCRIPTION, FIELD_FLAGS_DESCRIPTION } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 import { uuidv7 } from '../src/ids';
 
@@ -87,7 +84,9 @@ describe('FB-38 migration (flag a field)', () => {
       sql`select column_name, data_type, is_nullable from information_schema.columns
           where table_name = 'quote_field_flag' order by column_name`,
     );
-    expect(Object.fromEntries(cols.map((c) => [c.column_name, [c.data_type, c.is_nullable]]))).toEqual({
+    expect(
+      Object.fromEntries(cols.map((c) => [c.column_name, [c.data_type, c.is_nullable]])),
+    ).toEqual({
       cleared_at: ['timestamp with time zone', 'YES'],
       cleared_by: ['uuid', 'YES'],
       created_at: ['timestamp with time zone', 'NO'],
