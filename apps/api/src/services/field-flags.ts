@@ -12,13 +12,13 @@ import {
   getQuoteSummaryByNumber,
   getSetting,
   insertFieldFlag,
-  latestGateDecisionId,
   listOpenFieldFlags,
   listQuoteItems,
   listSentFieldFlags,
   loadQuoteState,
   loadWorkflowConfigInput,
   lockQuoteByNumber,
+  persistedGateDecisionId,
   updateFieldFlag,
   type FieldFlagRow,
 } from '@ccq/db/repos';
@@ -81,11 +81,38 @@ export async function reworkFlagsFor(
   }));
 }
 
+/** Audit each flag the system cleared or attached; `before` is the row as it was (open, unsent or unattached). */
+async function auditSystemChange(
+  tx: Tx,
+  actor: Actor,
+  meta: AuditMeta,
+  quoteId: string,
+  changed: readonly FieldFlagRow[],
+  before: (after: FieldFlagRow) => FieldFlagRow,
+  source: string,
+  at: Date,
+): Promise<void> {
+  for (const after of changed) {
+    await recordAudit(tx, actor, meta, {
+      action: 'update',
+      entity: ENTITY,
+      entityId: after.id,
+      quoteId,
+      before: flagAudit(before(after)),
+      after: { ...flagAudit(after), source },
+      at,
+    });
+  }
+}
+
 /**
  * Inside a gate decision's transaction, after it is persisted. A send-back to the KAM (the decision
- * enters Intake) attaches the quote's open flags to it; a decision that moves the quote on to another
- * stage clears them (by the system: they were for the gate it left). A decision that keeps the quote
- * where it is (a hold) leaves them. Does nothing while the switch is off. Audited per flag.
+ * enters Intake) attaches the quote's open flags to it, while the switch is on. Any other stage entry
+ * clears the quote's open flags (by the system: they were for the gate it left), and so does a
+ * send-back while the switch is off (it sent none), whatever the switch says: a flag made while it was
+ * on never outlives its gate to ride along with a later send-back. A decision that keeps the quote where
+ * it is (a hold) leaves them. With the switch off nothing is shown, so clearing changes nothing a user
+ * sees. Audited per flag.
  */
 export async function applyFieldFlagsOnDecision(
   tx: Tx,
@@ -100,39 +127,47 @@ export async function applyFieldFlagsOnDecision(
 ): Promise<number> {
   if (!input.enteredStageKey) return 0;
   const { enabled } = await loadFieldFlagSettings(tx);
-  if (!enabled) return 0;
-  const open = await listOpenFieldFlags(tx, input.quoteId);
-  if (!open.length) return 0;
-  const decisionId =
-    input.enteredStageKey === INTAKE_STAGE_KEY
-      ? await latestGateDecisionId(tx, input.quoteId)
-      : undefined;
-  const changed = decisionId
-    ? await attachFieldFlags(
-        tx,
-        open.map((f) => f.id),
-        decisionId,
-        input.at,
-      )
-    : await clearFieldFlagsForQuote(tx, input.quoteId, input.at);
-  for (const after of changed) {
-    const before = open.find((f) => f.id === after.id);
-    await recordAudit(tx, actor, meta, {
-      action: 'update',
-      entity: ENTITY,
-      entityId: after.id,
-      quoteId: input.quoteId,
-      before: before ? flagAudit(before) : null,
-      after: { ...flagAudit(after), source: input.source },
-      at: input.at,
-    });
+  if (enabled && input.enteredStageKey === INTAKE_STAGE_KEY) {
+    const open = await listOpenFieldFlags(tx, input.quoteId);
+    if (!open.length) return 0;
+    const decisionId = await persistedGateDecisionId(tx, input.quoteId, input.at, actor.userId);
+    if (!decisionId) throw new Error('The send-back decision was not persisted');
+    const attached = await attachFieldFlags(
+      tx,
+      open.map((f) => f.id),
+      decisionId,
+      input.at,
+    );
+    await auditSystemChange(
+      tx,
+      actor,
+      meta,
+      input.quoteId,
+      attached,
+      (after) => ({ ...after, gateDecisionId: null }),
+      input.source,
+      input.at,
+    );
+    return attached.length;
   }
-  return changed.length;
+  const cleared = await clearFieldFlagsForQuote(tx, input.quoteId, input.at);
+  await auditSystemChange(
+    tx,
+    actor,
+    meta,
+    input.quoteId,
+    cleared,
+    (after) => ({ ...after, clearedAt: null, clearedBy: null }),
+    input.source,
+    input.at,
+  );
+  return cleared.length;
 }
 
 /**
- * The KAM's resubmit of a rework clears the flags the send-back sent (by the system, `cleared_by` null).
- * Runs whatever the switch says, so a flag sent while it was on never stays open. Audited per flag.
+ * The KAM's resubmit of a rework clears the flags the send-back sent (by the system, `cleared_by` null),
+ * and only those: a flag no send-back carried stays as it is. Runs whatever the switch says, so a flag
+ * sent while it was on never stays open. Audited per flag.
  */
 export async function clearFieldFlagsOnResubmit(
   tx: Tx,
@@ -141,18 +176,17 @@ export async function clearFieldFlagsOnResubmit(
   quoteId: string,
   at: Date,
 ): Promise<number> {
-  const cleared = await clearFieldFlagsForQuote(tx, quoteId, at);
-  for (const after of cleared) {
-    await recordAudit(tx, actor, meta, {
-      action: 'update',
-      entity: ENTITY,
-      entityId: after.id,
-      quoteId,
-      before: { ...flagAudit(after), clearedAt: null, clearedBy: null },
-      after: { ...flagAudit(after), source: 'intake:resubmit' },
-      at,
-    });
-  }
+  const cleared = await clearFieldFlagsForQuote(tx, quoteId, at, { attachedOnly: true });
+  await auditSystemChange(
+    tx,
+    actor,
+    meta,
+    quoteId,
+    cleared,
+    (after) => ({ ...after, clearedAt: null, clearedBy: null }),
+    'intake:resubmit',
+    at,
+  );
   return cleared.length;
 }
 

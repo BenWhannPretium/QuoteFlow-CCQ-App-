@@ -25,7 +25,8 @@ import { testConfig } from '../src/test-utils';
  * - On: only the person who may send the quote back to the KAM now flags (allowed and denied for every
  *   role, at G1 and at G2); the note and field rules; edit and clear by the flagger; every change audited.
  * - The send-back attaches the open flags in the decision's transaction; the rework lists them; the KAM's
- *   resubmit clears them (by the system); a decision that moves the quote on clears them too.
+ *   resubmit clears the attached ones (by the system), and only those; a decision that moves the quote
+ *   on clears them too, whatever the switch says.
  */
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -419,5 +420,145 @@ describe('switched on', () => {
     expect((await detail(q.quoteNumber, 'KAM')).rework).not.toHaveProperty('flags');
     expect(await view(q.quoteNumber)).toMatchObject({ enabled: false, flags: [] });
     await setSetting('field_flags_enabled', true);
+  });
+});
+
+/**
+ * The fix-forward after FB-38: the resubmit clears only the flags a send-back carried, and a decision
+ * that enters a stage clears the open flags whatever the switch says (attaching still only when on).
+ */
+describe('which flags a resubmit and a move clear', () => {
+  beforeAll(async () => {
+    await setSetting('field_flags_enabled', true);
+  });
+  afterAll(async () => {
+    await setSetting('field_flags_enabled', false);
+  });
+
+  const rework = async (quoteNumber: string) => {
+    const open = await kam().post(`/api/v1/quotes/${quoteNumber}/rework`);
+    expect(open.statusCode, open.body).toBe(200);
+    return IntakeDraft.parse(open.json());
+  };
+  const resubmit = async (quoteNumber: string) => {
+    const draft = await rework(quoteNumber);
+    const res = await kam().post(`/api/v1/quotes/drafts/${draft.id}/submit`);
+    expect(res.statusCode, res.body).toBe(201);
+  };
+  const auditsFrom = async (quoteId: string, source: string) =>
+    (await flagAudits(quoteId)).filter(
+      (a) => (a.after as { source?: string } | null)?.source === source,
+    );
+
+  it('the resubmit clears the flags the send-back carried and leaves one it did not', async () => {
+    const q = await submitted();
+    const itemId = await firstItemId(q.quoteId);
+    expect(
+      (await flag(q.quoteNumber, { fieldKey: 'market', note: 'Is it Food or Beverage?' }))
+        .statusCode,
+    ).toBe(201);
+    const sent = await decide(q.quoteNumber, 'G1', REWORK_G1, 'SalesLeader');
+    expect(sent.statusCode, sent.body).toBe(201);
+    expect(GateDecisionResponse.parse(sent.json()).quote.rework?.flags).toHaveLength(1);
+    const [attached] = await flagRows(q.quoteId);
+    expect(attached!.gateDecisionId).not.toBeNull();
+
+    // A flag no send-back carried (open, unattached) while the quote is back with its KAM.
+    const [loose] = await db.db
+      .insert(schema.quoteFieldFlag)
+      .values({
+        quoteId: q.quoteId,
+        fieldKey: 'resin',
+        itemKey: itemId,
+        note: 'Not sent with any send-back',
+        flaggedBy: attached!.flaggedBy,
+        flaggedAt: clock,
+        createdBy: attached!.flaggedBy,
+      })
+      .returning();
+
+    await resubmit(q.quoteNumber);
+    const rows = await flagRows(q.quoteId);
+    expect(rows.find((r) => r.id === attached!.id)).toMatchObject({
+      clearedAt: clock,
+      clearedBy: null,
+    });
+    expect(rows.find((r) => r.id === loose!.id)).toMatchObject({
+      clearedAt: null,
+      clearedBy: null,
+      gateDecisionId: null,
+    });
+    const audits = await auditsFrom(q.quoteId, 'intake:resubmit');
+    expect(audits.map((a) => a.entityId)).toEqual([attached!.id]);
+    expect(audits[0]!.before).toMatchObject({
+      clearedAt: null,
+      gateDecisionId: attached!.gateDecisionId,
+    });
+    // Still open for the reviewer at G1.
+    expect((await view(q.quoteNumber)).flags.map((f) => f.id)).toEqual([loose!.id]);
+  });
+
+  it('switched off, a decision that moves the quote on clears its open flags; switched on again, a later send-back sends none', async () => {
+    const q = await submitted();
+    expect((await flag(q.quoteNumber, { fieldKey: 'market', note: 'Check it' })).statusCode).toBe(
+      201,
+    );
+    await setSetting('field_flags_enabled', false);
+    try {
+      const adv = await decide(q.quoteNumber, 'G1', { outcomeKey: 'advance' }, 'SalesLeader');
+      expect(adv.statusCode, adv.body).toBe(201);
+      expect(GateDecisionResponse.parse(adv.json()).quote.stageKey).toBe('ENG_REVIEW');
+      // Nothing about flags shows while it is off.
+      expect(await view(q.quoteNumber)).toEqual({
+        enabled: false,
+        canFlag: false,
+        noteMaxLength: 200,
+        flags: [],
+      });
+    } finally {
+      await setSetting('field_flags_enabled', true);
+    }
+    const [row] = await flagRows(q.quoteId);
+    expect(row).toMatchObject({ clearedAt: clock, clearedBy: null, gateDecisionId: null });
+    const audits = await auditsFrom(q.quoteId, 'gate:G1/advance');
+    expect(audits.map((a) => a.entityId)).toEqual([row!.id]);
+    expect(audits[0]!.before).toMatchObject({ clearedAt: null });
+
+    const back = await decide(
+      q.quoteNumber,
+      'G2',
+      { outcomeKey: 'rework', reasonCode: 'missing_information', note: 'Unrelated' },
+      'EngLead',
+    );
+    expect(back.statusCode, back.body).toBe(201);
+    expect(GateDecisionResponse.parse(back.json()).quote.rework?.flags).toEqual([]);
+    expect((await flagRows(q.quoteId)).filter((r) => r.gateDecisionId)).toEqual([]);
+  });
+
+  it('switched off, a send-back attaches nothing and clears the open flags; switched on again, the next send-back sends none', async () => {
+    const q = await submitted();
+    expect((await flag(q.quoteNumber, { fieldKey: 'market', note: 'Check it' })).statusCode).toBe(
+      201,
+    );
+    await setSetting('field_flags_enabled', false);
+    try {
+      const res = await decide(q.quoteNumber, 'G1', REWORK_G1, 'SalesLeader');
+      expect(res.statusCode, res.body).toBe(201);
+      expect(GateDecisionResponse.parse(res.json()).quote.rework).not.toHaveProperty('flags');
+      expect((await detail(q.quoteNumber, 'KAM')).rework).not.toHaveProperty('flags');
+    } finally {
+      await setSetting('field_flags_enabled', true);
+    }
+    const [row] = await flagRows(q.quoteId);
+    expect(row).toMatchObject({ clearedAt: clock, clearedBy: null, gateDecisionId: null });
+    expect((await auditsFrom(q.quoteId, 'gate:G1/rework')).map((a) => a.entityId)).toEqual([
+      row!.id,
+    ]);
+
+    await resubmit(q.quoteNumber);
+    const again = await decide(q.quoteNumber, 'G1', REWORK_G1, 'SalesLeader');
+    expect(again.statusCode, again.body).toBe(201);
+    expect(GateDecisionResponse.parse(again.json()).quote.rework?.flags).toEqual([]);
+    expect((await flagRows(q.quoteId)).filter((r) => r.gateDecisionId)).toEqual([]);
   });
 });
