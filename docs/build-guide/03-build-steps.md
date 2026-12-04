@@ -2242,7 +2242,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 |---|---|---|---|---|---|
 | **FB-40** | The offer letter reads the real costing workbook. The costing map is switched on (seed and guarded migration). "Read the workbook again" per file and in bulk for an Admin. The pricer chooses each item's costing column (15 variants in B to P). Blocker words say what is wrong and who fixes it. The Quoting tab after G3 is checked | N1204-01, N1204-02 | **1** | Opus 5.5 · high | Bailey's first priority; a data migration and the offer letter |
 | **FB-41** | Final Review:<br>• three warnings hidden by a setting<br>• "terms checked" clears only on a real change and says so<br>• the Legal line follows the form, and the triggering answer is a setting (seeded as today)<br>• the Legal fields are hidden unless triggered<br>• one blocker line to the first unanswered required term<br>• a required-fields legend<br>• confirmed terms are read-only | N1204-04 to N1204-10 | **1** | Opus 5.5 · high | Bailey's second priority; the release gate's screens |
-| **FB-42** | Roles:<br>• Finance sees only its payback request, uploads and summary (`roi.read`; redaction, attachments by kind and row-level security; CLAUDE.md rule 2)<br>• the pricer's price approval proven<br>• "Pricer" on screen<br>• `ProductEngineer` (post-award, read-only; the NPI picker's roles in a setting seeded to today's)<br>• `csr_teams` (by email, seeded empty) | N1204-11 to N1204-15 | **1** | Opus 5.5 · high | Bailey's third priority; security |
+| **FB-42** | Roles:<br>• Finance sees only its payback request, uploads and summary, plus the costing file it builds from while a setting allows it (`roi.read`; redaction, attachments by kind, offer-letter prices and row-level security; CLAUDE.md rule 2)<br>• the pricer's price approval proven<br>• "Pricer" on screen<br>• `ProductEngineer` (post-award, read-only; the NPI picker's roles in a setting seeded to today's)<br>• `csr_teams` (by email, seeded empty) | N1204-11 to N1204-15 | **1** | Opus 5.5 · high | Bailey's third priority; security |
 | **FB-43** | Multi-item:<br>• one drawings area, where a quote drawing counts for every item<br>• the equipment BOM line once per quote<br>• item switching keeps unsaved values<br>• "Copy from Item N" for the fields in a setting (provisional)<br>• the pack-out "Packaging item number" label | N1204-17 to N1204-21 | **2**, after FB-38 and FB-39 merge | Opus 5.5 · high | Intake rules and a gate rule's evaluation |
 | **FB-44** | Finding your work:<br>• every task notice opens its section and focuses the control (Finance → the payback upload)<br>• a KAM "Commit & Hand Off" list<br>• capacity sign-off below the evidence, refused without `capacity_signoff_min_evidence_per_item` rows per item (seeded 1) | N1204-25 to N1204-27 | **2**, after FB-39, FB-41 and FB-42 merge | Opus 5.5 · high | A server check, a route, and every task link |
 
@@ -2286,7 +2286,8 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - [ ] the costing map is active in the seed and, guarded, in existing environments
   - [ ] "Read the workbook again" (per file) and the Admin bulk read work, audited
   - [ ] the blocker texts say what is wrong and who fixes it
-  - [ ] the costing column choice is per item, server-checked, with allowed and denied tests, and the pricing lead can fix a missed one after G3
+  - [ ] the costing column choice is per item, server-checked, with allowed and denied tests; after G3 the pricing lead can only fill a missing choice (behind `costing_column_first_choice_after_g3`), never change an approved one
+  - [ ] re-reads insert a new `read_no`; nothing updates or deletes a summary; every reader takes the newest
   - [ ] N1204-02 is checked and fixed or explained
   - [ ] migration 0065 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-40-offer-letter-costing-workbook.md`
@@ -2306,7 +2307,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 ### FB-42: Roles, Finance and CSR teams · Ben (Opus 5.5 · high)
 - **Why:** Finance should upload the payback model and see nothing else (N1204-11; Ben restricts Finance only). The pricer's price approval needs proving (N1204-12). "Pricing" did not read as the pricer (N1204-13). A post-award Product engineer role is needed (N1204-14). CSR leads assign from their own teams (N1204-15).
 - **Done when:**
-  - [ ] Finance sees no commercial figure, costing file or cost-model summary anywhere, and reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
+  - [ ] Finance sees no commercial figure, offer-letter price, price table or cost-model summary anywhere, and the costing file only while `finance_reads_costing_workbook` (seeded `true`, provisional) is on; it reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
   - [ ] the pricer's price approval save is proven by a test
   - [ ] "Pricer" is shown wherever a role name is shown; the keys are unchanged
   - [ ] `ProductEngineer` exists, post-award, read-only; the NPI picker follows `handoff_npi_assignee_roles` (seeded to today's); A4e is written
@@ -2329,7 +2330,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 ### FB-44: Finding your work · Ben (Opus 5.5 · high)
 - **Why:** task notices open a tab, not the section where the person acts (N1204-25). KAMs have no place for quotes in Commit & Hand Off (N1204-26). Capacity was signed off with no evidence, above the evidence (N1204-27).
 - **Done when:**
-  - [ ] every task notice opens its tab at the section where the person acts, with focus on the first control; Finance's payback notice opens the payback upload
+  - [ ] every task notice, in the app and in its email, opens its tab at the section where the person acts, from one shared table, with focus on the first control; Finance's payback notice opens the payback upload
   - [ ] dashboard and queue task links use the same targets
   - [ ] KAMs have a "Commit & Hand Off" menu entry and list, labelled from stage config, server-checked, with allowed and denied tests
   - [ ] the capacity sign-off sits below the evidence; approving needs `capacity_signoff_min_evidence_per_item` rows per item on the server (seeded 1, provisional; 0 = today)

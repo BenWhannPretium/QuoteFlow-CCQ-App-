@@ -36,6 +36,7 @@
    Not in scope: who receives which notice, gate rules, or who may sign off. FB-39 decided that: only the production scheduler.
 4. **You own:**
    - `apps/web/src/lib/notification-target.ts` and `apps/web/src/lib/quote-tabs.ts` (`tabForHash`, the anchors);
+   - `quoteEmailPath` in `apps/api/src/services/emailContent.ts` (~58-100: email deep links), and a new shared module in `packages/domain` for the type → tab and anchor table;
    - `useQuoteTab` in `apps/web/src/routes/quotes/$quoteNumber.tsx` (the hash handling only);
    - `NotificationRow.tsx`, and the dashboard and queue task links that open a quote;
    - anchor ids added to sections in `QuotingSteps.tsx`, `CommercialPanel.tsx`, `CustomerDecision.tsx` and the Engineering and Capacity cards (ids only, unless a section needs a heading to land on);
@@ -88,7 +89,10 @@ Links render in `NotificationRow.tsx` ~49-120.
 ## Build
 
 ### A. Task links open the section, and focus the control (N1204-25)
-1. **One mapping.** In `notification-target.ts`, map each notification type to a tab **and an anchor**: the section where that person acts. At least:
+1. **One mapping, shared by the app and the emails.**
+   - Today there are two producers of links: the in-app `notificationTarget` (`notification-target.ts`) and the email deep links, `quoteEmailPath` (`apps/api/src/services/emailContent.ts` ~58-100). The email side also sends `ready_for_roi`, `roi_uploaded` and `payback_request_withdrawn` to the bare `?tab=quoting`.
+   - Put the type → tab and anchor table in one module in `packages/domain` (no I/O), and make **both** use it.
+   - Map each notification type to a tab **and an anchor**: the section where that person acts. At least:
    - `ready_for_roi`, `payback_request_withdrawn` and `roi_uploaded` → `?tab=quoting#payback`
    - `ready_for_quoting` and `pricing_assigned` → the costing upload or the pricer's next step
    - `capacity_assigned` and `capacity_ready` → `?tab=capacity#capacity-evidence`
@@ -142,6 +146,7 @@ Links render in `NotificationRow.tsx` ~49-120.
 ## Tests
 **Unit:**
 - the notification mapping (every type has a target; each target's anchor is claimed by `tabForHash`);
+- the email link and the in-app link agree for every type;
 - the focus helper;
 - `planCapacitySignoff` with 0, 1 and 2 evidence rows and several items, for approve and for block.
 
@@ -166,7 +171,7 @@ Check at 1366 × 768 and 390 px, light and dark, with axe.
 3. Is one piece of capacity evidence per item enough before a sign-off, or should it be one per plant or line?
 
 ## Done when
-- [ ] every task notice opens its tab at the section where the person acts, with focus on the first control; Finance's payback notice opens the payback upload
+- [ ] every task notice, in the app and in its email, opens its tab at the section where the person acts, from one shared table, with focus on the first control; Finance's payback notice opens the payback upload
 - [ ] dashboard and queue task links use the same targets
 - [ ] KAMs have a "Commit & Hand Off" menu entry and list, labelled from stage config, server-checked, with allowed and denied tests
 - [ ] the capacity sign-off sits below the evidence; approving needs `capacity_signoff_min_evidence_per_item` rows per item on the server (seeded 1, provisional; 0 = today)

@@ -58,6 +58,8 @@
      - `apps/api/src/services/outcome-view.ts` (the picker lists only);
      - the read checks in `apps/api/src/services/attachments.ts` and `routes/v1/attachments.ts` (list, download and model summaries: who may read which kind);
      - `apps/api/src/services/pricing-view.ts` (how a redacted price approval reads);
+     - the price gating in `apps/api/src/services/offer-letter.ts`;
+     - the `quote.ready_for_roi` sentence in `apps/api/src/emails/render.ts` (~330) only;
      - the Admin settings editor for the new team setting.
    - **Web:**
      - `apps/web/src/components/pricing/QuotingTab.tsx` and the Price approval section of `ReviewScreen.tsx` (the redacted view only);
@@ -141,21 +143,29 @@
    - Remove Finance from the `pricing_history_record` select policy (recreate it in the migration from its **latest** definition).
    - Redaction then applies to Finance everywhere it applies today. The Quoting tab shows its redacted notice; Final Review's Price approval section shows only "Approved by X on date" and no basis or range.
    - Check every place that renders the price approval for a reader (`QuotingTab.tsx`, `ReviewScreen.tsx` ~781-815, `AtAGlance.tsx` ~375-406) and make the redacted state read cleanly.
-2. **Finance keeps** `quote.read`, `offer.read`, `roi.upload` and its notifications.
+2. **Finance keeps** `quote.read`, `roi.upload` and its notifications.
    - Add a permission **`roi.read`**: the payback request, Finance's own uploaded payback files, and the **payback model's** summary.
    - Grant it to Finance and to every role that holds `commercialFields` today, so nobody else loses anything.
    - Finance must be able to read back what it uploads (rule 2: never let a role write what it cannot read).
+   - **The offer letter carries the customer's piece prices.** Today `GET /quotes/:qn/offer-letter` needs only `offer.read` and gates prices on the FB-14 summary setting, not on `commercialFields` (`apps/api/src/services/offer-letter.ts` ~419-424).
+     - Find out why Finance was granted `offer.read`. If nothing Finance does needs it, remove it from Finance.
+     - Otherwise, gate the offer letter's prices, and the generated `offer_letter` attachment kind, on `commercialFields`.
+     - Either way, Finance must never receive an offer-letter price (a response-body test).
 3. **Attachments by kind.**
-   - Listing and downloading a costing workbook, price table, price approval file or pricing-history file needs `commercialFields`.
+   - Listing and downloading a price table, price approval file, pricing-history file or the generated **offer letter** needs `commercialFields`.
+   - **The costing workbook is the exception, for now.** Since D-001 / FB-07, Finance builds the payback model from the costing model's assumptions. The `quote.ready_for_roi` email says "Build it from the costing model and upload it on the Quoting tab" (`apps/api/src/emails/render.ts` ~330).
+     - Add the setting `finance_reads_costing_workbook`, seeded **`true`** (Finance keeps today's access to the costing **file**), provisional, waiting on Bailey Schmitt (question 2).
+     - When it is `false`, the costing workbook needs `commercialFields` like the others. The request email and the Quoting step's words must then not tell Finance to build from it: make that sentence follow the setting (you own that line of `render.ts` and of the Quoting step).
+     - Either way, Finance never sees the costing **summary's** figures on screen.
    - A payback model needs `roi.read`.
    - Every other kind keeps `quote.read`.
    - Do it in the service, through the policy, with the list of commercial kinds in config or the existing sensitivity module (not inline in a route).
    - `GET /model-summaries` returns only the kinds the actor may read.
 4. **The quote list and Command Center.** Finance still sees every quote (`app_sees_all_quotes`), with redacted figures.
    - Whether Finance should see only quotes with a payback request is **a question, not built**.
-   - Make sure no list, dashboard, export or score leaks a figure to Finance. Test each route Finance can call: the matrix test, plus response bodies for the quote detail, the review summary, the Quoting view, attachments, model summaries and scores.
+   - Make sure no list, dashboard, export, score or offer letter leaks a figure to Finance. Test each route Finance can call: the matrix test, plus response bodies for the quote detail, the review summary, the Quoting view, attachments, model summaries, scores and the offer letter.
 5. **Docs.**
-   - Change CLAUDE.md rule 2 to say: every role that can read the quote sees the figures **except Finance**, which sees only the payback request and its own payback model (decided by Ben, 2026-12-04, from Bailey Schmitt's ask).
+   - Change CLAUDE.md rule 2 to say: every role that can read the quote sees the figures **except Finance**, which sees only the payback request, its own payback model and, while `finance_reads_costing_workbook` is on, the costing workbook file it builds the payback from (decided by Ben, 2026-12-04, from Bailey Schmitt's ask).
    - Update `01-architecture.md` §3.4 to match.
    - Update the tests that pinned Finance's access, listing each one in the PR as a deliberate change.
 
@@ -188,6 +198,11 @@
    - Emails, because most people have not signed in yet.
    - **Never seed or commit a real name or email.**
 2. **The picker.** When a CSR lead opens the CSR picker:
+   - **Matching is case-insensitive on both sides** and checks the user's email and their UPN, as `apps/api/src/services/salesforce.ts` ~68 does. `app_user.email` is stored as Entra sends it (mixed case, and it may be null; `apps/api/src/auth/entra.ts` ~38). This applies to:
+     - the lead lookup;
+     - the member filter;
+     - the server's out-of-team refusal;
+     - the Admin "signed in" check.
    - if `csr_teams` has an entry for their email, the picker offers only the active `Csr` users whose emails are in it;
    - otherwise it offers every active `Csr` user, as today.
    - Admin always sees everyone.
@@ -214,14 +229,16 @@
 **Integration (real Postgres):**
 - **Finance, from response bodies:**
   - Finance gets a redacted pricing record;
-  - no costing or price-table attachment and no cost-model summary;
+  - no price-table or offer-letter attachment and no cost-model summary;
+  - the costing workbook only while `finance_reads_costing_workbook` is `true`, and refused when it is `false`;
+  - no offer-letter price;
   - its own payback upload and summary;
   - the payback request.
 - Every other role's bodies are unchanged (a test that compares a commercial-field role before and after).
 - **Row-level security:**
   - Finance cannot read `pricing_history_record`;
   - `ProductEngineer` reads a quote only in `COMMIT_HANDOFF` and `AWARDED`.
-- **The CSR picker:** with and without a team, a refused out-of-team assignment, and Admin.
+- **The CSR picker:** with and without a team, a refused out-of-team assignment, Admin, and a lead and member whose sign-in email is mixed case.
 - **The NPI picker** follows `handoff_npi_assignee_roles`.
 
 **Migration test** (`packages/db/test/fb42-migration.int.test.ts`): the role CHECK lists; the recreated policies; the settings inserted only where absent; an Admin-edited row left alone; re-run; an empty database.
@@ -235,12 +252,12 @@ Check at 1366 × 768 and 390 px, light and dark, with axe.
 
 ## Questions to put to Bailey (draft them; send nothing)
 1. Should Finance see only quotes where a payback model was requested, or every quote with the figures hidden (as built)?
-2. Does Finance need any figure to build the payback model (the capital estimate, volume, the price)? If yes, which ones should Finance see?
+2. Finance has built the payback model from the costing workbook. Should Finance keep that file (`finance_reads_costing_workbook`, shipped on)? Does it need any figure on screen (the capital estimate, volume, the price)?
 3. What does a product engineer do in QuoteFlow after award? Should the NPI hand-off lead be able to assign one, and should they be notified of awards?
 4. Should a CSR lead also see the other leads' teams, for cover when someone is away?
 
 ## Done when
-- [ ] Finance sees no commercial figure, costing file or cost-model summary anywhere, and reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
+- [ ] Finance sees no commercial figure, offer-letter price, price table or cost-model summary anywhere, and the costing file only while `finance_reads_costing_workbook` (seeded `true`, provisional) is on; it reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
 - [ ] the pricer's price approval save is proven by a test
 - [ ] "Pricer" is shown wherever a role name is shown; the keys are unchanged
 - [ ] `ProductEngineer` exists, post-award, read-only; the NPI picker follows `handoff_npi_assignee_roles` (seeded to today's); A4e is written

@@ -163,7 +163,8 @@ Read the session's last messages in full (`mcp__ccd_session_mgmt__list_events` o
    - **Provisional:** every seeded setting or list value the step adds is `provisional: true`.
    - **Seeds that must keep today's behaviour:**
      - FB-41's `legal_review_tooling_commitment_answer` is `"yes"`;
-     - FB-42's `csr_teams` is `[]` and `handoff_npi_assignee_roles` is `["PostAward"]`;
+     - FB-42's `csr_teams` is `[]`, `handoff_npi_assignee_roles` is `["PostAward"]` and `finance_reads_costing_workbook` is `true`;
+     - FB-40's `costing_column_first_choice_after_g3` is `true` (a first choice only, never a change);
      - FB-44's `capacity_signoff_min_evidence_per_item` is `1` (a deliberate change; `0` must restore today's behaviour).
      - FB-41's `final_review_hidden_warnings` deliberately hides three warnings (an empty list must restore today's).
    - **No real name or email** in any seed, fixture, test, persona or screenshot. FB-42's `csr_teams` ships empty.
@@ -186,6 +187,8 @@ Read the session's last messages in full (`mcp__ccd_session_mgmt__list_events` o
      - Is `quoting.chooseCostingColumn` decided on the server, with allowed and denied tests for every role?
      - Can the pricing lead fix a missed choice after G3 without a send-back?
      - Are "read again" and the Admin bulk read audited and capped?
+     - Do they insert a new `read_no` rather than update or delete, with the app role still unable to update or delete summaries, and does every reader take the newest?
+     - After G3, can anyone change an approved costing column (no one may), and can Admin choose at all?
      - Is the unit change backed by evidence?
      - Did any gate rule change (none may)?
    - **FB-41:**
@@ -197,7 +200,9 @@ Read the session's last messages in full (`mcp__ccd_session_mgmt__list_events` o
      - Is `GateDecisionDialog.tsx` untouched?
      - Is confirming, editing or clearing terms changed on the server (it must not be)?
    - **FB-42:**
-     - From response bodies, does Finance receive any commercial figure, costing file, price table, cost-model summary or pricing history anywhere (quote detail, review summary, Quoting view, attachments, model summaries, scores, dashboards, exports)?
+     - From response bodies, does Finance receive any commercial figure, offer-letter price, price table, offer-letter file, cost-model summary or pricing history anywhere (quote detail, review summary, Quoting view, attachments, model summaries, scores, dashboards, exports, the offer letter)?
+     - Is the costing **file** readable by Finance only while `finance_reads_costing_workbook` is on, and do the payback request email and Quoting step stop telling Finance to build from it when it is off?
+     - Is the CSR team match case-insensitive, and does it check the UPN as well as the email?
      - Does Finance still read its payback request, uploads and payback summary?
      - Does **every other role** see exactly what it saw before?
      - Is the `pricing_history_record` policy recreated from its latest definition?
@@ -215,7 +220,7 @@ Read the session's last messages in full (`mcp__ccd_session_mgmt__list_events` o
      - Does switching items keep unsaved values, and does leaving the page still warn?
      - Does "copy from item" ever save by itself?
    - **FB-44:**
-     - Does every notification type have a target, and is each anchor claimed by `tabForHash`?
+     - Does every notification type have a target in one shared table used by both the in-app links and the email links (`quoteEmailPath`), and is each anchor claimed by `tabForHash`?
      - Is capacity approval refused on the server without enough evidence for every item, including any in-decision path left after FB-39, and does a block with a note still work?
      - Does the setting at `0` restore today's behaviour?
      - Does the KAM list route have allowed and denied tests for every role, and read the stage label from config?

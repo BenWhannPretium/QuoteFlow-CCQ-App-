@@ -76,7 +76,13 @@ The config already supports `itemNo` per field (`config.ts` ~112), and units `us
 1. **Seed:** `ERF_COSTING_TEMPLATE_SEED.active` becomes `true` (still `provisional: true`). Change the offer price's unit to **`usd_per_1000`**, provisional, with a note that it waits on Gemma Cebolla. First prove the unit from the formula in the synthetic copy and in the structure document; if the evidence says per piece, keep per piece and say why.
 2. **Migration (data):** in existing environments, set the template's `active` to `true`, and apply B's template change, **only** where the `model_summary_templates` row is unapproved and not Admin-edited (the `0048` guard). Re-run safe. Where the guard leaves the row alone, the close-out tells Ben what to change in Admin → Settings.
 3. **Read again:** a route `POST /api/v1/quotes/:qn/attachments/:id/model-summary/read-again`.
-   - It reads the attachment's **current** version against today's templates and replaces that version's summary and fields.
+   - It reads the attachment's **current** version against today's templates and stores a **new** summary for that version.
+   - **Summaries are write-once; keep it that way.**
+     - `0042_fb14_model_summary.sql` (~81) revokes UPDATE, DELETE and TRUNCATE on `model_summary` and `model_summary_field` from `ccq_app`.
+     - `model_summary_attachment_id_unique` allows one summary per version.
+     - So do **not** update or delete. Add a `read_no` integer (1 for existing rows, backfilled in the migration) and replace the one-per-version unique constraint with a unique `(attachment_id, read_no)`.
+     - A re-read inserts the next `read_no`. Every reader (the Quoting card, the offer letter, Final Review, the views) takes the highest `read_no` for a version; put that in one repository function and test it.
+     - Do not grant the app role UPDATE or DELETE.
    - Permission: whoever may upload that kind (decided through `packages/domain/src/policy`, from the same facts the upload uses), plus Admin.
    - It is audited (`model_summary.read_again`, with the old and new status).
    - On the card, a "Read the workbook again" button shows when the status is not `complete`.
@@ -104,7 +110,13 @@ The config already supports `itemNo` per field (`config.ts` ~112), and units `us
    - A new costing version keeps a choice whose column still exists, and asks again otherwise (shown, not silent).
 4. **Who chooses, and when:** a new permission `quoting.chooseCostingColumn`.
    - The pricer (as `quoting.edit` allows), the pricing lead and Admin may choose while the quote is in Quoting.
-   - **The pricing lead and Admin may also choose later**, until the offer letter is released, so a missed choice never forces a send-back.
+   - **After G3, only a missing choice may be filled, and only by the pricing lead.**
+     - The pricing lead may fill a **first** choice for an item that has none, until the offer letter is released, so a missed choice never forces a send-back.
+     - Changing a choice that G3 approved is refused after G3: it would change the price the approvers signed off. That needs a send-back to Quoting, as today.
+     - Admin may choose only while the quote is in Quoting.
+   - **The late window is config:** the setting `costing_column_first_choice_after_g3`, seeded `true`, provisional, waiting on Bailey Schmitt (question 3).
+     - `false` means no choice after G3.
+     - A late first choice is audited and named on the offer letter's audit trail.
    - Allowed and denied tests for every role.
 5. **The offer letter** takes each item's price from its chosen column, and converts the unit with `toPer1000`. A missing choice blocks with "The costing column for Item N is not chosen", linked to the Quoting tab.
 6. **The pricer is told before G3:** the pricer's submit line and the G3 decide dialog show a **warning** (not a blocker; gate rules are unchanged) when an item has no column: "The offer letter will need a costing column for Item N."
@@ -131,30 +143,37 @@ Open the Quoting tab as a pricer, a pricing lead and a KAM on a quote at Final R
 
 **Integration (real Postgres):**
 - upload → `complete` with variants;
-- read again turns a `not_configured` summary `complete` after activation;
+- read again turns a `not_configured` summary `complete` after activation, by inserting `read_no` 2 (the first row is still there, and `ccq_app` still cannot update or delete it);
 - the Admin bulk read again (cap, counts, audit);
-- the choice route, allowed and denied for every role, and refused after release;
+- the choice route, allowed and denied for every role:
+  - after G3 the pricing lead fills a missing choice;
+  - changing an approved choice is refused, and so is Admin;
+  - with the setting `false`, nothing is accepted after G3;
+  - refused after release;
 - the offer letter generates for a two-item quote with two chosen columns, and blocks with the new text when one is missing.
 
 **Migration test** (`packages/db/test/fb40-migration.int.test.ts`):
 - the template is activated on an unedited row;
 - an Admin-edited or approved row is left alone;
 - re-run; an empty database;
-- the new columns and table.
+- the new columns and table;
+- `read_no` backfilled to 1;
+- the unique constraint replaced.
 
 **Playwright:** a pricer uploads the synthetic costing workbook on a two-item quote, chooses a column per item, and the quote reaches Customer Decision with a generated offer letter showing both prices. Check at 1366 × 768 and 390 px, light and dark, with axe.
 
 ## Questions to put to Gemma Cebolla and Bailey (draft them; send nothing)
 1. Gemma: is the Summary's price row (16) a price per piece or per 1,000 pieces?
 2. Gemma: is row 4 always the variant label, and do the price columns always run from B? When does the new costing template arrive, and will it carry `QF_` named cells?
-3. Bailey: should choosing each item's costing column be required before the pricer submits (a gate rule), or stay a warning?
+3. Bailey: should choosing each item's costing column be required before the pricer submits (a gate rule), or stay a warning? Should the pricing lead be allowed to fill a missed choice after G3 (`costing_column_first_choice_after_g3`, shipped on)?
 
 ## Done when
 - [ ] the offer letter generates from a workbook built like Gemma's (one item, and two items with chosen columns)
 - [ ] the costing map is active in the seed and, guarded, in existing environments
 - [ ] "Read the workbook again" (per file) and the Admin bulk read work, audited
 - [ ] the blocker texts say what is wrong and who fixes it
-- [ ] the costing column choice is per item, server-checked, with allowed and denied tests, and the pricing lead can fix a missed one after G3
+- [ ] the costing column choice is per item, server-checked, with allowed and denied tests; after G3 the pricing lead can only fill a missing choice (behind `costing_column_first_choice_after_g3`), never change an approved one
+- [ ] re-reads insert a new `read_no`; nothing updates or deletes a summary; every reader takes the newest
 - [ ] N1204-02 is checked and fixed or explained
 - [ ] migration 0065 passes `pnpm release:upgrade-check` and its own migration test
 - [ ] `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
