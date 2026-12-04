@@ -17,6 +17,7 @@ import { CheckCircle2Icon, CircleAlertIcon, InfoIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { useCurrentUser } from '@/auth';
+import { fieldFlagsQueryKey, OpenFlagsList } from '@/components/intake/FieldFlags';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,6 +30,7 @@ import {
 import { BLOCKING_BOX, FlagKey } from '@/components/ui/flag-key';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { stageLabel, usePublicConfig } from '@/config/public-config';
+import { FIELD_META } from '@/intake/model';
 import { api, isApiError } from '@/lib/api';
 import {
   DECISION_GROUP_LABELS,
@@ -348,6 +350,8 @@ export function GateDecisionDialog({
         // The decision is also a timeline entry, moves the quote on every role's Command Center and
         // raises notifications; an override waiting on the old stage may no longer apply.
         queryClient.invalidateQueries({ queryKey: ['timeline', quoteNumber] }),
+        // FB-38: a send-back took the open flags with it; moving on cleared them.
+        queryClient.invalidateQueries({ queryKey: fieldFlagsQueryKey(quoteNumber) }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
         queryClient.invalidateQueries({ queryKey: ['overrides', 'inbox'] }),
@@ -791,6 +795,14 @@ export function GateDecisionDialog({
                       {!defaultOwnerIsMe && <option value="me">Me ({me.user.displayName})</option>}
                     </NativeSelect>
                   </div>
+                )}
+
+                {/* FB-38 (N1203-10): a send-back to the KAM sends the open flags with it. */}
+                {action?.targetStageKeys.includes('INTAKE') && (
+                  <OpenFlagsList
+                    quoteNumber={quoteNumber}
+                    label={(f) => FIELD_META[f]?.label ?? f}
+                  />
                 )}
 
                 <div className="grid content-start gap-1.5">
