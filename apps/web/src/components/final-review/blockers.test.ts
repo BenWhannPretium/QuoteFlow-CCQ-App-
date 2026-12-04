@@ -12,6 +12,8 @@ const terms = (over: {
   checkedAt?: string | null;
   legalRequired?: boolean;
   legalReviewedOn?: string | null;
+  /** FB-37: Legal's reviewer, recorded without the date. */
+  legalReviewerName?: string | null;
   exceptionStatus?: 'pending' | 'approved' | 'rejected' | null;
   finalizedAt?: string | null;
   /** FB-25: the customer tooling commitment (answered unless a test says otherwise). */
@@ -22,7 +24,11 @@ const terms = (over: {
   ({
     requiredChecks: over.requiredChecks ?? [],
     checkedAt: over.checkedAt ?? null,
-    legal: { required: over.legalRequired ?? false, reviewedOn: over.legalReviewedOn ?? null },
+    legal: {
+      required: over.legalRequired ?? false,
+      reviewedOn: over.legalReviewedOn ?? null,
+      reviewerName: over.legalReviewerName ?? null,
+    },
     exception: over.exceptionStatus ? { status: over.exceptionStatus } : null,
     termsToolingCommitment: over.toolingCommitment === undefined ? true : over.toolingCommitment,
     capital: {
@@ -103,7 +109,8 @@ describe('releaseBlockers (UX-010)', () => {
       ['terms_finalized_at', 'terms-legal'],
       ['terms_exception_open', 'commercial'],
       ['terms_checked_at', 'commercial'],
-      ['legal_reviewed_on', 'commercial'],
+      // FB-37 (N1203-01): to the Legal review's date on the Commercial terms tab.
+      ['legal_reviewed_on', 'legal-review'],
     ]);
     expect(blockers[0]!.message).toBe("The approver's confirmation of the capital terms");
     expect(blockers[2]!.message).toBe(
@@ -263,7 +270,7 @@ describe('releaseBlockers (UX-010)', () => {
       expect(releaseBlockers(review({ termsAndLegal: answered }))).toEqual([]);
     });
 
-    it('lists each unanswered required capital term after the confirmation, with its field', () => {
+    it('FB-37 (N1203-04): the unanswered required capital terms are one line, with the first one’s field', () => {
       const t = terms({
         requiredChecks: ['terms_finalized'],
         capital: {
@@ -275,13 +282,38 @@ describe('releaseBlockers (UX-010)', () => {
         },
       });
       const blockers = releaseBlockers(review({ termsAndLegal: t }), ['NOT_DISCUSSED']);
-      expect(blockers.map((b) => [b.key, b.fixAt, b.field])).toEqual([
-        [FINALIZED_KEY, 'terms-legal', undefined],
-        ['capital_term:funding_model', 'capital-term', 'funding_model'],
-        ['capital_term:mold_ownership', 'capital-term', 'mold_ownership'],
-        ['capital_term:amortization', 'capital-term', 'amortization'],
+      expect(blockers).toEqual([
+        {
+          key: FINALIZED_KEY,
+          message: 'Confirm the capital terms: funding model, mold ownership, amortized or not',
+          fixAt: 'capital-term',
+          field: 'funding_model',
+        },
       ]);
-      expect(blockers[2]!.message).toBe('Mold ownership (needed to confirm the capital terms)');
+      // The same from the release outcome's missing list (the approver's view).
+      expect(
+        releaseBlockers(
+          review({
+            termsAndLegal: t,
+            availableActions: [
+              action('approve', {
+                releasesProposal: true,
+                missing: [{ field: FINALIZED_KEY, message: 'x' }],
+              }),
+            ],
+          }),
+          ['NOT_DISCUSSED'],
+        ),
+      ).toEqual(blockers);
+      // Every term answered: the confirmation itself is what is left, on this page.
+      const answered = terms({ requiredChecks: ['terms_finalized'] });
+      expect(releaseBlockers(review({ termsAndLegal: answered }))).toEqual([
+        {
+          key: FINALIZED_KEY,
+          message: "The approver's confirmation of the capital terms",
+          fixAt: 'terms-legal',
+        },
+      ]);
       // A term not in capital_terms_required is never listed.
       expect(
         capitalTermsUnanswered({ capital: { ...t.capital, required: ['min_supply'] } }),
@@ -294,6 +326,55 @@ describe('releaseBlockers (UX-010)', () => {
           }),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe('FB-37 (N1203-01, N1203-04): exact words, each line once', () => {
+    const LEGAL_KEY = 'legal_review_required,g4_legal_review_check_required,legal_reviewed_on';
+
+    it('the Legal review says the date is what is missing', () => {
+      const open = (reviewerName: string | null) =>
+        releaseBlockers(
+          review({
+            termsAndLegal: terms({
+              requiredChecks: ['legal_review'],
+              legalRequired: true,
+              legalReviewerName: reviewerName,
+            }),
+          }),
+        );
+      expect(open(null)).toEqual([
+        {
+          key: LEGAL_KEY,
+          message: 'The date Legal reviewed it (a Legal trigger applies)',
+          fixAt: 'legal-review',
+        },
+      ]);
+      expect(open('J. Legal')[0]!.message).toBe(
+        'Add the date Legal reviewed it (who reviewed it is recorded, the date is not)',
+      );
+    });
+
+    it('no line is listed twice', () => {
+      const blockers = releaseBlockers(
+        review({
+          availableActions: [
+            action('approve', {
+              releasesProposal: true,
+              missing: [
+                { field: FINALIZED_KEY, message: 'x' },
+                { field: 'some_new_rule', message: 'A rule an Admin added' },
+                { field: 'another_rule', message: 'A rule an Admin added' },
+              ],
+            }),
+          ],
+          termsAndLegal: terms({ requiredChecks: ['terms_finalized'] }),
+        }),
+      );
+      expect(blockers.map((b) => b.message)).toEqual([
+        "The approver's confirmation of the capital terms",
+        'A rule an Admin added',
+      ]);
     });
   });
 

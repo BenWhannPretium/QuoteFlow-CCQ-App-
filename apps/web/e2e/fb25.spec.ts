@@ -222,9 +222,11 @@ test('N17-25 to N17-27: the approver sees what is required and uses "Decide fina
   await expect(terms.getByTestId('review-tooling-unanswered')).toBeVisible();
 
   // What blocks the release: the confirmation, the missing capital term, and the tooling commitment.
+  // FB-37 (N1203-04) changed this: the confirmation and the unanswered terms are one line. It checked
+  // "The approver's confirmation of the capital terms" and "Mold ownership (needed to confirm the
+  // capital terms)" as two lines.
   const blockers = page.getByTestId('review-blockers');
-  await expect(blockers).toContainText("The approver's confirmation of the capital terms");
-  await expect(blockers).toContainText('Mold ownership (needed to confirm the capital terms)');
+  await expect(blockers).toContainText(/Confirm the capital terms: .*mold ownership/);
   await expect(blockers).toContainText('The customer tooling commitment answered');
   await expect(
     blockers.getByRole('link', { name: 'Answer it on the Commercial terms tab' }),
@@ -239,7 +241,8 @@ test('N17-25 to N17-27: the approver sees what is required and uses "Decide fina
 
   // "Go to the field" focuses mold ownership; the approver fills it and confirms.
   await blockers
-    .locator('li[data-blocker="capital_term:mold_ownership"]')
+    .getByRole('listitem')
+    .filter({ hasText: 'Confirm the capital terms' })
     .getByRole('button', { name: 'Go to the field' })
     .click();
   const mold = terms.getByRole('combobox', { name: 'Mold ownership (required)', exact: true });

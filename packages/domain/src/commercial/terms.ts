@@ -537,14 +537,21 @@ export function planTerms(input: {
     next.legalReviewNote = null;
     next.legalRecordedBy = null;
   } else if (edit.legal !== undefined) {
+    // FB-37 (N1203-01): the error paths are JSON pointers (`legal/reviewedOn`), like the request
+    // schema's own, so the form shows each message under its field.
     const reviewer = edit.legal.reviewerName.trim();
     if (!reviewer) {
       errors.push(
-        new DomainError('MISSING_FIELD', 'Say who in Legal reviewed it', 'legal.reviewerName'),
+        new DomainError('MISSING_FIELD', 'Say who in Legal reviewed it', 'legal/reviewerName'),
+      );
+    }
+    if (!edit.legal.reviewedOn) {
+      errors.push(
+        new DomainError('MISSING_FIELD', 'Add the date Legal reviewed it', 'legal/reviewedOn'),
       );
     }
     errors.push(
-      ...pastDateErrors(edit.legal.reviewedOn, now, 'legal.reviewedOn', 'The Legal review date'),
+      ...pastDateErrors(edit.legal.reviewedOn, now, 'legal/reviewedOn', 'The Legal review date'),
     );
     next.legalReviewedOn = edit.legal.reviewedOn;
     next.legalReviewerName = reviewer || null;

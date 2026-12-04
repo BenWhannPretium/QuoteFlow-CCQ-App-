@@ -154,6 +154,7 @@ export function GateDecisionDialog({
     date: useId(),
     target: useId(),
     issued: useId(),
+    issuedError: useId(),
     accepted: useId(),
     doc: useId(),
     competitor: useId(),
@@ -253,6 +254,9 @@ export function GateDecisionDialog({
   const releases = !!action?.releasesProposal;
   const issuedAt = issued ? new Date(issued) : null;
   const issuedInFuture = !!issuedAt && issuedAt.getTime() > openedAt + 5 * 60_000;
+  // FB-37 (N1203-06): said under the field as soon as the date is in the future, not only on submit.
+  const issuedFutureText =
+    'The proposal issue date can’t be in the future: enter the date it was actually sent.';
   const validityDays = action?.validityDays ?? null;
   // The forward outcome (e.g. Advance): its missing fields are the completeness summary until one is picked.
   const forward = actions.find(
@@ -287,9 +291,7 @@ export function GateDecisionDialog({
     needsCapacity &&
       !capacityApproved &&
       'Tick “Capacity approved” to sign capacity off with this decision.',
-    releases &&
-      issuedInFuture &&
-      'The proposal issue date can’t be in the future: enter the date it was actually sent.',
+    releases && issuedInFuture && issuedFutureText,
     needsAcceptance && !acceptedAt && 'Enter the date the customer accepted.',
     needsAcceptance && acceptedInFuture && 'The acceptance date can’t be in the future.',
     needsNote &&
@@ -690,9 +692,20 @@ export function GateDecisionDialog({
                       id={ids.issued}
                       type="datetime-local"
                       value={issued || toLocalInput()}
+                      max={toLocalInput()}
                       onChange={(e) => setIssued(e.target.value)}
-                      aria-invalid={submitted && issuedInFuture}
+                      aria-invalid={issuedInFuture}
+                      aria-describedby={issuedInFuture ? ids.issuedError : undefined}
                     />
+                    {issuedInFuture && (
+                      <p
+                        id={ids.issuedError}
+                        className="text-destructive text-sm"
+                        data-testid="issued-in-future"
+                      >
+                        {issuedFutureText}
+                      </p>
+                    )}
                     {validityDays !== null && (
                       <p className="text-muted-foreground text-xs" data-testid="validity-preview">
                         Valid until{' '}

@@ -7,7 +7,7 @@ import type {
 import { isNonStandardPaymentTerms } from '@ccq/domain';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MegaphoneIcon, ScaleIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,12 +22,15 @@ import {
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { usePublicConfig, useValueList } from '@/config/public-config';
 import { api } from '@/lib/api';
-import { absoluteTime, calendarDate } from '@/lib/time';
+import { absoluteTime, calendarDate, todayCentral } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
+import { finalReviewQueueKey, reviewSummaryKey } from '../final-review/keys';
 import {
   Field,
   FormErrors,
+  RequiredKey,
+  RequiredLabel,
   SaveStatus,
   errorFor,
   problemErrors,
@@ -48,7 +51,12 @@ import { timelineQueryKey } from '../Overrides';
 import { SectionLockLine } from '../SectionLockLine';
 import { CapitalTerms } from './CapitalTerms';
 import { FinanceReviewLine, FundingHelp, useFundingLabel, useFundingOptions } from './FundingHelp';
-import { AdditionalApprovals, TermsExceptionCard } from './TermsException';
+import { termsRequired, type TermsRequired } from './required';
+import {
+  AdditionalApprovals,
+  TermsExceptionCard,
+  termsExceptionStatusText,
+} from './TermsException';
 
 // B-26 (CCQ demo and the future-state process deck): the quote's commercial controls. The early
 // "capital likely" flag (Capital Management awareness, not approval), the terms check and Legal review
@@ -57,8 +65,21 @@ import { AdditionalApprovals, TermsExceptionCard } from './TermsException';
 
 const yesNo = (v: boolean | null) => (v === null ? null : v ? 'Yes' : 'No');
 
-export function CommercialPanel({ quote }: { quote: QuoteDetail }) {
+export function CommercialPanel({
+  quote,
+  footer,
+}: {
+  quote: QuoteDetail;
+  /** FB-37 (N1203-05): the end of the tab (the quote page's "Review and decide"). */
+  footer?: ReactNode;
+}) {
   const c = quote.commercial;
+  // FB-37 (N1203-02): marked as required exactly what Final Review needs (`required.ts`).
+  const required = termsRequired({
+    requiredChecks: c.terms.requiredChecks,
+    legalRequired: c.legal.required,
+    capitalRequired: c.terms.capital.required,
+  });
   return (
     // `id`: the Final Review screen links here for an open terms / Legal check (FB-01, F-069).
     <Card collapsible id="commercial" data-testid="commercial-panel">
@@ -99,19 +120,66 @@ export function CommercialPanel({ quote }: { quote: QuoteDetail }) {
         <TermsEditor
           key={`${c.terms.checkedAt}|${c.legal.reviewedOn}|${c.terms.termsPaymentTermsCode}|${c.terms.exception?.status}`}
           quote={quote}
+          required={required}
         />
         <EscalateSection quote={quote} />
+        {footer}
       </CardContent>
     </Card>
   );
 }
 
-function useApplyQuote(quote: QuoteDetail) {
+/**
+ * Every save on the tab (the terms, MOQ and funding, the capital terms, the exception, the sign-offs, the
+ * capital flag) applies the saved quote here. FB-37 (N1203-01): the Final Review summary and queue are
+ * refreshed too, so the review screen's blockers and the decision dialog read the same, saved quote.
+ */
+function useApplyQuote(quote: Pick<QuoteDetail, 'quoteNumber'>) {
   const queryClient = useQueryClient();
   return async (next: QuoteDetail) => {
     queryClient.setQueryData(quoteQueryKey(quote.quoteNumber), next);
-    await queryClient.invalidateQueries({ queryKey: timelineQueryKey(quote.quoteNumber) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: timelineQueryKey(quote.quoteNumber) }),
+      queryClient.invalidateQueries({ queryKey: reviewSummaryKey(quote.quoteNumber) }),
+      queryClient.invalidateQueries({ queryKey: finalReviewQueueKey }),
+    ]);
   };
+}
+
+/**
+ * FB-37 (N1203-01): the Legal review needs its date and its reviewer together (the server refuses one
+ * without the other). Say which is missing, under its field, before anything is sent. Both empty clears
+ * the review, as before.
+ */
+function legalMissing(form: TermsForm, stored: TermsForm): ServerError[] {
+  const changed =
+    form.legalReviewedOn !== stored.legalReviewedOn ||
+    form.legalReviewerName !== stored.legalReviewerName ||
+    form.legalNote !== stored.legalNote;
+  const date = form.legalReviewedOn !== '';
+  const reviewer = form.legalReviewerName.trim() !== '';
+  if (!changed || date === reviewer) return [];
+  return [
+    date
+      ? { path: '/legal/reviewerName', message: 'Say who in Legal reviewed it' }
+      : { path: '/legal/reviewedOn', message: 'Add the date Legal reviewed it' },
+  ];
+}
+
+/**
+ * FB-37 (N1203-07): under the payment terms, the state of their exception and a way to its card (further
+ * down the tab).
+ */
+function ExceptionLine({ exception }: { exception: CommercialDetail['terms']['exception'] }) {
+  if (!exception) return null;
+  return (
+    <p className="text-sm" data-testid="terms-exception-line">
+      Exception: {termsExceptionStatusText(exception)} ·{' '}
+      <a href="#terms-exception" className="font-medium underline underline-offset-2">
+        View
+      </a>
+    </p>
+  );
 }
 
 /** B-26 (B1): flags capital as likely early so Capital Management hears about it before G3. */
@@ -248,12 +316,11 @@ function milestoneText(meta: Record<string, unknown> | undefined): string | null
  * the tooling payment milestones, the terms check and, when a trigger applies, the Legal review. MOQ
  * and tooling funding are Engineering's (`EngineeringTerms`); the capital terms are `CapitalTerms`.
  */
-function TermsEditor({ quote }: { quote: QuoteDetail }) {
+function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsRequired }) {
   const c = quote.commercial;
   const { data: config } = usePublicConfig();
   const paymentTerms = useValueList('requested_payment_terms');
   const toolingPayments = useValueList('tooling_payment_terms');
-  const fundingLabel = useFundingLabel(c.terms.toolingFundingModel);
   const standard = standardTermsFrom(config);
   const fallback =
     typeof config?.settings.default_payment_terms === 'string'
@@ -357,20 +424,28 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
     : c.terms.termsPaymentTerms && `${c.terms.termsPaymentTerms} (entered before the list)`;
   const toolingOption = toolingPayments.find((t) => t.code === c.terms.termsToolingPayment);
 
+  // FB-37 (N1203-07): the payment-terms exception straight after the terms it belongs to (a line under
+  // the payment terms links to it). N1203-03: the funding model once, under MOQ & tooling funding.
   const extras = (
     <>
-      <EngineeringTerms quote={quote} />
+      {c.terms.exception && (
+        <div id="terms-exception" className="grid scroll-mt-32">
+          <TermsExceptionCard
+            quoteNumber={quote.quoteNumber}
+            exception={c.terms.exception}
+            onSaved={apply}
+          />
+        </div>
+      )}
+      <EngineeringTerms quote={quote} required={required.fundingModel} />
       <CapitalTerms
         quoteNumber={quote.quoteNumber}
         view={c.terms.capital}
         mode={c.terms.capital.canFinalize ? 'finalize' : c.terms.canEdit ? 'prefill' : 'readonly'}
         onSaved={apply}
         termsCheckedAt={c.terms.checkedAt}
-      />
-      <TermsExceptionCard
-        quoteNumber={quote.quoteNumber}
-        exception={c.terms.exception}
-        onSaved={apply}
+        markRequired={required.capitalTerms}
+        showFunding={false}
       />
       <AdditionalApprovals
         quoteNumber={quote.quoteNumber}
@@ -384,20 +459,23 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
     return (
       <section aria-label="Terms" className="grid gap-4" data-testid="terms">
         <SectionLockLine lock={c.terms.lock} />
+        {required.any && <RequiredKey className="-mt-2" />}
         <KeyValueGrid
           items={[
             {
               id: 'payment',
               label: 'Payment terms',
-              value: paymentText ? (
-                <>
-                  {paymentText}
-                  <NonStandardTermsBadge
-                    show={c.terms.paymentTermsNonstandard}
-                    code={c.terms.termsPaymentTermsCode}
-                  />
-                </>
-              ) : null,
+              value:
+                paymentText || c.terms.exception ? (
+                  <>
+                    {paymentText}
+                    <NonStandardTermsBadge
+                      show={c.terms.paymentTermsNonstandard}
+                      code={c.terms.termsPaymentTermsCode}
+                    />
+                    <ExceptionLine exception={c.terms.exception} />
+                  </>
+                ) : null,
             },
             {
               id: 'tooling-payment',
@@ -407,7 +485,11 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
             { id: 'milestone-note', label: 'Milestone note', value: c.terms.termsMilestoneNote },
             {
               id: 'tooling',
-              label: 'Tooling commitment',
+              label: (
+                <RequiredLabel required={required.toolingCommitment}>
+                  Tooling commitment
+                </RequiredLabel>
+              ),
               value: yesNo(c.terms.termsToolingCommitment),
             },
             // FB-25 (N17-28): not shown at a standard code (it is always "No" there).
@@ -423,17 +505,19 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
             { id: 'notes', label: 'Terms notes', value: c.terms.termsNotes },
             {
               id: 'checked',
-              label: 'Terms checked',
+              label: <RequiredLabel required={required.termsChecked}>Terms checked</RequiredLabel>,
               value: c.terms.checkedAt
                 ? `${c.terms.checkedByName ?? 'Someone'}, ${absoluteTime(c.terms.checkedAt)}`
                 : null,
             },
             {
               id: 'legal',
-              label: 'Legal reviewed',
+              label: <RequiredLabel required={required.legalReview}>Legal reviewed</RequiredLabel>,
               value: c.legal.reviewedOn
                 ? `${c.legal.reviewedOn} by ${c.legal.reviewerName ?? '–'}`
-                : null,
+                : c.legal.reviewerName
+                  ? `No date recorded (reviewer: ${c.legal.reviewerName})`
+                  : null,
             },
           ]}
         />
@@ -452,10 +536,20 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          // FB-37 (N1203-01): a Legal review with only one of its date and reviewer says which is
+          // missing, under its field, instead of being sent.
+          const missing = legalMissing(form, stored);
+          if (missing.length > 0) {
+            // The last attempt's "Not saved" would describe a different problem.
+            save.reset();
+            setErrors(missing);
+            return;
+          }
           save.mutate();
         }}
       >
         <SectionLockLine lock={c.terms.lock} />
+        {required.any && <RequiredKey className="-mt-2" />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Payment terms"
@@ -484,6 +578,7 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
           <div className="grid content-end gap-1 pb-2">
             <NonStandardTermsBadge show={nonstandard} code={form.termsPaymentTermsCode} />
             {nonstandard && <NonStandardTermsDocumentLine code={form.termsPaymentTermsCode} />}
+            <ExceptionLine exception={c.terms.exception} />
           </div>
           {freeText && (
             <Field
@@ -529,6 +624,7 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
           <div id="terms-tooling-commitment" className="grid">
             <Field
               label="Customer tooling commitment"
+              required={required.toolingCommitment}
               hint="Does the customer commit to fund or pay for tooling? Needed before Final Review can release the offer."
               error={errorFor(errors, 'termsToolingCommitment')}
             >
@@ -602,7 +698,7 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
             checked={form.checked}
             onChange={(e) => set('checked')(e.target.checked)}
           />
-          Terms checked
+          <RequiredLabel required={required.termsChecked}>Terms checked</RequiredLabel>
           <span className="text-muted-foreground text-xs font-normal">
             Needs payment terms and the tooling-commitment answer; changing a term clears it.
           </span>
@@ -614,12 +710,19 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
         )}
 
         {legalBlock}
-        <div className="field-row grid gap-4 sm:grid-cols-2">
-          <Field label="Legal reviewed on" error={errorFor(errors, 'legal/reviewedOn')}>
+        {/* FB-37 (N1203-01): Final Review links here (`#terms-legal-review`) while the date is missing. */}
+        <div id="terms-legal-review" className="field-row grid scroll-mt-32 gap-4 sm:grid-cols-2">
+          <Field
+            label="Legal reviewed on"
+            required={required.legalReview}
+            hint="Final Review counts the date (not the name or the note)."
+            error={errorFor(errors, 'legal/reviewedOn')}
+          >
             {(id) => (
               <Input
                 id={id}
                 type="date"
+                max={todayCentral()}
                 value={form.legalReviewedOn}
                 onChange={(e) => set('legalReviewedOn')(e.target.value)}
               />
@@ -627,6 +730,7 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
           </Field>
           <Field
             label="Reviewed by (Legal)"
+            required={required.legalReview}
             hint="The name of the person in Legal who reviewed it"
             error={errorFor(errors, 'legal/reviewerName')}
           >
@@ -662,13 +766,6 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
         </div>
       </form>
       {extras}
-      {/* Funding is Engineering's on the quote; the label is shown for context when it is not. */}
-      {!c.terms.canEditEngineering && !c.terms.capital.canFinalize && (
-        <p className="text-muted-foreground -mt-4 text-xs">
-          Funding model: {fundingLabel ?? 'Not set'} (Engineering confirms MOQ and funding; the
-          approver finalizes the capital terms).
-        </p>
-      )}
     </div>
   );
 }
@@ -676,8 +773,15 @@ function TermsEditor({ quote }: { quote: QuoteDetail }) {
 /**
  * FB-08 (F-021, D-003 provisional): MOQ and the tooling funding model are Engineering's (the EngLead,
  * or the assigned engineer). Everyone else reads them here.
+ *
+ * FB-37 (N1203-03; Bailey Schmitt, Dec 2): the tab shows the funding model once, here, under "MOQ &
+ * tooling funding" (it is no longer repeated in the capital terms or a footnote). Who may change it is
+ * unchanged: Engineering (terms.engineering.edit) saves it with MOQ through /terms/engineering, and the
+ * approver finalizing the capital terms (terms.finalize, at Final Review) saves it through
+ * /terms/capital, as the capital-terms form did. Either change clears the terms check and the approver's
+ * confirmation (the domain's rule).
  */
-function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
+function EngineeringTerms({ quote, required }: { quote: QuoteDetail; required: boolean }) {
   const t = quote.commercial.terms;
   // FB-31 (N19-08): the active options plus the quote's own retired one ($0 CER, Shared).
   const fundingModels = useFundingOptions(t.toolingFundingModel);
@@ -686,13 +790,21 @@ function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
   const [funding, setFunding] = useState(t.toolingFundingModel ?? '');
   const [moq, setMoq] = useState(t.termsMoq ?? '');
   const [errors, setErrors] = useState<ServerError[]>([]);
-  const dirty = funding !== (t.toolingFundingModel ?? '') || moq !== (t.termsMoq ?? '');
+  const canEditMoq = t.canEditEngineering;
+  const canEditFunding = t.canEditEngineering || t.capital.canFinalize;
+  const fundingDirty = funding !== (t.toolingFundingModel ?? '');
+  const dirty = fundingDirty || (canEditMoq && moq !== (t.termsMoq ?? ''));
   // FB-18 (W13-30): kept outside the form, which sits inside the re-keyed terms editor.
   const status = useSaved(`moq-funding:${quote.quoteNumber}`);
   const save = useMutation({
     mutationFn: () => {
+      const toolingFundingModel = funding || null;
+      if (!canEditMoq) {
+        // The approver at Final Review: the capital-terms route (terms.finalize).
+        return api.updateCapitalTerms(quote.quoteNumber, { toolingFundingModel });
+      }
       const body: EngineeringTermsBody = {};
-      if (funding !== (t.toolingFundingModel ?? '')) body.toolingFundingModel = funding || null;
+      if (fundingDirty) body.toolingFundingModel = toolingFundingModel;
       if (moq !== (t.termsMoq ?? '')) body.termsMoq = moq.trim() || null;
       return api.updateEngineeringTerms(quote.quoteNumber, body);
     },
@@ -700,7 +812,17 @@ function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
       setErrors([]);
       await apply(next);
       status.markSaved();
-      toast.success({ title: 'MOQ and funding saved' });
+      // DR-approver-leadership-admin-09: say what a change cleared, not just that it saved.
+      const cleared = [
+        t.checkedAt && !next.commercial.terms.checkedAt ? 'the terms check' : null,
+        t.capital.finalizedAt && !next.commercial.terms.capital.finalizedAt
+          ? 'the approver’s confirmation of the capital terms'
+          : null,
+      ].filter(Boolean);
+      toast.success({
+        title: canEditMoq ? 'MOQ and funding saved' : 'Funding model saved',
+        ...(cleared.length ? { description: `The change cleared ${cleared.join(' and ')}.` } : {}),
+      });
     },
     onError: (err) => setErrors(problemErrors(err)),
   });
@@ -712,12 +834,22 @@ function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
     quote.intakeFacts.customerSharePct,
   );
   const fundingLabel = fundingName && share ? `${fundingName} (${share})` : fundingName;
-  if (!t.canEditEngineering) {
+  const heading = (
+    <h3 className="text-sm font-medium" data-testid="moq-funding-heading">
+      MOQ &amp; tooling funding
+    </h3>
+  );
+  if (!canEditFunding) {
     return (
       <section aria-label="MOQ and funding" className="grid gap-2" data-testid="engineering-terms">
+        {heading}
         <KeyValueGrid
           items={[
-            { id: 'eng-funding', label: 'Tooling funding model', value: fundingLabel },
+            {
+              id: 'eng-funding',
+              label: <RequiredLabel required={required}>Tooling funding model</RequiredLabel>,
+              value: fundingLabel,
+            },
             { id: 'eng-moq', label: 'MOQ', value: t.termsMoq },
           ]}
         />
@@ -735,9 +867,18 @@ function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
         save.mutate();
       }}
     >
-      <p className="text-sm font-medium">MOQ and tooling funding (Engineering)</p>
+      {heading}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tooling funding model" error={errorFor(errors, 'toolingFundingModel')}>
+        <Field
+          label="Tooling funding model"
+          required={required}
+          hint={
+            t.checkedAt || t.capital.finalizedAt
+              ? 'Changing it clears the terms check and the approver’s confirmation of the capital terms.'
+              : undefined
+          }
+          error={errorFor(errors, 'toolingFundingModel')}
+        >
           {(id) => (
             <NativeSelect id={id} value={funding} onChange={(e) => setFunding(e.target.value)}>
               <option value="">Not set</option>
@@ -756,18 +897,25 @@ function EngineeringTerms({ quote }: { quote: QuoteDetail }) {
             Customer share from intake: {share}.
           </p>
         )}
-        <Field label="MOQ" error={errorFor(errors, 'termsMoq')}>
-          {(id) => (
-            <Input id={id} maxLength={200} value={moq} onChange={(e) => setMoq(e.target.value)} />
-          )}
-        </Field>
+        {canEditMoq ? (
+          <Field label="MOQ" error={errorFor(errors, 'termsMoq')}>
+            {(id) => (
+              <Input id={id} maxLength={200} value={moq} onChange={(e) => setMoq(e.target.value)} />
+            )}
+          </Field>
+        ) : (
+          <KeyValueGrid
+            className="sm:col-span-2"
+            items={[{ id: 'eng-moq', label: 'MOQ', value: t.termsMoq }]}
+          />
+        )}
       </div>
       <FormErrors
         errors={errors.filter((e) => e.path !== '/toolingFundingModel' && e.path !== '/termsMoq')}
       />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={save.isPending || !dirty}>
-          {save.isPending ? 'Saving…' : 'Save MOQ and funding'}
+          {save.isPending ? 'Saving…' : canEditMoq ? 'Save MOQ and funding' : 'Save funding model'}
         </Button>
         <SaveStatus {...saveStatusOf(save, status.saved && !dirty)} />
       </div>

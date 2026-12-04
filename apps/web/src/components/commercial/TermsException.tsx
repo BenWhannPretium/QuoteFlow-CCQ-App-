@@ -29,6 +29,13 @@ const STATUS: Record<'approved' | 'rejected', { text: string; tone: string }> = 
 };
 const PENDING_TONE = 'bg-warning text-warning-foreground';
 
+/** FB-37 (N1203-07): the request's state in words ("Waiting for Leadership", "Approved", "Rejected"). */
+export function termsExceptionStatusText(exception: NonNullable<TermsExceptionView>): string {
+  return exception.status === 'pending'
+    ? termsExceptionWaitingText(exception)
+    : STATUS[exception.status].text;
+}
+
 export function TermsExceptionCard({
   quoteNumber,
   exception,

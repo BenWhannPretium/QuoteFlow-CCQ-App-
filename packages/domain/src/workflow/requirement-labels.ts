@@ -90,9 +90,10 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
   // FB-25 (N17-26): yes or no, on the Commercial terms tab (the KAM may answer it at intake).
   'g4_tooling_commitment_check_required,terms_tooling_commitment':
     'The customer tooling commitment answered (yes or no, on the Commercial terms tab)',
-  'legal_review_required,legal_reviewed_on': 'The Legal review (a Legal trigger applies)',
+  // FB-37 (N1203-01): only the date counts, so the words say so.
+  'legal_review_required,legal_reviewed_on': 'The date Legal reviewed it (a Legal trigger applies)',
   'legal_review_required,g4_legal_review_check_required,legal_reviewed_on':
-    'The Legal review (a Legal trigger applies)',
+    'The date Legal reviewed it (a Legal trigger applies)',
   // G5 / G6
   accepted_at: 'The date the customer accepted',
   'validity_lapsed,decision_note':

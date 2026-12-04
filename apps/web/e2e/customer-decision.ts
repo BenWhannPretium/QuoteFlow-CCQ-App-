@@ -22,13 +22,14 @@ export const centralToday = () =>
     day: '2-digit',
   }).format(new Date());
 
-/** Qualified, engineered, priced and released by Final Review: waiting for the customer. */
-export async function quoteInCustomerDecision(
+/**
+ * Qualified, engineered and priced: waiting in Final Review, with no commercial terms entered yet
+ * (FB-37 enters its own).
+ */
+export async function quoteInFinalReview(
   request: APIRequestContext,
   engineerId: string,
   pricingId: string,
-  /** FB-26: released this many days ago (the actual send date), so the validity can already be over. */
-  opts: { issuedDaysAgo?: number } = {},
 ): Promise<string> {
   const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
   const post = (path: string, persona: string, data: unknown) =>
@@ -69,6 +70,22 @@ export async function quoteInCustomerDecision(
   await put('capital-readiness', 'pricing', { capitalReadiness: 'pre_approved' });
   // 2026-10-30: the pricing lead decides G3.
   await post('gates/G3/decisions', 'pricing-lead', { outcomeKey: 'submit' });
+  return quoteNumber;
+}
+
+/** Qualified, engineered, priced and released by Final Review: waiting for the customer. */
+export async function quoteInCustomerDecision(
+  request: APIRequestContext,
+  engineerId: string,
+  pricingId: string,
+  /** FB-26: released this many days ago (the actual send date), so the validity can already be over. */
+  opts: { issuedDaysAgo?: number } = {},
+): Promise<string> {
+  const quoteNumber = await quoteInFinalReview(request, engineerId, pricingId);
+  const post = (path: string, persona: string, data: unknown) =>
+    ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
+  const put = (path: string, persona: string, data: unknown) =>
+    ok(request.put(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }));
   await put('terms', 'kam', {
     termsPaymentTermsCode: 'NET_30',
     termsToolingCommitment: false,

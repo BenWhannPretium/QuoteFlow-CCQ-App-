@@ -545,7 +545,32 @@ function QuotePage() {
         </EngineeringItemProvider>
         {/* FB-25 (N18-18): the Commercial terms panel, unchanged in behaviour, on its own tab. */}
         <Tabs.Content value="commercial" {...kept('commercial')}>
-          <CommercialPanel quote={q} />
+          <CommercialPanel
+            quote={q}
+            // FB-37 (N1203-05; Bailey Schmitt, Dec 2): the decision where the reader ends up after
+            // scrolling the terms, the same "Review and decide" as the header.
+            footer={
+              onFinalReviewScreen &&
+              canDecideFinalReview && (
+                <div
+                  className="flex flex-wrap items-center justify-end gap-3 border-t pt-4"
+                  data-testid="commercial-decide-footer"
+                >
+                  <p className="text-muted-foreground text-sm">
+                    Terms done? Review the quote and record the Final Review decision.
+                  </p>
+                  <Link
+                    to="/quotes/$quoteNumber/review"
+                    params={{ quoteNumber: q.quoteNumber }}
+                    className={cn(buttonVariants({ variant: 'action' }))}
+                    data-testid="commercial-review-and-decide"
+                  >
+                    Review and decide
+                  </Link>
+                </div>
+              )
+            }
+          />
         </Tabs.Content>
         <Tabs.Content value="attachments">
           <Card>
