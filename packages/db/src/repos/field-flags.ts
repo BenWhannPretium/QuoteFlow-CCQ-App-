@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
 import type { DbOrTx } from '../client';
 import { appUser, gateDecision, quoteFieldFlag } from '../schema/index';
@@ -104,29 +104,51 @@ export async function attachFieldFlags(
     .returning();
 }
 
-/** Clear every open flag on the quote (the KAM's resubmit; `cleared_by` null = the system). */
+/**
+ * Clear the quote's open flags by the system (`cleared_by` null). `attachedOnly`: only those a send-back
+ * sent (the KAM's resubmit); otherwise every open flag (a decision that moves the quote on).
+ */
 export async function clearFieldFlagsForQuote(
   db: DbOrTx,
   quoteId: string,
   at: Date,
+  opts: { attachedOnly?: boolean } = {},
 ): Promise<FieldFlagRow[]> {
   return db
     .update(quoteFieldFlag)
     .set({ clearedAt: at, clearedBy: null, updatedAt: at })
-    .where(and(eq(quoteFieldFlag.quoteId, quoteId), isNull(quoteFieldFlag.clearedAt)))
+    .where(
+      and(
+        eq(quoteFieldFlag.quoteId, quoteId),
+        isNull(quoteFieldFlag.clearedAt),
+        opts.attachedOnly ? isNotNull(quoteFieldFlag.gateDecisionId) : undefined,
+      ),
+    )
     .returning();
 }
 
-/** The quote's latest gate decision's id (the one a decision just persisted, inside its transaction). */
-export async function latestGateDecisionId(
+/**
+ * The gate decision a transition has just persisted, inside its transaction (the quote row is locked):
+ * the quote's decision made at `decidedAt` by `decidedBy`. Not "the latest decision", so a decision with
+ * a later clock reading already on the quote can never be picked instead.
+ */
+export async function persistedGateDecisionId(
   db: DbOrTx,
   quoteId: string,
+  decidedAt: Date,
+  decidedBy: string,
 ): Promise<string | undefined> {
   const [row] = await db
     .select({ id: gateDecision.id })
     .from(gateDecision)
-    .where(eq(gateDecision.quoteId, quoteId))
-    .orderBy(desc(gateDecision.decidedAt), desc(gateDecision.id))
+    .where(
+      and(
+        eq(gateDecision.quoteId, quoteId),
+        eq(gateDecision.decidedAt, decidedAt),
+        eq(gateDecision.decidedBy, decidedBy),
+      ),
+    )
+    .orderBy(desc(gateDecision.id))
     .limit(1);
   return row?.id;
 }
