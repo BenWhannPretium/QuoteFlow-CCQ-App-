@@ -13,7 +13,13 @@ import {
 } from '@/components/engineering/Recommendations';
 import { standardTermsFrom, NonStandardTermsBadge } from '@/components/intake/CommercialInputs';
 import { ConceptBadge, conceptClassesFrom } from '@/components/intake/ConceptBadge';
-import { intakeFactItems } from '@/components/intake/IntakeFacts';
+import {
+  FieldFlagsProvider,
+  ITEM_FLAG_FIELDS,
+  useFieldFlagsActive,
+  withFieldFlags,
+} from '@/components/intake/FieldFlags';
+import { INTAKE_FACT_FLAG_KEYS, intakeFactItems } from '@/components/intake/IntakeFacts';
 import { KeyValueGrid, type KeyValueItem } from '@/components/KeyValueGrid';
 import { FieldOverride } from '@/components/Overrides';
 import { CapitalChip } from '@/components/pricing/CapitalChip';
@@ -85,95 +91,103 @@ export function IntakeSummary({
   const shipText = ship
     ? [ship.line1, ship.city, ship.state, ship.postal].filter(Boolean).join(', ')
     : '';
+  // FB-38 (N1203-10): with flags on (the quote page's intake card), a flag after each answer's label.
+  const flagsActive = useFieldFlagsActive();
+  const flaggable = (rows: KeyValueItem[]) =>
+    flagsActive
+      ? withFieldFlags(rows, INTAKE_FACT_FLAG_KEYS, ITEM_FLAG_FIELDS, quote.items[0]?.id ?? null)
+      : rows;
   return (
     <div className="grid gap-4">
       <KeyValueGrid
-        items={withValues([
-          { label: 'Customer', value: quote.customerName },
-          {
-            label: 'Customer status',
-            value:
-              quote.customerStatus === 'not_yet_established'
-                ? 'Not yet a Pretium customer (no ERP account)'
-                : 'Pretium customer',
-          },
-          { label: 'Opportunity', value: quote.opportunityName },
-          // B-23: testers tie quotes out against Salesforce (U5) by this id.
-          // FB-18 (W13-31): the id is the link once the Salesforce URL is set (the header says how).
-          {
-            label: 'SF opportunity ID',
-            value: (
-              <SalesforceLink
-                quote={quote}
-                hint={false}
-                label={
-                  <span className="font-mono" data-testid="sf-opportunity-id">
-                    {quote.sfOpportunityId}
-                  </span>
+        items={flaggable(
+          withValues([
+            { label: 'Customer', value: quote.customerName },
+            {
+              label: 'Customer status',
+              value:
+                quote.customerStatus === 'not_yet_established'
+                  ? 'Not yet a Pretium customer (no ERP account)'
+                  : 'Pretium customer',
+            },
+            { label: 'Opportunity', value: quote.opportunityName },
+            // B-23: testers tie quotes out against Salesforce (U5) by this id.
+            // FB-18 (W13-31): the id is the link once the Salesforce URL is set (the header says how).
+            {
+              label: 'SF opportunity ID',
+              value: (
+                <SalesforceLink
+                  quote={quote}
+                  hint={false}
+                  label={
+                    <span className="font-mono" data-testid="sf-opportunity-id">
+                      {quote.sfOpportunityId}
+                    </span>
+                  }
+                />
+              ),
+            },
+            { label: 'KAM', value: quote.kamName },
+            {
+              label: 'Request class',
+              // FB-24 (N17-03): a concept / innovation request is marked Concept.
+              value: (
+                <>
+                  {label('request_class', quote.requestClass)}
+                  {quote.requestClass &&
+                    conceptClassesFrom(config?.settings).includes(quote.requestClass) && (
+                      <ConceptBadge className="ml-2" />
+                    )}
+                </>
+              ),
+            },
+            // FB-12 (F-073): the market and the sub-market that sets the strategic-fit score.
+            { label: 'Market', value: marketText(config, quote.market, quote.subMarket) },
+            { label: 'Product family', value: label('product_family', quote.productFamily) },
+            { label: 'Resin', value: label('resin', quote.resin) },
+            {
+              label: 'Components',
+              value: quote.components.map((c) => label('component', c)).join(', '),
+            },
+            // FB-02: the product facts (neck, resin grade, PCR, color, follow-ups, need-by dates…).
+            ...intakeFactItems(
+              config?.valueLists,
+              quote.intakeFacts,
+              quote.neckFinish,
+              standardTermsFrom(config),
+            ),
+            { label: 'Annual volume', value: quote.estAnnualVolume?.toLocaleString('en-US') },
+            { label: 'Annual revenue', value: money(quote.estAnnualRevenue) },
+            // FB-02 (T-009): Salesforce's close date (latest sync), and the KAM's need-by dates.
+            { label: 'Salesforce close date', value: quote.expectedCloseDate },
+            { label: 'Drawing', value: label('drawing_status', quote.drawingStatus) },
+            { label: 'Packaging', value: label('packaging_type', quote.packagingType) },
+            shipText || !readOnly
+              ? {
+                  id: 'ship-to',
+                  label: 'Ship / fill destination',
+                  value: (
+                    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span data-testid="ship-to-value">{shipText || '–'}</span>
+                      {!readOnly && <FieldOverride quote={quote} field="ship_to" />}
+                    </span>
+                  ),
                 }
-              />
-            ),
-          },
-          { label: 'KAM', value: quote.kamName },
-          {
-            label: 'Request class',
-            // FB-24 (N17-03): a concept / innovation request is marked Concept.
-            value: (
-              <>
-                {label('request_class', quote.requestClass)}
-                {quote.requestClass &&
-                  conceptClassesFrom(config?.settings).includes(quote.requestClass) && (
-                    <ConceptBadge className="ml-2" />
-                  )}
-              </>
-            ),
-          },
-          // FB-12 (F-073): the market and the sub-market that sets the strategic-fit score.
-          { label: 'Market', value: marketText(config, quote.market, quote.subMarket) },
-          { label: 'Product family', value: label('product_family', quote.productFamily) },
-          { label: 'Resin', value: label('resin', quote.resin) },
-          {
-            label: 'Components',
-            value: quote.components.map((c) => label('component', c)).join(', '),
-          },
-          // FB-02: the product facts (neck, resin grade, PCR, color, follow-ups, need-by dates…).
-          ...intakeFactItems(
-            config?.valueLists,
-            quote.intakeFacts,
-            quote.neckFinish,
-            standardTermsFrom(config),
-          ),
-          { label: 'Annual volume', value: quote.estAnnualVolume?.toLocaleString('en-US') },
-          { label: 'Annual revenue', value: money(quote.estAnnualRevenue) },
-          // FB-02 (T-009): Salesforce's close date (latest sync), and the KAM's need-by dates.
-          { label: 'Salesforce close date', value: quote.expectedCloseDate },
-          { label: 'Drawing', value: label('drawing_status', quote.drawingStatus) },
-          { label: 'Packaging', value: label('packaging_type', quote.packagingType) },
-          shipText || !readOnly
-            ? {
-                id: 'ship-to',
-                label: 'Ship / fill destination',
-                value: (
-                  <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span data-testid="ship-to-value">{shipText || '–'}</span>
-                    {!readOnly && <FieldOverride quote={quote} field="ship_to" />}
-                  </span>
-                ),
-              }
-            : { id: 'ship-to', label: 'Ship / fill destination', value: null },
-          {
-            id: 'desc',
-            label: 'Description',
-            value: quote.standardDescription ?? quote.description,
-          },
-          { label: 'Comments for Engineering', value: quote.commentsForEngineering },
-          {
-            label: 'Submitted',
-            value: quote.submittedAt ? absoluteTime(quote.submittedAt) : 'Not submitted',
-          },
-          { label: 'Stage', value: stageLabel(config, quote.stageKey) },
-          // The proposal dates and validity countdown are in the Customer decision header (B-13).
-        ])}
+              : { id: 'ship-to', label: 'Ship / fill destination', value: null },
+            {
+              id: 'desc',
+              label: 'Description',
+              value: quote.standardDescription ?? quote.description,
+            },
+            { label: 'Comments for Engineering', value: quote.commentsForEngineering },
+            {
+              label: 'Submitted',
+              value: quote.submittedAt ? absoluteTime(quote.submittedAt) : 'Not submitted',
+            },
+            { label: 'Stage', value: stageLabel(config, quote.stageKey) },
+            // The proposal dates and validity countdown are in the Customer decision header (B-13).
+          ]),
+        )}
       />
       {/* FB-19 (W13-32): every item, quoted together. */}
       {quote.items.length > 1 && <QuoteItemsList items={quote.items} />}
@@ -185,7 +199,10 @@ export function IntakeSummary({
 export function IntakeCard({ quote }: { quote: QuoteDetail }) {
   return (
     <GlanceCard title="Intake" testId="glance-intake">
-      <IntakeSummary quote={quote} />
+      {/* FB-38 (N1203-10): flag an answer for the KAM (only while `field_flags_enabled` is on). */}
+      <FieldFlagsProvider quoteNumber={quote.quoteNumber}>
+        <IntakeSummary quote={quote} />
+      </FieldFlagsProvider>
     </GlanceCard>
   );
 }

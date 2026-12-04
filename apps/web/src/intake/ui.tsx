@@ -6,6 +6,7 @@ import { SectionToggle } from '@/components/SectionToggle';
 import { useCollapsible } from '@/lib/collapse';
 import { cn } from '@/lib/utils';
 
+import { FieldMarks } from './marks';
 import { STEPS } from './model';
 
 /**
@@ -39,6 +40,8 @@ export function Field({
         <RequiredLabel required={Boolean(required)}>{label}</RequiredLabel>
       </label>
       {children}
+      {/* FB-38: a missing answer after Submit, or a field the send-back flagged. */}
+      <FieldMarks id={id} />
       {help && (
         <p id={`${id}-help`} className="text-muted-foreground text-xs">
           {help}

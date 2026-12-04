@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ReworkFieldFlag } from './field-flags';
 import { SF_PRODUCT_SPECS_STATUSES, SfProductSpec } from './sf-product-spec';
 
 /**
@@ -441,6 +442,11 @@ export const IntakeDraft = z.object({
        * goes straight back to `originStageKey`. Yes: it routes as a new submission.
        */
       askScopeChange: z.boolean(),
+      /**
+       * FB-38 (N1203-10): the fields the send-back flagged ("What to fix"), each with its note. Only
+       * while `field_flags_enabled` is on; omitted otherwise.
+       */
+      flags: z.array(ReworkFieldFlag).optional(),
     })
     .nullable(),
   /**

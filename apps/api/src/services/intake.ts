@@ -88,6 +88,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import type { AttachmentService } from './attachments';
 import { onEngQueueArrival } from './engineering-arrival';
+import { clearFieldFlagsOnResubmit, reworkFlagsFor } from './field-flags';
 import { deliverDecisionNotifications, deliverResumeNotifications } from './handoff-notifications';
 import {
   changedDraftData,
@@ -461,6 +462,7 @@ export class IntakeService {
     ]);
     const d = decisions.find((x) => x.decision.targetStageKey === 'INTAKE');
     if (!q || !d) return null;
+    const flags = await reworkFlagsFor(tx, d.decision.id);
     return {
       quoteNumber: q.quoteNumber,
       gateKey: d.decision.gateKey,
@@ -471,6 +473,8 @@ export class IntakeService {
       // FB-01 (F-030): where it came from, and whether the KAM is asked about the scope on submit.
       originStageKey: q.reworkOriginStageKey,
       askScopeChange: asksScopeChange(reworkOfQuote(q)),
+      // FB-38 (N1203-10): the fields the send-back flagged, while flags are switched on.
+      ...(flags ? { flags } : {}),
     };
   }
 
@@ -932,6 +936,8 @@ export class IntakeService {
         reworkOriginStageKey: null,
         reworkResumeAt: null,
       }))!;
+      // FB-38 (N1203-10): the fields the send-back flagged are fixed now; the system clears the flags.
+      await clearFieldFlagsOnResubmit(tx, actor, meta, quote.id, now);
       await insertActivityEvent(tx, {
         quoteId: quote.id,
         type: 'quote_resubmitted',

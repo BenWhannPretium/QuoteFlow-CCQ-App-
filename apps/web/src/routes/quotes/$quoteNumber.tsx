@@ -50,6 +50,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { UnsavedChangesGuard } from '@/components/UnsavedChangesGuard';
 import { usePublicConfig } from '@/config/public-config';
+import { FIELD_META } from '@/intake/model';
 import { api, isApiError, type ApiError } from '@/lib/api';
 import { revealCollapsed } from '@/lib/collapse';
 import { decisionLabel, forwardReadiness } from '@/lib/decision-label';
@@ -673,6 +674,17 @@ function ReworkBanner({ quote }: { quote: QuoteDetail }) {
       </p>
       {quote.rework.reasonLabel && <p className="text-sm">Reason: {quote.rework.reasonLabel}</p>}
       {quote.rework.note && <p className="text-sm">What to fix: {quote.rework.note}</p>}
+      {/* FB-38 (N1203-10): the fields the sender flagged, each with its note (flags on only). */}
+      {quote.rework.flags && quote.rework.flags.length > 0 && (
+        <ul className="grid gap-1 text-sm" data-testid="rework-banner-flags">
+          {quote.rework.flags.map((f) => (
+            <li key={`${f.fieldKey}:${f.itemKey ?? ''}`}>
+              <span className="font-semibold">{FIELD_META[f.fieldKey]?.label ?? f.fieldKey}:</span>{' '}
+              {f.note}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs">{absoluteTime(quote.rework.decidedAt)}</p>
     </section>
   );

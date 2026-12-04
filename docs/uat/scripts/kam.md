@@ -132,7 +132,7 @@ Do this after the pricing lead returns `<CCQ-RW-1>` and `<CCQ-RW-2>` to you (pri
 | 41 | Click the bell. Open the notification for `<CCQ-RW-1>`. | It says the quote was returned to you for rework and that Quoting sent it back. The reason and the pricing lead's note are in the notification. The email names the reason only and carries no note. | | |
 | 42 | Go to the **Command Center**. | **Returned to me** lists `<CCQ-RW-1>` with the reason and note from Pricing. | | |
 | 43 | Open `<CCQ-RW-1>`. Click **Fix and resubmit**. | The notice says that if the scope did not change, the quote goes straight back to Pricing. Nothing else in the quote asks to be redone. | | |
-| 44 | Go to step 4. Try **Submit to CCQ** before answering **Did the scope change? (required)**. | **Submit to CCQ** is disabled until you answer. | | |
+| 44 | Go to step 4. Click **Submit to CCQ** before answering **Did the scope change?** | FB-38: the question is at the top of step 4, with the red asterisk and why it is asked ("Pricing sent this back. …"). **Submit to CCQ** is not greyed out: clicking it shows the summary at the bottom ("Some required answers are missing. Fix each one, then submit again.", with "Answer “Did the scope change?”" and **Fix**); the question is outlined in red and says "Answer “Did the scope change?” before you submit." Nothing is sent. | | |
 | 45 | Choose **No, same scope**. Click **Submit to CCQ**. | "Quote … **resubmitted**" and "It is now in Quoting." The stage is **Quoting**, not Intake. The same pricer and pricing lead are still assigned. They are told it is back from you. | | |
 | 46 | Open `<CCQ-RW-2>` → **Fix and resubmit** → step 4. Choose **Yes, the scope changed**. Click **Submit to CCQ**. | The quote is resubmitted as a new submission: it waits for a sales leader at G1 and then goes through Engineering again. | | |
 
@@ -331,6 +331,19 @@ Added for the Dec 1 feedback (N1201-11, N1201-12, N1201-05, Bailey Schmitt). **R
 | 148 | As a **CSR lead**, open the notice "CCQ-… was awarded: assign a CSR". Choose a CSR in **Assign a CSR** and click **Assign**. | "CSR assigned"; the block reads "CSR: <name> · assigned by <you> on <time>". The CSR is told; the KAM is not. Closing the quote never waited for a CSR. | | |
 | 149 | As the **CSR**, open the notice. | The quote opens at the hand-off card; the CSR block names you. You cannot assign anyone. | | |
 | 150 | Is "the NPI hand-off lead's assignment is the acceptance" right? Should the KAM still be able to accept by hand when nobody holds the role? Should the KAM be told when a CSR is assigned, or a CSR be required before closing won? How should a CSR be chosen: by plant, or from a list? | Write the answers in Notes for Bailey. | | |
+
+## FB-38: what is missing on submit, and flagged answers (2026-12-04)
+
+Added for the Dec 3 feedback (N1203-08 to N1203-10, Bailey Schmitt). Steps 151 to 153 run as the test site is set up. Steps 154 to 156 need an Admin to turn on **Flag a field** (`field_flags_enabled`, off until Bailey has tried it) and an engineering lead to flag two answers and send the quote back first (engineering script, steps 153 to 155).
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 151 | Start a new intake, pick an opportunity, leave **Quote needed by** empty, go to step 4 and click **Submit to CCQ**. | The button was not grey. A red summary appears at the bottom and is read out: "Some required answers are missing. Fix each one, then submit again." with one line per missing answer and a **Fix** link. Nothing is sent. | | |
+| 152 | Click **Fix** next to **Quote needed by**. | Step 3 opens with **Quote needed by** selected, outlined in red, with its message under it. Fill it in: the outline and the message go. **Submit to CCQ** now sends the quote. | | |
+| 153 | Open a quote of yours that is in Engineering: Overview → **At a glance**. | No flag button anywhere (with the setting off). | | |
+| 154 | (Setting on.) Open the quote the engineering lead flagged and sent back. | The **Returned by …** banner lists each flagged answer with its note, for example "Market: Is this Food or Beverage?". | | |
+| 155 | Click **Fix and resubmit**. Under "What to fix:" in the notice, click a flagged answer. | The link opens the right step with that answer selected; the answer is outlined and shows the note. The other flagged answer is outlined too. | | |
+| 156 | Fix them and click **Submit to CCQ**. Open the quote. | Resubmitted. The banner is gone and the flags are cleared: the engineering lead sees no flag on the at-a-glance card. Write in Notes whether the flags were clear enough to act on, and whether you would rather have flags, the note alone, or both. | | |
 
 ## Sign-off
 

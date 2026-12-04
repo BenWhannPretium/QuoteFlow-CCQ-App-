@@ -57,6 +57,10 @@ import {
   SF_WRITEBACK_MAP_SEED,
   SF_WRITEBACK_MAX_ATTEMPTS_SEED,
   SF_WRITEBACK_RETRY_MINUTES_SEED,
+  FIELD_FLAGS_ENABLED_SEED,
+  FIELD_FLAGS_SETTING,
+  FIELD_FLAG_NOTE_MAX_SEED,
+  FIELD_FLAG_NOTE_MAX_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -392,6 +396,28 @@ export const FB29_SETTINGS: readonly { key: string; value: unknown; description:
 ];
 
 /** Settings for open decisions. Values are provisional seeds; the descriptions name the decision. */
+/**
+ * FB-38 (N1203-10; Ben Whann, Bailey Schmitt, Dec 2 wrap-up): "flag a field", a prototype Bailey wants to
+ * see in practice first, so it is seeded OFF; Ben switches it on in the test site for her. The note limit is
+ * Bailey's "about 120 to 200 characters". Existing environments get the same rows and words from 0063.
+ */
+export const FIELD_FLAGS_DESCRIPTION =
+  "FB-38 (N1203-10, Ben Whann and Bailey Schmitt): when on, whoever may send a quote back to the KAM (the gate's decider: the sales leader at Qualify, the engineering lead at Feasibility, the pricing lead at Quoting in the seed) can flag the KAM's intake answers, each with a short note, from the quote's intake summary. The send-back lists the open flags and sends them to the KAM, whose rework lists them under \"What to fix\" and outlines each field; resubmitting clears them. When off, nothing about flags is shown and no flag is accepted. Provisional and off until Bailey Schmitt has tried the prototype on the test site.";
+export const FIELD_FLAG_NOTE_MAX_DESCRIPTION =
+  'FB-38 (N1203-10): the longest note on a flagged field, in characters (20 to 500). Seed 200, Bailey Schmitt\'s "about 120 to 200 characters". Provisional.';
+export const FB38_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: FIELD_FLAGS_SETTING,
+    value: FIELD_FLAGS_ENABLED_SEED,
+    description: FIELD_FLAGS_DESCRIPTION,
+  },
+  {
+    key: FIELD_FLAG_NOTE_MAX_SETTING,
+    value: FIELD_FLAG_NOTE_MAX_SEED,
+    description: FIELD_FLAG_NOTE_MAX_DESCRIPTION,
+  },
+];
+
 export const APP_SETTINGS: { key: string; value: unknown; description: string }[] = [
   {
     key: 'validity_days_default',
@@ -948,6 +974,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   },
   // FB-29: the Salesforce write-back (see FB29_SETTINGS).
   ...FB29_SETTINGS,
+  // ── FB-38 (N1203-10): flag a field. Provisional, OFF; existing environments get them from migration 0063.
+  ...FB38_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>
