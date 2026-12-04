@@ -190,7 +190,7 @@ describe('BlobFileStore specifics', () => {
   // FB-39 (N1203-15): `filename*` is strictly RFC 5987 (attr-char only, everything else percent-encoded).
   it.each([
     ["O'Brien quote (1).pdf", 'O%27Brien%20quote%20%281%29.pdf'],
-    ['P&G #2 bottle*.pdf', 'P%26G%20%232%20bottle%2A.pdf'],
+    ['A&B #2 bottle*.pdf', 'A%26B%20%232%20bottle%2A.pdf'],
     ['Wow!.pdf', 'Wow%21.pdf'],
     ['Crème brûlée.pdf', 'Cr%C3%A8me%20br%C3%BBl%C3%A9e.pdf'],
     ['图纸 v2.pdf', '%E5%9B%BE%E7%BA%B8%20v2.pdf'],

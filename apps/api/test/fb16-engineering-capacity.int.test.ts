@@ -627,7 +627,9 @@ describe('FB-16 E, FB-39: only the production scheduler signs capacity off (W13-
     const res = await decide(qn, { outcomeKey: 'proceed' });
     ok(res, 201);
     expect(GateDecisionResponse.parse(res.json()).quote.stageKey).toBe('QUOTING');
+    expect((await detail(qn)).engineering.capacitySignoff.status).toBe('approved');
     expect(await eventTypes(qn)).toContain('capacity_signoff');
+    expect(await g2Decisions(qn)).toBe(1);
   });
 
   it('a sign-off the lead recorded before FB-39 still stands', async () => {

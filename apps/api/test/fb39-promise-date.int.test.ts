@@ -19,7 +19,7 @@ import { buildApp } from '../src/app';
 import { testConfig } from '../src/test-utils';
 
 /**
- * FB-39 (N1203-13; Danielle Leu, Bailey Schmitt; provisional): the promise date on the hand-off card,
+ * FB-39 (N1203-13; provisional): the promise date on the hand-off card,
  * through the API on a real Postgres. Saved on its own route (PUT /quotes/:qn/handoff/promise-date,
  * `handoff.promiseDate`): KAM (own quote), sales leader, NPI hand-off lead and Admin, from the award on;
  * a change to a date already set needs a reason, and both dates are audited and on the timeline.

@@ -421,7 +421,7 @@ describe('with the local store (FILESTORE_MODE=local)', () => {
   it.each([
     'Line 4 bottle drawing.pdf',
     'Mold #12 rev B.pdf',
-    'P&G tooling quote.pdf',
+    'A&B tooling quote.pdf',
     "O'Brien quote (1).pdf",
     'Crème brûlée jar – ébauche.pdf',
     '瓶子图纸 v2.pdf',
