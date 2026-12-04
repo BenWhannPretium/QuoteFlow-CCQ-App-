@@ -261,6 +261,25 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | 3 | One letter per quote, a pricing row per item (FB-19) | FB-20: one table row per item; each generation is a new letter number |
 | 4 | The wording is not approved: it is provisional config, and every letter carries "DRAFT: wording not yet approved by Legal" in its header until an Admin records Legal's approval | FB-20: `offer_letter_template`, `offer_letter_wording_approved` (false) |
 
+**Provisional values FB-39 seeded (built 2026-12-04; PR [#146](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/146)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| Opportunity record types the intake offers | `app_setting.salesforce_opportunity_record_types` = `[]` (every type, as before) | The list of record types (question 2) | Sarah Brennan's delegate (proposed: Zachary Cairns) |
+| Who sets the promise date | `role_permission` `handoff.promiseDate`: KAM (own), SalesLeader, NpiLead (Commit & Hand Off, Closed – Won), Admin | Question 1 | Bailey Schmitt, Danielle Leu |
+| Capacity sign-off by the assigned scheduler only | `role_permission` `capacity.signoff`: ProductionScheduler (assigned), the seeded EngLead row removed | Question 3 (no scheduler assigned) | Bailey Schmitt |
+
+**Provisional values FB-38 seeded (built 2026-12-04; PR [#143](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/143)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| Flag a field switched off | `app_setting.field_flags_enabled` = `false` | Bailey trying the prototype on the test site (question 1) | Bailey Schmitt |
+| Longest flag note | `app_setting.field_flag_note_max_length` = 200 (Bailey: about 120 to 200 characters; the database allows 500) | The same trial | Bailey Schmitt |
+
+**Provisional values FB-37 seeded (built 2026-12-04; PR [#141](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/141)).**
+
+None.
+
 **Provisional values FB-36 seeded (built 2026-12-02; PR [#137](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/137)).**
 
 | Value | Seed | Waits on | Who signs off |
