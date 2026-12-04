@@ -2205,6 +2205,138 @@ If Power Query isn't wanted, paste the CSV rows into the tab instead. The CSV an
   - [ ] migration 0064 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-39-capacity-handoff-salesforce-files.md`
 
+## Dec 4 feedback (FB-40 to FB-44, added 2026-12-04)
+
+**Source:** the Dec 4 "QuoteFlow Sync". Ben Whann and Bailey Schmitt ran a two-item quote end to end on the test site.
+
+Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat (Dec 1, pointed to again on Dec 4) and Ben's answers of 2026-12-04.
+- Each item has an **N1204** ID, its triage and what the code did on 2026-12-04 in [`feedback/inputs/feedback-2026-12-04.md`](feedback/inputs/feedback-2026-12-04.md).
+- That record was written from the Teams **auto-generated transcript**.
+- The prompts are in [`prompts/feedback/`](prompts/feedback/). Every one follows [`FB-40-to-44-ground-rules.md`](prompts/feedback/FB-40-to-44-ground-rules.md).
+- [`ORCHESTRATOR-FB-40-to-44.md`](prompts/feedback/ORCHESTRATOR-FB-40-to-44.md) runs them **in two waves**, beside the FB-37 to FB-39 orchestrator.
+- The names of the people for each role are **not** in the repo; Ben holds them for the IT request.
+
+**Bailey's priorities for Monday:** the offer letter, the warnings, the roles; then the usability tweaks.
+
+**Decided (Bailey, with Ben):**
+- the offer letter must work from Gemma Cebolla's costing workbook;
+- drop the three Final Review warnings that say nothing (they may return with context);
+- one blocker line that opens the required terms;
+- hide the Legal fields unless a trigger applies;
+- confirmed terms are read-only on Final Review;
+- one drawings area at intake;
+- one equipment BOM per quote;
+- switching items keeps what was typed;
+- a task notice opens the exact section;
+- no capacity sign-off without evidence, and the sign-off below the evidence;
+- a KAM place for Commit & Hand Off.
+
+**Decided by Ben (2026-12-04):**
+- restrict the **Finance** role only: it uploads the payback model and sees no other commercial figure (CLAUDE.md rule 2 changes for Finance);
+- a new **Product engineer** role, post-award;
+- CSR leads assign from their own teams.
+
+### Steps and run order
+
+| Step | Scope | Items | Wave | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-40** | The offer letter reads the real costing workbook. The costing map is switched on (seed and guarded migration). "Read the workbook again" per file and in bulk for an Admin. The pricer chooses each item's costing column (15 variants in B to P). Blocker words say what is wrong and who fixes it. The Quoting tab after G3 is checked | N1204-01, N1204-02 | **1** | Opus 5.5 · high | Bailey's first priority; a data migration and the offer letter |
+| **FB-41** | Final Review:<br>• three warnings hidden by a setting<br>• "terms checked" clears only on a real change and says so<br>• the Legal line follows the form, and the triggering answer is a setting (seeded as today)<br>• the Legal fields are hidden unless triggered<br>• one blocker line to the first unanswered required term<br>• a required-fields legend<br>• confirmed terms are read-only | N1204-04 to N1204-10 | **1** | Opus 5.5 · high | Bailey's second priority; the release gate's screens |
+| **FB-42** | Roles:<br>• Finance sees only its payback request, uploads and summary, plus the costing file it builds from while a setting allows it (`roi.read`; redaction, attachments by kind, offer-letter prices and row-level security; CLAUDE.md rule 2)<br>• the pricer's price approval proven<br>• "Pricer" on screen<br>• `ProductEngineer` (post-award, read-only; the NPI picker's roles in a setting seeded to today's)<br>• `csr_teams` (by email, seeded empty) | N1204-11 to N1204-15 | **1** | Opus 5.5 · high | Bailey's third priority; security |
+| **FB-43** | Multi-item:<br>• one drawings area, where a quote drawing counts for every item<br>• the equipment BOM line once per quote<br>• item switching keeps unsaved values<br>• "Copy from Item N" for the fields in a setting (provisional)<br>• the pack-out "Packaging item number" label | N1204-17 to N1204-21 | **2**, after FB-38 and FB-39 merge | Opus 5.5 · high | Intake rules and a gate rule's evaluation |
+| **FB-44** | Finding your work:<br>• every task notice opens its section and focuses the control (Finance → the payback upload)<br>• a KAM "Commit & Hand Off" list<br>• capacity sign-off below the evidence, refused without `capacity_signoff_min_evidence_per_item` rows per item (seeded 1) | N1204-25 to N1204-27 | **2**, after FB-39, FB-41 and FB-42 merge | Opus 5.5 · high | A server check, a route, and every task link |
+
+**Order:**
+- Wave 1 (FB-40 to FB-42) runs together.
+- Wave 2 waits for the other orchestrator's FB-38 and FB-39, and FB-44 also for FB-41 and FB-42.
+- At most four builders on the machine, counting the other orchestrator's.
+- Merges go one at a time. After every merge the orchestrator waits for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`).
+
+**Migrations:**
+- Starting points are 0065 to 0069 (`when` 1795150000013 to 1795150000017), after FB-38's 0063 and FB-39's 0064.
+- Each takes the next free number when it merges, and each `when` is the largest ever merged to `origin/main` plus 1 (CLAUDE.md rule 12).
+- No step is allowed to write to a real Salesforce org.
+
+**Not built (waiting on a decision, later, or not code):**
+- demo materials for the testers (N1204-03): a separate session after FB-40;
+- the people for the hand-off roles and the Entra request (N1204-16, Ben and IT);
+- budgetary capital at the quote level, calculated, and a KAM estimate at intake (N1204-22, Jim Zweifel);
+- per-item vs per-project engineering fields (N1204-23, Jim);
+- cost-line meanings for the hints (N1204-24, Jim);
+- an in-app net promoter score (N1204-29);
+- an MCP server for AI-assisted fill-in, set against the Salesforce write-back (N1204-30, Sarah Brennan);
+- next week's UAT session plan, daily sweeps that include meeting chats, knowing every field before demoing (N1204-31 to N1204-33).
+
+**Actions outside the code:**
+- **Ben:**
+  - after FB-40, check the costing map is active on the test site and run the Admin "read again" once;
+  - give IT the Entra request (A4d and the new A4e, and the Csr role for every CSR team member) from the list held outside the repo;
+  - enter `csr_teams` in Admin;
+  - switch on the two hand-off assignment switches in the test site when Bailey confirms;
+  - start the demo-materials session;
+  - book the Monday 9:30 look-over.
+- **Bailey:** schedules next week's sessions and answers the questions each PR lists.
+- **Gemma Cebolla:** the costing price unit and layout.
+- **Jim Zweifel:** copy-from-item fields, budgetary capital, per-project fields, cost-line meanings, the pack-out item number.
+
+### FB-40: The offer letter reads the real costing workbook · Ben (Opus 5.5 · high)
+- **Why:** with Gemma's costing workbook uploaded, the offer letter would not generate. The only costing map is seeded inactive, reads column B only, and nothing reads an upload again (N1204-01). Re-uploading after G3 looked possible but was not (N1204-02).
+- **Done when:**
+  - [ ] the offer letter generates from a workbook built like Gemma's (one item, and two items with chosen columns)
+  - [ ] the costing map is active in the seed and, guarded, in existing environments
+  - [ ] "Read the workbook again" (per file) and the Admin bulk read work, audited
+  - [ ] the blocker texts say what is wrong and who fixes it
+  - [ ] the costing column choice is per item, server-checked, with allowed and denied tests; after G3 the pricing lead can only fill a missing choice (behind `costing_column_first_choice_after_g3`), never change an approved one
+  - [ ] re-reads insert a new `read_no`; nothing updates or deletes a summary; every reader takes the newest
+  - [ ] N1204-02 is checked and fixed or explained
+  - [ ] migration 0065 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-40-offer-letter-costing-workbook.md`
+
+### FB-41: Final Review warnings and Commercial terms · Ben (Opus 5.5 · high)
+- **Why:** three warnings tell the approver nothing (N1204-04). "Terms not checked" showed after Sales had checked them (N1204-05). The Legal line contradicted Final Review (N1204-06). The blocker links went "backwards" (N1204-07). Required terms were not obvious (N1204-08). Legal fields showed with no trigger (N1204-09). Confirmed terms stayed editable (N1204-10).
+- **Done when:**
+  - [ ] the three warnings are hidden by `final_review_hidden_warnings` (seeded with them, provisional), not recorded at G4, and an empty list restores today's behaviour
+  - [ ] "Terms checked" clears only on a real change and says so when it does; the reproduction results are in the PR
+  - [ ] the tab's Legal line follows the form and agrees with Final Review after saving; the triggering answer is a setting seeded to today's behaviour
+  - [ ] the Legal fields are hidden when no trigger applies and no review is recorded
+  - [ ] Commercial-terms blockers are one line that lands on the first unanswered required field; the required fields are marked and explained
+  - [ ] Terms and Legal on Final Review is read-only once confirmed, with a link to change them
+  - [ ] migration 0066 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-41-final-review-warnings-terms.md`
+
+### FB-42: Roles, Finance and CSR teams · Ben (Opus 5.5 · high)
+- **Why:** Finance should upload the payback model and see nothing else (N1204-11; Ben restricts Finance only). The pricer's price approval needs proving (N1204-12). "Pricing" did not read as the pricer (N1204-13). A post-award Product engineer role is needed (N1204-14). CSR leads assign from their own teams (N1204-15).
+- **Done when:**
+  - [ ] Finance sees no commercial figure, offer-letter price, price table or cost-model summary anywhere, and the costing file only while `finance_reads_costing_workbook` (seeded `true`, provisional) is on; it reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
+  - [ ] the pricer's price approval save is proven by a test
+  - [ ] "Pricer" is shown wherever a role name is shown; the keys are unchanged
+  - [ ] `ProductEngineer` exists, post-award, read-only; the NPI picker follows `handoff_npi_assignee_roles` (seeded to today's); A4e is written
+  - [ ] `csr_teams` (seeded empty) limits each CSR lead's picker on the server; empty changes nothing; an Admin can edit it
+  - [ ] allowed and denied tests for every role on every changed route; row-level security tests
+  - [ ] migration 0067 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-42-roles-finance-csr-teams.md`
+
+### FB-43: Multi-item engineering · Ben (Opus 5.5 · high)
+- **Why:** the intake's per-item drawing picker is easy to miss (N1204-17). The BOM warning repeats per item although one BOM covers the quote (N1204-18). Switching items loses typed values (N1204-19). Common fields are re-typed per item (N1204-20). The pack-out "Item number" field does not say what it is (N1204-21).
+- **Done when:**
+  - [ ] intake has one drawings area; one drawing satisfies every item's drawing rule; existing per-item drawings still show
+  - [ ] the equipment BOM line appears once per quote in every list
+  - [ ] switching items keeps unsaved values and shows which items are unsaved
+  - [ ] "Copy from Item N" fills the fields in `eng_copy_from_item_fields` (provisional) without saving
+  - [ ] the pack-out field reads "Packaging item number", with a clear hint
+  - [ ] migration 0068 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-43-multi-item-engineering.md`
+
+### FB-44: Finding your work · Ben (Opus 5.5 · high)
+- **Why:** task notices open a tab, not the section where the person acts (N1204-25). KAMs have no place for quotes in Commit & Hand Off (N1204-26). Capacity was signed off with no evidence, above the evidence (N1204-27).
+- **Done when:**
+  - [ ] every task notice, in the app and in its email, opens its tab at the section where the person acts, from one shared table, with focus on the first control; Finance's payback notice opens the payback upload
+  - [ ] dashboard and queue task links use the same targets
+  - [ ] KAMs have a "Commit & Hand Off" menu entry and list, labelled from stage config, server-checked, with allowed and denied tests
+  - [ ] the capacity sign-off sits below the evidence; approving needs `capacity_signoff_min_evidence_per_item` rows per item on the server (seeded 1, provisional; 0 = today)
+  - [ ] migration 0069 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-44-find-your-work.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
