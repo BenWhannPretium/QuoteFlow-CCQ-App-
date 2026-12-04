@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { absoluteTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
+import { FUNDING_FIELD_ID, splitCapitalErrors } from './capital-errors';
 import { FinanceReviewLine, FundingHelp, useFundingLabel, useFundingOptions } from './FundingHelp';
 import {
   Field,
@@ -200,18 +201,6 @@ function CapitalTermsHeading() {
     </h3>
   );
 }
-
-const INLINE = new Set(
-  [
-    'toolingFundingModel',
-    'termsMoldOwnership',
-    'termsAmortized',
-    'termsAmortizationMonths',
-    'termsMinSupply',
-    'termsAgreementInPlace',
-    'termsAgreementMonths',
-  ].map((p) => `/${p}`),
-);
 
 function CapitalTermsForm({
   quoteNumber,
@@ -482,7 +471,7 @@ function CapitalTermsForm({
           ? `Confirmed by ${view.finalizedByName ?? 'the approver'} on ${absoluteTime(view.finalizedAt)}.`
           : 'Not confirmed by the approver yet.'}
       </p>
-      <FormErrors errors={errors.filter((e) => !INLINE.has(e.path))} />
+      <CapitalErrors errors={errors} showFunding={showFunding} />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="submit"
@@ -504,5 +493,36 @@ function CapitalTermsForm({
         <SaveStatus {...saveStatusOf(save, status.saved && !dirty)} />
       </div>
     </form>
+  );
+}
+
+/**
+ * The capital-terms refusals not shown under a field of this form. FB-37 fix-forward: on the Commercial
+ * terms tab the funding model is under "MOQ & tooling funding", so a refusal on it says so here, with a
+ * way to that field.
+ */
+function CapitalErrors({ errors, showFunding }: { errors: ServerError[]; showFunding: boolean }) {
+  const { listed, funding } = splitCapitalErrors(errors, showFunding);
+  return (
+    <>
+      <FormErrors errors={listed} />
+      {funding && (
+        <p role="alert" className="text-destructive text-sm" data-testid="capital-funding-error">
+          {funding.message}.{' '}
+          <button
+            type="button"
+            className="cursor-pointer font-medium underline underline-offset-2"
+            onClick={() => {
+              const target = document.getElementById(FUNDING_FIELD_ID);
+              const control = target?.querySelector<HTMLElement>('select') ?? target;
+              control?.scrollIntoView({ block: 'center' });
+              control?.focus({ preventScroll: true });
+            }}
+          >
+            Set it under MOQ &amp; tooling funding
+          </button>
+        </p>
+      )}
+    </>
   );
 }

@@ -49,6 +49,7 @@ import {
 import { KeyValueGrid } from '../KeyValueGrid';
 import { timelineQueryKey } from '../Overrides';
 import { SectionLockLine } from '../SectionLockLine';
+import { FUNDING_FIELD_ID } from './capital-errors';
 import { CapitalTerms } from './CapitalTerms';
 import { FinanceReviewLine, FundingHelp, useFundingLabel, useFundingOptions } from './FundingHelp';
 import { termsRequired, type TermsRequired } from './required';
@@ -841,7 +842,12 @@ function EngineeringTerms({ quote, required }: { quote: QuoteDetail; required: b
   );
   if (!canEditFunding) {
     return (
-      <section aria-label="MOQ and funding" className="grid gap-2" data-testid="engineering-terms">
+      <section
+        aria-label="MOQ and funding"
+        id={FUNDING_FIELD_ID}
+        className="grid scroll-mt-32 gap-2"
+        data-testid="engineering-terms"
+      >
         {heading}
         <KeyValueGrid
           items={[
@@ -869,27 +875,30 @@ function EngineeringTerms({ quote, required }: { quote: QuoteDetail; required: b
     >
       {heading}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Tooling funding model"
-          required={required}
-          hint={
-            t.checkedAt || t.capital.finalizedAt
-              ? 'Changing it clears the terms check and the approver’s confirmation of the capital terms.'
-              : undefined
-          }
-          error={errorFor(errors, 'toolingFundingModel')}
-        >
-          {(id) => (
-            <NativeSelect id={id} value={funding} onChange={(e) => setFunding(e.target.value)}>
-              <option value="">Not set</option>
-              {fundingModels.map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.label}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </Field>
+        {/* FB-37 fix-forward: Confirm capital terms points here when it needs the funding model. */}
+        <div id={FUNDING_FIELD_ID} className="grid scroll-mt-32">
+          <Field
+            label="Tooling funding model"
+            required={required}
+            hint={
+              t.checkedAt || t.capital.finalizedAt
+                ? 'Changing it clears the terms check and the approver’s confirmation of the capital terms.'
+                : undefined
+            }
+            error={errorFor(errors, 'toolingFundingModel')}
+          >
+            {(id) => (
+              <NativeSelect id={id} value={funding} onChange={(e) => setFunding(e.target.value)}>
+                <option value="">Not set</option>
+                {fundingModels.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </Field>
+        </div>
         <FundingHelp options={fundingModels} />
         <FinanceReviewLine code={funding} options={fundingModels} className="sm:col-span-2" />
         {share && (

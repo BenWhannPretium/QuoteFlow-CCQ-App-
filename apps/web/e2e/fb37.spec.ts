@@ -199,6 +199,38 @@ test('N1203-03, N1203-04, N1203-07: Final Review shows the funding model once, C
   await expect(page.getByLabel(/Mold ownership/)).toBeFocused();
 });
 
+test('N1203-03 fix-forward: Confirm capital terms on the tab says when the funding model is missing', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  // Every capital term but the funding model (which the tab shows under MOQ & tooling funding).
+  const qn = await legalTriggered(request, {
+    confirm: false,
+    capital: {
+      toolingFundingModel: null,
+      termsMoldOwnership: 'PRETIUM',
+      termsAmortized: false,
+      termsMinSupply: 'None',
+      termsAgreementInPlace: false,
+    },
+  });
+  await signInAs(page, 'approver');
+  await page.setViewportSize(LAPTOP);
+  await page.goto(`/quotes/${qn}?tab=commercial`);
+  const capital = page.getByTestId('capital-terms');
+  await capital.getByTestId('confirm-capital-terms').click();
+  const refused = capital.getByTestId('capital-funding-error');
+  await expect(refused).toContainText('Confirming the capital terms needs the funding model');
+  await refused.getByRole('button', { name: 'Set it under MOQ & tooling funding' }).click();
+  await expect(
+    page.getByTestId('engineering-terms').getByLabel(/Tooling funding model/),
+  ).toBeFocused();
+  await expect(capital.getByTestId('capital-terms-confirmed')).toHaveText(
+    'Not confirmed by the approver yet.',
+  );
+});
+
 test('N1203-06: a future proposal date is flagged as it is typed', async ({ page, request }) => {
   test.setTimeout(120_000);
   const qn = await legalTriggered(request);
