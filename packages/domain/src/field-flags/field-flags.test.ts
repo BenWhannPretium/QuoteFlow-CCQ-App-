@@ -58,7 +58,12 @@ describe('FB-38 flag a field: who may flag', () => {
       canFlagField(hybridConfig, makeQuote('INTAKE'), lead, { enabled: true, submitted: false }),
     ).toBe(false);
     expect(
-      canFlagField(hybridConfig, makeQuote('ENG_REVIEW', { status: 'closed' }), makeActor('EngLead'), on),
+      canFlagField(
+        hybridConfig,
+        makeQuote('ENG_REVIEW', { status: 'closed' }),
+        makeActor('EngLead'),
+        on,
+      ),
     ).toBe(false);
   });
 
@@ -138,8 +143,8 @@ describe('FB-38 flag a field: the note and the field', () => {
     expect(fieldFlagChangeErrors(me, { ...mine, gateDecisionId: 'd' })[0]!.code).toBe(
       'INVALID_STATE',
     );
-    expect(fieldFlagChangeErrors(me, { ...mine, clearedAt: new Date() })[0]!.code).toBe(
-      'INVALID_STATE',
-    );
+    expect(
+      fieldFlagChangeErrors(me, { ...mine, clearedAt: new Date('2026-12-03T15:00:00Z') })[0]!.code,
+    ).toBe('INVALID_STATE');
   });
 });
