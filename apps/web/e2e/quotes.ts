@@ -41,6 +41,12 @@ const sharedOpportunities = new Set<string>();
 export async function freeOpportunities(
   request: APIRequestContext,
   count: number,
+  /**
+   * FB-39: a spec whose quote is built through the API and never needs the intake picker can take
+   * opportunities that already have a quote first, leaving the free ones (a fixed pool of 87) to the
+   * specs that pick one in the intake UI. Free ones are used only when none is taken yet.
+   */
+  opts: { preferShared?: boolean } = {},
 ): Promise<string[]> {
   const drafted = await draftedOpportunities(request);
   const found = new Set<string>();
@@ -64,6 +70,12 @@ export async function freeOpportunities(
       else if (o.activeQuote) taken.add(o.id);
     }
     if (found.size >= count + 5) break;
+    if (opts.preferShared && taken.size >= count + 5) break;
+  }
+  if (opts.preferShared && taken.size >= count) {
+    const shared = shuffled([...taken]).slice(0, count + 5);
+    for (const id of shared) sharedOpportunities.add(id);
+    return shared;
   }
   // Shuffle so parallel / repeated runs don't race for the same opportunity.
   const free = shuffled([...found]).slice(0, count + 5);

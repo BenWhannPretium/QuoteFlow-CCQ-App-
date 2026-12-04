@@ -30,8 +30,10 @@ export async function quoteInFinalReview(
   request: APIRequestContext,
   engineerId: string,
   pricingId: string,
+  /** FB-39: take an opportunity that already has a quote first (see `freeOpportunities`). */
+  opts: { preferShared?: boolean } = {},
 ): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1, opts));
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -79,9 +81,11 @@ export async function quoteInCustomerDecision(
   engineerId: string,
   pricingId: string,
   /** FB-26: released this many days ago (the actual send date), so the validity can already be over. */
-  opts: { issuedDaysAgo?: number } = {},
+  opts: { issuedDaysAgo?: number; preferShared?: boolean } = {},
 ): Promise<string> {
-  const quoteNumber = await quoteInFinalReview(request, engineerId, pricingId);
+  const quoteNumber = await quoteInFinalReview(request, engineerId, pricingId, {
+    ...(opts.preferShared ? { preferShared: true } : {}),
+  });
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

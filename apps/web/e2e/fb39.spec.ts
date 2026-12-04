@@ -76,7 +76,9 @@ test('the promise date on the hand-off card: set, then changed with a reason; re
 }) => {
   test.setTimeout(180_000);
   const { engineerId, pricingId } = await people(request);
-  const qn = await quoteInCustomerDecision(request, engineerId, pricingId);
+  // Built through the API, so it takes an opportunity that already has a quote, leaving the free ones
+  // to the specs that pick one in the intake (intake.spec.ts runs after this file).
+  const qn = await quoteInCustomerDecision(request, engineerId, pricingId, { preferShared: true });
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G5/decisions`, {
       headers: as('kam'),
@@ -135,7 +137,10 @@ test('a PDF whose name holds special characters uploads and opens from its link'
   test.setTimeout(120_000);
   const pdf = onePagePdf();
   const name = "Mold #12 – O'Brien & Co (1) ébauche.pdf";
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const uploaded = await request.post(`/api/v1/quotes/${qn}/attachments`, {
     headers: as('kam'),
     multipart: {

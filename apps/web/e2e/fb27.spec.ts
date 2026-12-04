@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { seriousViolations } from './axe';
 import { signInAs } from './personas';
-import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { DEV_USER_HEADER, freeOpportunities, signOffCapacity, submitQuote } from './quotes';
 
 // FB-27 (N17-15, N17-17, N17-33 to N17-35, N18-16, the rest of N17-09 and N17-24): lists, timeline and
 // polish. Faron's case first: filter the pipeline by a plant, move the Plant column first, save the view,
@@ -314,6 +314,8 @@ test('red for what stops the next step, yellow for a warning, and the key (gate 
       },
     ],
   });
+  // FB-39 (N1203-12): the production scheduler signs capacity off (the lead no longer can).
+  await signOffCapacity(request, quoteNumber);
   await page.evaluate(() => window.localStorage.setItem('ccq.theme', 'light'));
   await page.reload();
   await expect(page.locator('#decision').getByTestId('decide-needed')).toHaveCount(0);
