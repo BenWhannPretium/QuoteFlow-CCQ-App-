@@ -28,6 +28,12 @@ import {
 } from '../engineering/process-machine';
 import { engQueueSettingsSchema } from '../engineering/queue';
 import { DomainError } from '../errors';
+import {
+  FIELD_FLAG_NOTE_MAX_HARD,
+  FIELD_FLAG_NOTE_MAX_MIN,
+  FIELD_FLAG_NOTE_MAX_SETTING,
+  FIELD_FLAGS_SETTING,
+} from '../field-flags';
 import { parseAdditionalApprovals } from '../final-review/additional-approvals';
 import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
@@ -459,6 +465,24 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     z_(
       'intake_end_user_distributor_max_length',
       intakeConfigSchema.shape.endUserDistributorMaxLength,
+    ),
+  ),
+  // FB-38 (N1203-10; provisional, seeded off): flag a field, a prototype for Bailey Schmitt to try.
+  spec(
+    FIELD_FLAGS_SETTING,
+    'intake',
+    'Reviewers who may send a quote back to the KAM can flag intake answers with a short note; the flags go with the send-back and the KAM sees each field outlined (off = no flags shown or accepted)',
+    'boolean',
+    z_(FIELD_FLAGS_SETTING, z.boolean()),
+  ),
+  spec(
+    FIELD_FLAG_NOTE_MAX_SETTING,
+    'intake',
+    'Longest note on a flagged field (characters)',
+    'integer',
+    z_(
+      FIELD_FLAG_NOTE_MAX_SETTING,
+      z.number().int().min(FIELD_FLAG_NOTE_MAX_MIN).max(FIELD_FLAG_NOTE_MAX_HARD),
     ),
   ),
   // FB-34 (N1201-04; provisional, seeded off): the per-item "no channel conflict" check box.

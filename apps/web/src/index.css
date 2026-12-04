@@ -124,6 +124,15 @@
   input[type='file']:disabled::file-selector-button {
     cursor: not-allowed;
   }
+  /*
+   * FB-38 (N1203-10): an intake field the send-back flagged for the KAM is outlined (the note shows
+   * under it). The outline uses the warning text colour, which meets 3:1 against the page in both themes.
+   */
+  [data-field][data-flagged] {
+    outline: 2px solid var(--color-warning-foreground);
+    outline-offset: 4px;
+    border-radius: 0.375rem;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     /*
@@ -149,7 +158,9 @@
       scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
     }
     html:has([data-sticky-bottom]) {
-      scroll-padding-bottom: calc(15rem + env(safe-area-inset-bottom));
+      /* FB-38: 15rem left a control scrolled into view 1px under the Final Review decision bar where its
+         text renders a pixel taller (Linux fonts); 15.5rem leaves a few pixels to spare. */
+      scroll-padding-bottom: calc(15.5rem + env(safe-area-inset-bottom));
     }
   }
   @media (min-width: 40.0625rem) {

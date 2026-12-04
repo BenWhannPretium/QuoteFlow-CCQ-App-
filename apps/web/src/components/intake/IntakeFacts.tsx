@@ -223,6 +223,58 @@ export function intakeFactItems(
   return items;
 }
 
+/**
+ * FB-38 (N1203-10): the intake summary's rows a reviewer may flag, by row id (or label, for a row with
+ * none), to the wizard's field key (`FLAGGABLE_INTAKE_FIELDS` in the domain). Derived and Salesforce-read
+ * rows (customer, opportunity, close date, stage) have no wizard field to fix, so they are not here.
+ */
+export const INTAKE_FACT_FLAG_KEYS: Readonly<Record<string, string>> = {
+  // The summary's own rows.
+  'Request class': 'request_class',
+  Market: 'market',
+  'Product family': 'product_family',
+  Resin: 'resin',
+  Components: 'components',
+  'Annual volume': 'est_annual_volume',
+  'Annual revenue': 'est_annual_revenue',
+  Drawing: 'drawing_status',
+  Packaging: 'packaging_type',
+  'ship-to': 'ship_to',
+  desc: 'description',
+  'Comments for Engineering': 'comments_for_engineering',
+  // `intakeFactItems`.
+  'concept-assumptions': 'concept_assumptions',
+  neck: 'neck',
+  'resin-grade': 'resin_grade',
+  pcr: 'pcr_level',
+  color: 'color_type',
+  additives: 'additive',
+  'product-family-other': 'product_family_other',
+  'component-other': 'component_other',
+  liner: 'liner_spec',
+  labels: 'labels_purchased_by',
+  decoration: 'decoration_types',
+  dimensions: 'dimensions',
+  mold: 'modify_existing_mold',
+  rfp: 'rfp_link',
+  'quote-needed-by': 'quote_needed_by',
+  'product-needed-by': 'product_needed_by',
+  variants: 'quote_variants_note',
+  'end-user': 'end_user_name',
+  'distributor-or-filler': 'distributor_or_filler_name',
+  'channel-conflict': 'no_channel_conflict_confirmed',
+  // `commercialFactItems`.
+  'bid-reference': 'bid_reference',
+  'requested-payment-terms': 'requested_payment_terms',
+  'customer-funding': 'tooling_funding_model',
+  'customer-share': 'customer_share_pct',
+  dunnage: 'returnable_dunnage',
+  'tooling-commitment': 'tooling_commitment',
+  'stock-hold': 'stock_hold_requested',
+  'price-basis': 'price_basis',
+  'freight-type': 'freight_type',
+};
+
 /** FB-02 (F-015, T-012): the "Mold modification" chip on queues and headers. */
 export function MoldModificationChip({ show }: { show: boolean }) {
   if (!show) return null;

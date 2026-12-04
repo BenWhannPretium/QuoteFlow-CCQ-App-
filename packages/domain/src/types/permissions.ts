@@ -62,6 +62,9 @@ export const PERMISSIONS = [
   'config.manage',
   'feedback.submit',
   'feedback.triage',
+  // FB-38 (N1203-10, provisional, behind field_flags_enabled): flag an intake answer for the KAM before
+  // a send-back. Who may flag a given quote is the current gate's configured decider (field-flags/).
+  'quote.flagField',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

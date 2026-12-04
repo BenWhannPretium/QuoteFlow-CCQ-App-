@@ -286,6 +286,21 @@ export const PERMISSION_MATRIX: Readonly<
     Admin: true,
   },
   'feedback.triage': { Admin: true },
+  // FB-38 (N1203-10; Ben Whann, Bailey Schmitt, 2026-12-02; provisional, behind `field_flags_enabled`,
+  // seeded off): flag an intake answer for the KAM. This line is only the outer bound: the roles that
+  // hold a gate's decider permission in this matrix (any `gate.*` grant; can.test.ts keeps the two in
+  // step). Who may flag a given quote is decided by `canFlagField` (field-flags/) from the same facts as
+  // the send-back itself: the gate of the quote's stage, its configured decider permission
+  // (`gate_definition.decider_permission`), its segregation rules, and an active outcome that sends the
+  // quote back to the KAM. So in the seed it is the sales leader at G1, the engineering lead at G2 and
+  // the pricing lead at G3, and a change to the gate config moves it too.
+  'quote.flagField': {
+    KAM: true,
+    SalesLeader: true,
+    EngLead: true,
+    PricingLead: true,
+    Approver: true,
+  },
 };
 
 /** The roles that hold a permission, ignoring qualifiers. */

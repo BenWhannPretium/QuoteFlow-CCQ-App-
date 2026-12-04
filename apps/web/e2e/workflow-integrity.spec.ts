@@ -172,7 +172,10 @@ test('T-005: Pricing → KAM → "No" scope change → back in Quoting with the 
   const submit = kam.getByRole('button', { name: 'Submit to CCQ' });
   const scope = kam.getByTestId('scope-change');
   await expect(scope).toContainText('Did the scope change? (required)');
-  await expect(submit).toBeDisabled();
+  // FB-38 (N1203-09): Submit is not greyed out; pressing it without the answer says so.
+  await submit.click();
+  await expect(kam.getByTestId('submit-error')).toContainText('Did the scope change?');
+  await expect(kam.getByTestId('scope-missing')).toBeVisible();
   expect(await seriousViolations(kam)).toEqual([]);
   await scope.getByRole('radio', { name: 'No, same scope' }).check();
   await submit.click();

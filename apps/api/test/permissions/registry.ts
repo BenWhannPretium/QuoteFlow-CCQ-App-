@@ -818,4 +818,33 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     permission: 'handoff.assignCsr',
     sampleBody: { userId: SAMPLE_CONFIG_ID },
   },
+  // FB-38 (N1203-10; provisional, switched off): flag an intake answer for the KAM. Reading is quote.read;
+  // writing is quote.flagField (the roles that decide a gate), then the service checks the switch (409 off)
+  // and the quote (fb38-field-flags.int.test.ts), so allowed roles get 404 or 409 on the sample quote.
+  {
+    method: 'GET',
+    route: '/api/v1/quotes/:quoteNumber/field-flags',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/field-flags`,
+    permission: 'quote.read',
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/field-flags',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/field-flags`,
+    permission: 'quote.flagField',
+    sampleBody: { fieldKey: 'market', note: 'Check the market' },
+  },
+  {
+    method: 'PATCH',
+    route: '/api/v1/quotes/:quoteNumber/field-flags/:flagId',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/field-flags/${SAMPLE_CONFIG_ID}`,
+    permission: 'quote.flagField',
+    sampleBody: { note: 'Check the market' },
+  },
+  {
+    method: 'DELETE',
+    route: '/api/v1/quotes/:quoteNumber/field-flags/:flagId',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/field-flags/${SAMPLE_CONFIG_ID}`,
+    permission: 'quote.flagField',
+  },
 ];

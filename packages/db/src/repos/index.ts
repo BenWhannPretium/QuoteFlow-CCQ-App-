@@ -29,5 +29,6 @@ export * from './timeline';
 export * from './transitions';
 export * from './users';
 export * from './feedback';
+export * from './field-flags';
 export * from './terms';
 export * from './requote';

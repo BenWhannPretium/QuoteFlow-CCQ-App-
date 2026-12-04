@@ -149,7 +149,21 @@ const EXPECTED: Record<string, Role[]> = {
     'Admin',
   ],
   'feedback.triage': ['Admin'],
+  // FB-38 (N1203-10, provisional): the outer bound only. Who may flag a given quote is the current gate's
+  // configured decider (`canFlagField`, field-flags.test.ts covers allowed and denied for every role).
+  'quote.flagField': ['KAM', 'SalesLeader', 'EngLead', 'PricingLead', 'Approver'],
 };
+
+describe('FB-38 quote.flagField', () => {
+  it('is held by exactly the roles that hold some gate decider permission', () => {
+    const deciders = new Set(
+      (Object.keys(PERMISSION_MATRIX) as (keyof typeof PERMISSION_MATRIX)[])
+        .filter((p) => p.startsWith('gate.'))
+        .flatMap((p) => Object.keys(PERMISSION_MATRIX[p])),
+    );
+    expect(new Set(Object.keys(PERMISSION_MATRIX['quote.flagField']))).toEqual(deciders);
+  });
+});
 
 describe('permission matrix', () => {
   it('covers every permission', () => {

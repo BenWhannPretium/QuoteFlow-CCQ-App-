@@ -44,6 +44,7 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { revealCollapsed } from '@/lib/collapse';
 import { RETIRED_SUFFIX } from '@/lib/value-label';
 
+import { FieldMarks } from './marks';
 import {
   componentTogglePatch,
   draftItemName,
@@ -680,6 +681,7 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
   return (
     <fieldset className="grid gap-4" data-field={fid('neck')}>
       <legend className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-medium">Neck</legend>
+      <FieldMarks id={fid('neck')} />
       <div className="grid gap-4 sm:grid-cols-3">
         {NECK_LISTS.map((n) => (
           <Field key={n.list} {...meta(cfg, n.list)}>
@@ -981,6 +983,7 @@ function DecorationTypesField({
         </span>
         <span className="sr-only"> (required)</span>
       </legend>
+      <FieldMarks id={fid('decoration_types')} />
       <div className="flex flex-wrap gap-2" data-testid="decoration-types">
         {(cfg.lists.decoration_type ?? []).map((e) => (
           <label
@@ -1037,6 +1040,7 @@ function AnswerRadios({
       aria-describedby={help ? `${fid(field)}-help` : undefined}
     >
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <FieldMarks id={fid(field)} />
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {choices.map(([v, text]) => (
           <label key={text} className="flex min-h-11 w-fit items-center gap-2 text-sm sm:min-h-9">
@@ -1426,6 +1430,7 @@ function DimensionFields({ data, update, cfg, evaluation }: StepProps) {
   return (
     <fieldset className="grid gap-2" data-field={fid('dimensions')}>
       <legend className="mb-1.5 text-sm font-medium">Dimensions</legend>
+      <FieldMarks id={fid('dimensions')} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {DIMENSIONS.map((d) => {
           const issue = evaluation.blocking.find(
@@ -1786,6 +1791,7 @@ function ItemFields({
         </div>
         <fieldset className="grid content-start gap-1.5" data-field={fid('components')}>
           <legend className="mb-1.5 text-sm font-medium">{FIELD_META.components!.label}</legend>
+          <FieldMarks id={fid('components')} />
           <div className="flex flex-wrap gap-2">
             {(cfg.lists.component ?? []).map((e) => {
               const on = (data.components ?? []).includes(e.code);

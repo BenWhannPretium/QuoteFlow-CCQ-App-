@@ -147,6 +147,10 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   // FB-19 (W13-32): the items.
   items: { label: 'Items', step: 3 },
   label: { label: 'Item name', step: 3 },
+  // FB-38: the wizard's groups a flag can point at, and the rework's scope question (review step).
+  neck: { label: 'Neck', step: 3 },
+  dimensions: { label: 'Dimensions', step: 3 },
+  scope_changed: { label: 'Did the scope change?', step: 4 },
 };
 
 /** Label for an issue's field ("a,b" = alternatives). */
@@ -358,7 +362,8 @@ export const issueText = (issue: IntakeIssue): string => issueTextIn(undefined)(
 export const issueTextIn =
   (data: IntakeDraftData | undefined) =>
   (issue: IntakeIssue): string => {
-    if (issue.code !== 'MISSING_FIELD') return issue.message;
+    // FB-38: the scope question says its own words.
+    if (issue.code !== 'MISSING_FIELD' || issue.field === 'scope_changed') return issue.message;
     const text = `${issueLabel(issue)} is required`;
     if (issue.item === undefined) return text;
     const item = data ? draftItems(data)[issue.item - 1] : undefined;
@@ -723,3 +728,63 @@ export const formatAddress = (a: IntakeDraftData['shipTo']) =>
         .filter((p) => p && p.trim())
         .join(', ')
     : '';
+
+/** FB-38: the element id the wizard gives a field (`intake-<field>`, dots and underscores as dashes). */
+export const fieldElementId = (field: string) => `intake-${field.replace(/[._]/g, '-')}`;
+
+/** FB-38 (N1203-09): the rework's scope question, unanswered, as the client check reports it. */
+export const SCOPE_CHANGE_ISSUE: IntakeIssue = {
+  code: 'MISSING_FIELD',
+  field: 'scope_changed',
+  message: 'Answer “Did the scope change?”',
+};
+
+/**
+ * FB-38 (N1203-08): what Submit checks before it goes to the server: the intake's blocking issues (the
+ * same set that makes `evaluation.ready` false) and, on a rework that asks it, the scope question. Empty
+ * means the submit may go; the server checks everything again and stays the control.
+ */
+export function submitCheck(
+  evaluation: IntakeEvaluation,
+  scope: { asked: boolean; answer: boolean | null },
+): IntakeIssue[] {
+  return [
+    ...(scope.asked && scope.answer === null ? [SCOPE_CHANGE_ISSUE] : []),
+    ...evaluation.blocking,
+  ];
+}
+
+/**
+ * FB-38: the missing-answer marks for the fields on screen (the request's and the open item's): each
+ * field an issue names (or the fields it lists as missing), by element id, with the issue's message.
+ * An invalid value already shows its own message under its control, so it is not repeated here.
+ */
+export function missingMarks(issues: readonly IntakeIssue[]): Map<string, string> {
+  const marks = new Map<string, string>();
+  for (const issue of issues) {
+    if (issue.code === 'INVALID_VALUE') continue;
+    const fields = issue.missing?.length ? issue.missing : issue.field.split(',');
+    for (const f of fields) {
+      const id = fieldElementId(f.trim());
+      if (!marks.has(id)) marks.set(id, issue.message);
+    }
+  }
+  return marks;
+}
+
+/**
+ * FB-38 (N1203-10): the fields a send-back flagged, for the open item: request fields always, item
+ * fields when the flag names the open item (its key). By element id, with the note.
+ */
+export function flaggedMarks(
+  flags: readonly { fieldKey: string; itemKey: string | null; note: string }[] | undefined,
+  openItemKey: string | undefined,
+): Map<string, string> {
+  const marks = new Map<string, string>();
+  for (const f of flags ?? []) {
+    if (f.itemKey && f.itemKey !== openItemKey) continue;
+    const id = fieldElementId(f.fieldKey);
+    marks.set(id, marks.has(id) ? `${marks.get(id)} · ${f.note}` : f.note);
+  }
+  return marks;
+}

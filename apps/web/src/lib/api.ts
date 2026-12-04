@@ -52,6 +52,9 @@ import {
   RequoteSourceResponse,
   type RequoteBody,
   GenerateOfferLetterResponse,
+  FieldFlagsResponse,
+  type CreateFieldFlagRequest,
+  type UpdateFieldFlagRequest,
   OfferLetterResponse,
   type GenerateOfferLetterBody,
   MyProposalsResponse,
@@ -490,6 +493,21 @@ export const api = {
     getJson(`${quotePath(quoteNumber)}/offer-letter`, GenerateOfferLetterResponse, {
       method: 'POST',
       body,
+    }),
+
+  // FB-38 (N1203-10; provisional, switched off): flag an intake answer for the KAM before a send-back.
+  fieldFlags: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/field-flags`, FieldFlagsResponse),
+  createFieldFlag: (quoteNumber: string, body: CreateFieldFlagRequest) =>
+    getJson(`${quotePath(quoteNumber)}/field-flags`, FieldFlagsResponse, { method: 'POST', body }),
+  updateFieldFlag: (quoteNumber: string, id: string, body: UpdateFieldFlagRequest) =>
+    getJson(`${quotePath(quoteNumber)}/field-flags/${id}`, FieldFlagsResponse, {
+      method: 'PATCH',
+      body,
+    }),
+  clearFieldFlag: (quoteNumber: string, id: string) =>
+    getJson(`${quotePath(quoteNumber)}/field-flags/${id}`, FieldFlagsResponse, {
+      method: 'DELETE',
     }),
 
   // B-26 commercial: the capital-likely flag, the terms check and Legal review, escalations
