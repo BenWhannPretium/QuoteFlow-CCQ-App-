@@ -65,6 +65,8 @@ export const DOMAIN_ERROR_CODES = [
   // while the NPI hand-off lead's assignment records the acceptance.
   'ASSIGNMENT_OFF',
   'ACCEPTANCE_BY_ASSIGNMENT',
+  // FB-38 (N1203-10): a flag on an intake answer while `field_flags_enabled` is off.
+  'FIELD_FLAGS_OFF',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
