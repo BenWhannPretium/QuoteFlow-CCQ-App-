@@ -286,6 +286,17 @@ Sarah Brennan (N19-28): engineering and capacity are interdependent but "very di
 | 151 | Approver | After G3, open **Final Review**. | Two sections: **Engineering solution** (with the cost estimate) and **Capacity evidence** (the sign-off, then the rows). | | |
 | 152 | Lead, Scheduler | **Questions for Notes:** (1) two tabs, or two sections on one tab? Is the order right? (2) Keep the stage name "Engineering & Capacity", or rename it? (3) Is "Capacity recommendation" the right name for the sign-off; should the scheduler also write a plain-text recommendation? (4) Who owns managed-capacity evaluations (Lawrence Monroe or Faron)? | Write the answers in Notes. | | |
 
+## FB-38: flag an answer for the KAM (2026-12-04; a prototype, when an Admin turns it on)
+
+Added for the Dec 3 feedback (N1203-10, Bailey Schmitt). **Run this part only with Flag a field on**: an Admin turns on `field_flags_enabled` (Admin → Settings) and turns it off again afterwards. Use a quote in Engineering (`<CCQ-FB38-1>`). With the setting off, step 153 shows no flag button anywhere.
+
+| # | Role | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 153 | Lead | Open `<CCQ-FB38-1>` → Overview → **At a glance**. Click the small flag after **Market**. | A box opens: "What should the KAM fix?" with a counter ("0 of 200 characters. The KAM sees this note when you send the quote back."). **Save flag** stays grey until you type a note: one click never flags. | | |
+| 154 | Lead | Type a note and click **Save flag**. Do the same for **Resin**. Point at (or tab to) the Market flag. | Each flag is filled in. Pointing at it shows your note. Open it again: you can change the note or **Clear flag**. | | |
+| 155 | Lead | Engineering tab → **Send back to…** → **The KAM (fix the intake)**. Choose a reason and write a note. Record it. | Above the note: "These flags go to the KAM with this send-back:", then "You flagged Market: …" and "You flagged Resin: …". The KAM is told as before. After the KAM resubmits (KAM script, step 156) the flags are gone. | | |
+| 156 | Engineer | As an engineer who is not the lead, open the card. | You see the flags and their notes but have no flag button (only whoever may send the quote back to the KAM at this gate can flag). **Questions for Notes:** keep, change or drop flags? Should they also work at Final Review and on the Engineering and Pricing tabs? | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |
