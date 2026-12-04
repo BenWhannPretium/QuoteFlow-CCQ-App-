@@ -255,8 +255,11 @@ export class JsforceSalesforceReader implements SalesforceReader {
     return raw ? mapAccount(raw) : null;
   }
 
-  async *listChangedOpportunities(since: Date | null): AsyncIterable<SfOpportunityRecord[]> {
-    const soql = changedOpportunitiesSoql(since, await this.fields());
+  async *listChangedOpportunities(
+    since: Date | null,
+    opts: { recordType?: boolean | undefined } = {},
+  ): AsyncIterable<SfOpportunityRecord[]> {
+    const soql = changedOpportunitiesSoql(since, await this.fields(), opts);
     for await (const page of this.pages('listChanged', soql)) {
       yield this.mapRecords('listChanged', page);
     }

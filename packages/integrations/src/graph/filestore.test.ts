@@ -186,6 +186,24 @@ describe('BlobFileStore specifics', () => {
       `attachment; filename="_t_ _x_.pdf"; filename*=UTF-8''%C3%A9t%C3%A9%20%22x%22.pdf`,
     );
   });
+
+  // FB-39 (N1203-15): `filename*` is strictly RFC 5987 (attr-char only, everything else percent-encoded).
+  it.each([
+    ["O'Brien quote (1).pdf", 'O%27Brien%20quote%20%281%29.pdf'],
+    ['P&G #2 bottle*.pdf', 'P%26G%20%232%20bottle%2A.pdf'],
+    ['Wow!.pdf', 'Wow%21.pdf'],
+    ['Crème brûlée.pdf', 'Cr%C3%A8me%20br%C3%BBl%C3%A9e.pdf'],
+    ['图纸 v2.pdf', '%E5%9B%BE%E7%BA%B8%20v2.pdf'],
+  ])('filename* of %s is RFC 5987', (name, encoded) => {
+    const header = contentDisposition(name);
+    const star = header.split("filename*=UTF-8''")[1]!;
+    expect(star).toBe(encoded);
+    // attr-char = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~"
+    expect(star).toMatch(/^(?:[A-Za-z0-9!#$&+\-.^_`|~]|%[0-9A-F]{2})+$/);
+    expect(decodeURIComponent(star)).toBe(name);
+    // The ASCII fallback is a valid quoted-string (no quote, backslash or non-ASCII).
+    expect(header).toMatch(/^attachment; filename="[\x20-\x21\x23-\x5b\x5d-\x7e]*"; filename\*=/);
+  });
 });
 
 describe('LocalFileStore specifics', () => {

@@ -208,7 +208,7 @@ function IntegrationsPage() {
         open={confirmFull}
         onOpenChange={setConfirmFull}
         title="Re-read every Salesforce opportunity?"
-        description="Use this after a field mapping changes. It re-reads and rewrites every opportunity, not only the ones changed since the last sync, so it takes a few minutes. The re-sync only reads from Salesforce; it changes nothing there."
+        description="Use this after a field mapping changes, or after the Salesforce opportunity record types setting changes. It re-reads and rewrites every opportunity, not only the ones changed since the last sync, so it takes a few minutes. The re-sync only reads from Salesforce; it changes nothing there."
         confirmLabel="Run full re-sync"
         busy={sync.isPending}
         onConfirm={() => sync.mutate(true)}

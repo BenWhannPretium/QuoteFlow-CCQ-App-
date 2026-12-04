@@ -162,6 +162,11 @@ export const sfOpportunitySnapshot = documented(
         'Full SF payload as received, for troubleshooting.',
       ),
       syncedAt: c(timestamptz('synced_at').notNull(), 'When the snapshot was taken.', SYSTEM),
+      recordTypeSf: c(
+        text('record_type_sf'),
+        'FB-39 (N1203-14): the opportunity record type name (RecordType.Name), read only while app_setting salesforce_opportunity_record_types holds names. Null until then, and on a row the delta sync has not rewritten since the list was set (a full sync fills it). A null row is offered by the intake picker.',
+        SYSTEM,
+      ),
     },
     (t) => [
       index('sf_opportunity_snapshot_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
@@ -2475,6 +2480,11 @@ export const handoffRecord = documented(
         'FB-36: who assigned the CSR (a CSR lead, or an Admin).',
       ),
       csrAssignedAt: c(timestamptz('csr_assigned_at'), 'FB-36: when the CSR was last assigned.'),
+      // FB-39 (N1203-13; provisional: who enters it is not settled).
+      promiseDate: c(
+        date('promise_date', { mode: 'string' }),
+        'FB-39 (N1203-13): the promise date, the launch date first committed to the customer after the award, kept apart from the Salesforce close date (which moves). Optional, in no gate rule. A change to a date already set needs a reason; both dates and the reason are in audit_event. Reset when a new award reopens the record. Null until set.',
+      ),
     },
     (t) => [
       check(

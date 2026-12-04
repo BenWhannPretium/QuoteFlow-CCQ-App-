@@ -538,17 +538,40 @@ function PartLabel({ part, quote }: { part: 'engineer' | 'scheduler'; quote: Quo
   );
 }
 
-function AssignmentCard({ quote }: { quote: QuoteDetail }) {
+/**
+ * The assign dialog (engineer and production scheduler) for one quote, opened from the Assignment card
+ * and (FB-39) from the capacity sign-off card. The picker's engineers (with open counts) and schedulers
+ * come with the queue; they are loaded when the dialog opens.
+ */
+function useAssignDialog(quote: QuoteDetail) {
   const eng = quote.engineering;
-  const isAssignee = useCurrentUser().user.id === eng.assignedEngineerId;
-  const refresh = useRefresh(quote.quoteNumber);
   const [assigning, setAssigning] = useState(false);
-  // The picker's engineers (with open counts) come with the queue; load them when the dialog opens.
   const picker = useQuery({
     queryKey: [...engQueueQueryKey, 'picker'],
     queryFn: () => api.engQueue({ q: quote.quoteNumber }),
     enabled: assigning,
   });
+  const dialog =
+    assigning && picker.data ? (
+      <AssignDialog
+        open
+        onOpenChange={setAssigning}
+        quoteNumbers={[quote.quoteNumber]}
+        engineers={picker.data.engineers}
+        currentEngineerId={eng.assignedEngineerId}
+        schedulers={picker.data.schedulers}
+        currentSchedulerId={eng.assignedSchedulerId}
+        suggestions={[{ quoteNumber: quote.quoteNumber, suggested: eng.suggestedEngineer }]}
+      />
+    ) : null;
+  return { open: () => setAssigning(true), dialog };
+}
+
+function AssignmentCard({ quote }: { quote: QuoteDetail }) {
+  const eng = quote.engineering;
+  const isAssignee = useCurrentUser().user.id === eng.assignedEngineerId;
+  const refresh = useRefresh(quote.quoteNumber);
+  const assign = useAssignDialog(quote);
   const accept = useMutation({
     mutationFn: () => api.acceptEngReview(quote.quoteNumber),
     onSuccess: async (detail) => {
@@ -619,7 +642,7 @@ function AssignmentCard({ quote }: { quote: QuoteDetail }) {
         {(eng.canAssign || eng.canAccept) && (
           <div className="flex flex-wrap items-center gap-2">
             {eng.canAssign && !eng.assignedEngineerId && (
-              <Button onClick={() => setAssigning(true)}>Assign engineer</Button>
+              <Button onClick={assign.open}>Assign engineer</Button>
             )}
             {/* Starting is the assigned engineer's step; a lead may start it for them (quieter). */}
             {eng.canAccept && eng.assignedEngineerId && (
@@ -633,24 +656,13 @@ function AssignmentCard({ quote }: { quote: QuoteDetail }) {
               </Button>
             )}
             {eng.canAssign && eng.assignedEngineerId && (
-              <Button variant="ghost" size="sm" onClick={() => setAssigning(true)}>
+              <Button variant="ghost" size="sm" onClick={assign.open}>
                 Reassign
               </Button>
             )}
           </div>
         )}
-        {assigning && picker.data && (
-          <AssignDialog
-            open
-            onOpenChange={setAssigning}
-            quoteNumbers={[quote.quoteNumber]}
-            engineers={picker.data.engineers}
-            currentEngineerId={eng.assignedEngineerId}
-            schedulers={picker.data.schedulers}
-            currentSchedulerId={eng.assignedSchedulerId}
-            suggestions={[{ quoteNumber: quote.quoteNumber, suggested: eng.suggestedEngineer }]}
-          />
-        )}
+        {assign.dialog}
       </CardContent>
     </Card>
   );
@@ -1048,18 +1060,19 @@ const SIGNOFF_LABEL = { approved: 'Capacity approved', blocked: 'Capacity blocke
  * the evidence rows. Blocking needs a note. Changing the solution does **not** clear an approval (the
  * card says so).
  *
- * FB-16 (W13-15, W13-17, W13-18): recorded by the production scheduler assigned to the quote, or the
- * EngLead (`capacity.signoff`). Everyone sees the status; the buttons are for the scheduler, and for the
- * lead only when no scheduler is assigned (with one assigned, the lead approves capacity inside "Decide
- * feasibility" instead; the server still accepts the lead's sign-off here). A block sends the work
- * straight back to the engineer with the note.
+ * FB-16 (W13-15, W13-17): recorded by the production scheduler assigned to the quote
+ * (`capacity.signoff`). Everyone sees the status; the buttons are the scheduler's. A block sends the work
+ * straight back to the engineer with the note. FB-39 (N1203-12): the engineering lead no longer signs it
+ * (here or in "Decide feasibility"); while no scheduler is assigned, whoever may assign one (the lead,
+ * `queue.assign`) is told to, with the assign dialog one click away, so the quote is never stuck.
  */
 function CapacitySignoffCard({ quote }: { quote: QuoteDetail }) {
   const eng = quote.engineering;
   const signoff = eng.capacitySignoff;
-  const me = useCurrentUser().user.id;
-  const isScheduler = !!eng.assignedSchedulerId && eng.assignedSchedulerId === me;
-  const showButtons = eng.canSignOffCapacity && (isScheduler || !eng.assignedSchedulerId);
+  // The server says who may sign (the assigned scheduler only); the UI never decides it.
+  const showButtons = eng.canSignOffCapacity;
+  const assign = useAssignDialog(quote);
+  const askToAssign = eng.canAssign && !eng.assignedSchedulerId;
   const refresh = useRefresh(quote.quoteNumber);
   const [note, setNote] = useState(signoff.note ?? '');
   const [errors, setErrors] = useState<ServerError[]>([]);
@@ -1115,10 +1128,19 @@ function CapacitySignoffCard({ quote }: { quote: QuoteDetail }) {
           machine or the cycle time changes.
           {signoff.status === 'blocked' &&
             ' While capacity is blocked the quote cannot advance; it is approved again here.'}
-          {eng.canSignOffCapacity &&
-            !showButtons &&
-            ' The production scheduler signs capacity off. If they have not, you can approve it yourself when you decide feasibility.'}
         </p>
+        {askToAssign && (
+          <div
+            className="flex flex-wrap items-center gap-2 text-sm"
+            data-testid="capacity-assign-scheduler"
+          >
+            <p>No production scheduler is assigned. Only they sign capacity off: assign one.</p>
+            <Button type="button" size="sm" variant="outline" onClick={assign.open}>
+              Assign production scheduler
+            </Button>
+            {assign.dialog}
+          </div>
+        )}
         {showButtons && (
           <div className="grid gap-3">
             <Field

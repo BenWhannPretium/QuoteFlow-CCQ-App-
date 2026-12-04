@@ -20,6 +20,7 @@ import {
   type NewSfOpportunitySnapshot,
   type SfCustomerRow,
 } from '@ccq/db/repos';
+import { parseSfOpportunityRecordTypes, SF_OPPORTUNITY_RECORD_TYPES_SETTING } from '@ccq/domain';
 import {
   DEFAULT_SUSPECT_AMOUNT_BELOW,
   opportunityQualityFlags,
@@ -125,7 +126,17 @@ export function snapshotRow(
     dataQuality: opportunityQualityFlags(o, { suspectAmountBelow }),
     raw: rec.raw,
     syncedAt,
+    // FB-39 (N1203-14): only when the read asked for it; otherwise the stored value is left alone.
+    ...(o.recordType !== undefined ? { recordTypeSf: o.recordType } : {}),
   };
+}
+
+/** FB-39 (N1203-14): does the sync read the record type? Only while the setting holds names. */
+export async function readsRecordType(db: DbOrTx): Promise<boolean> {
+  const names = parseSfOpportunityRecordTypes(
+    await getSetting<unknown>(db, SF_OPPORTUNITY_RECORD_TYPES_SETTING),
+  );
+  return names.length > 0;
 }
 
 /** One customer per account on the page (last one wins). */
@@ -173,10 +184,13 @@ async function syncLocked(deps: SfSyncDeps, opts: SfSyncOptions): Promise<SfSync
   const startedAt = now();
   const { database, reader, logger } = deps;
 
-  const { run, since, threshold } = await withSystemContext(database, async (tx) => ({
+  const { run, since, threshold, recordType } = await withSystemContext(database, async (tx) => ({
     run: await startIntegrationRun(tx, SF_SYNC_SOURCE, startedAt),
     since: await lastSucceededRunStart(tx, SF_SYNC_SOURCE),
     threshold: await suspectThreshold(tx),
+    // FB-39 (N1203-14): with the record-types list set, every page carries the record type. The delta
+    // sync rewrites only changed rows; a full sync (`force`) rewrites every row, so it fills the column.
+    recordType: await readsRecordType(tx),
   }));
   const full = opts.full === true;
   const window = since && !full ? new Date(since.getTime() - SF_SYNC_OVERLAP_MS) : null;
@@ -187,7 +201,7 @@ async function syncLocked(deps: SfSyncDeps, opts: SfSyncOptions): Promise<SfSync
   );
 
   try {
-    for await (const page of reader.listChangedOpportunities(window)) {
+    for await (const page of reader.listChangedOpportunities(window, { recordType })) {
       counts.fetched += page.length;
       try {
         await withSystemContext(database, async (tx) => {

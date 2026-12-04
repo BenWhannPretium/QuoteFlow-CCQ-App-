@@ -30,6 +30,8 @@ export const PERMISSIONS = [
   'handoff.review',
   // FB-36 (N1201-12, provisional): a CSR lead assigns (or changes) the CSR on an awarded quote.
   'handoff.assignCsr',
+  // FB-39 (N1203-13, provisional): set or change the promise date on an awarded quote's hand-off.
+  'handoff.promiseDate',
   // FB-20 (F-070): read a quote's offer letters, and generate one after Final Review.
   'offer.read',
   'offer.generate',

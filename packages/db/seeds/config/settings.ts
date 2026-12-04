@@ -58,6 +58,8 @@ import {
   SF_WRITEBACK_MAX_ATTEMPTS_SEED,
   SF_WRITEBACK_RETRY_MINUTES_SEED,
   FIELD_FLAGS_ENABLED_SEED,
+  SF_OPPORTUNITY_RECORD_TYPES_SEED,
+  SF_OPPORTUNITY_RECORD_TYPES_SETTING,
   FIELD_FLAGS_SETTING,
   FIELD_FLAG_NOTE_MAX_SEED,
   FIELD_FLAG_NOTE_MAX_SETTING,
@@ -415,6 +417,21 @@ export const FB38_SETTINGS: readonly { key: string; value: unknown; description:
     key: FIELD_FLAG_NOTE_MAX_SETTING,
     value: FIELD_FLAG_NOTE_MAX_SEED,
     description: FIELD_FLAG_NOTE_MAX_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-39 (N1203-14; Bailey Schmitt, Danielle Leu; Oleg Yarovinski asked to limit the types): which
+ * Salesforce opportunity record types the intake offers. Seeded `[]`, which offers every type and changes
+ * nothing. Existing environments get the same row and words from 0064.
+ */
+export const SF_OPPORTUNITY_RECORD_TYPES_DESCRIPTION =
+  'FB-39 (N1203-14): the Salesforce Opportunity record type names (RecordType.Name, e.g. "New Product Development") the intake may link a CCQ quote to. Empty offers every type (as before FB-39). With names, the Salesforce sync and the live search also read each opportunity\'s record type and the intake picker offers only those types; an opportunity already linked to a quote stays linked whatever its type. After you change this list, run a full Salesforce sync (Admin → Integrations → Full re-sync) so every opportunity gets its record type; until then an opportunity whose type is not known yet is still offered. Provisional: waits on Bailey Schmitt with Sarah Brennan\'s delegate (Zachary Cairns) to name the types.';
+export const FB39_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: SF_OPPORTUNITY_RECORD_TYPES_SETTING,
+    value: [...SF_OPPORTUNITY_RECORD_TYPES_SEED],
+    description: SF_OPPORTUNITY_RECORD_TYPES_DESCRIPTION,
   },
 ];
 
@@ -976,6 +993,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB29_SETTINGS,
   // ── FB-38 (N1203-10): flag a field. Provisional, OFF; existing environments get them from migration 0063.
   ...FB38_SETTINGS,
+  // ── FB-39 (N1203-14): the opportunity record types the intake offers. Provisional, [] (every type); 0064.
+  ...FB39_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

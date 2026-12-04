@@ -150,6 +150,12 @@ export const PERMISSION_MATRIX: Readonly<
   // reviewer and is not notified at the award.
   'handoff.review': { NpiLead: handoffStages, Admin: true },
   'handoff.assignCsr': { CsrLead: handoffStages, Admin: true },
+  // FB-39 (N1203-13; Danielle Leu, Bailey Schmitt; provisional: who enters it is not settled): the promise
+  // date on the hand-off, the launch date first committed after the award. The KAM on their own quotes, a
+  // sales leader and an Admin (who edit the hand-off), and the NPI hand-off lead: a deliberate exception to
+  // FB-35's "the hand-off roles edit nothing", as FB-36's handoff.review is; the date belongs to the same
+  // review. No other post-award role. The quote must be awarded (checked with the hand-off record).
+  'handoff.promiseDate': { KAM: own, SalesLeader: true, NpiLead: handoffStages, Admin: true },
   // FB-20 (F-070): the offer letter. Every role that reads the quote sees its letters (rule 2: they
   // print price, molds and change parts, which every reader already sees). Generating one is the
   // KAM's on their own quotes, a sales leader's, Pricing's and the Admin's. Provisional: Bailey
@@ -208,9 +214,10 @@ export const PERMISSION_MATRIX: Readonly<
   // assigned to the quote. The capacity routes no longer depend on `engReview.edit`.
   'capacity.edit': { EngLead: true, Engineer: assigned, ProductionScheduler: assignedScheduler },
   // B-26: the capacity owner's G2 sign-off (owner TBD, D-07 / D-008; provisional). FB-16: the production
-  // scheduler assigned to the quote signs it off or blocks it; the EngLead still may (and approves it
-  // inside "Decide feasibility" when nobody has signed yet).
-  'capacity.signoff': { EngLead: true, ProductionScheduler: assignedScheduler },
+  // scheduler assigned to the quote signs it off or blocks it. FB-39 (N1203-12, Dec 2 wrap-up; Sarah
+  // Brennan raised it at the demo): only the scheduler. The EngLead no longer signs it, on the Engineering
+  // tab or inside "Decide feasibility"; with no scheduler assigned, the lead assigns one (queue.assign).
+  'capacity.signoff': { ProductionScheduler: assignedScheduler },
   // B-26: raise an escalation on a quote (routed by app_setting `escalation_routes`).
   'quote.escalate': {
     KAM: own,

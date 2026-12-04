@@ -19,6 +19,7 @@ export {
   BlobConflictError,
   BlobFileStore,
   contentDisposition,
+  rfc5987Value,
   type BlobContainer,
   type BlobFileStoreOptions,
 } from './blob';

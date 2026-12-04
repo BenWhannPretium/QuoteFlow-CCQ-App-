@@ -60,6 +60,7 @@ import {
   MyProposalsResponse,
   OutcomesReport,
   type HandoffAssignBody,
+  type HandoffPromiseDateBody,
   type HandoffBody,
   FinalReviewQueueResponse,
   PricingQueueResponse,
@@ -479,6 +480,12 @@ export const api = {
     }),
   assignHandoffCsr: (quoteNumber: string, body: HandoffAssignBody) =>
     getJson(`${quotePath(quoteNumber)}/handoff/csr`, HandoffResponse, { method: 'PUT', body }),
+  // FB-39 (N1203-13): the promise date on the hand-off.
+  setHandoffPromiseDate: (quoteNumber: string, body: HandoffPromiseDateBody) =>
+    getJson(`${quotePath(quoteNumber)}/handoff/promise-date`, HandoffResponse, {
+      method: 'PUT',
+      body,
+    }),
   outcomesReport: () => getJson('/api/v1/admin/reports/outcomes', OutcomesReport),
   // FB-26 (N17-30): the linked re-quote of an expired quote, and its "From the expired quote" panel.
   startRequote: (quoteNumber: string, body: RequoteBody) =>

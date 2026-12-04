@@ -38,6 +38,7 @@ import { timelineQueryKey } from '../Overrides';
 import { SalesforceLink } from '../SalesforceLink';
 import { CsrAssignment, NpiAcceptance, npiAssignmentOn } from './HandoffAssignments';
 import { HandoffCer } from './HandoffCer';
+import { PromiseDate } from './PromiseDate';
 import { StartRequote } from './Requote';
 
 // B-13: the Customer Decision header (validity countdown, SF stage side by side), the closure record
@@ -416,6 +417,8 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
         {/* FB-36 (N1201-11, N1201-12): each shows only while its setting is on. */}
         <NpiAcceptance quote={quote} />
         <CsrAssignment quote={quote} />
+        {/* FB-39 (N1203-13): the promise date, saved on its own. */}
+        <PromiseDate quote={quote} />
         {/* FB-26 (N17-32): the CER tool and template links, and the CER proof. */}
         <HandoffCer quote={quote} />
         {!editable ? (

@@ -21,6 +21,7 @@ import {
   visibleOpportunityIds,
   type SfOpportunitySnapshot,
 } from '@ccq/db/repos';
+import { parseSfOpportunityRecordTypes, SF_OPPORTUNITY_RECORD_TYPES_SETTING } from '@ccq/domain';
 import {
   DEFAULT_SUSPECT_AMOUNT_BELOW,
   OPPORTUNITY_FIELDS,
@@ -185,15 +186,23 @@ export class SalesforceService {
   ): Promise<SfOpportunitySearchResponse> {
     const terms = searchTerms(p.q);
     const owner = p.mine ? ownerMatch(caller) : undefined;
-    const { rows, threshold } = await withTx(async (tx) => ({
-      rows: await searchSfOpportunitySnapshots(tx, {
-        terms,
-        owner,
-        openOnly: p.openOnly,
-        limit: p.limit,
-      }),
-      threshold: await suspectThreshold(tx),
-    }));
+    const { rows, threshold, recordTypes } = await withTx(async (tx) => {
+      // FB-39 (N1203-14): which record types the intake offers ([] = every type, as before).
+      const types = parseSfOpportunityRecordTypes(
+        await getSetting<unknown>(tx, SF_OPPORTUNITY_RECORD_TYPES_SETTING),
+      );
+      return {
+        recordTypes: types,
+        rows: await searchSfOpportunitySnapshots(tx, {
+          terms,
+          owner,
+          openOnly: p.openOnly,
+          limit: p.limit,
+          ...(types.length > 0 ? { recordTypes: types } : {}),
+        }),
+        threshold: await suspectThreshold(tx),
+      };
+    });
     const items = rows.map((r) =>
       summary(opportunityFromSnapshot(r, threshold), 'snapshot', threshold),
     );
@@ -211,6 +220,7 @@ export class SalesforceService {
         ownerEmail: p.mine ? owner!.emails[0] : undefined,
         openOnly: p.openOnly,
         limit: p.limit,
+        ...(recordTypes.length > 0 ? { recordTypes } : {}),
       });
       const seen = new Set(items.map((i) => i.id));
       // L-6: live rows bypass the snapshot's RLS, so they pass the same visibility rule here.

@@ -34,9 +34,9 @@ const INTAKE_COMPLETE: RequiredRule[] = [
 
 /**
  * B-26 (deck slide 11): the capacity owner signs off at G2 and can block. Owner TBD (D-07 / D-008); the
- * permission `capacity.signoff` is held by the EngLead and (FB-16) the assigned production scheduler,
- * provisional. FB-16 (W13-18): a lead deciding G2 while capacity is not yet signed approves it in the
- * same decision (`canApproveCapacityInDecision`); the rule itself is unchanged.
+ * permission `capacity.signoff` is held by (FB-16) the assigned production scheduler, provisional.
+ * FB-39 (N1203-12): no longer by the EngLead, so the lead no longer approves it inside "Decide
+ * feasibility" (FB-16, W13-18's `canApproveCapacityInDecision`); the rule itself is unchanged.
  */
 const CAPACITY_SIGNED_OFF: RequiredRule = {
   field: 'capacity_signoff_status',

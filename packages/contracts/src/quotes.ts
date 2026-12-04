@@ -126,7 +126,9 @@ export const AvailableGateAction = z.object({
    * FB-16 (W13-18): this outcome needs capacity approved, nobody has signed it yet, and the caller may
    * sign it off (`capacity.signoff`). The dialog shows the required checkbox "Capacity approved (I'm
    * signing it off)" and sends `capacityApproved: true`; `missing` already leaves the sign-off out.
-   * False when capacity is approved or blocked (a block keeps Advance unavailable).
+   * False when capacity is approved or blocked (a block keeps Advance unavailable). FB-39 (N1203-12):
+   * only the assigned production scheduler holds `capacity.signoff`, and they decide no gate, so this is
+   * false for every seeded role (the engineering lead no longer approves capacity in the decision).
    */
   capacityApproval: z.boolean(),
 });

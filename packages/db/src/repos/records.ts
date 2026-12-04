@@ -542,3 +542,21 @@ export async function upsertHandoffRecord(db: DbOrTx, values: typeof handoffReco
     .returning();
   return row!;
 }
+
+/**
+ * FB-39 (N1203-13): set or clear the hand-off's promise date, and nothing else on the record. Undefined
+ * when the quote has no hand-off record (the award opens it).
+ */
+export async function updateHandoffPromiseDate(
+  db: DbOrTx,
+  quoteId: string,
+  values: { promiseDate: string | null; updatedBy: string; updatedAt: Date },
+) {
+  return first(
+    await db
+      .update(handoffRecord)
+      .set(values)
+      .where(eq(handoffRecord.quoteId, quoteId))
+      .returning(),
+  );
+}

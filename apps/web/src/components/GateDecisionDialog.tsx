@@ -44,7 +44,7 @@ import {
   type SendBackOption,
 } from '@/lib/decision-groups';
 import { decisionLabel } from '@/lib/decision-label';
-import { writeSfReminder } from '@/lib/sf-reminder';
+import { rememberSfOutcome, sfOutcomeSentence } from '@/lib/sf-reminder';
 import { calendarDate, toLocalInput, todayCentral } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -62,11 +62,8 @@ export const MISSING_LABELS: Readonly<Record<string, string>> = REQUIREMENT_LABE
 
 export const quoteQueryKey = (quoteNumber: string) => ['quote', quoteNumber] as const;
 
-/**
- * FB-04 (F-076): set once a G5 outcome is saved; the value is the outcome key that was recorded. Client-only:
- * dismissing the reminder writes nothing, and a reload clears it.
- */
-export const sfReminderKey = (quoteNumber: string) => ['sf-reminder', quoteNumber] as const;
+/** FB-04 (F-076): the reminder's query key (lives with the reminder, `@/lib/sf-reminder`). */
+export { sfReminderKey } from '@/lib/sf-reminder';
 
 interface ServerError {
   path: string;
@@ -271,7 +268,9 @@ export function GateDecisionDialog({
   // EL-04 / EN-12 (UAT run 1): each line keeps the item it belongs to on a multi-item quote.
   const completeness = requirementLines((action ?? forward)?.missing ?? []);
   // FB-16 (W13-18): capacity is not signed yet and the decider may sign it: this outcome asks for the
-  // tick, and the sign-off is recorded with the decision. A block is never approved here.
+  // tick, and the sign-off is recorded with the decision. A block is never approved here. FB-39
+  // (N1203-12): the server offers it only to a decider holding capacity.signoff, so the engineering lead
+  // no longer sees the tick; the sign-off stays "missing" until the production scheduler signs.
   const needsCapacity = !!action?.capacityApproval;
   const capacity = quote.data?.engineering.capacitySignoff;
   const capacityBlocked =
@@ -328,16 +327,14 @@ export function GateDecisionDialog({
     onSuccess: async (result) => {
       queryClient.setQueryData(quoteQueryKey(quoteNumber), result.quote);
       // FB-04 (F-076): after a customer outcome (G5), remind the KAM to update the Salesforce opportunity.
-      if (gateKey === 'G5' && action) {
-        queryClient.setQueryData(sfReminderKey(quoteNumber), action.outcomeKey);
-        writeSfReminder(quoteNumber, action.outcomeKey);
-      }
+      if (gateKey === 'G5' && action)
+        rememberSfOutcome(queryClient, quoteNumber, action.outcomeKey);
       // DR-kam-sales-leader-01: the Salesforce stage to set is also in the toast, wherever the outcome
       // was recorded (My proposals has no quote page to show the reminder on).
-      const sfStage =
+      const sfSentence =
         gateKey === 'G5' && action
-          ? result.quote.customerDecision.sfStageByOutcome[action.outcomeKey]
-          : undefined;
+          ? sfOutcomeSentence(result.quote.customerDecision, action.outcomeKey)
+          : '';
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['gate-queue'] }),
         queryClient.invalidateQueries({ queryKey: ['eng-queue'] }),
@@ -358,13 +355,7 @@ export function GateDecisionDialog({
       ]);
       toast.success({
         title: `${action?.outcomeLabel ?? 'Decision'} recorded`,
-        description: `${quoteNumber} is now in ${stageLabel(config, result.quote.stageKey)}.${
-          !sfStage
-            ? ''
-            : result.quote.customerDecision.sfWriteback?.on
-              ? ` QuoteFlow updates the Salesforce opportunity: ${sfStage}.`
-              : ` Update the Salesforce opportunity to match: ${sfStage}.`
-        }`,
+        description: `${quoteNumber} is now in ${stageLabel(config, result.quote.stageKey)}.${sfSentence}`,
       });
       reset();
       onOpenChange(false);

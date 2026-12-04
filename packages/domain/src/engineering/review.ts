@@ -490,9 +490,10 @@ export const capacityBlockedNote = (note: string) => `${CAPACITY_BLOCKED_REASON}
 
 /**
  * Record (or clear, `status: null`) the capacity owner's sign-off while the quote is in Engineering
- * Review. Needs `capacity.signoff`: the production scheduler assigned to the quote, or the EngLead (the
- * capacity owner is D-07 / D-008, provisional). Blocking needs a note saying why; a block stops every G2
- * Advance until capacity is approved again, and (FB-16) returns the work to the engineer at once.
+ * Review. Needs `capacity.signoff`: the production scheduler assigned to the quote (the capacity owner is
+ * D-07 / D-008, provisional; FB-39, N1203-12: the EngLead no longer signs it). Blocking needs a note saying
+ * why; a block stops every G2 Advance until capacity is approved again, and (FB-16) returns the work to
+ * the engineer at once.
  */
 export function planCapacitySignoff(
   actor: Actor,
@@ -504,7 +505,12 @@ export function planCapacitySignoff(
   if (!can(actor, 'capacity.signoff', quote)) {
     return {
       ok: false,
-      errors: [new DomainError('NOT_PERMITTED', 'Only the capacity owner signs off capacity')],
+      errors: [
+        new DomainError(
+          'NOT_PERMITTED',
+          'Only the production scheduler assigned to the quote signs off capacity',
+        ),
+      ],
     };
   }
   const errors = stageErrors(quote);
@@ -543,9 +549,14 @@ export const CAPACITY_SIGNOFF_FIELD = 'capacity_signoff_status';
 /**
  * May `actor` sign capacity off as part of a gate decision whose rules are `rules`? Yes when the rules
  * ask for the sign-off, capacity is **not yet signed** (null: a block is never overridden this way), the
- * quote is in Engineering Review, and the actor holds `capacity.signoff` on it (the EngLead; a scheduler
- * holds it too but decides no gate). The decision dialog then shows the required checkbox "Capacity
- * approved (I'm signing it off)", and the sign-off is recorded in the decision's transaction.
+ * quote is in Engineering Review, and the actor holds `capacity.signoff` on it. The decision dialog then
+ * shows the required checkbox "Capacity approved (I'm signing it off)", and the sign-off is recorded in
+ * the decision's transaction.
+ *
+ * FB-39 (N1203-12): with `capacity.signoff` held only by the assigned production scheduler, who decides no
+ * gate, this is false for every seeded role: the EngLead no longer approves capacity in "Decide
+ * feasibility", and a `capacityApproved: true` decision is refused (`capacityApprovalErrors`). The check
+ * stays matrix-driven, so the in-decision path follows the matrix if the business changes it again.
  */
 export function canApproveCapacityInDecision(
   actor: Actor,

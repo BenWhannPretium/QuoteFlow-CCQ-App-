@@ -375,3 +375,83 @@ export function planHandoff(input: {
     complete && !wasComplete ? 'completed' : !complete && wasComplete ? 'reopened' : null;
   return { ok: true, values, changed, completion, cerReadyChange };
 }
+
+// ── FB-39 (N1203-13): the promise date ────────────────────────────────────────────────────────────
+
+/** The longest reason for changing a promise date already set. */
+export const PROMISE_DATE_REASON_MAX = 500;
+
+export type PromiseDatePlan =
+  | {
+      ok: true;
+      /** False when the date sent is the one on file (nothing to write). */
+      changed: boolean;
+      from: string | null;
+      to: string | null;
+      /** The reason given (required for a change to a date already set; optional the first time). */
+      reason: string | null;
+    }
+  | { ok: false; status: 409 | 422; errors: DomainError[] };
+
+/**
+ * FB-39 (N1203-13; Danielle Leu, Bailey Schmitt; provisional): the promise date, the launch date first
+ * committed to the customer after the award, kept apart from the Salesforce close date (which moves). On
+ * the hand-off record, so only once the award (G5) has opened it and only in Commit & Hand Off or on a
+ * Closed – Won quote, like the rest of the card. Not part of any gate rule.
+ *
+ * "It stays as first set": the first date needs no reason; changing or clearing one already set needs a
+ * short reason, and the caller audits both dates with it. Any real calendar date is accepted (it is a
+ * commitment, normally ahead of today, but a late entry may record one already passed).
+ */
+export function planPromiseDate(input: {
+  stageKey: string;
+  /** The hand-off record exists (the award opened it). */
+  hasRecord: boolean;
+  current: string | null;
+  promiseDate: string | null;
+  reason?: string | null | undefined;
+}): PromiseDatePlan {
+  if (!HANDOFF_STAGE_KEYS.includes(input.stageKey) || !input.hasRecord) {
+    return {
+      ok: false,
+      status: 409,
+      errors: [
+        new DomainError(
+          'NOT_AWARDED',
+          'A promise date is recorded only after the customer has awarded the quote',
+          'promiseDate',
+        ),
+      ],
+    };
+  }
+  const to = input.promiseDate?.trim() || null;
+  const errors: DomainError[] = [];
+  if (to && (!DATE.test(to) || Number.isNaN(Date.parse(`${to}T00:00:00Z`)))) {
+    errors.push(
+      new DomainError('INVALID_VALUE', 'The promise date is not a valid date', 'promiseDate'),
+    );
+  }
+  const reason = input.reason?.trim() || null;
+  if (reason && reason.length > PROMISE_DATE_REASON_MAX) {
+    errors.push(
+      new DomainError(
+        'INVALID_VALUE',
+        `Keep the reason to ${PROMISE_DATE_REASON_MAX} characters`,
+        'reason',
+      ),
+    );
+  }
+  const from = input.current;
+  const changed = from !== to;
+  if (changed && from !== null && !reason) {
+    errors.push(
+      new DomainError(
+        'NOTE_REQUIRED',
+        'The promise date was already set: say why it changes',
+        'reason',
+      ),
+    );
+  }
+  if (errors.length > 0) return { ok: false, status: 422, errors };
+  return { ok: true, changed, from, to, reason: changed ? reason : null };
+}
