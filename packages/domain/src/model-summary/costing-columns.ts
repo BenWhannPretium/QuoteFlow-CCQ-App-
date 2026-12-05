@@ -65,6 +65,8 @@ export function costingVariants(fields: readonly CostingVariantFieldInput[]): Co
 export interface CostingChoiceInput {
   itemNo: number;
   col: string;
+  /** Made after Pricing approval (G3) by the pricing lead: named in the offer letter's audit row. */
+  afterG3?: boolean;
 }
 
 export type ItemColumnStatus =

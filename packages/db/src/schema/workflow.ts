@@ -2137,6 +2137,11 @@ export const modelSummary = documented(
         text('template_id'),
         'The model_summary_templates map used (null when none matched).',
       ),
+      mapsKey: c(
+        text('maps_key'),
+        'FB-40: a fingerprint (SHA-256) of the active maps for the kind when this read was made; null for reads before FB-40. The Admin bulk read takes a version again only when the current maps differ from those it was read with.',
+        SYSTEM,
+      ),
       mapProvisional: c(
         boolean('map_provisional'),
         'Whether that map was provisional when the summary was read.',

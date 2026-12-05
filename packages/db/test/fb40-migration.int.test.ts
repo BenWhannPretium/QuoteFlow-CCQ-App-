@@ -96,7 +96,7 @@ describe('FB-40 migration (costing variants, read again, costing column per item
     expect(statements).toHaveLength(4);
   });
 
-  it('adds read_no (1 for existing rows), the variant columns and the unique per read', async () => {
+  it('adds read_no (1 for existing rows), maps_key, the variant columns and the unique per read', async () => {
     const cols = await raw<{
       table_name: string;
       column_name: string;
@@ -107,11 +107,18 @@ describe('FB-40 migration (costing variants, read again, costing column per item
       db as never,
       sql`select table_name, column_name, data_type, is_nullable, column_default
           from information_schema.columns
-          where (table_name, column_name) in (('model_summary', 'read_no'),
+          where (table_name, column_name) in (('model_summary', 'read_no'), ('model_summary', 'maps_key'),
             ('model_summary_field', 'variant_col'), ('model_summary_field', 'variant_label'))
           order by table_name, column_name`,
     );
     expect(cols).toEqual([
+      {
+        table_name: 'model_summary',
+        column_name: 'maps_key',
+        data_type: 'text',
+        is_nullable: 'YES',
+        column_default: null,
+      },
       {
         table_name: 'model_summary',
         column_name: 'read_no',

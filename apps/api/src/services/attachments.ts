@@ -790,6 +790,7 @@ export class AttachmentService {
               status: s.status,
               reason: s.reason,
               templateId: s.templateId,
+              mapsKey: summaryRun.mapsKey,
               mapProvisional: summaryRun.template?.provisional ?? null,
               extractedAt: now,
               durationMs: summaryRun.durationMs,

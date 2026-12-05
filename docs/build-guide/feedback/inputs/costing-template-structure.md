@@ -72,5 +72,5 @@ Per the step file (N1204-01), the `Summary` sheet prices one variant per column:
 
 ### Still to confirm with Gemma
 
-- Is row 16 the price **per 1,000 pieces** (seeded `usd_per_1000`, provisional), or per piece?
+- Is row 16 the price **per 1,000 pieces** (seeded `usd_per_1000`, provisional), or per piece? The only basis for per 1,000 is the FB-40 step file's note, marked "Unconfirmed"; `target_price` (`Summary!B16`) takes the same unit.
 - Is row 4 always the variant label, and does every variant always sit in its own column from B, with no gap?

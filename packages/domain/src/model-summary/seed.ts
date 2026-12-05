@@ -298,7 +298,8 @@ export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
     {
       key: 'target_price',
       label: 'Target price (first variant)',
-      unit: 'usd',
+      // FB-40: the same cell as the offer piece price (row 16), so the same unit: per 1,000, provisional.
+      unit: 'usd_per_1000',
       type: 'number',
       sheet: ERF_SUMMARY,
       ref: 'B16',
