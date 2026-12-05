@@ -68,6 +68,12 @@ import {
   FIELD_FLAG_NOTE_MAX_SETTING,
   FINAL_REVIEW_HIDDEN_WARNINGS_SEED,
   LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
+  CSR_TEAMS_SEED,
+  CSR_TEAMS_SETTING,
+  FINANCE_READS_COSTING_WORKBOOK_SEED,
+  FINANCE_READS_COSTING_WORKBOOK_SETTING,
+  HANDOFF_NPI_ASSIGNEE_ROLES_SEED,
+  HANDOFF_NPI_ASSIGNEE_ROLES_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -488,6 +494,36 @@ export const FB40_SETTINGS: readonly { key: string; value: unknown; description:
     key: 'costing_column_first_choice_after_g3',
     value: COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_SEED,
     description: COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-42 (N1204-11, N1204-14, N1204-15; Bailey Schmitt, Ben Whann, Dec 4): Finance keeps the costing
+ * workbook it builds the payback model from (seeded on, today's access), who the NPI hand-off lead may
+ * assign (seeded with today's picker) and each CSR lead's team (seeded empty: today's picker). All three
+ * wait on Bailey Schmitt. Existing environments get the same rows and words from FB-42's migration.
+ */
+export const FINANCE_READS_COSTING_WORKBOOK_DESCRIPTION =
+  "FB-42 (N1204-11): while on, Finance may open the costing workbook on the Quoting tab to build the payback model from it (the file only: Finance never sees the costing summary's figures, the price table, the offer letter or any other figure). When off, the costing workbook needs the figures permission like the price table, and the payback request no longer tells Finance to build from it. Provisional: seeded on (Finance keeps today's access) until Bailey Schmitt decides.";
+export const HANDOFF_NPI_ASSIGNEE_ROLES_DESCRIPTION =
+  'FB-42 (N1204-14): the roles the NPI hand-off lead may assign after an award: post-award roles only, PostAward (the NPI project engineer) and ProductEngineer (the product engineer, post-award). Seeded ["PostAward"], the picker as it was. Adding ProductEngineer is Bailey Schmitt\'s decision. Provisional.';
+export const CSR_TEAMS_DESCRIPTION =
+  'FB-42 (N1204-15): each CSR lead\'s team, as a list of {"leadEmail": "...", "memberEmails": ["...", "..."]}. A CSR lead listed here is offered only the active CSRs whose email or sign-in name is in their team, and the server refuses anyone else; a CSR lead not listed, and an Admin, are offered every active CSR. Emails are matched without regard to case; each lead once, each member once per team. Every member, sales associates and representatives included, needs the Csr role from IT before they appear. Empty ([]) changes nothing. Provisional: the lists are entered by an Admin; the leads and teams come from Bailey Schmitt.';
+export const FB42_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: FINANCE_READS_COSTING_WORKBOOK_SETTING,
+    value: FINANCE_READS_COSTING_WORKBOOK_SEED,
+    description: FINANCE_READS_COSTING_WORKBOOK_DESCRIPTION,
+  },
+  {
+    key: HANDOFF_NPI_ASSIGNEE_ROLES_SETTING,
+    value: [...HANDOFF_NPI_ASSIGNEE_ROLES_SEED],
+    description: HANDOFF_NPI_ASSIGNEE_ROLES_DESCRIPTION,
+  },
+  {
+    key: CSR_TEAMS_SETTING,
+    value: [...CSR_TEAMS_SEED],
+    description: CSR_TEAMS_DESCRIPTION,
   },
 ];
 
@@ -1056,6 +1092,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB41_SETTINGS,
   // ── FB-40 (N1204-01): the late costing-column window after G3. Provisional, on; migration 0067.
   ...FB40_SETTINGS,
+  // ── FB-42 (N1204-11, N1204-14, N1204-15): Finance's costing file, NPI assignees, CSR teams. Provisional.
+  ...FB42_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

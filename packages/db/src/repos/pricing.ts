@@ -91,6 +91,25 @@ export async function listActiveUsersWithRoles(db: DbOrTx, roles: readonly strin
 }
 
 /**
+ * FB-42 (N1204-15): active users holding any of `roles`, with their sign-in addresses (email and UPN),
+ * for the hand-off pickers that match people by email (`csr_teams`). Never sent to the browser as is.
+ */
+export async function listActiveUsersWithRolesAndEmail(db: DbOrTx, roles: readonly string[]) {
+  if (roles.length === 0) return [];
+  return db
+    .selectDistinct({
+      id: appUser.id,
+      displayName: appUser.displayName,
+      email: appUser.email,
+      upn: appUser.upn,
+    })
+    .from(appUser)
+    .innerJoin(userRole, eq(userRole.userId, appUser.id))
+    .where(and(eq(appUser.active, true), inArray(userRole.role, [...roles])))
+    .orderBy(asc(appUser.displayName));
+}
+
+/**
  * Who decided `gateKey` on each quote, with the quote version they decided it on (the Final Review
  * queue's segregation check: whoever decided G3 on the current version cannot decide G4).
  */

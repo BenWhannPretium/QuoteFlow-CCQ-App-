@@ -148,6 +148,13 @@ export const QuotingStepsView = z.object({
     noModelOnFile: z.boolean(),
     /** The caller may upload a new costing model now (Pricing, in Quoting, unlocked). */
     canUpload: z.boolean(),
+    /**
+     * FB-42 (N1204-11): a costing model is on file but the caller may not open it (`model` is null): Finance
+     * while `finance_reads_costing_workbook` is off.
+     */
+    modelHidden: z.boolean(),
+    /** FB-42: the caller may see the costing model's summary figures (quote.read.commercialFields). */
+    summaryVisible: z.boolean(),
   }),
   roi: z.object({
     status: QuotingStepStatus,
@@ -189,6 +196,8 @@ export const QuotingStepsView = z.object({
     /** The optional updated price table; without one the price in the models stands. */
     priceTable: ModelFileView.nullable(),
     canUploadPriceTable: z.boolean(),
+    /** FB-42 (N1204-11): the price table is not shown to the caller (Finance); `priceTable` is null. */
+    priceTableHidden: z.boolean(),
   }),
 });
 export type QuotingStepsView = z.infer<typeof QuotingStepsView>;

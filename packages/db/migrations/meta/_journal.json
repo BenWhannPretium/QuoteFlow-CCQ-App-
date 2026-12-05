@@ -477,6 +477,13 @@
       "when": 1795150000018,
       "tag": "0067_fb40_costing_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795150000019,
+      "tag": "0068_fb42_roles_finance",
+      "breakpoints": true
     }
   ]
 }
