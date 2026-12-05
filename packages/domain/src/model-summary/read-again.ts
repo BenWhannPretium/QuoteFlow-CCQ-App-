@@ -20,7 +20,8 @@ import type { QuoteState } from '../types/quote';
  * - a closed quote is never read again;
  * - in Quoting, the lead-review lock applies as it does to the upload (once the pricer has submitted,
  *   only the pricing lead reads the costing workbook again); the service adds the section lock;
- * - outside Quoting (after Pricing approval) only a version the maps could not read is read again
+ * - outside Quoting (after Pricing approval, or sent back to an earlier stage) only a version the maps
+ *   could not read is read again
  *   (no summary, not configured, or not recognised): it holds no figure the approvers saw. A complete or
  *   partial summary, or a file problem, needs a send-back to Quoting, as a new upload would.
  */
@@ -98,7 +99,7 @@ export function planReadAgain(
       ok: false,
       error: new DomainError(
         'SECTION_LOCKED',
-        'Pricing has approved the price, so this summary is not read again. To change the costing, send the quote back to Quoting.',
+        'Outside Quoting only a workbook the maps could not read is read again. To change the costing, the quote must be in Quoting (after Pricing approval, send it back to Quoting).',
       ),
     };
   }
