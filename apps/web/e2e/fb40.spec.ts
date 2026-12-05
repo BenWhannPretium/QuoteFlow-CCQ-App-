@@ -50,9 +50,15 @@ async function twoItemQuoteInQuoting(request: APIRequestContext) {
     await request.get('/api/v1/me', { headers: as(p) });
   }
   const engineerId = await userId(request, 'engineer');
-  const qn = await submitQuote(request, await freeOpportunities(request, 3), {
-    items: [item(1), item(2)],
-  });
+  // Built through the API, never through the intake picker: take an opportunity that already has a
+  // quote, leaving the free ones to the specs that pick one in the intake UI.
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 3, { preferShared: true }),
+    {
+      items: [item(1), item(2)],
+    },
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
