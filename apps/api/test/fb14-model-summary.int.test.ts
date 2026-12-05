@@ -373,52 +373,53 @@ describe('FB-14: the payback summary', () => {
 });
 
 describe('FB-14: the costing map is inactive; the framework works once a map is active', () => {
-  it('a costing upload is quietly "not configured", then read when an Admin activates a map', async () => {
+  it('a costing upload is quietly "not configured" while no costing map is on, then read when one is (FB-40: the seed switches it on)', async () => {
     const qn = await inQuoting();
-    ok(
-      await uploadModelFile(
-        app,
-        qn,
-        'cost_model',
-        'Pricing',
-        'cost.synthetic.xlsx',
-        await buildCostingWorkbook(),
-      ),
-    );
-    let s = await summaryOf(qn, 'cost_model');
-    expect(s).toMatchObject({ status: 'not_configured', reason: null, warnings: [] });
     const [row] = await db.db
       .select({ value: schema.appSetting.value })
       .from(schema.appSetting)
       .where(eq(schema.appSetting.key, 'model_summary_templates'));
     const maps = row!.value as { templateId: string; active: boolean }[];
+    expect(maps.find((m) => m.templateId === 'erf_costing_pre_makeover')!.active).toBe(true);
     await setSetting(
       'model_summary_templates',
-      maps.map((m) => (m.templateId === 'erf_costing_pre_makeover' ? { ...m, active: true } : m)),
+      maps.map((m) => (m.templateId === 'erf_costing_pre_makeover' ? { ...m, active: false } : m)),
     );
     try {
-      tick();
       ok(
         await uploadModelFile(
           app,
           qn,
           'cost_model',
           'Pricing',
-          'cost-v2.synthetic.xlsx',
+          'cost.synthetic.xlsx',
           await buildCostingWorkbook(),
         ),
       );
-      s = await summaryOf(qn, 'cost_model');
-      expect(s).toMatchObject({
-        version: 2,
-        status: 'complete',
-        templateId: 'erf_costing_pre_makeover',
-      });
-      expect(fieldsOf(s).unit_cost).toMatchObject({ state: 'ok', number: 100 });
-      expect(fieldsOf(s).contribution_margin_pct).toMatchObject({ state: 'ok', number: 0.3 });
+      const off = await summaryOf(qn, 'cost_model');
+      expect(off).toMatchObject({ status: 'not_configured', reason: null, warnings: [] });
     } finally {
       await setSetting('model_summary_templates', maps);
     }
+    tick();
+    ok(
+      await uploadModelFile(
+        app,
+        qn,
+        'cost_model',
+        'Pricing',
+        'cost-v2.synthetic.xlsx',
+        await buildCostingWorkbook(),
+      ),
+    );
+    const s = await summaryOf(qn, 'cost_model');
+    expect(s).toMatchObject({
+      version: 2,
+      status: 'complete',
+      templateId: 'erf_costing_pre_makeover',
+    });
+    expect(fieldsOf(s).unit_cost).toMatchObject({ state: 'ok', number: 100 });
+    expect(fieldsOf(s).contribution_margin_pct).toMatchObject({ state: 'ok', number: 0.3 });
   });
 });
 

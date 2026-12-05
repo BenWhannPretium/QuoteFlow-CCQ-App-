@@ -447,7 +447,14 @@ export class AttachmentService {
       if (!can(actor, 'quote.read.commercialFields', state)) {
         throw new ServiceProblem(403, 'forbidden', 'You cannot see the figures on this quote');
       }
-      return { quoteId: quote.id, view: await modelSummariesView(tx, quote.id) };
+      return {
+        quoteId: quote.id,
+        view: await modelSummariesView(tx, quote.id, {
+          actor,
+          state,
+          quoteVersion: quote.version,
+        }),
+      };
     });
   }
 

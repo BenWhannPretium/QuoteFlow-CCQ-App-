@@ -18,6 +18,8 @@ const f = (over: Partial<ModelSummaryFieldView>): ModelSummaryFieldView => ({
   headline: false,
   proposed: true,
   itemNo: null,
+  variantCol: null,
+  variantLabel: null,
   ...over,
 });
 

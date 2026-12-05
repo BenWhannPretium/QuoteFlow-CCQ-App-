@@ -20,6 +20,7 @@ import {
   ReadOnlyNotice,
   useCanEditConfig,
 } from '@/admin/shared';
+import { ReadWorkbooksAgain } from '@/components/admin/ReadWorkbooksAgain';
 import { ErrorState } from '@/components/ErrorState';
 import { SavedNote } from '@/components/forms';
 import { PageHeader } from '@/components/PageHeader';
@@ -133,6 +134,8 @@ function SettingsPage() {
                       <p className="text-muted-foreground text-xs break-words [overflow-wrap:anywhere]">
                         {s.description}
                       </p>
+                      {/* FB-40: read the uploaded workbooks again after a template changes. */}
+                      {canEdit && s.key === 'model_summary_templates' && <ReadWorkbooksAgain />}
                     </li>
                   ))}
                 </ul>

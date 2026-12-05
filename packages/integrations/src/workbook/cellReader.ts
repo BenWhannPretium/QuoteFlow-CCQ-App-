@@ -50,6 +50,13 @@ export class WorkbookReadError extends Error {
 export interface ReadWorkbookCellsOptions {
   /** Which sheets to keep, decided once the defined names are known. */
   sheetsToRead(definedNames: readonly WorkbookDefinedName[]): ReadonlySet<string>;
+  /**
+   * FB-40: which cells of a kept sheet to keep, decided once the defined names are known. Omitted = every
+   * cell. A dropped cell is never held: it is neither counted against `maxCells` nor returned.
+   */
+  cellsToKeep?(
+    definedNames: readonly WorkbookDefinedName[],
+  ): (sheet: string, address: string) => boolean;
   timeoutMs: number;
   maxCells: number;
   /** Clock for the deadline (tests). */
@@ -216,6 +223,7 @@ async function read(
   const modelOf = () => (reader as unknown as { model?: ReaderModel }).model;
   const cells = new Map<string, Map<string, WorkbookCellReading>>();
   let wanted: ReadonlySet<string> | null = null;
+  let keep: ((sheet: string, address: string) => boolean) | null = null;
   let count = 0;
   const check = () => {
     if (now() > deadline) {
@@ -227,7 +235,11 @@ async function read(
       check();
       // Excel writes workbook.xml (sheet names, defined names) before the sheets. A workbook written
       // the other way round makes ExcelJS fail, and the file reads as UNREADABLE (the upload is kept).
-      wanted ??= opts.sheetsToRead(definedNamesOf(modelOf()));
+      if (wanted === null) {
+        const names = definedNamesOf(modelOf());
+        wanted = opts.sheetsToRead(names);
+        keep = opts.cellsToKeep ? opts.cellsToKeep(names) : null;
+      }
       const name = ws.name ?? '';
       if (!name || !wanted.has(name)) continue; // skipped: ExcelJS drains it unparsed
       const sheet = new Map<string, WorkbookCellReading>();
@@ -235,6 +247,7 @@ async function read(
       for await (const row of ws) {
         check();
         row.eachCell({ includeEmpty: false }, (cell) => {
+          if (keep && !keep(name, cell.address)) return;
           const r = readingOf(cell);
           if (!r) return;
           if (++count > opts.maxCells) {

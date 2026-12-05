@@ -5,7 +5,7 @@
 > `routeMatrix.test.ts` fails if this file is stale, and `test/permissions/matrix.int.test.ts` sends
 > every route below as every role (allowed: not 401/403; denied: 403 problem+json) and anonymously (401).
 
-146 routes: 3 public, 6 for any signed-in role, 137 gated by a matrix permission.
+149 routes: 3 public, 6 for any signed-in role, 140 gated by a matrix permission.
 
 Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the
 quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.
@@ -42,6 +42,7 @@ quote with `assertCan`, and Postgres RLS enforces the data scope as the second l
 | GET | `/api/v1/admin/feedback/:id/screenshot` | `feedback.triage` | Admin |  |
 | GET | `/api/v1/admin/integrations` | `config.read` | Leadership, Admin |  |
 | GET | `/api/v1/admin/integrations/health` | `config.read` | Leadership, Admin |  |
+| POST | `/api/v1/admin/model-summaries/read-again` | `config.manage` | Admin |  |
 | GET | `/api/v1/admin/override-log` | `overrideLog.read` | Leadership, Admin |  |
 | GET | `/api/v1/admin/pricing-history` | `config.manage` | Admin |  |
 | POST | `/api/v1/admin/pricing-history/import` | `config.manage` | Admin |  |
@@ -99,6 +100,7 @@ quote with `assertCan`, and Postgres RLS enforces the data scope as the second l
 | POST | `/api/v1/quotes/:quoteNumber/assignment` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED) |  |
 | GET | `/api/v1/quotes/:quoteNumber/attachments` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED) |  |
 | POST | `/api/v1/quotes/:quoteNumber/attachments` | `attachment.upload` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead |  |
+| POST | `/api/v1/quotes/:quoteNumber/attachments/:id/model-summary/read-again` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED) |  |
 | PUT | `/api/v1/quotes/:quoteNumber/capacity-evidence` | `capacity.edit` | EngLead, Engineer (assigned), ProductionScheduler (assigned as scheduler) |  |
 | GET | `/api/v1/quotes/:quoteNumber/capacity-evidence.csv` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED) |  |
 | PUT | `/api/v1/quotes/:quoteNumber/capacity-signoff` | `capacity.signoff` | ProductionScheduler (assigned as scheduler) |  |
@@ -121,6 +123,7 @@ quote with `assertCan`, and Postgres RLS enforces the data scope as the second l
 | PUT | `/api/v1/quotes/:quoteNumber/handoff/csr` | `handoff.assignCsr` | CsrLead (COMMIT_HANDOFF, AWARDED), Admin |  |
 | PUT | `/api/v1/quotes/:quoteNumber/handoff/npi-engineer` | `handoff.review` | NpiLead (COMMIT_HANDOFF, AWARDED), Admin |  |
 | PUT | `/api/v1/quotes/:quoteNumber/handoff/promise-date` | `handoff.promiseDate` | KAM (own), SalesLeader, NpiLead (COMMIT_HANDOFF, AWARDED), Admin |  |
+| PUT | `/api/v1/quotes/:quoteNumber/items/:itemId/costing-column` | `quoting.chooseCostingColumn` | Pricing, PricingLead, Admin |  |
 | GET | `/api/v1/quotes/:quoteNumber/model-summaries` | `quote.read.commercialFields` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward, NpiLead, CsrLead, Csr |  |
 | GET | `/api/v1/quotes/:quoteNumber/offer-letter` | `offer.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED) |  |
 | POST | `/api/v1/quotes/:quoteNumber/offer-letter` | `offer.generate` | KAM (own), SalesLeader, Pricing, PricingLead, Admin |  |

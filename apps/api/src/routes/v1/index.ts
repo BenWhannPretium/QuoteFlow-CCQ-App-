@@ -17,6 +17,7 @@ import { gateRoutes } from './gates';
 import { healthRoutes } from './health';
 import { intakeRoutes } from './intake';
 import { meRoutes } from './me';
+import { modelSummaryRoutes } from './model-summaries';
 import { notificationRoutes } from './notifications';
 import { offerLetterRoutes } from './offer-letter';
 import { outcomeRoutes } from './outcome';
@@ -43,6 +44,7 @@ import { FieldFlagService } from '../../services/field-flags';
 import type { FinalReviewService } from '../../services/final-review';
 import type { GateService } from '../../services/gateService';
 import type { IntakeService } from '../../services/intake';
+import { ModelSummaryService } from '../../services/model-summary';
 import type { NotificationService } from '../../services/notificationService';
 import type { OfferLetterService } from '../../services/offer-letter';
 import type { OutcomeService } from '../../services/outcome';
@@ -155,6 +157,14 @@ export const v1Routes: FastifyPluginAsync<V1Options> = async (
     store: fileStore,
     signer: localSigner,
     ...(deps.now ? { now: deps.now } : {}),
+  });
+  // FB-40 (N1204-01): read a Quoting model again; each item's costing column.
+  await app.register(modelSummaryRoutes, {
+    service: new ModelSummaryService({
+      store: fileStore,
+      ...(deps.now ? { now: deps.now } : {}),
+      ...(deps.modelSummaryBulkCap ? { bulkCap: deps.modelSummaryBulkCap } : {}),
+    }),
   });
   await app.register(analyticsRoutes, {
     analytics: analyticsService,
