@@ -80,6 +80,8 @@ test('N1204-07, N1204-08: one Commercial-terms line opens the tab with the first
 
   // Someone who answers it lands in the field itself; every field Final Review needs is marked.
   await signInAs(page, 'sales-leader');
+  // A full load first: the persona is read when the page loads, and a hash change alone does not load it.
+  await page.goto('/');
   await page.goto(`/quotes/${qn}?tab=commercial#terms-tooling-commitment`);
   const panel2 = page.getByTestId('commercial-panel');
   await expect(
