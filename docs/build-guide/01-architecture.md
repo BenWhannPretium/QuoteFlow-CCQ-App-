@@ -125,7 +125,7 @@ Fields tagged `sensitivity: 'commercial'` (the registry is kept for a future res
 - B-11: the whole Quoting tab (pricing record and its version history, references, notes, capital readiness). Other roles get only the approval status: "Price approved ✓ on <date> by <name>".
 - B-15: every imported pricing-history record (ERF, BPR, SPR) as a whole, including its estimates, agreed / current / target prices and the legacy free text. The history routes need `quote.read.commercialFields`, which every role now holds, and RLS on `pricing_history_record` admits every role (migration 0024).
 
-`packages/domain/policy/redact.ts` does the stripping (for Finance alone since FB-42, and for an actor with no role), and the quote-read route tests assert that every other role sees the figures.
+`packages/domain/policy/redact.ts` does the stripping (for Finance alone since FB-42, and for an actor with no role), and the quote-read route tests assert that every other role sees the figures. FB-42 applies it beyond the quote too: the timeline's event payloads (`redactEventPayload`: `capital_needed`'s preliminary capital, a commercial override's values), the Final Review capital warning (worded without the figure), the capacity-evidence CSV (the stripped columns go out blank) and the re-quote panel (capital readiness null). `apps/api/test/fb42-unchanged.int.test.ts` pins a commercial role's bodies to a baseline written on `main` before FB-42.
 
 ### 3.4 Permission matrix (source of truth: `packages/domain/src/policy/matrix.ts`)
 
