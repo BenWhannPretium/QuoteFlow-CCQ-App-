@@ -60,6 +60,7 @@ import {
   type ModelSummaryReason,
   type ModelSummaryTemplate,
   PRICING_QUEUE_STAGE_KEY,
+  sectionLock,
 } from '@ccq/domain';
 import {
   LocalFileStore,
@@ -68,7 +69,7 @@ import {
   type FileStore,
 } from '@ccq/integrations';
 
-import { assertSectionUnlocked } from './locks';
+import { assertSectionUnlocked, lockConfig } from './locks';
 import { ServiceProblem } from './problem';
 import { recordAudit, type AuditMeta } from '../plugins/audit';
 
@@ -731,6 +732,24 @@ export class ModelSummaryService {
   }
 
   /** The version, checked: on this quote, a summary kind, current; and the caller may read it again. */
+  /** Whether the per-file route would let `actor` read this version again now (the bulk read's guard). */
+  private mayBulkRead(
+    actor: Actor,
+    c: { kind: string; status: string; reason: string | null },
+    state: QuoteState | undefined,
+    cfg: Awaited<ReturnType<typeof lockConfig>>,
+  ): boolean {
+    if (!state || !isSummaryKind(c.kind)) return false;
+    const plan = planReadAgain(actor, c.kind, state, {
+      status: c.status as ModelSummaryView['status'],
+      reason: c.reason as ModelSummaryReason | null,
+    });
+    if (!plan.ok) return false;
+    return !(
+      state.stageKey === PRICING_QUEUE_STAGE_KEY && sectionLock('pricing', cfg, state).locked
+    );
+  }
+
   private async authorizeReadAgain(
     tx: Tx,
     actor: Actor,
@@ -829,8 +848,12 @@ export class ModelSummaryService {
    * POST /admin/model-summaries/read-again (`config.manage`): every current version whose newest summary
    * the map could not read (not_configured, or unavailable / not_recognised), of a kind with an active
    * map, and read with other maps than today's (`maps_key`), oldest first, at most `BULK_READ_AGAIN_CAP` a
-   * call. So a call never reads the same version twice under the same maps, and `remaining` reaches 0. Each read is its own transaction and audit row; one more row records
-   * the call and its counts. A version whose file cannot be fetched counts as still not readable.
+   * call. So a call never reads the same version twice under the same maps, and `remaining` reaches 0.
+   * Never looser than the per-file route: a closed quote is never a candidate (the query leaves it out),
+   * and a version the per-file route would refuse to an Admin (`planReadAgain`: the lead-review lock in
+   * Quoting; or the pricing section lock) is neither read nor counted. Each read is its own transaction
+   * and audit row, checked again under the quote's lock; one more row records the call and its counts. A
+   * version whose file cannot be fetched counts as still not readable.
    */
   async readAgainBulk(
     withTx: ModelSummaryWithTx,
@@ -847,7 +870,14 @@ export class ModelSummaryService {
         const mapsKey = mapsKeyFor(settings.templates, kind);
         return mapsKey ? [{ kind, mapsKey }] : [];
       });
-      return { settings, candidates: await listReadAgainCandidates(tx, maps) };
+      const cfg = await lockConfig(tx);
+      const states = new Map<string, QuoteState | undefined>();
+      const candidates = [];
+      for (const c of await listReadAgainCandidates(tx, maps)) {
+        if (!states.has(c.quoteId)) states.set(c.quoteId, await loadQuoteState(tx, c.quoteId));
+        if (this.mayBulkRead(actor, c, states.get(c.quoteId), cfg)) candidates.push(c);
+      }
+      return { settings, candidates };
     });
     const cap = this.opts.bulkCap ?? BULK_READ_AGAIN_CAP;
     const batch = candidates.slice(0, cap);
@@ -872,6 +902,12 @@ export class ModelSummaryService {
         outcome = await withTx(async (tx) => {
           await getQuoteForUpdate(tx, quoteId);
           const [latest] = await listModelSummaries(tx, [a.id]);
+          // Checked again under the quote's lock: it may have closed or been submitted to the lead.
+          const newest = latest ? { status: latest.status, reason: latest.reason } : c;
+          const state = await loadQuoteState(tx, quoteId);
+          if (!this.mayBulkRead(actor, { ...c, ...newest }, state, await lockConfig(tx))) {
+            return 'skipped';
+          }
           const previous: PreviousRead = {
             status: latest?.status ?? c.status,
             reason: latest?.reason ?? c.reason,
@@ -884,6 +920,7 @@ export class ModelSummaryService {
         if (!(err instanceof ServiceProblem)) throw err;
         outcome = 'unfetchable';
       }
+      if (outcome === 'skipped') continue;
       read.push({ attachmentId: c.attachmentId, status: outcome });
       if (outcome === 'complete' || outcome === 'partial') nowReadable += 1;
       else stillNotReadable += 1;

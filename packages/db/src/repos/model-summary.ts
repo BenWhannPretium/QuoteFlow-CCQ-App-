@@ -132,7 +132,8 @@ export async function listCostingChoiceHistory(
  * (not_configured, or unavailable / not_recognised), oldest upload first: the Admin's bulk "read again".
  * Only the kinds in `maps` (those with an active map), and only versions whose newest read was made with
  * other maps than today's (`maps_key` differs, or is null for a read before FB-40): re-reading under the
- * same maps would give the same answer.
+ * same maps would give the same answer. A closed quote's versions are never candidates (the per-file
+ * route refuses a closed quote); the service drops what else the per-file route would refuse.
  */
 export async function listReadAgainCandidates(
   db: DbOrTx,
@@ -158,6 +159,7 @@ export async function listReadAgainCandidates(
       select ms.status, ms.reason, ms.maps_key from model_summary ms
       where ms.attachment_id = a.id order by ms.read_no desc limit 1
     ) s on true
+    join quote q on q.id = a.quote_id and q.status <> 'closed'
     where a.quote_id is not null and a.version is not null
       and a.superseded_at is null and a.removed_at is null
       and s.maps_key is distinct from k.maps_key

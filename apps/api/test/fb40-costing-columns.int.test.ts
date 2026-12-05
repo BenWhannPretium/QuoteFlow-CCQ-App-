@@ -293,6 +293,29 @@ async function auditAfter(entity: string, quoteId: string | null) {
     .orderBy(desc(schema.auditEvent.at), desc(schema.auditEvent.id));
 }
 
+/** The assigned pricer submits the quote's pricing to the lead (the lead-review lock). */
+async function submitToLead(qn: string) {
+  ok(
+    await as('PricingLead').post(`/api/v1/quotes/${qn}/pricing-assignment`, {
+      pricerId: await userId('Pricing'),
+    }),
+  );
+  ok(
+    await as('Pricing').put(`/api/v1/quotes/${qn}/pricing-record`, {
+      approvedBy: await userId('Pricing'),
+      approvedAt: new Date(clock.getTime() - HOUR).toISOString(),
+      erfRefs: ['ERF26-402'],
+      costingCompleted: true,
+    }),
+  );
+  ok(
+    await as('Pricing').put(`/api/v1/quotes/${qn}/capital-readiness`, {
+      capitalReadiness: 'pre_approved',
+    }),
+  );
+  ok(await as('Pricing').post(`/api/v1/quotes/${qn}/quoting/submit`));
+}
+
 /** The seeded costing map switched off (as before FB-40), for the length of `fn`. */
 async function withCostingMapOff<T>(fn: () => Promise<T>): Promise<T> {
   const maps = (await getSetting('model_summary_templates')) as {
@@ -566,25 +589,7 @@ describe('FB-40: read the workbook again', () => {
     // Submitted to the pricing lead: only the lead reads the costing workbook again.
     const a = await inQuoting(1);
     const costA = await withCostingMapOff(() => uploadCosting(a.qn));
-    ok(
-      await as('PricingLead').post(`/api/v1/quotes/${a.qn}/pricing-assignment`, {
-        pricerId: await userId('Pricing'),
-      }),
-    );
-    ok(
-      await as('Pricing').put(`/api/v1/quotes/${a.qn}/pricing-record`, {
-        approvedBy: await userId('Pricing'),
-        approvedAt: new Date(clock.getTime() - HOUR).toISOString(),
-        erfRefs: ['ERF26-402'],
-        costingCompleted: true,
-      }),
-    );
-    ok(
-      await as('Pricing').put(`/api/v1/quotes/${a.qn}/capital-readiness`, {
-        capitalReadiness: 'pre_approved',
-      }),
-    );
-    ok(await as('Pricing').post(`/api/v1/quotes/${a.qn}/quoting/submit`));
+    await submitToLead(a.qn);
     const locked = await readAgain(a.qn, costA, 'Pricing');
     expect(locked.statusCode, locked.body).toBe(409);
     expect(code(locked)).toBe('LOCKED_FOR_REVIEW');
@@ -611,6 +616,57 @@ describe('FB-40: read the workbook again', () => {
     });
     // Now complete after G3: no more reads.
     expect((await readAgain(c.qn, costC, 'Admin')).statusCode).toBe(409);
+  });
+
+  it('the bulk read is never looser than the per-file route: a closed quote and a lead-locked one are left alone', async () => {
+    // Both uploaded while no map was on, so both would be candidates but for the guards.
+    const closed = await inQuoting(1);
+    const costClosed = await withCostingMapOff(() => uploadCosting(closed.qn));
+    const [{ sfId } = { sfId: '' }] = await db.db
+      .update(schema.quote)
+      .set({
+        stageKey: 'EXPIRED',
+        status: 'closed',
+        closedAt: clock,
+        outcome: 'expired',
+        outcomeReasonCode: 'validity_lapsed',
+        closureOwnerId: await userId('Admin'),
+      })
+      .where(eq(schema.quote.id, closed.quoteId))
+      .returning({ sfId: schema.quote.sfOpportunityId });
+    free.unshift(sfId); // a closed quote's opportunity is free again
+    const locked = await inQuoting(1);
+    const costLocked = await withCostingMapOff(() => uploadCosting(locked.qn));
+    await submitToLead(locked.qn);
+    // The per-file route refuses both to an Admin.
+    expect(code(await readAgain(closed.qn, costClosed, 'Admin'))).toBe('QUOTE_CLOSED');
+    expect(code(await readAgain(locked.qn, costLocked, 'Admin'))).toBe('LOCKED_FOR_REVIEW');
+
+    const run = async () =>
+      ModelSummaryBulkReadAgainResponse.parse(
+        (await as('Admin').post('/api/v1/admin/model-summaries/read-again')).json(),
+      );
+    // Neither is a candidate, read or counted as remaining.
+    expect(await run()).toMatchObject({ candidates: 0, read: 0, remaining: 0 });
+    const cost = async (qn: string) =>
+      (await summaries(qn)).summaries.find((x) => x.kind === 'cost_model')!;
+    expect(await cost(locked.qn)).toMatchObject({ status: 'not_configured', readNo: 1 });
+    const closedReads = await db.db
+      .select({ readNo: schema.modelSummary.readNo })
+      .from(schema.modelSummary)
+      .where(eq(schema.modelSummary.attachmentId, costClosed));
+    expect(closedReads).toEqual([{ readNo: 1 }]);
+    for (const q of [closed, locked]) {
+      const audits = await auditAfter('model_summary', q.quoteId);
+      expect(
+        audits.filter(
+          (e) => (e.after as { event?: string } | null)?.event === 'model_summary.read_again',
+        ),
+      ).toEqual([]);
+    }
+    // The pricing lead may still read the locked one, as on the per-file route.
+    ok(await readAgain(locked.qn, costLocked, 'PricingLead'));
+    expect(await cost(locked.qn)).toMatchObject({ status: 'complete', readNo: 2 });
   });
 });
 
