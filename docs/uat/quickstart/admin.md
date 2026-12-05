@@ -6,7 +6,7 @@
 
 ## What you'll do
 
-1. **Change configuration.** **Admin** → **Value lists**, **Reason codes**, **Workflow labels and rules**, **App settings** or **Scoring model**. Say why in "Why are you making this change?" and click **Save change**. Once the owner signs off, set **Approval** to **Mark approved by me**.
+1. **Change configuration.** **Admin** → **Value lists**, **Reason codes**, **Workflow labels and rules**, **App settings** or **Scoring model**. Say why in "Why are you making this change?" and click **Save change**. Once the owner signs off, set **Approval** to **Mark approved by me**. After you change **model_summary_templates**, click **Read uploaded workbooks again** under it: QuoteFlow reads up to 50 current workbooks that it could not read before, keeps each new reading beside the old one and says how many it could read.
 2. **Set user scope.** **Admin** → **Users and scope** → **Scope**. Roles come from the `SG-CCQ-*` groups in Entra; ask IT to change those.
 3. **Watch the integrations.** **Admin** → **Integrations**: Salesforce sync runs, the Fabric mirror check and the pricing-history import. Set the **Salesforce Lightning URL** in **App settings** so every quote links to its Salesforce opportunity. Until it is set, quotes show the opportunity ID, and you (only Admins) see **Set the Salesforce URL in Admin → Settings** beside it.
 4. **Triage UAT reports.** **Admin** → **Feedback**: set status, owner and a GitHub issue link.
