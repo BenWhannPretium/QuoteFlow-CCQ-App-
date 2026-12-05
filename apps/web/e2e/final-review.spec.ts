@@ -279,17 +279,15 @@ test('an Approver approves one quote and declines another from a phone', async (
   await expect(page.getByTestId('final-review-item')).toHaveCount(0);
 
   // ── Decline the other one: a note and a reason are required ──
-  // Pending capital is an open warning on the review of the quote that has it.
+  // FB-41 (N1204-04) changed this: `final_review_hidden_warnings` (seeded) hides "capital is pending" and
+  // "capital is needed" on Final Review (it checked both were open warnings here). Pending capital still
+  // shows on the Quoting tab (pricing.spec.ts).
   await page.goto(`/quotes/${pendingMe}/review`);
-  // FB-21 (N17-19): pending is normal before award, a warning only.
-  await expect(page.getByTestId('review-warnings')).toContainText(
-    'Capital is pending (normal before award',
-  );
+  await expect(page.getByTestId('review-screen')).toBeVisible();
+  await expect(page.getByTestId('review-screen')).not.toContainText('Capital is pending');
   await page.goto(`/quotes/${declineMe}/review`);
-  // FB-17 (W13-22): the capital warning comes from the preliminary capital figure.
-  await expect(page.getByTestId('review-warnings')).toContainText(
-    'Capital is needed: preliminary capital $420,000',
-  );
+  await expect(page.getByTestId('review-screen')).toBeVisible();
+  await expect(page.getByTestId('review-screen')).not.toContainText('Capital is needed');
   // FB-25 (N17-25): the same button under the terms opens the same dialog, nothing chosen yet.
   await page
     .getByTestId('decide-below-terms')

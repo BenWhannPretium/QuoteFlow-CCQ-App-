@@ -64,7 +64,33 @@ export const LEGAL_TRIGGER_LABELS = {
 } as const;
 export type LegalTrigger = keyof typeof LEGAL_TRIGGER_LABELS;
 
-/** Which Legal triggers apply to a quote. Empty = no Legal review needed. */
+/**
+ * FB-41 (N1204-06): which answer to "Does the customer commit to fund or pay for tooling?" triggers the
+ * Legal review (`app_setting.legal_review_tooling_commitment_answer`). Seeded `yes`, the rule before FB-41
+ * (provisional: on Dec 4 the question was read the other way, a customer who has not committed is the
+ * one that needs Legal; it waits on Bailey Schmitt and Sarah Brennan). An unanswered question never triggers.
+ */
+export const LEGAL_TOOLING_COMMITMENT_ANSWERS = ['yes', 'no'] as const;
+export type LegalToolingCommitmentAnswer = (typeof LEGAL_TOOLING_COMMITMENT_ANSWERS)[number];
+export const LEGAL_TOOLING_COMMITMENT_ANSWER_SEED: LegalToolingCommitmentAnswer = 'yes';
+
+/** `app_setting.legal_review_tooling_commitment_answer`. Unset = the seed; malformed = INVALID_CONFIG. */
+export function parseLegalToolingCommitmentAnswer(input: unknown): LegalToolingCommitmentAnswer {
+  if (input === undefined || input === null) return LEGAL_TOOLING_COMMITMENT_ANSWER_SEED;
+  const parsed = z.enum(LEGAL_TOOLING_COMMITMENT_ANSWERS).safeParse(input);
+  if (!parsed.success) {
+    throw new DomainError(
+      'INVALID_CONFIG',
+      'legal_review_tooling_commitment_answer must be "yes" or "no"',
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Which Legal triggers apply to a quote. Empty = no Legal review needed. The server's rule, the
+ * Commercial terms tab (FB-41: from the form as it stands, before saving) and Final Review all call this.
+ */
 export function legalReviewReasons(
   triggers: LegalReviewTriggers,
   quote: {
@@ -72,14 +98,41 @@ export function legalReviewReasons(
     termsNonstandard: boolean | null;
     termsToolingCommitment: boolean | null;
   },
+  /** FB-41: `legal_review_tooling_commitment_answer`. Omitted = the seed (`yes`, as before FB-41). */
+  toolingCommitmentAnswer: LegalToolingCommitmentAnswer = LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
 ): LegalTrigger[] {
   const out: LegalTrigger[] = [];
   if (triggers.newCustomer && quote.customerStatus === 'not_yet_established')
     out.push('new_customer');
   if (triggers.nonstandardTerms && quote.termsNonstandard === true) out.push('nonstandard_terms');
-  if (triggers.toolingCommitment && quote.termsToolingCommitment === true)
+  // An unanswered question (null) never triggers, whichever answer the setting names.
+  if (
+    triggers.toolingCommitment &&
+    quote.termsToolingCommitment !== null &&
+    quote.termsToolingCommitment === (toolingCommitmentAnswer === 'yes')
+  )
     out.push('tooling_commitment');
   return out;
+}
+
+/**
+ * FB-41 (N1204-06): the Legal line's reason, in words ("the customer has committed to fund tooling"), for
+ * the Commercial terms tab and Final Review. The trigger labels stay as they are for lists.
+ */
+export function legalTriggerReason(
+  trigger: LegalTrigger,
+  toolingCommitmentAnswer: LegalToolingCommitmentAnswer = LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
+): string {
+  switch (trigger) {
+    case 'new_customer':
+      return 'the customer is not yet established';
+    case 'nonstandard_terms':
+      return 'the payment terms are non-standard';
+    case 'tooling_commitment':
+      return toolingCommitmentAnswer === 'yes'
+        ? 'the customer has committed to fund tooling'
+        : 'the customer has not committed to fund tooling';
+  }
 }
 
 // ── Editing the terms ───────────────────────────────────────────────────────────────────────────
@@ -321,6 +374,11 @@ export type TermsPlan =
       values: TermsValues;
       changed: (keyof TermsValues)[];
       checkCleared: boolean;
+      /**
+       * FB-41 (N1204-05): the check was cleared because a term's value changed (not unticked on purpose),
+       * so the screen says so ("Your change cleared 'Terms checked'").
+       */
+      checkClearedByChange: boolean;
       /** FB-08: a capital term changed after the approver confirmed them: the confirmation is cleared. */
       finalizeCleared: boolean;
       /** FB-08 (T-007): non-standard payment terms open a new exception request; standard ones withdraw it. */
@@ -485,6 +543,8 @@ export function planTerms(input: {
     if ((next[field]?.length ?? 0) > max) invalid(field, `Keep it to ${max} characters`);
   }
 
+  // FB-41 (N1204-05): only a value that actually changes clears the check (old and new compared here, on
+  // the server); a save that re-sends the same values, or changes a field outside TERM_FIELDS, keeps it.
   const termsChanged = TERM_FIELDS.some((f) => next[f] !== current[f]);
   let checkCleared = false;
   if (edit.checked === true) {
@@ -576,7 +636,15 @@ export function planTerms(input: {
       ? (a as Date | null)?.getTime() !== (b as Date | null)?.getTime()
       : a !== b;
   });
-  return { ok: true, values: next, changed, checkCleared, finalizeCleared, exception };
+  return {
+    ok: true,
+    values: next,
+    changed,
+    checkCleared,
+    checkClearedByChange: checkCleared && edit.checked !== false,
+    finalizeCleared,
+    exception,
+  };
 }
 
 // ── The payment-terms exception (T-007) ─────────────────────────────────────────────────────────

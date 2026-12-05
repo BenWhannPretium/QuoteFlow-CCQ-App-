@@ -167,7 +167,8 @@ export const ReviewSummary = z.object({
     additionalApprovals: z.array(AdditionalApprovalView),
     legal: z.object({
       required: z.boolean(),
-      reasons: z.array(z.object({ code: z.string(), label: z.string() })),
+      /** FB-41 (N1204-06): `reason` is the trigger in words, as the Commercial terms tab says it. */
+      reasons: z.array(z.object({ code: z.string(), label: z.string(), reason: z.string() })),
       reviewedOn: z.string().nullable(),
       reviewerName: z.string().nullable(),
       note: z.string().nullable(),

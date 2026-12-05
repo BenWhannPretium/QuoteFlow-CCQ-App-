@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { attachmentKindsByPlaceSchema } from '../attachments/places';
 import { parseAttachmentSettings } from '../attachments/rules';
 import {
+  LEGAL_TOOLING_COMMITMENT_ANSWERS,
   parseCapitalNotice,
   parseCapitalTermsRequired,
   parseEscalationRoutes,
   parseG4RequiredChecks,
   parseLegalReviewTriggers,
+  parseLegalToolingCommitmentAnswer,
   parseMarketDevNotice,
   parsePassThrough,
   parseProcessOwner,
@@ -38,6 +40,7 @@ import {
 import { parseAdditionalApprovals } from '../final-review/additional-approvals';
 import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
+import { parseFinalReviewHiddenWarnings } from '../final-review/warnings';
 import { intakeGuardrailsSchema } from '../intake/guardrails';
 import { intakeConfigSchema } from '../intake/intake';
 import {
@@ -976,6 +979,23 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Salesforce write-back: minutes to wait between tries',
     'json',
     notNull('sf_writeback_retry_minutes', parseSfWritebackRetryMinutes),
+  ),
+  // FB-41 (N1204-04; provisional): the warnings Final Review does not show (or record at G4).
+  spec(
+    'final_review_hidden_warnings',
+    'final_review',
+    'Warnings Final Review does not show or record (warning codes; empty = show every warning)',
+    'json',
+    notNull('final_review_hidden_warnings', parseFinalReviewHiddenWarnings),
+  ),
+  // FB-41 (N1204-06; provisional, seeded yes as before): which tooling-commitment answer needs Legal.
+  spec(
+    'legal_review_tooling_commitment_answer',
+    'final_review',
+    'The customer tooling-commitment answer that triggers a Legal review (yes or no; unanswered never does)',
+    'select',
+    notNull('legal_review_tooling_commitment_answer', parseLegalToolingCommitmentAnswer),
+    { options: [...LEGAL_TOOLING_COMMITMENT_ANSWERS] },
   ),
 ];
 

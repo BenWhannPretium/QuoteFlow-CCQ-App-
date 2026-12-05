@@ -140,7 +140,9 @@ test('FB-08: non-standard terms are approved by the pricing lead; the approver c
     .getByLabel('Minimum supply / shortfall terms')
     .fill('Shortfall below 80% of forecast is invoiced');
   await capital.getByTestId('confirm-capital-terms').click();
-  await expect(terms.getByTestId('capital-terms-confirmed')).toContainText('Confirmed by');
+  // FB-41 (N1204-10) changed this: once confirmed the section is read-only, with who and when (it read
+  // the form's own "Confirmed by" line).
+  await expect(terms.getByTestId('review-capital-confirmed')).toContainText('Confirmed by');
 
   // FB-25 (N17-25): one "Decide final review"; Advance is chosen in the dialog.
   await page

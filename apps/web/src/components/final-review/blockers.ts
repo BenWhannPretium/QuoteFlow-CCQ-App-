@@ -6,28 +6,35 @@ import { REQUIREMENT_LABELS, termsExceptionOpen, uniqueRequirements } from '@ccq
  * - `commercial`: the quote's Commercial terms tab (Sales, Pricing and the pricing lead record it there);
  * - `tooling-commitment`: the customer tooling commitment on that tab (FB-25);
  * - `legal-review`: the Legal review's date on that tab (FB-37);
- * - `terms-legal`: the Terms and Legal section of the review screen (the approver's own confirmation);
- * - `capital-term`: one capital term in that section (FB-25: `field` names it);
+ * - `terms-legal`: the Terms and Legal section of the review screen (the approver's own confirmation, and
+ *   FB-31's extra sign-offs);
+ * - `commercial-fields`: FB-41 (N1204-07) the one line for everything fixed on the Commercial terms tab,
+ *   going to the first unanswered required field there (`field` is its DOM id);
  * - `quote`: somewhere else on the full quote;
  * - `none`: nothing to fill in (another approver has to decide).
+ *
+ * `commercial`, `tooling-commitment` and `legal-review` are what the rule keys map to; `releaseBlockers`
+ * folds them (with the capital terms) into the one `commercial-fields` line before returning.
  */
 export type FixAt =
   | 'commercial'
   | 'tooling-commitment'
   | 'legal-review'
   | 'terms-legal'
-  | 'capital-term'
+  | 'commercial-fields'
   | 'quote'
   | 'none';
 
 export interface ReleaseBlocker {
-  /** The rule's field key (`missing[].field`), or `approver_tier`. */
+  /** The rule's field key (`missing[].field`), `approver_tier`, or `commercial_terms_required`. */
   key: string;
   /** What is open, in the server's plain words (`REQUIREMENT_LABELS`). */
   message: string;
   fixAt: FixAt;
-  /** FB-25: for `capital-term`, the capital term (`capital_terms_required` key) to go to. */
+  /** FB-41: for `commercial-fields`, the DOM id on the Commercial terms tab of the first field to answer. */
   field?: string;
+  /** FB-41: for `commercial-fields`, how many required questions are still open there. */
+  left?: number;
 }
 
 /**
@@ -177,8 +184,8 @@ export function releaseBlockers(
 }
 
 /**
- * The capital terms as one line, the Legal review in exact words, the extra sign-offs, and (FB-37,
- * N1203-04) each line once.
+ * FB-41 (N1204-07): everything fixed on the Commercial terms tab as one line; the extra sign-offs; and
+ * (FB-37, N1203-04) each line once.
  */
 function finish(
   list: ReleaseBlocker[],
@@ -186,29 +193,11 @@ function finish(
   fundingNotAnswered: readonly string[],
 ): ReleaseBlocker[] {
   const seen = new Set<string>();
-  return withSignoffs(withCapitalTerms(withLegal(list, t), t, fundingNotAnswered), t).filter(
-    (b) => {
-      if (seen.has(b.message)) return false;
-      seen.add(b.message);
-      return true;
-    },
-  );
-}
-
-/**
- * FB-37 (N1203-01): only the date of the Legal review counts. When Legal's reviewer is recorded and the
- * date is not, the line says that is what is missing.
- */
-function withLegal(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
-  if (t.legal.reviewedOn || !t.legal.reviewerName) return list;
-  return list.map((b) =>
-    b.fixAt === 'legal-review'
-      ? {
-          ...b,
-          message: 'Add the date Legal reviewed it (who reviewed it is recorded, the date is not)',
-        }
-      : b,
-  );
+  return withSignoffs(withCommercialFields(list, t, fundingNotAnswered), t).filter((b) => {
+    if (seen.has(b.message)) return false;
+    seen.add(b.message);
+    return true;
+  });
 }
 
 /**
@@ -229,37 +218,79 @@ function withSignoffs(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
 }
 
 /**
- * FB-37 (N1203-04): the capital terms in the words of one line ("Confirm the capital terms: mold
- * ownership, minimum supply").
+ * FB-41 (N1204-07): the DOM ids of the Commercial terms tab's required fields, in screen order (the terms
+ * form, the payment-terms exception, MOQ & tooling funding, then the capital terms and their "Confirm").
  */
-export const CAPITAL_TERM_SHORT_NAMES: Readonly<Record<string, string>> = {
-  funding_model: 'funding model',
-  mold_ownership: 'mold ownership',
-  amortization: 'amortized or not',
-  min_supply: 'minimum supply',
-  agreement: 'agreement in place',
-};
+export const COMMERCIAL_FIELD_ORDER = [
+  'terms-tooling-commitment',
+  'terms-checked',
+  'terms-legal-review',
+  'terms-exception',
+  'terms-funding-model',
+  'capital-term-mold_ownership',
+  'capital-term-amortization',
+  'capital-term-agreement',
+  'capital-term-min_supply',
+  'capital-term-confirm',
+] as const;
+
+/** A capital term's field on the tab (the funding model lives under MOQ & tooling funding there). */
+const capitalTermField = (term: string) =>
+  term === 'funding_model' ? 'terms-funding-model' : `capital-term-${term}`;
+
+/** The key of the one line, and of its words in `REQUIREMENT_LABELS`. */
+export const COMMERCIAL_TERMS_BLOCKER_KEY = 'commercial_terms_required';
 
 /**
- * FB-25 (N17-26, N17-27), FB-37 (N1203-04): when the capital-terms confirmation blocks and required
- * capital terms are still unanswered, the confirmation becomes one line that names them, with a way to
- * the first one's field. With every term answered it stays "The approver's confirmation of the capital
- * terms".
+ * The Commercial terms tab fields a blocker needs answered. The capital-terms confirmation (`terms-legal`)
+ * needs each required capital term still unanswered, then the confirmation itself.
  */
-function withCapitalTerms(
+function fieldsFor(b: ReleaseBlocker, t: Terms, fundingNotAnswered: readonly string[]): string[] {
+  const fields = b.key.split(',');
+  if (fields.includes('terms_tooling_commitment')) return ['terms-tooling-commitment'];
+  if (fields.includes('terms_checked_at')) return ['terms-checked'];
+  if (fields.includes('legal_reviewed_on')) return ['terms-legal-review'];
+  if (fields.includes('terms_exception_open')) return ['terms-exception'];
+  if (fields.includes('terms_finalized_at')) {
+    const terms = capitalTermsUnanswered(t, fundingNotAnswered);
+    return terms.length > 0 ? terms.map(capitalTermField) : ['capital-term-confirm'];
+  }
+  return ['commercial'];
+}
+
+/**
+ * FB-41 (N1204-07, Dec 4 sync: "these things are operating backwards"): every blocker whose fix
+ * is on the Commercial terms tab (the tooling commitment, the terms check when required, the Legal review
+ * when a trigger applies, the payment-terms exception, the capital terms and their confirmation) becomes
+ * one line, "Answer the required questions on the Commercial terms tab (N left)", in the place of the
+ * first of them. Its link opens the tab at the first unanswered required field in screen order. Every
+ * other blocker keeps its own line.
+ */
+function withCommercialFields(
   list: ReleaseBlocker[],
   t: Terms,
   fundingNotAnswered: readonly string[],
 ): ReleaseBlocker[] {
-  const at = list.findIndex((b) => b.fixAt === 'terms-legal');
-  if (at < 0 || t.capital.finalizedAt) return list;
-  const terms = capitalTermsUnanswered(t, fundingNotAnswered);
-  if (terms.length === 0) return list;
-  const line: ReleaseBlocker = {
-    key: list[at]!.key,
-    message: `Confirm the capital terms: ${terms.map((term) => CAPITAL_TERM_SHORT_NAMES[term] ?? term).join(', ')}`,
-    fixAt: 'capital-term',
-    field: terms[0]!,
+  const onTab = (b: ReleaseBlocker) =>
+    b.fixAt === 'commercial' ||
+    b.fixAt === 'tooling-commitment' ||
+    b.fixAt === 'legal-review' ||
+    b.fixAt === 'terms-legal';
+  const at = list.findIndex(onTab);
+  if (at < 0) return list;
+  const order = (id: string) => {
+    const i = (COMMERCIAL_FIELD_ORDER as readonly string[]).indexOf(id);
+    return i < 0 ? COMMERCIAL_FIELD_ORDER.length : i;
   };
-  return [...list.slice(0, at), line, ...list.slice(at + 1)];
+  const fields = [
+    ...new Set(list.filter(onTab).flatMap((b) => fieldsFor(b, t, fundingNotAnswered))),
+  ].sort((a, b) => order(a) - order(b));
+  const line: ReleaseBlocker = {
+    key: COMMERCIAL_TERMS_BLOCKER_KEY,
+    message: `${REQUIREMENT_LABELS[COMMERCIAL_TERMS_BLOCKER_KEY] ?? 'Answer the required questions on the Commercial terms tab'} (${fields.length} left)`,
+    fixAt: 'commercial-fields',
+    field: fields[0]!,
+    left: fields.length,
+  };
+  return [...list.slice(0, at), line, ...list.slice(at + 1).filter((b) => !onTab(b))];
 }

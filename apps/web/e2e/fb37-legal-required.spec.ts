@@ -50,16 +50,20 @@ test('N1203-02: with the Legal review required and a trigger, its date and revie
   await signInAs(page, 'sales-leader');
   await page.goto(`/quotes/${qn}?tab=commercial`);
   const panel = page.getByTestId('commercial-panel');
-  await expect(panel.getByTestId('required-key')).toHaveCount(1);
+  await expect(panel.getByTestId('release-required-key')).toHaveCount(1);
   await expect(panel.getByLabel('Legal reviewed on (required)')).toBeVisible();
   await expect(panel.getByLabel('Reviewed by (Legal) (required)')).toBeVisible();
-  // The blocker names the date and goes to it.
+  // The blocker counts the date and goes to it. FB-41 (N1204-07) changed this: the Commercial-terms line
+  // replaced "The date Legal reviewed it (a Legal trigger applies)" and "Add it on the Commercial terms
+  // tab".
   await signInAs(page, 'approver');
   await page.goto(`/quotes/${qn}/review`);
-  const blocker = page.locator('[data-blocker*="legal_reviewed_on"]');
-  await expect(blocker).toContainText('The date Legal reviewed it (a Legal trigger applies)');
+  const blocker = page.locator('[data-blocker="commercial_terms_required"]');
+  await expect(blocker).toContainText(
+    'Answer the required questions on the Commercial terms tab (1 left)',
+  );
   await expect(
-    blocker.getByRole('link', { name: 'Add it on the Commercial terms tab' }),
+    blocker.getByRole('link', { name: 'Open the Commercial terms tab' }),
   ).toHaveAttribute('href', `/quotes/${qn}?tab=commercial#terms-legal-review`);
 });
 
@@ -72,12 +76,14 @@ test('N1203-01: the Legal review blocks; saved on Commercial terms, Final Review
   await signInAs(page, 'multi-role');
   await page.setViewportSize(LAPTOP);
   await page.goto(`/quotes/${qn}/review`);
-  const blocker = page.locator('[data-blocker*="legal_reviewed_on"]');
+  const blocker = page.locator('[data-blocker="commercial_terms_required"]');
   await expect(blocker).toBeVisible();
 
   await blocker.getByRole('link').click();
   await expect(page.getByTestId('commercial-panel')).toBeVisible();
   const l = legal(page);
+  // FB-41 (N1204-07): the tab opens with the first unanswered field focused.
+  await expect(l.date).toBeFocused();
   await l.date.fill(centralToday());
   await l.reviewer.fill('Legal reviewer (synthetic)');
   await l.save.click();

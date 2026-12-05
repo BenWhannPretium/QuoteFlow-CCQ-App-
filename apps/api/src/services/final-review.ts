@@ -39,6 +39,7 @@ import {
   redact,
   reviewWarnings,
   sortFinalReviewQueue,
+  withoutHiddenWarnings,
   type Actor,
   type FinalReviewEntry,
   type QuoteState,
@@ -349,7 +350,11 @@ export class FinalReviewService {
           webUrl: a.spWebUrl,
           available: a.storage !== null && a.storageItemId !== null,
         })),
-        warnings: [...checks.warnings, ...warnings],
+        // FB-41 (N1204-04): the checks' warnings are already without the hidden ones.
+        warnings: [
+          ...checks.warnings,
+          ...withoutHiddenWarnings(warnings, ctx.commercial.finalReviewHiddenWarnings),
+        ],
         decisions,
         proposal: {
           issuedAt: iso(q.proposalIssuedAt),

@@ -94,6 +94,9 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
   'legal_review_required,legal_reviewed_on': 'The date Legal reviewed it (a Legal trigger applies)',
   'legal_review_required,g4_legal_review_check_required,legal_reviewed_on':
     'The date Legal reviewed it (a Legal trigger applies)',
+  // FB-41 (N1204-07): not a rule's key. Final Review shows every Commercial-terms blocker as this one
+  // line, with how many are left ("… (2 left)"), and a link to the first unanswered required field.
+  commercial_terms_required: 'Answer the required questions on the Commercial terms tab',
   // G5 / G6
   accepted_at: 'The date the customer accepted',
   'validity_lapsed,decision_note':

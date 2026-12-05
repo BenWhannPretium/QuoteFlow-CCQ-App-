@@ -361,6 +361,17 @@ Added for the Dec 2 and Dec 3 feedback (N1203-13 to N1203-17, Bailey Schmitt). A
 | 162 | (Record types set.) Start a new intake and search for an opportunity of a record type that is not on the list, then for one that is. | Only opportunities of the listed record types are offered (and, from the stored list, any the sync has not typed yet). | | |
 | 163 | Is the promise date the right date, and should the KAM, the sales leader and the NPI hand-off lead be the ones to set it? Which record types should intake offer? Are SharePoint's changed names acceptable? | Write the answers in Notes for Bailey. | | |
 
+## FB-41: the Legal line and "Terms checked" on Commercial terms (2026-12-04)
+
+From the Dec 4 sync (N1204-05, N1204-06, N1204-09). Which tooling-commitment answer triggers the Legal review is a provisional setting (seed: **Yes**, as before). **Use a laptop or your phone.**
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 164 | On a quote of yours in Final Review, an existing customer and Net 30, open **Commercial terms**. Leave **Customer tooling commitment** on **Not answered**. Read **Legal review**. | "No Legal review needed: no trigger applies (new customer, non-standard terms, tooling commitment)." There are no **Legal reviewed on** or **Reviewed by (Legal)** fields. | | |
+| 165 | Pick **Yes** for **Customer tooling commitment**, without saving. Then pick **Not answered** again, then **Yes**, and **Save terms**. | At once: "A Legal review applies: the customer has committed to fund tooling (when you save)." and the Legal date and reviewer fields appear. **Not answered** takes them away again. After saving, "(when you save)" is gone, and Final Review says the same. | | |
+| 166 | Tick **Terms checked** and **Save terms**. Save again without changing anything, then change only the **Notes**, then change **Tooling payment** and save. | The first two saves keep "Checked by <you> on <date>". The change to the tooling payment clears it and says so: "Your change cleared “Terms checked”. Tick it again once the terms are right." Tick it again and save: the line goes. | | |
+| 167 | On the tab, read the key above the fields. | "Fields marked * are needed before Final Review can release the offer." | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

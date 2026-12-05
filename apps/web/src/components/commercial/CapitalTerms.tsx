@@ -68,8 +68,14 @@ function formFrom(v: CapitalTermsView): Form {
   };
 }
 
-/** FB-25: the DOM id of a capital term's field on the review screen (release blockers link to it). */
+/**
+ * FB-25: the DOM id of a capital term's field (release blockers link to it). FB-41 (N1204-07): the same ids
+ * on the Commercial terms tab, where the one Commercial-terms blocker line lands.
+ */
 export const capitalTermFieldId = (term: string) => `capital-term-${term}`;
+
+/** FB-41 (N1204-07): the "Confirm capital terms" button, where the blocker line lands once every term is in. */
+export const CAPITAL_CONFIRM_ID = 'capital-term-confirm';
 
 /**
  * Read-only rows for the capital terms (the review screen and the Commercial panel). FB-25: with
@@ -311,7 +317,11 @@ function CapitalTermsForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {finalize && showFunding && (
           <>
-            <div id={capitalTermFieldId('funding_model')} className="grid">
+            <div
+              id={capitalTermFieldId('funding_model')}
+              className="grid scroll-mt-32"
+              data-field-anchor=""
+            >
               <Field
                 label="Funding model"
                 required={req('funding_model')}
@@ -350,7 +360,11 @@ function CapitalTermsForm({
             )}
           </>
         )}
-        <div id={capitalTermFieldId('mold_ownership')} className="grid">
+        <div
+          id={capitalTermFieldId('mold_ownership')}
+          className="grid scroll-mt-32"
+          data-field-anchor=""
+        >
           <Field
             label="Mold ownership"
             required={req('mold_ownership')}
@@ -372,7 +386,11 @@ function CapitalTermsForm({
             )}
           </Field>
         </div>
-        <div id={capitalTermFieldId('amortization')} className="grid">
+        <div
+          id={capitalTermFieldId('amortization')}
+          className="grid scroll-mt-32"
+          data-field-anchor=""
+        >
           <Field
             label="Amortized"
             required={req('amortization')}
@@ -409,7 +427,11 @@ function CapitalTermsForm({
             )}
           </Field>
         )}
-        <div id={capitalTermFieldId('agreement')} className="grid">
+        <div
+          id={capitalTermFieldId('agreement')}
+          className="grid scroll-mt-32"
+          data-field-anchor=""
+        >
           <Field
             label="Agreement in place"
             required={req('agreement')}
@@ -449,7 +471,7 @@ function CapitalTermsForm({
           </Field>
         )}
       </div>
-      <div id={capitalTermFieldId('min_supply')} className="grid">
+      <div id={capitalTermFieldId('min_supply')} className="grid scroll-mt-32" data-field-anchor="">
         <Field
           label="Minimum supply / shortfall terms"
           required={req('min_supply')}
@@ -485,6 +507,9 @@ function CapitalTermsForm({
             type="button"
             disabled={save.isPending}
             onClick={() => save.mutate(true)}
+            id={CAPITAL_CONFIRM_ID}
+            data-field-anchor=""
+            className="scroll-mt-32"
             data-testid="confirm-capital-terms"
           >
             {view.finalizedAt && !dirty ? 'Confirmed' : 'Confirm capital terms'}

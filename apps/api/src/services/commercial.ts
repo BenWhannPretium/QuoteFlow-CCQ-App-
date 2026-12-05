@@ -72,7 +72,13 @@ import {
   parseRoiRequiredWhen,
   type RoiRequiredWhen,
   LEGAL_REVIEW_TRIGGERS_SEED,
+  LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
   LEGAL_TRIGGER_LABELS,
+  legalTriggerReason,
+  parseFinalReviewHiddenWarnings,
+  parseLegalToolingCommitmentAnswer,
+  withoutHiddenWarnings,
+  type LegalToolingCommitmentAnswer,
   MARKET_DEV_NOTICE_SEED,
   PASS_THROUGH_SEED,
   PROCESS_OWNER_SEED,
@@ -171,6 +177,29 @@ export interface CommercialSettings {
   additionalApprovalsError: string | null;
   /** FB-31 (N19-07): `terms_exception_routes`, who approves which non-standard payment terms. */
   termsExceptionRoutes: TermsExceptionRoutes;
+  /**
+   * FB-41 (N1204-04): `final_review_hidden_warnings`, the warning codes Final Review does not show, re-run,
+   * record or count. A malformed value hides nothing (every warning shows, as before FB-41).
+   */
+  finalReviewHiddenWarnings: string[];
+}
+
+/** FB-41: `final_review_hidden_warnings`; malformed (a hand edit) hides nothing. */
+function finalReviewHiddenWarnings(input: unknown): string[] {
+  try {
+    return parseFinalReviewHiddenWarnings(input);
+  } catch {
+    return [];
+  }
+}
+
+/** FB-41 (N1204-06): `legal_review_tooling_commitment_answer`; malformed falls back to the seed (`yes`). */
+function legalToolingCommitmentAnswer(input: unknown): LegalToolingCommitmentAnswer {
+  try {
+    return parseLegalToolingCommitmentAnswer(input);
+  } catch {
+    return LEGAL_TOOLING_COMMITMENT_ANSWER_SEED;
+  }
 }
 
 /**
@@ -249,6 +278,8 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     capitalAbove,
     cerProofRequired,
     exceptionRoutes,
+    hiddenWarnings,
+    legalToolingAnswer,
   ] = await Promise.all([
     getSetting(db, 'legal_review_triggers'),
     getSetting(db, 'pricing_pass_through'),
@@ -264,6 +295,8 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     getSetting(db, 'capital_needed_above_usd'),
     getSetting(db, 'handoff_cer_proof_required'),
     getSetting(db, 'terms_exception_routes'),
+    getSetting(db, 'final_review_hidden_warnings'),
+    getSetting(db, 'legal_review_tooling_commitment_answer'),
   ]);
   let additionalApprovals: AdditionalApprovals | null = null;
   let additionalApprovalsError: string | null = null;
@@ -275,6 +308,7 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
   return {
     derived: {
       legalReviewTriggers: parseLegalReviewTriggers(legal ?? LEGAL_REVIEW_TRIGGERS_SEED),
+      legalToolingCommitmentAnswer: legalToolingCommitmentAnswer(legalToolingAnswer),
       passThrough: parsePassThrough(passThrough ?? PASS_THROUGH_SEED),
       g4RequiredChecks: g4RequiredChecks(g4Checks),
       roiRequiredWhen: roiRequiredWhen(roiWhen),
@@ -293,7 +327,18 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     additionalApprovals,
     additionalApprovalsError,
     termsExceptionRoutes: termsExceptionRoutes(exceptionRoutes),
+    finalReviewHiddenWarnings: finalReviewHiddenWarnings(hiddenWarnings),
   };
+}
+
+/** FB-41 (N1204-06): the Legal triggers that apply, with the reason in words for the tab and Final Review. */
+function legalReasonsView(codes: readonly string[], settings: CommercialSettings) {
+  const answer = settings.derived.legalToolingCommitmentAnswer;
+  return codes.map((code) => ({
+    code,
+    label: LEGAL_TRIGGER_LABELS[code as LegalTrigger] ?? code,
+    reason: code in LEGAL_TRIGGER_LABELS ? legalTriggerReason(code as LegalTrigger, answer) : code,
+  }));
 }
 
 /** FB-08: the value lists and settings the terms plan checks codes against. */
@@ -546,6 +591,9 @@ export async function finalReviewChecks(
     termsFinalizedAt: q.termsFinalizedAt,
     termsToolingCommitment: q.termsToolingCommitment,
   }).map((w) => ({ ...w, link: 'commercial' as const }));
+  // FB-41 (N1204-04): a hidden warning is not shown, and so not recorded or acknowledged at G4 either (the
+  // gate service records exactly this list).
+  const shown = withoutHiddenWarnings(warnings, settings.finalReviewHiddenWarnings);
   return {
     termsAndLegal: {
       toolingFundingModel: q.toolingFundingModel,
@@ -567,17 +615,14 @@ export async function finalReviewChecks(
       additionalApprovals,
       legal: {
         required: derived.legal_review_required,
-        reasons: derived.legal_review_reasons.map((code) => ({
-          code,
-          label: LEGAL_TRIGGER_LABELS[code as LegalTrigger] ?? code,
-        })),
+        reasons: legalReasonsView(derived.legal_review_reasons, settings),
         reviewedOn: q.legalReviewedOn,
         reviewerName: q.legalReviewerName,
         note: q.legalReviewNote,
       },
       requiredChecks: [...checks],
     },
-    warnings,
+    warnings: shown,
   };
 }
 
@@ -663,10 +708,12 @@ export async function commercialView(
     },
     legal: {
       required: derived.legal_review_required,
-      reasons: derived.legal_review_reasons.map((code) => ({
-        code,
-        label: LEGAL_TRIGGER_LABELS[code as LegalTrigger] ?? code,
-      })),
+      reasons: legalReasonsView(derived.legal_review_reasons, settings),
+      rule: {
+        ...settings.derived.legalReviewTriggers,
+        toolingCommitmentAnswer:
+          settings.derived.legalToolingCommitmentAnswer ?? LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
+      },
       reviewedOn: q.legalReviewedOn,
       reviewerName: q.legalReviewerName,
       note: q.legalReviewNote,
@@ -948,7 +995,10 @@ export class CommercialService {
           now,
         );
       }
-      return this.detail(tx, actor, quoteNumber, now);
+      const dto = await this.detail(tx, actor, quoteNumber, now);
+      // FB-41 (N1204-05): say when the save's change cleared "Terms checked" (never silently).
+      if (plan.checkClearedByChange) dto.commercial.terms.checkClearedBySave = true;
+      return dto;
     });
   }
 

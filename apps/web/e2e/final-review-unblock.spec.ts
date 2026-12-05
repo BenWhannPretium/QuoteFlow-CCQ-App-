@@ -101,9 +101,11 @@ test('T-026: the approver releases the offer with open terms and Legal checks (p
   await page.goto(`/quotes/${qn}/review`);
   await expect(page.getByTestId('review-screen')).toBeVisible();
 
-  // The open checks are warnings (not blockers), each with a link to the Commercial panel.
+  // The open checks are warnings (not blockers), each with a link to the Commercial panel. FB-41
+  // (N1204-04) changed this: `final_review_hidden_warnings` (seeded) hides "terms not checked".
   const warnings = page.getByTestId('review-warnings');
-  for (const code of ['TERMS_NOT_CHECKED', 'LEGAL_REVIEW_NOT_RECORDED']) {
+  await expect(warnings.locator('li[data-code="TERMS_NOT_CHECKED"]')).toHaveCount(0);
+  for (const code of ['LEGAL_REVIEW_NOT_RECORDED']) {
     const item = warnings.locator(`li[data-code="${code}"]`);
     await expect(item).toBeVisible();
     await expect(item.getByRole('link', { name: 'Open the Commercial terms tab' })).toHaveAttribute(
@@ -116,7 +118,10 @@ test('T-026: the approver releases the offer with open terms and Legal checks (p
   await expect(terms).toContainText('Net 30');
   await expect(terms).toContainText('Not checked');
   await expect(terms.getByTestId('review-legal')).toContainText('Legal review (optional)');
-  await expect(terms.getByTestId('review-legal')).toContainText('Tooling commitment');
+  // FB-41 (N1204-06) changed this: the reason in words (it read "Triggered by: Tooling commitment").
+  await expect(terms.getByTestId('review-legal')).toContainText(
+    'A Legal review applies: the customer has committed to fund tooling.',
+  );
   // Only the approver's own capital terms are editable here (FB-08).
   await expect(terms.getByRole('textbox')).toHaveCount(
     await terms.getByTestId('capital-terms').getByRole('textbox').count(),

@@ -29,7 +29,6 @@ import { finalReviewQueueKey, reviewSummaryKey } from '../final-review/keys';
 import {
   Field,
   FormErrors,
-  RequiredKey,
   RequiredLabel,
   SaveStatus,
   errorFor,
@@ -51,7 +50,15 @@ import { timelineQueryKey } from '../Overrides';
 import { SectionLockLine } from '../SectionLockLine';
 import { FUNDING_FIELD_ID } from './capital-errors';
 import { CapitalTerms } from './CapitalTerms';
+import {
+  CHECK_CLEARED_OTHERS_TEXT,
+  CHECK_CLEARED_TEXT,
+  noteCheckCleared,
+  useCheckCleared,
+} from './cleared-notice';
 import { FinanceReviewLine, FundingHelp, useFundingLabel, useFundingOptions } from './FundingHelp';
+import { legalLine } from './legal-line';
+import { ReleaseRequiredKey } from './ReleaseRequiredKey';
 import { termsRequired, type TermsRequired } from './required';
 import {
   AdditionalApprovals,
@@ -135,9 +142,24 @@ export function CommercialPanel({
  * capital flag) applies the saved quote here. FB-37 (N1203-01): the Final Review summary and queue are
  * refreshed too, so the review screen's blockers and the decision dialog read the same, saved quote.
  */
+/**
+ * FB-41 (N1204-07): a read-only value Final Review's Commercial-terms line can land on (`data-field-anchor`;
+ * focusable by script only, so the reader's place is shown without adding a tab stop).
+ */
+function ReadOnlyAnchor({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} tabIndex={-1} data-field-anchor="" className="scroll-mt-32 rounded-sm">
+      {children}
+    </span>
+  );
+}
+
 function useApplyQuote(quote: Pick<QuoteDetail, 'quoteNumber'>) {
   const queryClient = useQueryClient();
   return async (next: QuoteDetail) => {
+    // FB-41 (N1204-05): a save whose change cleared "Terms checked" says so beside the check.
+    const before = queryClient.getQueryData<QuoteDetail>(quoteQueryKey(quote.quoteNumber));
+    noteCheckCleared(quote.quoteNumber, next, before?.commercial.terms.checkedAt ?? null);
     queryClient.setQueryData(quoteQueryKey(quote.quoteNumber), next);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: timelineQueryKey(quote.quoteNumber) }),
@@ -350,6 +372,30 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
     form.termsPaymentTermsCode !== '' && standard.includes(form.termsPaymentTermsCode);
   // FB-18 (W13-30): kept outside the editor, which is re-keyed by its own save.
   const status = useSaved(`terms:${quote.quoteNumber}`);
+  // FB-41 (N1204-06): the Legal line from the form as it stands, with the server's own rule; "(when you
+  // save)" while what it depends on is not saved yet.
+  const live = legalLine({
+    rule: c.legal.rule,
+    customerStatus: quote.customerStatus,
+    toolingCommitment: form.termsToolingCommitment,
+    paymentTermsCode: form.termsPaymentTermsCode,
+    nonstandardBox: form.termsNonstandard,
+    standard,
+  });
+  const legalPending =
+    changed('termsToolingCommitment') ||
+    changed('termsPaymentTermsCode') ||
+    changed('termsNonstandard');
+  // FB-41 (N1204-09): the Legal date and reviewer only when a trigger applies, or a review is recorded.
+  // They stay open while they hold unsaved input, so a date typed before the answer changed is kept, seen
+  // and saved rather than dropped behind the "No Legal review needed" line.
+  const legalTyped =
+    changed('legalReviewedOn') || changed('legalReviewerName') || changed('legalNote');
+  const showLegalFields =
+    live.required || legalTyped || !!c.legal.reviewedOn || !!c.legal.reviewerName;
+  const legalMarked = c.terms.requiredChecks.includes('legal_review') && live.required;
+  // FB-41 (N1204-05): a save's change cleared "Terms checked" and nobody has ticked it again.
+  const checkCleared = useCheckCleared(quote.quoteNumber, c.terms.checkedAt);
 
   const save = useMutation({
     mutationFn: () => {
@@ -367,7 +413,10 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
       if (changed('termsMilestoneNote')) body.termsMilestoneNote = text(form.termsMilestoneNote);
       if (changed('termsNotes')) body.termsNotes = text(form.termsNotes);
       if (changed('checked')) body.checked = form.checked;
-      if (changed('legalReviewedOn') || changed('legalReviewerName') || changed('legalNote')) {
+      if (
+        showLegalFields &&
+        (changed('legalReviewedOn') || changed('legalReviewerName') || changed('legalNote'))
+      ) {
         body.legal =
           form.legalReviewedOn === '' && form.legalReviewerName.trim() === ''
             ? null
@@ -402,19 +451,17 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
   });
 
   const legalBlock = (
-    <div className="grid gap-2" data-testid="legal-review">
+    <div className="grid gap-1" data-testid="legal-review">
       <p className="text-sm font-medium">Legal review</p>
-      {c.legal.required ? (
-        <ul className="text-muted-foreground list-disc pl-6 text-xs">
-          {c.legal.reasons.map((r) => (
-            <li key={r.code}>{r.label}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground text-xs">
-          No Legal trigger applies (new customer, non-standard terms or a tooling commitment).
-        </p>
-      )}
+      <p
+        className={live.required ? 'text-sm' : 'text-muted-foreground text-sm'}
+        data-testid="legal-line"
+        data-required={live.required}
+        aria-live="polite"
+      >
+        {live.text}
+        {legalPending ? ' (when you save)' : ''}.
+      </p>
     </div>
   );
 
@@ -430,7 +477,7 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
   const extras = (
     <>
       {c.terms.exception && (
-        <div id="terms-exception" className="grid scroll-mt-32">
+        <div id="terms-exception" className="grid scroll-mt-32" data-field-anchor="">
           <TermsExceptionCard
             quoteNumber={quote.quoteNumber}
             exception={c.terms.exception}
@@ -460,7 +507,7 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
     return (
       <section aria-label="Terms" className="grid gap-4" data-testid="terms">
         <SectionLockLine lock={c.terms.lock} />
-        {required.any && <RequiredKey className="-mt-2" />}
+        {required.any && <ReleaseRequiredKey className="-mt-2" />}
         <KeyValueGrid
           items={[
             {
@@ -491,7 +538,12 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
                   Tooling commitment
                 </RequiredLabel>
               ),
-              value: yesNo(c.terms.termsToolingCommitment),
+              // FB-41 (N1204-07): Final Review's line lands here for a reader who cannot answer it.
+              value: (
+                <ReadOnlyAnchor id="terms-tooling-commitment">
+                  {yesNo(c.terms.termsToolingCommitment) ?? '–'}
+                </ReadOnlyAnchor>
+              ),
             },
             // FB-25 (N17-28): not shown at a standard code (it is always "No" there).
             ...(c.terms.termsPaymentTermsCode && standard.includes(c.terms.termsPaymentTermsCode)
@@ -507,21 +559,39 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             {
               id: 'checked',
               label: <RequiredLabel required={required.termsChecked}>Terms checked</RequiredLabel>,
-              value: c.terms.checkedAt
-                ? `${c.terms.checkedByName ?? 'Someone'}, ${absoluteTime(c.terms.checkedAt)}`
-                : null,
+              value: (
+                <ReadOnlyAnchor id="terms-checked">
+                  {c.terms.checkedAt
+                    ? `${c.terms.checkedByName ?? 'Someone'}, ${absoluteTime(c.terms.checkedAt)}`
+                    : '–'}
+                </ReadOnlyAnchor>
+              ),
             },
-            {
-              id: 'legal',
-              label: <RequiredLabel required={required.legalReview}>Legal reviewed</RequiredLabel>,
-              value: c.legal.reviewedOn
-                ? `${c.legal.reviewedOn} by ${c.legal.reviewerName ?? '–'}`
-                : c.legal.reviewerName
-                  ? `No date recorded (reviewer: ${c.legal.reviewerName})`
-                  : null,
-            },
+            // FB-41 (N1204-09): only when a trigger applies or a review is recorded.
+            ...(showLegalFields
+              ? [
+                  {
+                    id: 'legal',
+                    label: <RequiredLabel required={legalMarked}>Legal reviewed</RequiredLabel>,
+                    value: (
+                      <ReadOnlyAnchor id="terms-legal-review">
+                        {c.legal.reviewedOn
+                          ? `${c.legal.reviewedOn} by ${c.legal.reviewerName ?? '–'}`
+                          : c.legal.reviewerName
+                            ? `No date recorded (reviewer: ${c.legal.reviewerName})`
+                            : '–'}
+                      </ReadOnlyAnchor>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
+        {checkCleared && (
+          <p role="status" className="text-sm" data-testid="terms-check-cleared">
+            {CHECK_CLEARED_OTHERS_TEXT}
+          </p>
+        )}
         {legalBlock}
         {extras}
       </section>
@@ -550,7 +620,8 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
         }}
       >
         <SectionLockLine lock={c.terms.lock} />
-        {required.any && <RequiredKey className="-mt-2" />}
+        {/* FB-41 (N1204-08): what the asterisks mean here. */}
+        {required.any && <ReleaseRequiredKey className="-mt-2" />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Payment terms"
@@ -622,7 +693,8 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             )}
           </Field>
           {/* FB-25 (N17-26): Final Review links here when it is not answered (`#terms-tooling-commitment`). */}
-          <div id="terms-tooling-commitment" className="grid">
+          {/* FB-41 (N1204-07): `data-field-anchor`: a link to it moves focus to the field. */}
+          <div id="terms-tooling-commitment" className="grid scroll-mt-32" data-field-anchor="">
             <Field
               label="Customer tooling commitment"
               required={required.toolingCommitment}
@@ -692,7 +764,11 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             />
           )}
         </Field>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+        <label
+          id="terms-checked"
+          data-field-anchor=""
+          className="flex min-h-11 scroll-mt-32 items-center gap-2 text-sm font-medium"
+        >
           <input
             type="checkbox"
             className="size-4 accent-[var(--primary)]"
@@ -709,54 +785,69 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             Checked by {c.terms.checkedByName ?? 'someone'} on {absoluteTime(c.terms.checkedAt)}.
           </p>
         )}
+        {checkCleared && (
+          <p role="status" className="-mt-2 text-sm" data-testid="terms-check-cleared">
+            {CHECK_CLEARED_TEXT}
+          </p>
+        )}
 
         {legalBlock}
-        {/* FB-37 (N1203-01): Final Review links here (`#terms-legal-review`) while the date is missing. */}
-        <div id="terms-legal-review" className="field-row grid scroll-mt-32 gap-4 sm:grid-cols-2">
-          <Field
-            label="Legal reviewed on"
-            required={required.legalReview}
-            hint="Final Review counts the date (not the name or the note)."
-            error={errorFor(errors, 'legal/reviewedOn')}
-          >
-            {(id) => (
-              <Input
-                id={id}
-                type="date"
-                max={todayCentral()}
-                value={form.legalReviewedOn}
-                onChange={(e) => set('legalReviewedOn')(e.target.value)}
-              />
+        {/* FB-41 (N1204-09): the date, reviewer and note only when a trigger applies (live, from the form)
+            or a review is already recorded. */}
+        {showLegalFields && (
+          <div className="grid gap-4" data-testid="legal-fields">
+            {/* FB-37 (N1203-01): Final Review links here (`#terms-legal-review`) while the date is missing. */}
+            <div
+              id="terms-legal-review"
+              data-field-anchor=""
+              className="field-row grid scroll-mt-32 gap-4 sm:grid-cols-2"
+            >
+              <Field
+                label="Legal reviewed on"
+                required={legalMarked}
+                hint="Final Review counts the date (not the name or the note)."
+                error={errorFor(errors, 'legal/reviewedOn')}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="date"
+                    max={todayCentral()}
+                    value={form.legalReviewedOn}
+                    onChange={(e) => set('legalReviewedOn')(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Reviewed by (Legal)"
+                required={legalMarked}
+                hint="The name of the person in Legal who reviewed it"
+                error={errorFor(errors, 'legal/reviewerName')}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    value={form.legalReviewerName}
+                    onChange={(e) => set('legalReviewerName')(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            <Field label="Legal note" error={errorFor(errors, 'legal/note')}>
+              {(id) => (
+                <Textarea
+                  id={id}
+                  value={form.legalNote}
+                  onChange={(e) => set('legalNote')(e.target.value)}
+                />
+              )}
+            </Field>
+            {c.legal.recordedByName && (
+              <p className="text-muted-foreground -mt-2 text-xs">
+                Recorded by {c.legal.recordedByName}.
+              </p>
             )}
-          </Field>
-          <Field
-            label="Reviewed by (Legal)"
-            required={required.legalReview}
-            hint="The name of the person in Legal who reviewed it"
-            error={errorFor(errors, 'legal/reviewerName')}
-          >
-            {(id) => (
-              <Input
-                id={id}
-                value={form.legalReviewerName}
-                onChange={(e) => set('legalReviewerName')(e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        <Field label="Legal note" error={errorFor(errors, 'legal/note')}>
-          {(id) => (
-            <Textarea
-              id={id}
-              value={form.legalNote}
-              onChange={(e) => set('legalNote')(e.target.value)}
-            />
-          )}
-        </Field>
-        {c.legal.recordedByName && (
-          <p className="text-muted-foreground -mt-2 text-xs">
-            Recorded by {c.legal.recordedByName}.
-          </p>
+          </div>
         )}
         <FormErrors errors={errors.filter((e) => !INLINE_TERMS_PATHS.has(e.path))} />
         <div className="flex flex-wrap items-center gap-3">
@@ -876,7 +967,7 @@ function EngineeringTerms({ quote, required }: { quote: QuoteDetail; required: b
       {heading}
       <div className="grid gap-4 sm:grid-cols-2">
         {/* FB-37 fix-forward: Confirm capital terms points here when it needs the funding model. */}
-        <div id={FUNDING_FIELD_ID} className="grid scroll-mt-32">
+        <div id={FUNDING_FIELD_ID} className="grid scroll-mt-32" data-field-anchor="">
           <Field
             label="Tooling funding model"
             required={required}
