@@ -172,6 +172,13 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
       const el = document.getElementById(id);
       revealCollapsed(el); // a collapsed section opens when a link goes to it
       el?.scrollIntoView({ block: 'start' });
+      // FB-41 (N1204-07): a link to a field (`data-field-anchor`) also moves focus to it.
+      if (el?.hasAttribute('data-field-anchor')) {
+        const field = el.matches('input, select, textarea, button')
+          ? el
+          : el.querySelector<HTMLElement>('input, select, textarea, button');
+        field?.focus({ preventScroll: true });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [hash, anchored, tab, loaded]);

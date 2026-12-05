@@ -16,6 +16,7 @@ import {
   type OpenedTabs,
   type QuoteTab,
 } from './quote-tabs';
+import { COMMERCIAL_FIELD_ORDER } from '../components/final-review/blockers';
 
 /**
  * UX-012: a quote opens on the reader's own work. The permissions come from the real matrix (what `/me`
@@ -208,6 +209,10 @@ describe('links to a place on the page (FB-25)', () => {
     expect(tabForHash('#commercial')).toBe('commercial');
     expect(tabForHash('commercial')).toBe('commercial');
     expect(tabForHash('#terms-tooling-commitment')).toBe('commercial');
+  });
+
+  it('FB-41 (N1204-07): every field the one Commercial-terms blocker line can land on opens that tab', () => {
+    for (const id of COMMERCIAL_FIELD_ORDER) expect(tabForHash(`#${id}`), id).toBe('commercial');
   });
 
   it('opens the Overview for its cards, and leaves any other hash to the tab rules', () => {

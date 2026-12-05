@@ -1,7 +1,7 @@
 import type { AvailableGateAction, ReviewSummary } from '@ccq/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { capitalTermsUnanswered, releaseBlockers } from './blockers';
+import { COMMERCIAL_TERMS_BLOCKER_KEY, capitalTermsUnanswered, releaseBlockers } from './blockers';
 
 type Input = Parameters<typeof releaseBlockers>[0];
 type Terms = ReviewSummary['termsAndLegal'];
@@ -85,7 +85,16 @@ describe('releaseBlockers (UX-010)', () => {
     ).toEqual([]);
   });
 
-  it('the release outcome’s missing list is what blocks, in the server’s words, with where to fix it', () => {
+  // FB-41 (N1204-07): everything fixed on the Commercial terms tab is one line.
+  const tabLine = (left: number, field: string) => ({
+    key: COMMERCIAL_TERMS_BLOCKER_KEY,
+    message: `Answer the required questions on the Commercial terms tab (${left} left)`,
+    fixAt: 'commercial-fields',
+    field,
+    left,
+  });
+
+  it('FB-41 (N1204-07): the Commercial-terms checks of the missing list are one line, to the first field in screen order', () => {
     const blockers = releaseBlockers(
       review({
         availableActions: [
@@ -105,17 +114,8 @@ describe('releaseBlockers (UX-010)', () => {
         ],
       }),
     );
-    expect(blockers.map((b) => [b.key.split(',').at(-1), b.fixAt])).toEqual([
-      ['terms_finalized_at', 'terms-legal'],
-      ['terms_exception_open', 'commercial'],
-      ['terms_checked_at', 'commercial'],
-      // FB-37 (N1203-01): to the Legal review's date on the Commercial terms tab.
-      ['legal_reviewed_on', 'legal-review'],
-    ]);
-    expect(blockers[0]!.message).toBe("The approver's confirmation of the capital terms");
-    expect(blockers[2]!.message).toBe(
-      'The terms check by Sales or Pricing (tooling commitment, MOQ, payment terms)',
-    );
+    // Terms check, Legal date, exception, then the capital terms' confirmation (every term answered).
+    expect(blockers).toEqual([tabLine(4, 'terms-checked')]);
   });
 
   it('a missing item that is not one of the Final Review checks points at the full quote, with the server’s message', () => {
@@ -151,7 +151,7 @@ describe('releaseBlockers (UX-010)', () => {
           ],
         }),
       ),
-    ).toHaveLength(1);
+    ).toEqual([tabLine(1, 'terms-legal-review')]);
   });
 
   it('only the outcome that releases the proposal counts: a hold’s missing fields do not block the release', () => {
@@ -178,12 +178,9 @@ describe('releaseBlockers (UX-010)', () => {
         legalRequired: true,
         legalReviewedOn: null,
       });
-      expect(releaseBlockers(review({ termsAndLegal: open })).map((b) => [b.key, b.fixAt])).toEqual(
-        [
-          [EXCEPTION_KEY, 'commercial'],
-          [FINALIZED_KEY, 'terms-legal'],
-        ],
-      );
+      expect(releaseBlockers(review({ termsAndLegal: open }))).toEqual([
+        tabLine(2, 'terms-exception'),
+      ]);
       const done = terms({
         requiredChecks: ['terms_checked', 'legal_review', 'terms_exception', 'terms_finalized'],
         checkedAt: '2026-11-01T10:00:00.000Z',
@@ -195,23 +192,14 @@ describe('releaseBlockers (UX-010)', () => {
       expect(releaseBlockers(review({ termsAndLegal: done }))).toEqual([]);
     });
 
-    it('every required check, each with its own state', () => {
+    it('every required check, each with its own state, counted in the one line', () => {
       const all = ['terms_checked', 'legal_review', 'terms_exception', 'terms_finalized'];
-      const keys = (t: Terms) =>
-        releaseBlockers(review({ termsAndLegal: t })).map((b) => b.key.split(',').at(-1));
+      const blockers = (t: Terms) => releaseBlockers(review({ termsAndLegal: t }));
       expect(
-        keys(terms({ requiredChecks: all, legalRequired: true, exceptionStatus: 'rejected' })),
-      ).toEqual([
-        'terms_checked_at',
-        'legal_reviewed_on',
-        'terms_exception_open',
-        'terms_finalized_at',
-      ]);
+        blockers(terms({ requiredChecks: all, legalRequired: true, exceptionStatus: 'rejected' })),
+      ).toEqual([tabLine(4, 'terms-checked')]);
       // No Legal trigger and no exception request: neither is open.
-      expect(keys(terms({ requiredChecks: all }))).toEqual([
-        'terms_checked_at',
-        'terms_finalized_at',
-      ]);
+      expect(blockers(terms({ requiredChecks: all }))).toEqual([tabLine(2, 'terms-checked')]);
     });
 
     it('the approver tier blocks an approver who does not meet it, and names the tier', () => {
@@ -238,12 +226,25 @@ describe('releaseBlockers (UX-010)', () => {
         ),
       ).toEqual([]);
     });
+
+    it('FB-41: the tier keeps its own line beside the Commercial-terms line', () => {
+      const t = terms({ requiredChecks: ['tooling_commitment_answered'], toolingCommitment: null });
+      expect(
+        releaseBlockers(
+          review({
+            termsAndLegal: t,
+            availableActions: [action('hold')],
+            requirement: { tierKey: 't2', tierLabel: 'Tier 2', satisfied: false },
+          }),
+        ).map((b) => b.key),
+      ).toEqual(['approver_tier', COMMERCIAL_TERMS_BLOCKER_KEY]);
+    });
   });
 
   describe('FB-25 (N17-26, N17-27): the tooling commitment and each required capital term', () => {
     const TOOLING_KEY = 'g4_tooling_commitment_check_required,terms_tooling_commitment';
 
-    it('the tooling commitment from the missing list goes to the Commercial terms tab', () => {
+    it('the tooling commitment from the missing list goes to its field on the Commercial terms tab', () => {
       const blockers = releaseBlockers(
         review({
           availableActions: [
@@ -254,14 +255,13 @@ describe('releaseBlockers (UX-010)', () => {
           ],
         }),
       );
-      expect(blockers.map((b) => [b.key, b.fixAt])).toEqual([[TOOLING_KEY, 'tooling-commitment']]);
-      expect(blockers[0]!.message).toMatch(/customer tooling commitment/);
+      expect(blockers).toEqual([tabLine(1, 'terms-tooling-commitment')]);
     });
 
     it('a reader sees it as a required check while unanswered', () => {
       const t = terms({ requiredChecks: ['tooling_commitment_answered'], toolingCommitment: null });
-      expect(releaseBlockers(review({ termsAndLegal: t })).map((b) => b.key)).toEqual([
-        TOOLING_KEY,
+      expect(releaseBlockers(review({ termsAndLegal: t }))).toEqual([
+        tabLine(1, 'terms-tooling-commitment'),
       ]);
       const answered = terms({
         requiredChecks: ['tooling_commitment_answered'],
@@ -270,9 +270,10 @@ describe('releaseBlockers (UX-010)', () => {
       expect(releaseBlockers(review({ termsAndLegal: answered }))).toEqual([]);
     });
 
-    it('FB-37 (N1203-04): the unanswered required capital terms are one line, with the first one’s field', () => {
+    it('FB-41 (N1204-07): each unanswered required capital term counts, and the line goes to the first on screen', () => {
       const t = terms({
-        requiredChecks: ['terms_finalized'],
+        requiredChecks: ['terms_finalized', 'tooling_commitment_answered'],
+        toolingCommitment: null,
         capital: {
           required: ['funding_model', 'mold_ownership', 'amortization', 'min_supply', 'agreement'],
           toolingFundingModel: 'NOT_DISCUSSED',
@@ -281,15 +282,9 @@ describe('releaseBlockers (UX-010)', () => {
           amortizationMonths: null,
         },
       });
+      // The tooling commitment, the funding model, mold ownership and the amortization months.
       const blockers = releaseBlockers(review({ termsAndLegal: t }), ['NOT_DISCUSSED']);
-      expect(blockers).toEqual([
-        {
-          key: FINALIZED_KEY,
-          message: 'Confirm the capital terms: funding model, mold ownership, amortized or not',
-          fixAt: 'capital-term',
-          field: 'funding_model',
-        },
-      ]);
+      expect(blockers).toEqual([tabLine(4, 'terms-tooling-commitment')]);
       // The same from the release outcome's missing list (the approver's view).
       expect(
         releaseBlockers(
@@ -298,41 +293,83 @@ describe('releaseBlockers (UX-010)', () => {
             availableActions: [
               action('approve', {
                 releasesProposal: true,
-                missing: [{ field: FINALIZED_KEY, message: 'x' }],
+                missing: [
+                  { field: FINALIZED_KEY, message: 'x' },
+                  { field: TOOLING_KEY, message: 'x' },
+                ],
               }),
             ],
           }),
           ['NOT_DISCUSSED'],
         ),
       ).toEqual(blockers);
-      // Every term answered: the confirmation itself is what is left, on this page.
+      // The commitment answered: the funding model (under MOQ & tooling funding) comes first.
+      expect(
+        releaseBlockers(review({ termsAndLegal: { ...t, termsToolingCommitment: false } }), [
+          'NOT_DISCUSSED',
+        ]),
+      ).toEqual([tabLine(3, 'terms-funding-model')]);
+      // Funding answered: mold ownership, on the capital terms.
+      expect(
+        releaseBlockers(
+          review({
+            termsAndLegal: {
+              ...t,
+              termsToolingCommitment: false,
+              capital: { ...t.capital, toolingFundingModel: 'COMPANY_FUNDED' },
+            },
+          }),
+          ['NOT_DISCUSSED'],
+        ),
+      ).toEqual([tabLine(2, 'capital-term-mold_ownership')]);
+      // Every term answered: the confirmation itself is what is left.
       const answered = terms({ requiredChecks: ['terms_finalized'] });
       expect(releaseBlockers(review({ termsAndLegal: answered }))).toEqual([
-        {
-          key: FINALIZED_KEY,
-          message: "The approver's confirmation of the capital terms",
-          fixAt: 'terms-legal',
-        },
+        tabLine(1, 'capital-term-confirm'),
       ]);
       // A term not in capital_terms_required is never listed.
       expect(
         capitalTermsUnanswered({ capital: { ...t.capital, required: ['min_supply'] } }),
       ).toEqual([]);
-      // Once confirmed, nothing more is listed.
+      // Once confirmed (and the commitment answered), nothing more is listed.
       expect(
         releaseBlockers(
           review({
-            termsAndLegal: { ...t, capital: { ...t.capital, finalizedAt: '2026-11-03T10:00:00Z' } },
+            termsAndLegal: {
+              ...t,
+              termsToolingCommitment: true,
+              capital: { ...t.capital, finalizedAt: '2026-11-03T10:00:00Z' },
+            },
           }),
         ),
       ).toEqual([]);
     });
   });
 
-  describe('FB-37 (N1203-01, N1203-04): exact words, each line once', () => {
-    const LEGAL_KEY = 'legal_review_required,g4_legal_review_check_required,legal_reviewed_on';
+  describe('FB-37 (N1203-04): each line once', () => {
+    it('no line is listed twice, and the other blockers keep their own lines', () => {
+      const blockers = releaseBlockers(
+        review({
+          availableActions: [
+            action('approve', {
+              releasesProposal: true,
+              missing: [
+                { field: 'some_new_rule', message: 'A rule an Admin added' },
+                { field: FINALIZED_KEY, message: 'x' },
+                { field: 'another_rule', message: 'A rule an Admin added' },
+              ],
+            }),
+          ],
+          termsAndLegal: terms({ requiredChecks: ['terms_finalized'] }),
+        }),
+      );
+      expect(blockers.map((b) => b.message)).toEqual([
+        'A rule an Admin added',
+        'Answer the required questions on the Commercial terms tab (1 left)',
+      ]);
+    });
 
-    it('the Legal review says the date is what is missing', () => {
+    it('the Legal review counts as one question, wherever the reviewer stands', () => {
       const open = (reviewerName: string | null) =>
         releaseBlockers(
           review({
@@ -343,38 +380,8 @@ describe('releaseBlockers (UX-010)', () => {
             }),
           }),
         );
-      expect(open(null)).toEqual([
-        {
-          key: LEGAL_KEY,
-          message: 'The date Legal reviewed it (a Legal trigger applies)',
-          fixAt: 'legal-review',
-        },
-      ]);
-      expect(open('J. Legal')[0]!.message).toBe(
-        'Add the date Legal reviewed it (who reviewed it is recorded, the date is not)',
-      );
-    });
-
-    it('no line is listed twice', () => {
-      const blockers = releaseBlockers(
-        review({
-          availableActions: [
-            action('approve', {
-              releasesProposal: true,
-              missing: [
-                { field: FINALIZED_KEY, message: 'x' },
-                { field: 'some_new_rule', message: 'A rule an Admin added' },
-                { field: 'another_rule', message: 'A rule an Admin added' },
-              ],
-            }),
-          ],
-          termsAndLegal: terms({ requiredChecks: ['terms_finalized'] }),
-        }),
-      );
-      expect(blockers.map((b) => b.message)).toEqual([
-        "The approver's confirmation of the capital terms",
-        'A rule an Admin added',
-      ]);
+      expect(open(null)).toEqual([tabLine(1, 'terms-legal-review')]);
+      expect(open('J. Legal')).toEqual([tabLine(1, 'terms-legal-review')]);
     });
   });
 

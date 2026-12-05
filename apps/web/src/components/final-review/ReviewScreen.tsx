@@ -1,4 +1,4 @@
-import { BUDGETARY_CAPITAL_LABEL, type ReviewSummary } from '@ccq/contracts';
+import { BUDGETARY_CAPITAL_LABEL, type QuoteDetail, type ReviewSummary } from '@ccq/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -23,14 +23,21 @@ import { marketText, valueListLabel } from '@/lib/value-label';
 import { releaseBlockers, type ReleaseBlocker } from './blockers';
 import { reviewSummaryKey } from './keys';
 import { AttachmentDownloadLink } from '../attachments/Attachments';
-import { CapitalTerms, capitalTermFieldId } from '../commercial/CapitalTerms';
+import { CapitalTerms } from '../commercial/CapitalTerms';
+import {
+  CHECK_CLEARED_OTHERS_TEXT,
+  noteCheckCleared,
+  useCheckCleared,
+} from '../commercial/cleared-notice';
+import { NO_LEGAL_TEXT } from '../commercial/legal-line';
+import { ReleaseRequiredKey } from '../commercial/ReleaseRequiredKey';
 import { AdditionalApprovals, TermsExceptionCard } from '../commercial/TermsException';
 import { CostEstimateSummary } from '../engineering/EngineeringCostCards';
 import { EquipmentBomLine, pricingInputItems } from '../engineering/EngineeringExtras';
 import { formatDuration } from '../engineering/format';
 import { CapacitySignoffSummary } from '../engineering/Recommendations';
 import { ErrorState } from '../ErrorState';
-import { RequiredKey, RequiredLabel } from '../forms';
+import { RequiredLabel } from '../forms';
 import { GateDecisionDialog, quoteQueryKey } from '../GateDecisionDialog';
 import {
   customerShareText,
@@ -369,19 +376,13 @@ function BlockerItem({ b, quoteNumber }: { b: ReleaseBlocker; quoteNumber: strin
       {b.message}
       {b.fixAt !== 'none' && ' · '}
       {b.fixAt === 'commercial' && <CommercialLink quoteNumber={quoteNumber} />}
-      {b.fixAt === 'tooling-commitment' && (
-        <CommercialLink quoteNumber={quoteNumber} hash="terms-tooling-commitment">
-          Answer it on the Commercial terms tab
-        </CommercialLink>
-      )}
-      {/* FB-37 (N1203-01): to the Legal review's date. */}
-      {b.fixAt === 'legal-review' && (
-        <CommercialLink quoteNumber={quoteNumber} hash="terms-legal-review">
-          Add it on the Commercial terms tab
+      {/* FB-41 (N1204-07): the tab opens at the first unanswered required field, focused. */}
+      {b.fixAt === 'commercial-fields' && (
+        <CommercialLink quoteNumber={quoteNumber} hash={b.field ?? 'commercial'}>
+          Open the Commercial terms tab
         </CommercialLink>
       )}
       {b.fixAt === 'terms-legal' && <TermsLegalJump />}
-      {b.fixAt === 'capital-term' && b.field && <TermsLegalJump field={b.field} />}
       {b.fixAt === 'quote' && (
         <Link to="/quotes/$quoteNumber" params={{ quoteNumber }} className={FIX_LINK}>
           Open the full quote
@@ -419,24 +420,21 @@ function CommercialLink({
 }
 
 /**
- * UX-010: the approver confirms the capital terms further down this page; this goes there. FB-25: with
- * `field`, to that capital term's field (focused), when the approver may edit it.
+ * UX-010: what is given further down this page (FB-31's extra sign-offs); this goes there. FB-41: the
+ * capital terms are part of the one Commercial-terms line instead.
  */
-function TermsLegalJump({ field }: { field?: string }) {
+function TermsLegalJump() {
   return (
     <button
       type="button"
       className={cn(FIX_LINK, 'cursor-pointer')}
       onClick={() => {
-        const target = field ? document.getElementById(capitalTermFieldId(field)) : null;
-        const control = target?.querySelector<HTMLElement>('select, input, textarea');
         const heading = document.getElementById(`${TERMS_LEGAL_ID}-heading`);
-        const to = control ?? heading;
-        to?.scrollIntoView({ block: 'center' });
-        to?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'center' });
+        heading?.focus({ preventScroll: true });
       }}
     >
-      {field ? 'Go to the field' : 'Go to Terms and Legal on this page'}
+      Go to Terms and Legal on this page
     </button>
   );
 }
@@ -453,7 +451,10 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
   const queryClient = useQueryClient();
   const yesNo = (v: boolean | null) => (v === null ? null : v ? 'Yes' : 'No');
   const required = (check: string) => t.requiredChecks.includes(check);
-  const refresh = async () => {
+  // FB-41 (N1204-05): the approver's change (the funding model) cleared "Terms checked": say so here.
+  const checkCleared = useCheckCleared(quoteNumber, t.checkedAt);
+  const refresh = async (next?: QuoteDetail) => {
+    if (next) noteCheckCleared(quoteNumber, next);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: reviewSummaryKey(quoteNumber) }),
       queryClient.invalidateQueries({ queryKey: quoteQueryKey(quoteNumber) }),
@@ -471,8 +472,9 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
       title="Terms and Legal"
       aside={<CommercialLink quoteNumber={quoteNumber} />}
     >
-      {/* FB-25 (N17-26, N17-27): what releasing the offer needs, marked as FB-15 marks required fields. */}
-      <RequiredKey className="-mt-2" />
+      {/* FB-25 (N17-26, N17-27): what releasing the offer needs, marked as FB-15 marks required fields.
+          FB-41 (N1204-08): the key says what the asterisks mean here. */}
+      <ReleaseRequiredKey className="-mt-2" />
       {/* FB-37 (N1203-03): the funding model is shown once, in the capital terms below. */}
       <KeyValueGrid
         items={[
@@ -523,14 +525,28 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
           },
         ]}
       />
+      {checkCleared && (
+        <p role="status" className="-mt-2 text-sm" data-testid="review-terms-check-cleared">
+          {CHECK_CLEARED_OTHERS_TEXT}
+        </p>
+      )}
       <div className="grid gap-1 text-sm" data-testid="review-legal">
         <p className="font-medium">
           Legal review{required('legal_review') ? ' (required when triggered)' : ' (optional)'}
         </p>
+        {/* FB-41 (N1204-06): the same words as the Commercial terms tab, from the saved quote. */}
         {t.legal.reasons.length > 0 ? (
-          <p>Triggered by: {t.legal.reasons.map((r) => r.label).join(', ')}</p>
+          <p data-testid="review-legal-line" data-required="true">
+            A Legal review applies: {t.legal.reasons.map((r) => r.reason).join('; ')}.
+          </p>
         ) : (
-          <p className="text-muted-foreground">No Legal trigger applies.</p>
+          <p
+            className="text-muted-foreground"
+            data-testid="review-legal-line"
+            data-required="false"
+          >
+            {NO_LEGAL_TEXT}.
+          </p>
         )}
         {t.legal.reviewedOn ? (
           <p>
@@ -569,7 +585,9 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
         <CapitalTerms
           quoteNumber={quoteNumber}
           view={t.capital}
-          mode={t.capital.canFinalize ? 'finalize' : 'readonly'}
+          // FB-41 (N1204-10): read-only once confirmed, like the other sections. The server still allows a
+          // change (on the Commercial terms tab, linked below); this is the screen only.
+          mode={t.capital.canFinalize && !t.capital.finalizedAt ? 'finalize' : 'readonly'}
           onSaved={refresh}
           termsCheckedAt={t.checkedAt}
           markRequired={required('terms_finalized')}
@@ -580,6 +598,20 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
             s.intake.facts.customerSharePct,
           )}
         />
+        {t.capital.finalizedAt && (
+          <p className="text-sm" data-testid="review-capital-confirmed">
+            Confirmed by {t.capital.finalizedByName ?? 'the approver'} on{' '}
+            {absoluteTime(t.capital.finalizedAt)}.
+            {t.capital.canFinalize && (
+              <>
+                {' '}
+                <CommercialLink quoteNumber={quoteNumber} hash="capital-term-mold_ownership">
+                  Change them on the Commercial terms tab
+                </CommercialLink>
+              </>
+            )}
+          </p>
+        )}
       </div>
       <AdditionalApprovals
         quoteNumber={quoteNumber}

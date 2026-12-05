@@ -175,7 +175,16 @@ export function termsWorkWaiting(input: {
 export function tabForHash(hash: string): QuoteTab | null {
   const h = hash.replace(/^#/, '');
   if (h === '') return null;
-  if (h === 'commercial' || h.startsWith('terms-') || h === 'capital-terms') return 'commercial';
+  // FB-41 (N1204-07): and the capital terms' fields (`capital-term-…`), where the one Commercial-terms
+  // blocker line on Final Review can land.
+  if (
+    h === 'commercial' ||
+    h.startsWith('terms-') ||
+    h === 'capital-terms' ||
+    h.startsWith('capital-term-')
+  ) {
+    return 'commercial';
+  }
   if (h === 'capacity') return 'capacity';
   if (h === 'offer-letter' || h === 'handoff' || h === 'closure' || h === 'at-a-glance') {
     return 'overview';
