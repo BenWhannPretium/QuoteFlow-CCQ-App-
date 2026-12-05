@@ -86,7 +86,7 @@ describe('0042 FB-14 data migration', () => {
         {
           key: 'model_summary_templates',
           // As FB-14 seeded it: FB-20 (0048) later adds the offer piece price to the costing map and
-          // FB-40 (0065) switches it on with its variant columns.
+          // FB-40 (0067) switches it on with its variant columns.
           value: MODEL_SUMMARY_TEMPLATES_0042,
           provisional: true,
         },

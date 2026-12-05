@@ -470,6 +470,13 @@
       "when": 1795150000017,
       "tag": "0066_fb41_final_review_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795150000018,
+      "tag": "0067_fb40_costing_variants",
+      "breakpoints": true
     }
   ]
 }
