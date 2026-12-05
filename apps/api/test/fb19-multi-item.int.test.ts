@@ -632,15 +632,32 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     expect(refused.statusCode).toBe(422);
     expect(refused.body).toContain('Item 2 (24 oz bottle)');
 
-    // Capital on item 2 only: the BOM is asked for item 2 (any item above the threshold).
+    // Capital on item 2 only: the BOM is asked (any item above the threshold). FB-43 (N1204-18), a
+    // deliberate change: once, for the quote, without the item's name (it was "Item 2 (…): …").
     ok(await putReview(solution({ itemId: itemIds[1], prelimCapitalUsd: 50_000 })));
     d = await detail(qn);
+    const bomLines = (list: readonly { message: string }[]) =>
+      list.filter((m) => /BOM/i.test(m.message)).map((m) => m.message);
     expect(
-      d.availableActions
-        .find((a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed')!
-        .missing.some((m) => /^Item 2 .*BOM/i.test(m.message)),
-    ).toBe(true);
+      bomLines(
+        d.availableActions.find((a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed')!.missing,
+      ),
+    ).toEqual([expect.not.stringMatching(/^Item/)]);
+    // FB-43: capital on two items still lists the BOM once, in the gate's list and in the submit list,
+    // and in no item's to-do count.
+    ok(await putReview(solution({ itemId: itemIds[2], prelimCapitalUsd: 20_000 })));
+    d = await detail(qn);
+    const g2Missing = d.availableActions.find(
+      (a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed',
+    )!.missing;
+    expect(bomLines(g2Missing)).toHaveLength(1);
+    expect(bomLines(g2Missing)[0]).not.toMatch(/^Item/);
+    // The engineer (who may submit) sees what the submit still needs.
+    const asEngineer = await detail(qn, 'Engineer');
+    expect(bomLines(asEngineer.engineering.leadReview.submitMissing ?? [])).toHaveLength(1);
+    expect(d.engineering.items.flatMap((i) => i.toDo).filter((t) => /BOM/i.test(t))).toEqual([]);
     ok(await putReview(solution({ itemId: itemIds[1], prelimCapitalUsd: 0 })));
+    ok(await putReview(solution({ itemId: itemIds[2], prelimCapitalUsd: 0 })));
 
     ok(await putRows(itemIds[1], [await row()]));
     d = await detail(qn);
@@ -817,5 +834,91 @@ describe('a single-item quote still runs as before', () => {
     const d = await detail(out.quoteNumber, 'KAM');
     expect(d).toMatchObject({ itemCount: 1, itemsSummary: null, estAnnualVolume: 750_000 });
     expect(d.priority.breakdown.find((b) => b.key === 'volume')?.explanation).not.toMatch(/items/);
+  });
+});
+
+/**
+ * FB-43 (N1204-17): one place for drawings at intake. A drawing sent without an item is the quote's
+ * (`quote_item_id` null) and counts for every item; every item's drawing status moves on. A drawing
+ * uploaded for an item (before FB-43, or by an older client) still names its item.
+ */
+describe('FB-43: drawings are the quote’s', () => {
+  it('a two-item intake with one drawing (no item) submits; neither item needs the minimum spec', async () => {
+    const data = { ...(await request(nextFree())), items: threeItems().slice(0, 2) };
+    data.items[0] = { ...data.items[0]!, drawingStatus: 'COMING', heightMm: null };
+    data.items[1] = { ...data.items[1]!, drawingStatus: 'COMING', heightMm: null };
+    const draft = await createDraft(data);
+    // No drawing at all: each item needs its minimum spec; "no drawing" is said once, for the quote.
+    expect(
+      draft.evaluation.blocking
+        .filter((b) => b.code === 'DRAWING_OR_MIN_SPEC_REQUIRED')
+        .map((b) => b.item),
+    ).toEqual([1, 2]);
+    const missing = draft.evaluation.warnings.filter((w) => w.code === 'DRAWING_MISSING');
+    expect(missing).toHaveLength(1);
+    expect(missing[0]!.item).toBeUndefined();
+
+    const up = await uploadDrawing(`/api/v1/quotes/drafts/${draft.id}/attachments`, {});
+    ok(up, 201);
+    const uploaded = up.json<{ item: { id: string; quoteItemId: string | null } }>().item;
+    expect(uploaded.quoteItemId).toBeNull();
+    const after = IntakeDraft.parse((await kam().get(`/api/v1/quotes/drafts/${draft.id}`)).json());
+    // Every item's drawing status moved on, and nothing blocks.
+    expect(after.data.items!.map((i) => i.drawingStatus)).toEqual(['HAVE_DRAWING', 'HAVE_DRAWING']);
+    expect(after.evaluation.blocking).toEqual([]);
+    expect(after.evaluation.warnings.map((w) => w.code)).not.toContain('DRAWING_MISSING');
+
+    const res = await submit(draft.id);
+    ok(res, 201);
+    const out = SubmitIntakeResponse.parse(res.json());
+    const [file] = await db.db
+      .select()
+      .from(schema.attachment)
+      .where(eq(schema.attachment.id, uploaded.id));
+    expect(file!.quoteId).toBe(out.quoteId);
+    expect(file!.quoteItemId).toBeNull();
+    expect((await items(out.quoteId)).map((i) => i.drawingStatus)).toEqual([
+      'HAVE_DRAWING',
+      'HAVE_DRAWING',
+    ]);
+    // On the quote, the file is listed once, for the quote (no item).
+    const listed = await kam().get(`/api/v1/quotes/${out.quoteNumber}/attachments`);
+    ok(listed);
+    const drawings = listed
+      .json<{ items: { id: string; quoteItemId: string | null }[] }>()
+      .items.filter((f) => f.id === uploaded.id);
+    expect(drawings).toEqual([expect.objectContaining({ quoteItemId: null })]);
+  });
+
+  it('a drawing uploaded for an item still names its item, and counts for every item', async () => {
+    const data = { ...(await request(nextFree())), items: threeItems().slice(0, 2) };
+    data.items[0] = { ...data.items[0]!, drawingStatus: 'COMING', heightMm: null };
+    data.items[1] = { ...data.items[1]!, drawingStatus: 'COMING', heightMm: null };
+    const draft = await createDraft(data);
+    const up = await uploadDrawing(`/api/v1/quotes/drafts/${draft.id}/attachments`, {
+      itemKey: KEY(2),
+    });
+    ok(up, 201);
+    const fileId = up.json<{ item: { id: string } }>().item.id;
+    const listed = await kam().get(`/api/v1/quotes/drafts/${draft.id}/attachments`);
+    expect(
+      listed
+        .json<{ items: { id: string; quoteItemId: string | null }[] }>()
+        .items.find((f) => f.id === fileId)!.quoteItemId,
+    ).toBe(KEY(2));
+    // Only item 2's status moved (the upload named it), but the drawing counts for item 1 too.
+    const after = IntakeDraft.parse((await kam().get(`/api/v1/quotes/drafts/${draft.id}`)).json());
+    expect(after.data.items!.map((i) => i.drawingStatus)).toEqual(['COMING', 'HAVE_DRAWING']);
+    expect(after.evaluation.blocking).toEqual([]);
+    const res = await submit(draft.id);
+    ok(res, 201);
+    const out = SubmitIntakeResponse.parse(res.json());
+    const rows = await items(out.quoteId);
+    const onQuote = await kam().get(`/api/v1/quotes/${out.quoteNumber}/attachments`);
+    expect(
+      onQuote
+        .json<{ items: { id: string; quoteItemId: string | null }[] }>()
+        .items.find((f) => f.id === fileId)!.quoteItemId,
+    ).toBe(rows[1]!.id);
   });
 });
