@@ -1,6 +1,11 @@
 import { g4CheckFields, type G4Check } from './g4-checks';
 import { passThroughEligible, type PassThroughSetting } from './pass-through';
-import { legalReviewReasons, termsExceptionOpen, type LegalReviewTriggers } from './terms';
+import {
+  legalReviewReasons,
+  termsExceptionOpen,
+  type LegalReviewTriggers,
+  type LegalToolingCommitmentAnswer,
+} from './terms';
 import { CAPITAL_NEEDED_ABOVE_USD_SEED, engCapitalNeeded } from '../engineering/capital-needed';
 import { cerProofOk } from '../outcome/requote';
 import {
@@ -16,6 +21,11 @@ import { quoteItemFacts } from '../workflow/item-rules';
 /** The settings the derived decision fields depend on. */
 export interface DerivedFieldSettings {
   legalReviewTriggers: LegalReviewTriggers;
+  /**
+   * FB-41 (N1204-06): `app_setting.legal_review_tooling_commitment_answer`, the tooling-commitment answer
+   * that triggers the Legal review. Omitted = the seed (`yes`, as before FB-41).
+   */
+  legalToolingCommitmentAnswer?: LegalToolingCommitmentAnswer;
   passThrough: PassThroughSetting;
   /** FB-01 (F-069): `app_setting.g4_required_checks`, the checks that block G4 Advance. */
   g4RequiredChecks: readonly G4Check[];
@@ -62,11 +72,16 @@ export function derivedDecisionFields(
   capital_not_approved: boolean;
   cer_proof_ok: boolean;
 } {
-  const reasons = legalReviewReasons(settings.legalReviewTriggers, {
-    customerStatus: (fields.customer_status as string | null | undefined) ?? null,
-    termsNonstandard: (fields.terms_nonstandard as boolean | null | undefined) ?? null,
-    termsToolingCommitment: (fields.terms_tooling_commitment as boolean | null | undefined) ?? null,
-  });
+  const reasons = legalReviewReasons(
+    settings.legalReviewTriggers,
+    {
+      customerStatus: (fields.customer_status as string | null | undefined) ?? null,
+      termsNonstandard: (fields.terms_nonstandard as boolean | null | undefined) ?? null,
+      termsToolingCommitment:
+        (fields.terms_tooling_commitment as boolean | null | undefined) ?? null,
+    },
+    settings.legalToolingCommitmentAnswer,
+  );
   return {
     legal_review_required: reasons.length > 0,
     legal_review_reasons: reasons,

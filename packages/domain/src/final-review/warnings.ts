@@ -1,5 +1,72 @@
+import { z } from 'zod';
+
 import { formatCapitalUsd, type CapitalNeed } from '../engineering/capital-needed';
+import { DomainError } from '../errors';
 import type { QuotingWarning } from '../pricing/record';
+
+/**
+ * FB-41 (N1204-04; Bailey Schmitt, Dec 4): the warning codes the Final Review screen can show, in the
+ * order they are listed: the open checks that do not block (`g4CheckWarnings`), the review's own
+ * (`reviewWarnings`), the quoting warnings (`quotingWarnings`) and the intake's qualification screens.
+ * `final_review_hidden_warnings` may name only these.
+ */
+export const FINAL_REVIEW_WARNING_CODES = [
+  'TERMS_NOT_CHECKED',
+  'LEGAL_REVIEW_NOT_RECORDED',
+  'TERMS_EXCEPTION_OPEN',
+  'CAPITAL_TERMS_NOT_FINALIZED',
+  'TOOLING_COMMITMENT_NOT_ANSWERED',
+  'PRICE_NOT_APPROVED',
+  'G2_CAPITAL_REQUIRED',
+  'G2_PROCEED_WITH_RISK',
+  'CAPACITY_EVIDENCE_MISSING',
+  'TIER_APPROVER_REQUIRED',
+  'CAPITAL_PENDING',
+  'CAPITAL_NOT_APPROVED',
+  'COSTING_NOT_ATTESTED',
+  'NO_COST_MODEL_ON_FILE',
+  'BELOW_PLATFORM_MINIMUM',
+  'VOLUME_PLACEHOLDER',
+] as const;
+export type FinalReviewWarningCode = (typeof FINAL_REVIEW_WARNING_CODES)[number];
+
+/**
+ * FB-41 (N1204-04), seed (provisional): the three warnings Bailey Schmitt asked to drop from Final Review.
+ * - `TERMS_NOT_CHECKED`: Final Review is where the terms are being checked.
+ * - `G2_CAPITAL_REQUIRED`: a CCQ request always needs capital.
+ * - `CAPITAL_PENDING`: pending is normal before award.
+ *
+ * A hidden warning is not shown on Final Review, not re-run, recorded or acknowledged at the G4 decision,
+ * and not counted. It still shows wherever else it shows (the Quoting tab's capital readiness, the G3
+ * decision's record). The rule that raises it stays in code, so a warning can come back, with a rule that
+ * gives it context (for example capital above a set amount), by taking its code out of the list.
+ */
+export const FINAL_REVIEW_HIDDEN_WARNINGS_SEED: FinalReviewWarningCode[] = [
+  'TERMS_NOT_CHECKED',
+  'G2_CAPITAL_REQUIRED',
+  'CAPITAL_PENDING',
+];
+
+/** `app_setting.final_review_hidden_warnings`. Unset = the seed; malformed = INVALID_CONFIG. */
+export function parseFinalReviewHiddenWarnings(input: unknown): FinalReviewWarningCode[] {
+  if (input === undefined || input === null) return [...FINAL_REVIEW_HIDDEN_WARNINGS_SEED];
+  const parsed = z.array(z.enum(FINAL_REVIEW_WARNING_CODES)).safeParse(input);
+  if (!parsed.success) {
+    throw new DomainError(
+      'INVALID_CONFIG',
+      `final_review_hidden_warnings must be a list of: ${FINAL_REVIEW_WARNING_CODES.join(', ')}`,
+    );
+  }
+  return [...new Set(parsed.data)];
+}
+
+/** FB-41: the warnings Final Review shows: `warnings` less the codes `hidden` names. [] = all of them. */
+export function withoutHiddenWarnings<W extends { code: string }>(
+  warnings: readonly W[],
+  hidden: readonly string[],
+): W[] {
+  return hidden.length === 0 ? [...warnings] : warnings.filter((w) => !hidden.includes(w.code));
+}
 
 /**
  * The "open warnings" on the review screen: everything the approver should weigh that does not block
