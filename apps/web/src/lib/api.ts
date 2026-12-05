@@ -129,7 +129,10 @@ import {
   ProblemDetails,
   PublicConfigResponse,
   SfSyncTriggerResponse,
+  ModelSummaryBulkReadAgainResponse,
   ModelSummaryListResponse,
+  ModelSummaryReadAgainResponse,
+  type ChooseCostingColumnBody,
   SfWritebackPreview,
   SfWritebackRow,
   SfWritebackSummary,
@@ -592,6 +595,24 @@ export const api = {
   /** FB-14 (D-013): the summaries read from the current costing / payback / price table models. */
   modelSummaries: (quoteNumber: string) =>
     getJson(`${quotePath(quoteNumber)}/model-summaries`, ModelSummaryListResponse),
+  /** FB-40: read the current version of a Quoting model again against today's maps (audited). */
+  readModelSummaryAgain: (quoteNumber: string, attachmentId: string) =>
+    getJson(
+      `${quotePath(quoteNumber)}/attachments/${attachmentId}/model-summary/read-again`,
+      ModelSummaryReadAgainResponse,
+      { method: 'POST' },
+    ),
+  /** FB-40: the costing column that prices an item on the offer letter (audited). */
+  chooseCostingColumn: (quoteNumber: string, itemId: string, body: ChooseCostingColumnBody) =>
+    getJson(`${quotePath(quoteNumber)}/items/${itemId}/costing-column`, ModelSummaryListResponse, {
+      method: 'PUT',
+      body,
+    }),
+  /** FB-40 (Admin): read again every current model version the maps could not read, 50 at a time. */
+  readModelSummariesAgain: () =>
+    getJson('/api/v1/admin/model-summaries/read-again', ModelSummaryBulkReadAgainResponse, {
+      method: 'POST',
+    }),
   draftAttachments: (draftId: string) =>
     getJson(`/api/v1/quotes/drafts/${draftId}/attachments`, AttachmentListResponse),
   /** A short-lived link (the download is authorized and audited server-side first). */

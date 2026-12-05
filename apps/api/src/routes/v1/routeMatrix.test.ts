@@ -170,6 +170,8 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
         'DELETE /api/v1/attachments/:id',
         'POST /api/v1/overrides/:id/revert',
         'POST /api/v1/quotes/:quoteNumber/assignment',
+        // FB-40: reading a workbook again needs its kind's upload grant (or config.manage).
+        'POST /api/v1/quotes/:quoteNumber/attachments/:id/model-summary/read-again',
         'POST /api/v1/quotes/:quoteNumber/comments',
         'POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions',
         'POST /api/v1/quotes/:quoteNumber/terms/exception/decision',

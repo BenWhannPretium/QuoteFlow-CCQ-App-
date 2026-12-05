@@ -18,6 +18,10 @@ import { useId, useRef, useState } from 'react';
 
 import { useCurrentUser } from '@/auth';
 import { fieldFlagsQueryKey, OpenFlagsList } from '@/components/intake/FieldFlags';
+import {
+  CostingColumnWarningNote,
+  useCostingColumnWarning,
+} from '@/components/pricing/ModelSummary';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -272,6 +276,9 @@ export function GateDecisionDialog({
   // (N1203-12): the server offers it only to a decider holding capacity.signoff, so the engineering lead
   // no longer sees the tick; the sign-off stays "missing" until the production scheduler signs.
   const needsCapacity = !!action?.capacityApproval;
+  // FB-40 (N1204-01): the pricing lead approving G3 is told an item still has no costing column
+  // (advisory: the offer letter needs it later; the gate rules are unchanged).
+  const costingWarning = useCostingColumnWarning(quoteNumber, gateKey === 'G3');
   const capacity = quote.data?.engineering.capacitySignoff;
   const capacityBlocked =
     gateKey === 'G2' && quote.data?.stageKey === 'ENG_REVIEW' && capacity?.status === 'blocked';
@@ -537,6 +544,8 @@ export function GateDecisionDialog({
                 </p>
               </div>
             )}
+
+            <CostingColumnWarningNote text={costingWarning} testId="g3-costing-warning" />
 
             {/* FB-27 (N17-09): the key shows only while a red or yellow flag is on screen here. */}
             <FlagKey scope={bodyRef} />

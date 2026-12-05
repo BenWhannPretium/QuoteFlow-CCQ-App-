@@ -46,6 +46,7 @@ import {
   ROI_REQUIRED_WHEN_SEED,
   MODEL_SUMMARY_LIMITS_SEED,
   MODEL_SUMMARY_TEMPLATES_SEED,
+  COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_SEED,
   MODEL_SUMMARY_VISIBLE_SEED,
   OFFER_LETTER_BLOCK_IF_COSTING_CHANGED_SEED,
   OFFER_LETTER_TEMPLATE_SEED,
@@ -448,6 +449,21 @@ export const FB43_SETTINGS: readonly { key: string; value: unknown; description:
     key: ENG_COPY_FROM_ITEM_SETTING,
     value: [...ENG_COPY_FROM_ITEM_SEED],
     description: ENG_COPY_FROM_ITEM_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-40 (N1204-01; Ben Whann, Bailey Schmitt, Dec 4 QuoteFlow Sync): after Pricing approval the pricing
+ * lead may fill a missing costing column, so a missed choice never forces a send-back. Existing
+ * environments get the same row and words from 0066.
+ */
+export const COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_DESCRIPTION =
+  "FB-40 (N1204-01): after Pricing approval (G3), may the pricing lead fill a first costing column for an item that has none, until the offer letter is generated? On, so a missed choice never forces a send-back to Quoting. A column G3 approved can never be changed after G3 (that needs a send-back). Off: no choice is accepted after G3. Each late choice is audited and named in the offer letter's audit row. Provisional until Bailey Schmitt decides.";
+export const FB40_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: 'costing_column_first_choice_after_g3',
+    value: COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_SEED,
+    description: COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_DESCRIPTION,
   },
 ];
 
@@ -903,7 +919,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
     key: 'model_summary_templates',
     value: MODEL_SUMMARY_TEMPLATES_SEED,
     description:
-      'FB-14 (F-031 summary half, D-013, A-031 partly received): the one-page summary maps. One entry per template: the attachment kind, how to recognise it (a sheet plus label cells) and the fields to read (a defined name when the workbook has one, else an A1 address; fallbackRef is used until the name exists). Inactive maps are not used. Seeded: the payback calculator (Finance, draft #3: cells proposed, Finance to confirm and add the QF_ names) and the pre-makeover ERF costing layout (inactive). Provisional.',
+      'FB-14 (F-031 summary half, D-013, A-031 partly received): the one-page summary maps. One entry per template: the attachment kind, how to recognise it (a sheet plus label cells) and the fields to read (a defined name when the workbook has one, else an A1 address; fallbackRef is used until the name exists). Inactive maps are not used. Seeded: the payback calculator (Finance, draft #3: cells proposed, Finance to confirm and add the QF_ names) and the pre-makeover ERF costing layout (FB-40: switched on, with its variant columns B to P for the per-item offer letter price). Provisional.',
   },
   {
     key: 'model_summary_visible',
@@ -1012,6 +1028,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-39 (N1203-14): the opportunity record types the intake offers. Provisional, [] (every type); 0064.
   ...FB39_SETTINGS,
   ...FB43_SETTINGS,
+  // ── FB-40 (N1204-01): the late costing-column window after G3. Provisional, on; migration 0066.
+  ...FB40_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

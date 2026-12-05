@@ -180,6 +180,19 @@ Added 2026-11-18. Data: `<CCQ-GD-1>`, advanced by the engineering lead with a **
 |---|---|---|---|---|
 | 68 | Lead, Analyst | Open a quote whose inputs changed since it was scored (a volume or capital figure edited by Engineering, or the intake resubmitted). On **Overview** read the **Timeline**. | One line per recalculation that moved the score: "Priority score up 53 → 61 (Standard)" or "down …", with "(tier Standard → High)" in the same line when the tier moved. There is no second tier line for the same change. Older "Priority tier … → …" lines still show. A KAM who may not see peers' scores does not see these lines on another KAM's quote. | | |
 
+## FB-40: the offer letter reads the costing workbook (2026-12-04)
+
+Use a synthetic copy of the ERF costing workbook (pre-makeover layout: the variant labels in row 4 of **Summary**, columns B onwards). Never upload a workbook with a real customer's figures before IT and D&A approve production data.
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 69 | Analyst | On a two-item quote in Quoting, upload the synthetic costing workbook in **1. Costing**. Read the summary under it. | The summary reads the workbook (it is no longer "not configured"). Under it, **Costing columns in v1 of the workbook** lists every variant column, B onwards, with its label from row 4 and its price per 1,000, cost and margin. The list stops at the first column with no label. Nothing from row 5 (the customer's name) is shown or kept. Below: **Costing column for Item 1** and **Costing column for Item 2**, each **Choose a column**, and the note "The offer letter will need a costing column for Item 1 and Item 2." The same note shows on your submit line at the top. | | |
+| 70 | Analyst | Choose a column for Item 1, then a different one for Item 2. Reload. | "Costing column saved for Item 1" (then Item 2). Each choice says who chose it and when. The note goes away once both are chosen, at the top as well. On a one-item quote there is nothing to choose: the first column is used. | | |
+| 71 | Analyst | Upload a new version of the costing workbook in which the column you chose for Item 2 no longer exists. | Item 2 goes back to **Choose a column**, with "Column <x> was chosen for Item 2, but the new costing workbook has no column <x>. Choose again." Item 1 keeps its column if the new version still has it. | | |
+| 72 | Lead | Advance the price (G3) with Item 1 chosen and Item 2 not chosen. In the G3 dialog read the note above the decision. Then, in Final Review, open the **Quoting** tab. | The G3 dialog shows the same note: it is advice, it never stops the decision. In Final Review the analyst can no longer choose. You, the pricing lead, can fill Item 2 once (setting `costing_column_first_choice_after_g3`, provisional); Item 1's approved column cannot change, not even by an Admin. Once the offer letter has been generated nothing changes: send the quote back to Quoting first. | | |
+| 73 | Analyst | On a quote whose costing workbook was uploaded before this change ("not configured"), click **Read the workbook again**. | A new reading is kept beside the first one (the first is never changed): the summary now reads "read again on <date>". A summary that is already complete has no button. | | |
+| 74 | Everyone | Is the price in row 16 per 1,000 pieces? Is row 4 always the variant label and does every variant sit in its own column, B onwards? Should the pricing lead be able to fill a missing column after G3, and is "the letter has been generated" the right moment to stop all changes? | Write the answers in Notes (Gemma Cebolla for the workbook; Bailey Schmitt for the late choice). | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

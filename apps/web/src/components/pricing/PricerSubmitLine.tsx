@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { SAVE_FIRST_TEXT, useHasUnsavedChanges } from '@/lib/unsaved-changes';
 
+import { CostingColumnWarningNote, useCostingColumnWarning } from './ModelSummary';
 import { problemErrors } from '../forms';
 import { MISSING_LABELS } from '../GateDecisionDialog';
 
@@ -34,6 +35,8 @@ export function PricerSubmitLine({
   const unsaved = useHasUnsavedChanges(quoteNumber);
   const saveFirstId = useId();
   const inFlight = useRef(false);
+  // FB-40: advisory only; the submit is never held up by it.
+  const costingWarning = useCostingColumnWarning(quoteNumber, review.canSubmit);
   const submitting = useMutation({
     mutationFn: submit,
     onSuccess: async (detail) => {
@@ -85,6 +88,7 @@ export function PricerSubmitLine({
               {SAVE_FIRST_TEXT}
             </span>
           )}
+          <CostingColumnWarningNote text={costingWarning} testId="pricer-submit-costing-warning" />
         </>
       ) : (
         <p data-testid="pricer-submit-top-missing">

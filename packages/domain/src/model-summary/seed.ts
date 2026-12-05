@@ -198,36 +198,83 @@ export const PAYBACK_TEMPLATE_SEED: ModelSummaryTemplate = {
 const ERF_SUMMARY = 'Summary';
 
 /**
- * FB-20 (F-070): the offer letter's piece price for item 1, read from the target-price candidate cell
- * (`costing-template-structure.md`, `Summary!B16`, first variant). **Proposed**, and its unit is a
- * guess to confirm with Gemma Cebolla (per piece or per 1,000?): seeded per piece. No cell for molds or
- * change parts is known, so neither is mapped. The map stays inactive.
+ * FB-20 (F-070), FB-40 (N1204-01): the offer letter's piece price, read for **every variant column** of the
+ * costing `Summary` sheet (row 16, "Target Price"; `costing-template-structure.md`). FB-20 seeded it as
+ * `Summary!B16` for item 1, per piece. FB-40 reads it per variant and changes the unit to **per 1,000
+ * pieces**: the record of the workbook read on 2026-12-04 says its Revenue formula treats row 16 as a price
+ * per 1,000 (Revenue = price × volume / 1,000), and the cell is formatted `$#,##0.00`. **Proposed**: the unit
+ * waits on Gemma Cebolla (question 1 in the FB-40 close-out). No cell for molds or change parts is known,
+ * so neither is mapped.
  */
-export const ERF_OFFER_PIECE_PRICE_FIELD: ModelSummaryTemplate['fields'][number] = {
+export const ERF_OFFER_PIECE_PRICE_VARIANT_FIELD: NonNullable<
+  ModelSummaryTemplate['variants']
+>['fields'][number] = {
   key: 'offer_piece_price',
-  label: 'Offer: piece price (item 1, first variant)',
-  unit: 'usd_per_unit',
+  label: 'Piece price',
+  unit: 'usd_per_1000',
   type: 'number',
-  sheet: ERF_SUMMARY,
-  ref: 'B16',
-  itemNo: 1,
-  headline: false,
+  row: 16,
+  headline: true,
   proposed: true,
 };
 
 /**
+ * FB-40 (N1204-01): the costing `Summary` sheet prices one variant per column (3 sizes × 5 resin mixes
+ * in the workbook seen on 2026-12-04, columns B to P), each labelled in row 4. QuoteFlow reads row 4 and
+ * the rows named here for each column from B, and stops at the first empty label. Rows 1 to 3 and 5 are
+ * never read (row 5 holds the customer's name). Provisional: Gemma Cebolla to confirm (question 2).
+ */
+export const ERF_COSTING_VARIANTS_SEED: NonNullable<ModelSummaryTemplate['variants']> = {
+  sheet: ERF_SUMMARY,
+  firstCol: 'B',
+  lastCol: 'P',
+  labelRow: 4,
+  fields: [
+    ERF_OFFER_PIECE_PRICE_VARIANT_FIELD,
+    {
+      key: 'unit_cost',
+      label: 'Total cost',
+      unit: 'usd',
+      type: 'number',
+      row: 13,
+      headline: false,
+      proposed: true,
+    },
+    {
+      key: 'contribution_margin_pct',
+      label: 'Contribution margin %',
+      unit: 'percent',
+      type: 'number',
+      row: 18,
+      headline: false,
+      proposed: true,
+    },
+    {
+      key: 'annual_volume',
+      label: 'Annual volume',
+      unit: 'units',
+      type: 'number',
+      row: 22,
+      headline: false,
+      proposed: true,
+    },
+  ],
+};
+
+/**
  * Pricing's ERF costing workbook **as it is before the makeover** (Gemma Cebolla, 2026-11-11: the
- * costing templates are being remade). Seeded **inactive**: the layout is being retired, so a costing
- * upload shows "summary not configured" until the new template's map is added. The layout has one
- * column per variant; this map reads the first variant's column only.
+ * costing templates are being remade). FB-14 seeded it inactive. **FB-40 (N1204-01) switches it on**: it
+ * is the costing workbook Pricing sends today, and the offer letter reads its prices from it. Still
+ * provisional. `fields` read the first variant's column (and the capital block); `variants` read each
+ * variant column for the offer letter's price and the "Costing column for Item N" choice.
  */
 export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
   templateId: 'erf_costing_pre_makeover',
-  label: 'ERF costing workbook, pre-makeover layout (inactive)',
+  label: 'ERF costing workbook, pre-makeover layout',
   kind: 'cost_model',
-  active: false,
+  active: true,
   provisional: true,
-  note: 'FB-14: for the ERF costing layout in use before the costing-template makeover. Inactive: not the costing template going forward. Reads the first variant column of the Summary sheet only. FB-20: offer_piece_price (item 1) is the target price, unit per piece proposed (Gemma Cebolla to confirm).',
+  note: 'FB-14: for the ERF costing layout in use before the costing-template makeover. FB-40 (N1204-01): switched on; fields read the first variant column of the Summary sheet and the capital block; variants read row 4 (the label) and rows 16 (offer_piece_price, per 1,000 pieces proposed), 13, 18 and 22 of each column from B to P, stopping at the first empty label. Gemma Cebolla to confirm the unit and the layout.',
   recognise: {
     sheet: ERF_SUMMARY,
     labels: [
@@ -251,7 +298,8 @@ export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
     {
       key: 'target_price',
       label: 'Target price (first variant)',
-      unit: 'usd',
+      // FB-40: the same cell as the offer piece price (row 16), so the same unit: per 1,000, provisional.
+      unit: 'usd_per_1000',
       type: 'number',
       sheet: ERF_SUMMARY,
       ref: 'B16',
@@ -318,8 +366,8 @@ export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
       headline: false,
       proposed: true,
     },
-    ERF_OFFER_PIECE_PRICE_FIELD,
   ],
+  variants: ERF_COSTING_VARIANTS_SEED,
   warnings: { nonPositive: [], hurdle: null },
 };
 

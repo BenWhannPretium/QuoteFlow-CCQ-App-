@@ -13,7 +13,17 @@ import {
   type OfferFieldKey,
   type OfferPriceUnit,
 } from '../model-summary/config';
-import type { ModelSummaryFieldState, ModelSummaryStatus } from '../model-summary/extract';
+import {
+  costingVariants,
+  resolveCostingColumns,
+  type CostingChoiceInput,
+  type ItemColumn,
+} from '../model-summary/costing-columns';
+import type {
+  ModelSummaryFieldState,
+  ModelSummaryReason,
+  ModelSummaryStatus,
+} from '../model-summary/extract';
 
 /**
  * FB-20 (F-070): can an offer letter be made for this quote, and if not, why. Pure: the API gathers
@@ -50,6 +60,10 @@ export interface OfferCostingField {
   unit: string;
   state: ModelSummaryFieldState;
   number: number | null;
+  /** FB-40: the variant column the figure was read from; null (or absent) for a map's own field. */
+  variantCol?: string | null;
+  /** FB-40: that column's label. */
+  variantLabel?: string | null;
 }
 
 export interface OfferCostingFacts {
@@ -62,7 +76,21 @@ export interface OfferCostingFacts {
   status: ModelSummaryStatus | 'none';
   /** FB-14's plain reason when the summary is not complete. */
   reasonText: string | null;
+  /** FB-40: why the summary is unavailable (`not_recognised`, …); null otherwise. */
+  reason?: ModelSummaryReason | null;
   fields: readonly OfferCostingField[];
+  /** FB-40: each item's chosen costing column (the newest choice per item). */
+  choices?: readonly CostingChoiceInput[];
+}
+
+/**
+ * FB-40: what the active costing template looks for, in words ("a Summary sheet with Total, Revenue and
+ * CM%"), for the blocker when a workbook does not match. Null when no costing template is switched on.
+ */
+export interface OfferCostingTemplate {
+  active: boolean;
+  /** "a Summary sheet with Total, Revenue and CM%". */
+  hint: string | null;
 }
 
 export interface OfferFacts {
@@ -87,6 +115,8 @@ export interface OfferFacts {
   summaryVisible: boolean;
   /** The current `cost_model` version; null when none is on file. */
   costing: OfferCostingFacts | null;
+  /** FB-40: the costing template in use (omitted = unknown: the blocker says less). */
+  costingTemplate?: OfferCostingTemplate;
 }
 
 export interface OfferSettings {
@@ -114,6 +144,8 @@ export const OFFER_BLOCKER_CODES = [
   'no_costing',
   'summary_hidden',
   'summary_not_complete',
+  // FB-40: a multi-item quote on a multi-variant workbook needs each item's costing column.
+  'costing_column_missing',
   'costing_changed',
   'no_plant',
   'missing_piece_price',
@@ -199,19 +231,51 @@ function findField(
   itemNo: number,
   itemCount: number,
 ): OfferCostingField | null {
+  const own = fields.filter((f) => !f.variantCol);
   return (
-    fields.find((f) => f.key === key && f.itemNo === itemNo) ??
-    (itemCount === 1 ? (fields.find((f) => f.key === key && f.itemNo === null) ?? null) : null)
+    own.find((f) => f.key === key && f.itemNo === itemNo) ??
+    (itemCount === 1 ? (own.find((f) => f.key === key && f.itemNo === null) ?? null) : null)
   );
 }
+
+/**
+ * FB-40: each item's costing column, when the summary reads the piece price per variant column; null
+ * when it does not (the map's per-item fields price the items, as before FB-40).
+ */
+export function offerItemColumns(
+  facts: Pick<OfferFacts, 'items' | 'costing'>,
+): ItemColumn[] | null {
+  const fields = facts.costing?.fields ?? [];
+  if (!fields.some((f) => f.variantCol && f.key === 'offer_piece_price')) return null;
+  const variants = costingVariants(
+    fields.map((f) => ({
+      key: f.key,
+      unit: f.unit,
+      state: f.state,
+      number: f.number,
+      variantCol: f.variantCol ?? null,
+      variantLabel: f.variantLabel ?? null,
+    })),
+  );
+  return resolveCostingColumns(facts.items, variants, facts.costing?.choices ?? []);
+}
+
+/** `undefined` = no variant pricing (the map's own fields); null = the item's column is not chosen. */
+type ItemCol = string | null | undefined;
 
 function readRow(
   fields: readonly OfferCostingField[],
   row: OfferRowKey,
   itemNo: number,
   itemCount: number,
+  col: ItemCol = undefined,
 ): RowRead {
-  const f = findField(fields, ROW_FIELD[row], itemNo, itemCount);
+  const f =
+    row === 'piecePrice' && col !== undefined
+      ? col === null
+        ? null
+        : (fields.find((x) => x.key === 'offer_piece_price' && x.variantCol === col) ?? null)
+      : findField(fields, ROW_FIELD[row], itemNo, itemCount);
   // A cell the map names but the workbook leaves blank is "not in the workbook" (no charge, or a
   // missing price), never an error.
   if (!f || f.state === 'not_found' || f.state === 'blank') return { kind: 'absent' };
@@ -269,6 +333,9 @@ export function offerItemPrices(
   const fields = facts.costing?.fields ?? [];
   const n = facts.items.length;
   const value = (r: RowRead) => (r.kind === 'value' ? r.value : null);
+  const columns = offerItemColumns(facts);
+  const colOf = (itemNo: number): ItemCol =>
+    columns ? (columns.find((c) => c.itemNo === itemNo)?.col ?? null) : undefined;
   return facts.items.map((item) => {
     const read = readRow(fields, 'molds', item.itemNo, n);
     const workbook = value(read);
@@ -279,7 +346,7 @@ export function offerItemPrices(
         : null;
     return {
       itemNo: item.itemNo,
-      piecePricePer1000: value(readRow(fields, 'piecePrice', item.itemNo, n)),
+      piecePricePer1000: value(readRow(fields, 'piecePrice', item.itemNo, n, colOf(item.itemNo))),
       moldCharge: workbook ?? engineering,
       moldChargeSource: workbook ? 'workbook' : engineering ? 'engineering' : null,
       changePartsCharge: value(readRow(fields, 'changeParts', item.itemNo, n)),
@@ -328,6 +395,81 @@ export function offerWarnings(
     }
   }
   return out;
+}
+
+/** After G3 the costing workbook changes only in Quoting (N1204-02). */
+const AFTER_APPROVAL = 'After Pricing approval, that needs a send-back to Quoting.';
+
+const UNREADABLE_WHY: Partial<Record<ModelSummaryReason, string>> = {
+  not_xlsx: 'it is not an Excel workbook (.xlsx)',
+  too_large: 'it is too large to read',
+  unreadable: 'it could not be opened as an Excel workbook',
+  timed_out: 'reading it took too long',
+  fields_not_found: 'none of the cells the costing template reads were found',
+};
+
+/**
+ * FB-40 (N1204-01): why the costing summary cannot price the letter, in plain words, and who fixes it.
+ * Null when it can: complete; or partial when the summary has variant columns (`perItem`: each item's
+ * price is then checked on its own, from its column). A partial summary without variant columns (a map
+ * without `variants`, such as an Admin-edited one) blocks the letter, as before FB-40.
+ */
+export function summaryProblem(
+  costing: Pick<OfferCostingFacts, 'status' | 'reason'>,
+  template: OfferCostingTemplate | undefined,
+  perItem = false,
+): { message: string; fixAt: OfferFixAt } | null {
+  switch (costing.status) {
+    case 'complete':
+      return null;
+    case 'partial':
+      if (perItem) return null;
+      return {
+        message: `Some figures in the costing workbook were not found or not calculated, so it cannot price the letter. Pricing fixes the workbook and uploads it again. ${AFTER_APPROVAL}`,
+        fixAt: 'quoting',
+      };
+    case 'not_configured':
+      if (template?.active) {
+        return {
+          message:
+            'The costing workbook was uploaded before the costing template was switched on. Read the workbook again on the Quoting tab.',
+          fixAt: 'quoting',
+        };
+      }
+      return {
+        message:
+          'No costing template is switched on. An Admin turns one on in Admin → Settings, then reads the workbook again on the Quoting tab.',
+        fixAt: 'admin',
+      };
+    case 'none':
+      return {
+        message:
+          'No summary was read from this costing workbook. Read the workbook again on the Quoting tab.',
+        fixAt: 'quoting',
+      };
+    case 'unavailable':
+      break;
+  }
+  if (template && !template.active) {
+    return summaryProblem({ status: 'not_configured', reason: null }, template);
+  }
+  if (costing.reason === 'not_recognised') {
+    return {
+      message: `This workbook does not match the costing template${template?.hint ? ` (it has no ${template.hint})` : ''}. Upload the costing workbook. ${AFTER_APPROVAL}`,
+      fixAt: 'quoting',
+    };
+  }
+  if (costing.reason === 'not_calculated') {
+    return {
+      message: `The costing workbook was saved without its figures calculated. Pricing opens it in Excel, saves it and uploads it again. ${AFTER_APPROVAL}`,
+      fixAt: 'quoting',
+    };
+  }
+  const why = (costing.reason && UNREADABLE_WHY[costing.reason]) ?? 'it could not be read';
+  return {
+    message: `QuoteFlow could not read the costing workbook: ${why}. Pricing uploads a readable copy. ${AFTER_APPROVAL}`,
+    fixAt: 'quoting',
+  };
 }
 
 /**
@@ -388,19 +530,14 @@ export function evaluateOfferReadiness(
       'An Admin has turned off showing figures read from uploaded models, so the prices cannot be read. Ask an Admin.',
       'admin',
     );
-  } else if (costing.status !== 'complete') {
-    const why =
-      costing.reasonText ??
-      (costing.status === 'partial'
-        ? 'some of its figures were not found or not calculated'
-        : 'no summary was read');
-    block(
-      'summary_not_complete',
-      `The costing workbook has no readable price summary (${why.replace(/\.$/, '')}). Ask Pricing to fix the workbook or an Admin to set up the template.`,
-      'quoting',
-    );
   } else {
-    pricesReadable = true;
+    // FB-40 (N1204-01): say what is wrong and who fixes it. A partial summary with variant columns is not
+    // refused here: each item's price is checked below, from its column, so a missing price is named for
+    // its item. Without variant columns a partial summary blocks, as before FB-40.
+    const perItem = costing.fields.some((f) => f.variantCol && f.key === 'offer_piece_price');
+    const problem = summaryProblem(costing, facts.costingTemplate, perItem);
+    if (problem) block('summary_not_complete', problem.message, problem.fixAt);
+    else pricesReadable = true;
   }
   if (
     costing &&
@@ -415,8 +552,9 @@ export function evaluateOfferReadiness(
     );
   }
 
-  // 3. Per item: a plant, and every required price row.
+  // 3. Per item: a plant, its costing column (FB-40), and every required price row.
   const n = facts.items.length;
+  const columns = pricesReadable ? offerItemColumns(facts) : null;
   for (const item of facts.items) {
     const who = itemWords(item.itemNo, n);
     if (!item.plantLabel?.trim()) {
@@ -429,8 +567,21 @@ export function evaluateOfferReadiness(
     }
     if (!pricesReadable) continue;
     const fields = costing!.fields;
+    const column = columns?.find((c) => c.itemNo === item.itemNo);
+    const col: ItemCol = columns ? (column?.col ?? null) : undefined;
+    if (columns && col === null) {
+      block(
+        'costing_column_missing',
+        column?.staleCol
+          ? `The costing column chosen for ${itemWords(item.itemNo, n)} (column ${column.staleCol}) is not in the current costing workbook. Pricing chooses it again on the Quoting tab.`
+          : `The costing column for ${itemWords(item.itemNo, n)} is not chosen. Pricing chooses it on the Quoting tab.`,
+        'quoting',
+        item.itemNo,
+      );
+    }
     for (const row of ['piecePrice', 'molds', 'changeParts'] as const) {
-      const read = readRow(fields, row, item.itemNo, n);
+      if (row === 'piecePrice' && col === null) continue;
+      const read = readRow(fields, row, item.itemNo, n, col);
       if (read.kind === 'invalid') {
         block(
           'invalid_price',

@@ -1,9 +1,20 @@
-import type { ModelSummaryFieldView, ModelSummaryView } from '@ccq/contracts';
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangleIcon } from 'lucide-react';
+import type {
+  CostingColumnItemView,
+  CostingColumnsView,
+  ModelSummaryFieldView,
+  ModelSummaryView,
+} from '@ccq/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangleIcon, RefreshCwIcon } from 'lucide-react';
+import { useId } from 'react';
 
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { absoluteTime } from '@/lib/time';
+import { toast } from '@/lib/toast';
+
+import { problemErrors } from '../forms';
 
 /**
  * FB-14 (F-031 summary half, D-013): the one-page summary read from an uploaded costing or payback
@@ -16,10 +27,11 @@ import { absoluteTime } from '@/lib/time';
 export const modelSummariesQueryKey = (quoteNumber: string) =>
   ['quote', quoteNumber, 'model-summaries'] as const;
 
-export function useModelSummaries(quoteNumber: string) {
+export function useModelSummaries(quoteNumber: string, enabled = true) {
   return useQuery({
     queryKey: modelSummariesQueryKey(quoteNumber),
     queryFn: () => api.modelSummaries(quoteNumber),
+    enabled,
   });
 }
 
@@ -106,15 +118,13 @@ export function ModelSummaryPanel({
   if (!s) return null;
   if (QUIET.has(s.status) || s.status === 'none') {
     return (
-      <p
-        className="text-muted-foreground text-xs"
-        data-testid={`summary-${kind}`}
-        data-status={s.status}
-      >
-        {s.reasonText}
-      </p>
+      <div className="grid gap-1.5" data-testid={`summary-${kind}`} data-status={s.status}>
+        <p className="text-muted-foreground text-xs">{s.reasonText}</p>
+        <ReadAgainButton quoteNumber={quoteNumber} summary={s} />
+      </div>
     );
   }
+  const columns = kind === 'cost_model' ? q.data.costingColumns : null;
   const by = s.uploadedByName ?? 'someone';
   return (
     <div
@@ -130,7 +140,7 @@ export function ModelSummaryPanel({
         >
           Summary unavailable. {s.reasonText}
         </p>
-      ) : (
+      ) : s.fields.length === 0 ? null : (
         <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-xs">
           {s.fields.map((f) => (
             <div
@@ -157,6 +167,7 @@ export function ModelSummaryPanel({
           ))}
         </dl>
       )}
+      {columns && <CostingColumnsPanel quoteNumber={quoteNumber} columns={columns} />}
       {s.warnings.length > 0 && (
         <ul className="grid gap-1 text-xs" data-testid={`summary-warnings-${kind}`}>
           {s.warnings.map((w, i) => (
@@ -168,12 +179,285 @@ export function ModelSummaryPanel({
         </ul>
       )}
       <p className="text-muted-foreground text-xs" data-testid={`summary-provenance-${kind}`}>
-        Read from v{s.version}, uploaded by {by} on {absoluteTime(s.uploadedAt)}. Figures come from
-        the workbook and cannot be edited here.
+        Read from v{s.version}, uploaded by {by} on {absoluteTime(s.uploadedAt)}
+        {s.readNo && s.readNo > 1 && s.extractedAt
+          ? ` (read again on ${absoluteTime(s.extractedAt)})`
+          : ''}
+        . Figures come from the workbook and cannot be edited here.
         {s.mapProvisional
           ? ' The cells read are provisional until the template owner confirms them.'
           : ''}
       </p>
+      <ReadAgainButton quoteNumber={quoteNumber} summary={s} />
     </div>
+  );
+}
+
+/**
+ * FB-40 (N1204-01): "Read the workbook again" while a summary is not complete (a template switched on
+ * after the upload, a map corrected). It reads the uploaded file again; nothing is uploaded. The server
+ * decides who may (`canReadAgain`) and checks again.
+ */
+function ReadAgainButton({
+  quoteNumber,
+  summary,
+}: {
+  quoteNumber: string;
+  summary: ModelSummaryView;
+}) {
+  const qc = useQueryClient();
+  const reading = useMutation({
+    mutationFn: () => api.readModelSummaryAgain(quoteNumber, summary.attachmentId),
+    onSuccess: async (r) => {
+      // The quote's key: the summaries, the offer letter and the next-step lines all refresh.
+      await qc.invalidateQueries({ queryKey: ['quote', quoteNumber] });
+      if (r.status === 'complete' || r.status === 'partial') {
+        toast.success({
+          title: 'The workbook was read again',
+          description: 'The summary is updated.',
+        });
+      } else {
+        toast.error({
+          title: 'Read again, still no summary',
+          description: r.reasonText ?? 'The workbook still does not match a template.',
+        });
+      }
+    },
+    onError: (err) =>
+      toast.error({
+        title: 'Not read again',
+        description: problemErrors(err)[0]?.message ?? 'Please try again.',
+      }),
+  });
+  if (summary.status === 'complete' || !summary.canReadAgain) return null;
+  return (
+    <div>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => reading.mutate()}
+        disabled={reading.isPending}
+        data-testid={`summary-read-again-${summary.kind}`}
+      >
+        <RefreshCwIcon aria-hidden="true" />
+        {reading.isPending ? 'Reading…' : 'Read the workbook again'}
+      </Button>
+    </div>
+  );
+}
+
+/** The figure a variant shows for a key (the piece price, the cost, ...), formatted; '' when not read. */
+const variantValue = (fields: readonly ModelSummaryFieldView[], key: string) => {
+  const f = fields.find((x) => x.key === key);
+  return f ? formatSummaryValue(f) : '';
+};
+
+const VARIANT_KEYS = ['offer_piece_price', 'unit_cost', 'contribution_margin_pct', 'annual_volume'];
+
+/**
+ * FB-40 (N1204-01): the costing workbook prices several variants side by side, one column each. The
+ * table shows them; each item's select says which column prices it on the offer letter. One variant, or
+ * a one-item quote, takes the first column with nothing to choose.
+ */
+export function CostingColumnsPanel({
+  quoteNumber,
+  columns,
+}: {
+  quoteNumber: string;
+  columns: CostingColumnsView;
+}) {
+  const all = columns.variants.flatMap((v) => v.fields);
+  const keys = VARIANT_KEYS.filter((k) => all.some((f) => f.key === k));
+  const header = (k: string) => all.find((f) => f.key === k)?.label ?? k;
+  return (
+    <div className="grid gap-2" data-testid="costing-columns">
+      {/* Scrolls sideways on a phone: focusable, so a keyboard can scroll it too. */}
+      <div
+        className="focus-visible:ring-ring overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+        tabIndex={0}
+        role="region"
+        aria-label="Costing columns"
+      >
+        <table className="w-full text-xs" data-testid="costing-variants">
+          <caption className="text-muted-foreground pb-1 text-left">
+            Costing columns in v{columns.version} of the workbook
+          </caption>
+          <thead>
+            <tr className="text-muted-foreground text-left">
+              <th scope="col" className="pr-2 font-medium">
+                Column
+              </th>
+              <th scope="col" className="pr-2 font-medium">
+                Variant
+              </th>
+              {keys.map((k) => (
+                <th key={k} scope="col" className="pr-2 text-right font-medium">
+                  {header(k)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {columns.variants.map((v) => (
+              <tr key={v.col} data-testid={`costing-variant-${v.col}`}>
+                <td className="pr-2 font-medium">{v.col}</td>
+                <td className="pr-2">{v.label}</td>
+                {keys.map((k) => (
+                  <td key={k} className="pr-2 text-right tabular-nums">
+                    {variantValue(v.fields, k)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="grid gap-2">
+        {columns.items.map((item) => (
+          <CostingColumnChoice
+            key={item.itemNo}
+            quoteNumber={quoteNumber}
+            columns={columns}
+            item={item}
+            count={columns.items.length}
+          />
+        ))}
+      </ul>
+      {columns.warning && (
+        <p
+          className="bg-warning text-warning-foreground flex items-start gap-1.5 rounded-md px-2 py-1 text-xs"
+          role="status"
+          data-testid="costing-columns-warning"
+        >
+          <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {columns.warning}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CostingColumnChoice({
+  quoteNumber,
+  columns,
+  item,
+  count,
+}: {
+  quoteNumber: string;
+  columns: CostingColumnsView;
+  item: CostingColumnItemView;
+  count: number;
+}) {
+  const id = useId();
+  const qc = useQueryClient();
+  const name = count > 1 ? `Item ${item.itemNo}` : 'the item';
+  const choosing = useMutation({
+    mutationFn: (col: string) =>
+      api.chooseCostingColumn(quoteNumber, item.itemId!, {
+        attachmentId: columns.attachmentId,
+        variantCol: col,
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['quote', quoteNumber] });
+      toast.success({ title: `Costing column saved for ${name}` });
+    },
+    onError: (err) =>
+      toast.error({
+        title: 'Costing column not saved',
+        description: problemErrors(err)[0]?.message ?? 'Please try again.',
+      }),
+  });
+  const label = `Costing column for ${name}`;
+  const variant = columns.variants.find((v) => v.col === item.col);
+  return (
+    <li
+      className="grid gap-1 text-xs"
+      data-testid={`costing-column-item-${item.itemNo}`}
+      data-status={item.status}
+    >
+      {item.canChoose ? (
+        <>
+          <label htmlFor={id} className="font-medium">
+            {label}
+            {item.label ? ` (${item.label})` : ''}
+          </label>
+          <NativeSelect
+            id={id}
+            value={item.status === 'missing' ? '' : (item.col ?? '')}
+            disabled={choosing.isPending}
+            onChange={(e) => {
+              if (e.target.value) choosing.mutate(e.target.value);
+            }}
+            data-testid={`costing-column-select-${item.itemNo}`}
+            className="max-w-md"
+          >
+            {item.status === 'missing' && <option value="">Choose a column</option>}
+            {columns.variants.map((v) => {
+              const price = variantValue(v.fields, 'offer_piece_price');
+              return (
+                <option key={v.col} value={v.col}>
+                  {v.col}: {v.label}
+                  {price ? ` (${price})` : ''}
+                </option>
+              );
+            })}
+          </NativeSelect>
+        </>
+      ) : (
+        <p>
+          <span className="font-medium">{label}:</span>{' '}
+          {variant ? (
+            `${variant.col}: ${variant.label}`
+          ) : (
+            <span className="font-semibold">not chosen</span>
+          )}
+          {item.status === 'default' && columns.variants.length > 1
+            ? ' (the first column, as the quote has one item)'
+            : ''}
+        </p>
+      )}
+      {item.staleCol && item.status === 'missing' && (
+        <p className="text-muted-foreground">
+          Column {item.staleCol} was chosen for {name}, but the new costing workbook has no column{' '}
+          {item.staleCol}. Choose again.
+        </p>
+      )}
+      {item.status === 'chosen' && item.chosenByName && item.chosenAt && (
+        <p className="text-muted-foreground">
+          Chosen by {item.chosenByName} on {absoluteTime(item.chosenAt)}
+          {item.afterG3 ? ', after Pricing approval' : ''}.
+        </p>
+      )}
+      {!item.canChoose && item.cannotChooseReason && item.status === 'missing' && (
+        <p className="text-muted-foreground">{item.cannotChooseReason}</p>
+      )}
+    </li>
+  );
+}
+
+/** FB-40: "The offer letter will need a costing column for Item 2." (advisory), or null. */
+export function useCostingColumnWarning(quoteNumber: string, enabled = true): string | null {
+  const q = useModelSummaries(quoteNumber, enabled);
+  return enabled ? (q.data?.costingColumns?.warning ?? null) : null;
+}
+
+/** FB-40: the advisory line (never a blocker: the gate rules are unchanged). */
+export function CostingColumnWarningNote({
+  text,
+  testId,
+}: {
+  text: string | null;
+  testId: string;
+}) {
+  if (!text) return null;
+  return (
+    <p
+      className="bg-warning text-warning-foreground flex items-start gap-1.5 rounded-md px-2 py-1 text-xs"
+      role="status"
+      data-testid={testId}
+    >
+      <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {text}
+    </p>
   );
 }

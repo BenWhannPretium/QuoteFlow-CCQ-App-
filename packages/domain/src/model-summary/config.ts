@@ -117,6 +117,93 @@ export const modelSummaryFieldSchema = z.object({
 });
 export type ModelSummaryField = z.infer<typeof modelSummaryFieldSchema>;
 
+/** A column letter (no row): `B`, `AA`. */
+export const COLUMN_REF = /^[A-Z]{1,3}$/;
+
+/** `A` → 1, `Z` → 26, `AA` → 27. */
+export function columnIndex(col: string): number {
+  let n = 0;
+  for (const ch of col.trim().toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+
+/** 1 → `A`, 27 → `AA`. */
+export function columnLetter(index: number): string {
+  let s = '';
+  let n = index;
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** FB-40: the most variant columns a map may span (the costing workbook seen on 2026-12-04 has 15). */
+export const MODEL_SUMMARY_MAX_VARIANTS = 50;
+
+const columnSchema = z
+  .string()
+  .trim()
+  .transform((c) => c.toUpperCase())
+  .refine((c) => COLUMN_REF.test(c), 'a column letter (B)');
+
+const rowSchema = z.number().int().min(1).max(1_048_576);
+
+/** FB-40: one figure read for every variant column, from its row (the column is the variant's). */
+export const modelSummaryVariantFieldSchema = z.object({
+  key: keySchema,
+  label: z.string().trim().min(1).max(120),
+  unit: z.enum(MODEL_SUMMARY_UNITS),
+  type: z.enum(MODEL_SUMMARY_FIELD_TYPES),
+  row: rowSchema,
+  headline: z.boolean().default(false),
+  proposed: z.boolean().default(true),
+});
+export type ModelSummaryVariantField = z.infer<typeof modelSummaryVariantFieldSchema>;
+
+/**
+ * FB-40 (N1204-01): a workbook that prices several variants side by side, one column each (the costing
+ * workbook's `Summary` sheet prices 15, B to P). QuoteFlow reads the label row and the named rows of each
+ * column from `firstCol` to `lastCol`, and stops at the first column whose label is empty. Nothing else on
+ * the sheet is read: a row the map does not name (the customer's name is in one) is never kept.
+ */
+export const modelSummaryVariantsSchema = z
+  .object({
+    sheet: sheetSchema,
+    firstCol: columnSchema,
+    lastCol: columnSchema,
+    /** The row holding each variant's label (shown in the "Costing column for Item N" list). */
+    labelRow: rowSchema,
+    fields: z.array(modelSummaryVariantFieldSchema).min(1).max(10),
+  })
+  .superRefine((v, ctx) => {
+    const span = columnIndex(v.lastCol) - columnIndex(v.firstCol) + 1;
+    if (span < 1) {
+      ctx.addIssue({ code: 'custom', message: 'lastCol comes before firstCol', path: ['lastCol'] });
+    } else if (span > MODEL_SUMMARY_MAX_VARIANTS) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `at most ${MODEL_SUMMARY_MAX_VARIANTS} variant columns`,
+        path: ['lastCol'],
+      });
+    }
+    const keys = v.fields.map((f) => f.key);
+    const dup = keys.find((k, i) => keys.indexOf(k) !== i);
+    if (dup)
+      ctx.addIssue({ code: 'custom', message: `duplicate field key ${dup}`, path: ['fields'] });
+    v.fields.forEach((f, i) => {
+      if (f.row === v.labelRow) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a variant field cannot read the label row',
+          path: ['fields', i, 'row'],
+        });
+      }
+    });
+  });
+export type ModelSummaryVariants = z.infer<typeof modelSummaryVariantsSchema>;
+
 export const modelSummaryLabelCheckSchema = z.object({
   /** Sheet to look on; defaults to the recognition sheet. */
   sheet: sheetSchema.optional(),
@@ -155,9 +242,26 @@ export const modelSummaryTemplateSchema = z
       labels: z.array(modelSummaryLabelCheckSchema).min(1).max(10),
     }),
     fields: z.array(modelSummaryFieldSchema).min(1).max(40),
+    /**
+     * FB-40: the variant columns, when the workbook prices several side by side. Absent = none (every map
+     * before FB-40, and any Admin-edited map without it, reads `fields` only, exactly as before).
+     */
+    variants: modelSummaryVariantsSchema.optional(),
     warnings: modelSummaryWarningsSchema,
   })
   .superRefine((t, ctx) => {
+    // FB-40: the offer letter's keys follow the same rules in a variant field.
+    (t.variants?.fields ?? []).forEach((f, i) => {
+      if (!isOfferFieldKey(f.key)) return;
+      const units: readonly string[] = f.key === 'offer_piece_price' ? OFFER_PRICE_UNITS : ['usd'];
+      if (t.kind !== 'cost_model' || f.type !== 'number' || !units.includes(f.unit)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${f.key} is read from a costing map (kind cost_model) as a number in ${units.join(' or ')}`,
+          path: ['variants', 'fields', i, 'unit'],
+        });
+      }
+    });
     // FB-20: a key may repeat once per item; (key, item) must be unique.
     const slots = t.fields.map((f) => `${f.key}#${f.itemNo ?? ''}`);
     const dupAt = slots.findIndex((k, i) => slots.indexOf(k) !== i);

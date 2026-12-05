@@ -1,4 +1,12 @@
-import { normaliseA1, isA1Ref, type ModelSummaryField, type ModelSummaryTemplate } from './config';
+import {
+  columnIndex,
+  columnLetter,
+  normaliseA1,
+  isA1Ref,
+  type ModelSummaryField,
+  type ModelSummaryTemplate,
+  type ModelSummaryVariants,
+} from './config';
 
 /**
  * FB-14: turning what was read from a workbook into a summary. Pure: the API's reader (ExcelJS,
@@ -83,6 +91,10 @@ export interface ExtractedField {
   headline: boolean;
   /** FB-20: the quote item the field belongs to; null = the whole quote. */
   itemNo: number | null;
+  /** FB-40: the variant column the figure was read from (`B` … `P`); null for a field of the map's `fields`. */
+  variantCol: string | null;
+  /** FB-40: that column's label (the map's label row), as the workbook holds it; null with `variantCol`. */
+  variantLabel: string | null;
 }
 
 export interface ModelSummaryExtraction {
@@ -137,6 +149,59 @@ export function sheetsToRead(
     }
   }
   return out;
+}
+
+/**
+ * FB-40: which cells a reader keeps, given the active templates of `kind`: the recognition labels, each
+ * field's cell (and its fallback, and the cell a defined name points at), and for a map with variants
+ * only the label row and the named rows of the variant columns. Every other cell of a read sheet is
+ * dropped as it streams past, so a row the map does not name (the costing `Summary` holds the customer's
+ * name in one) is never kept, stored or shown.
+ */
+export function cellsToKeep(
+  templates: readonly ModelSummaryTemplate[],
+  kind: string,
+  definedNames: readonly DefinedNameRef[],
+): (sheet: string, address: string) => boolean {
+  const exact = new Map<string, Set<string>>();
+  const blocks = new Map<string, { from: number; to: number; rows: Set<number> }[]>();
+  const add = (sheet: string, ref: string) => {
+    const set = exact.get(sheet) ?? new Set<string>();
+    set.add(normaliseA1(ref));
+    exact.set(sheet, set);
+  };
+  const byName = definedNameIndex(definedNames);
+  for (const t of activeTemplates(templates, kind)) {
+    for (const l of t.recognise.labels) add(l.sheet ?? t.recognise.sheet, l.ref);
+    for (const f of t.fields) {
+      if (isA1Ref(f.ref)) add(f.sheet, f.ref);
+      else {
+        const d = byName.get(f.ref.toLowerCase());
+        if (d?.sheet && d.ref) add(d.sheet, d.ref);
+      }
+      if (f.fallbackRef) add(f.sheet, f.fallbackRef);
+    }
+    if (t.variants) {
+      const v = t.variants;
+      const list = blocks.get(v.sheet) ?? [];
+      list.push({
+        from: columnIndex(v.firstCol),
+        to: columnIndex(v.lastCol),
+        rows: new Set([v.labelRow, ...v.fields.map((f) => f.row)]),
+      });
+      blocks.set(v.sheet, list);
+    }
+  }
+  return (sheet, address) => {
+    if (exact.get(sheet)?.has(address)) return true;
+    const list = blocks.get(sheet);
+    if (!list) return false;
+    const m = /^([A-Z]{1,3})([0-9]+)$/.exec(address);
+    if (!m) return false;
+    const col = columnIndex(m[1]!);
+    const row = Number(m[2]);
+    return list.some((b) => col >= b.from && col <= b.to && b.rows.has(row));
+  };
 }
 
 function definedNameIndex(names: readonly DefinedNameRef[]): Map<string, DefinedNameRef> {
@@ -195,6 +260,8 @@ function readField(
     proposed: field.proposed,
     headline: field.headline,
     itemNo: field.itemNo ?? null,
+    variantCol: null,
+    variantLabel: null,
     number: null,
     text: null,
     date: null,
@@ -202,6 +269,54 @@ function readField(
   if (notFound || !snapshot.sheetNames.includes(sheet)) return { ...base, state: 'not_found' };
   const cell = snapshot.cells.get(sheet)?.get(ref!);
   return { ...base, ...valueFor(field.type, cell) };
+}
+
+/** The longest variant label kept. */
+export const VARIANT_LABEL_MAX = 200;
+
+/** A label cell as text: a text or number cell, trimmed; anything else (blank, an error) is no label. */
+function labelOf(c: CellReading | undefined): string | null {
+  const t = cellText(c)?.trim();
+  return t ? t.slice(0, VARIANT_LABEL_MAX) : null;
+}
+
+/**
+ * FB-40: the variant columns, left to right from `firstCol`, stopping at the first column whose label
+ * row is empty (or after `lastCol`). Each column gives one field per variant field, tagged with the
+ * column letter and its label. Only the label row and the named rows are read.
+ */
+export function readVariants(
+  snapshot: WorkbookSnapshot,
+  v: ModelSummaryVariants,
+): ExtractedField[] {
+  const out: ExtractedField[] = [];
+  const sheetFound = snapshot.sheetNames.includes(v.sheet);
+  const cells = snapshot.cells.get(v.sheet);
+  if (!sheetFound) return out;
+  for (let c = columnIndex(v.firstCol); c <= columnIndex(v.lastCol); c++) {
+    const col = columnLetter(c);
+    const label = labelOf(cells?.get(`${col}${v.labelRow}`));
+    if (!label) break;
+    for (const f of v.fields) {
+      const ref = `${col}${f.row}`;
+      out.push({
+        key: f.key,
+        label: f.label,
+        unit: f.unit,
+        type: f.type,
+        sheet: v.sheet,
+        ref,
+        definedName: null,
+        proposed: f.proposed,
+        headline: f.headline,
+        itemNo: null,
+        variantCol: col,
+        variantLabel: label,
+        ...valueFor(f.type, cells?.get(ref)),
+      });
+    }
+  }
+  return out;
 }
 
 type FieldValue = Pick<ExtractedField, 'state' | 'number' | 'text' | 'date'>;
@@ -282,7 +397,10 @@ export function extractModelSummary(
     return { status: 'unavailable', reason: 'not_recognised', templateId: null, fields: [] };
   }
   const names = definedNameIndex(snapshot.definedNames);
-  const fields = template.fields.map((f) => readField(snapshot, f, names));
+  const fields = [
+    ...template.fields.map((f) => readField(snapshot, f, names)),
+    ...(template.variants ? readVariants(snapshot, template.variants) : []),
+  ];
   const missing = fields.filter((f) => f.state === 'not_found' || f.state === 'not_calculated');
   if (missing.length === fields.length) {
     const allUncalculated = fields.every((f) => f.state === 'not_calculated');

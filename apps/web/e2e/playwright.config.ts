@@ -92,6 +92,8 @@ export default defineConfig({
         'fb39.spec.ts',
         // FB-43 (Dec 4 feedback): multi-item engineering: one drawing area, switch keeps values, copy.
         'fb43.spec.ts',
+        // FB-40 (Dec 4 feedback): the offer letter reads the costing workbook, a column per item.
+        'fb40.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',
