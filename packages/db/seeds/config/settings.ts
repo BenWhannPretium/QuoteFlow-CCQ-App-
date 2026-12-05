@@ -453,15 +453,15 @@ export const FB43_SETTINGS: readonly { key: string; value: unknown; description:
   },
 ];
 
-/** FB-41 (N1204-04): migration 0065 inserts the same description. */
+/** FB-41 (N1204-04): migration 0066 inserts the same description. */
 export const FINAL_REVIEW_HIDDEN_WARNINGS_DESCRIPTION =
   'FB-41 (N1204-04): warnings Final Review does not show. A hidden warning is not shown on the review screen, not re-run, recorded or acknowledged in the G4 decision, and not counted; it still shows wherever else it shows (the Quoting tab, the G3 decision). Codes: TERMS_NOT_CHECKED, LEGAL_REVIEW_NOT_RECORDED, TERMS_EXCEPTION_OPEN, CAPITAL_TERMS_NOT_FINALIZED, TOOLING_COMMITMENT_NOT_ANSWERED, PRICE_NOT_APPROVED, G2_CAPITAL_REQUIRED, G2_PROCEED_WITH_RISK, CAPACITY_EVIDENCE_MISSING, TIER_APPROVER_REQUIRED, CAPITAL_PENDING, CAPITAL_NOT_APPROVED, COSTING_NOT_ATTESTED, NO_COST_MODEL_ON_FILE, BELOW_PLATFORM_MINIMUM, VOLUME_PLACEHOLDER. Empty = every warning shows (as before FB-41). Seed: TERMS_NOT_CHECKED, G2_CAPITAL_REQUIRED, CAPITAL_PENDING, dropped at the 2026-12-04 sync (the terms are checked at Final Review; a CCQ request always needs capital; pending capital is normal before award). A warning may come back with a rule that gives it context (for example capital above a set amount). Provisional until Bailey Schmitt confirms.';
 
-/** FB-41 (N1204-06): migration 0065 inserts the same description. */
+/** FB-41 (N1204-06): migration 0066 inserts the same description. */
 export const LEGAL_REVIEW_TOOLING_COMMITMENT_ANSWER_DESCRIPTION =
   'FB-41 (N1204-06): which answer to "Does the customer commit to fund or pay for tooling?" triggers the Legal review, while legal_review_triggers.toolingCommitment is on. yes = the customer has committed to fund tooling (the rule before FB-41); no = the customer has not committed. An unanswered question never triggers. The Commercial terms tab, Final Review and the G4 rule all read it. Seed: yes. Provisional: the question was read the other way on 2026-12-04; waits on Bailey Schmitt and Sarah Brennan.';
 
-/** FB-41 (N1204-04, N1204-06): provisional; existing environments get them from migration 0065. */
+/** FB-41 (N1204-04, N1204-06): provisional; existing environments get them from migration 0066. */
 export const FB41_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: 'final_review_hidden_warnings',
@@ -1036,7 +1036,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-39 (N1203-14): the opportunity record types the intake offers. Provisional, [] (every type); 0064.
   ...FB39_SETTINGS,
   ...FB43_SETTINGS,
-  // ── FB-41 (N1204-04, N1204-06): Final Review warnings and the Legal trigger. Provisional; 0065.
+  // ── FB-41 (N1204-04, N1204-06): Final Review warnings and the Legal trigger. Provisional; 0066.
   ...FB41_SETTINGS,
 ];
 
