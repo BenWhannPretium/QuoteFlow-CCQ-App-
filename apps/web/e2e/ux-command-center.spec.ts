@@ -538,7 +538,8 @@ test.describe('First-run orientation: the welcome card on the Command Center', (
       'Production scheduler',
       'See the quotes whose capacity you own: Capacity requests.',
     ],
-    ['pricing', 'Pricing', 'See the quotes ready to price: Pricing queue.'],
+    // FB-42 (N1204-13): the Pricing role is shown as "Pricer".
+    ['pricing', 'Pricer', 'See the quotes ready to price: Pricing queue.'],
     ['pricing-lead', 'Pricing lead', 'Assign each quote to a pricer: Pricing queue.'],
     [
       'finance',

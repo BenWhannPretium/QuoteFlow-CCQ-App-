@@ -125,6 +125,12 @@ export const WELCOME_JOBS: Record<Role, WelcomeJobs> = {
     { job: 'Read what was agreed for the customer', where: 'the quote’s Overview tab' },
     { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
   ],
+  // FB-42 (N1204-14, provisional): post-award, read-only.
+  ProductEngineer: [
+    { job: 'See the quotes customers have awarded', where: 'Pipeline' },
+    { job: 'Read what was agreed on a quote', where: 'the quote’s Overview tab' },
+    { job: 'Find its drawings and files', where: 'the quote’s Attachments tab' },
+  ],
 };
 
 /** The role's three jobs; null for a role this build does not know (the card is then left out). */

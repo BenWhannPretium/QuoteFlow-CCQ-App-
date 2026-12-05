@@ -16,6 +16,8 @@ const ANCHORS: Record<string, string> = {
   NpiLead: 'handoff',
   CsrLead: 'handoff',
   Csr: 'handoff',
+  // FB-42: the product engineer (post-award) shares the hand-off section.
+  ProductEngineer: 'handoff',
 };
 
 /** The role's section; undefined for a role that has none: the page then opens at its top. */

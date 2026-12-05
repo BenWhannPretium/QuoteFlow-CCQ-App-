@@ -13,6 +13,7 @@ import {
   type PipelineResponse,
   type PriorityResponse,
 } from '@ccq/contracts';
+import { roleLabel } from '@ccq/domain';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { FilterXIcon } from 'lucide-react';
@@ -1063,7 +1064,7 @@ function AdoptionSection({ search }: { search: AnalyticsSearch }) {
               caption: 'Weekly active users by role',
               columns: [
                 { key: 'week', label: 'Week of' },
-                ...a.roles.map((r) => ({ key: r, label: r, numeric: true })),
+                ...a.roles.map((r) => ({ key: r, label: roleLabel(r), numeric: true })),
               ],
               rows: a.weeklyActive.map((w) => ({
                 week: weekLabel(w.week),
@@ -1074,7 +1075,7 @@ function AdoptionSection({ search }: { search: AnalyticsSearch }) {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {a.roles.map((role) => (
                 <div key={role} className="grid gap-1">
-                  <p className="text-foreground-2 text-xs font-medium">{role}</p>
+                  <p className="text-foreground-2 text-xs font-medium">{roleLabel(role)}</p>
                   <Trend
                     data={a.weeklyActive.map((w) => ({ week: w.week, users: w.byRole[role] ?? 0 }))}
                     xKey="week"
