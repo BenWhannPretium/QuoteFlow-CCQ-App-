@@ -2,6 +2,25 @@ import { z } from 'zod';
 
 // ── Notifications (B-18): the in-app feed and per-user email preferences ─────────────────────────
 
+/**
+ * FB-44 (N1204-25): where a notice opens, from the domain's one table (`notificationTaskTarget`, the same
+ * one its email link uses): a quote tab at a section (`anchor`; a null tab opens the reader's own), the
+ * Final Review screen, the KAM's rework, or To qualify with the quote's card open.
+ */
+export const NotificationTarget = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('quote'),
+    tab: z
+      .enum(['overview', 'engineering', 'capacity', 'quoting', 'commercial', 'attachments'])
+      .nullable(),
+    anchor: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal('final_review') }),
+  z.object({ kind: z.literal('rework') }),
+  z.object({ kind: z.literal('qualify') }),
+]);
+export type NotificationTarget = z.infer<typeof NotificationTarget>;
+
 export const NotificationItem = z.object({
   id: z.string(),
   type: z.string(),
@@ -10,6 +29,8 @@ export const NotificationItem = z.object({
   quoteNumber: z.string().nullable(),
   createdAt: z.string(),
   readAt: z.string().nullable(),
+  /** FB-44: where opening it goes (with the notice's own facts, e.g. which part was submitted). */
+  target: NotificationTarget,
 });
 export type NotificationItem = z.infer<typeof NotificationItem>;
 

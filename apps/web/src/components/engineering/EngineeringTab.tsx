@@ -38,7 +38,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useCurrentUser } from '@/auth';
 import { UploadFormats, acceptFor } from '@/components/attachments/UploadFormats';
@@ -280,7 +280,8 @@ export function EngineeringTab({
  * FB-30 (N19-28; Sarah Brennan, 2026-11-19): the quote's "Capacity" tab. Engineering and capacity are
  * interdependent but "very different in what they're doing", so the capacity part has its own tab: the
  * capacity recommendation (the sign-off) at the top, who works it, the capacity evidence with "Capacity
- * at a glance", the CSV and analysis actions, the sign-off and the production scheduler's Submit. The
+ * at a glance", the CSV and analysis actions, the sign-off (FB-44: always below the evidence) and the
+ * production scheduler's Submit. The
  * lead's decision stays on the Engineering tab (one G2 decision): this tab links to it.
  *
  * It reads the same quote as the Engineering tab (one query on the page), so a save on either tab shows
@@ -328,19 +329,15 @@ export function CapacityTab({
         </p>
       )}
       <SectionLockLine lock={eng.lock} />
-      {many && (
-        <>
-          {/* FB-19: the sign-off covers the quote: above the item switcher. */}
-          {signoff}
-          <ItemSwitcher items={eng.items} active={index} onSelect={select} />
-        </>
-      )}
+      {many && <ItemSwitcher items={eng.items} active={index} onSelect={select} />}
       <CapacityCard
         key={`${itemKey}:${itemQuote.engineering.capacityEvidence.map((r) => r.id).join()}`}
         quote={itemQuote}
         itemId={itemId}
       />
-      {!many && signoff}
+      {/* FB-44 (N1204-27): the sign-off below the evidence it is made on, for one item or several (it
+          covers the quote: on a multi-item quote, the item switcher, the item's evidence, then this). */}
+      {signoff}
       {/* FB-22 (N17-14): the production scheduler's Submit closes the capacity part. */}
       <PartSubmit
         quoteNumber={quote.quoteNumber}
@@ -619,7 +616,7 @@ function AssignmentCard({ quote }: { quote: QuoteDetail }) {
   });
 
   return (
-    <Card collapsible>
+    <Card collapsible id="engineering-assignment" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Assignment</h2>
@@ -847,7 +844,7 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
         ? `${label}${RETIRED_SUFFIX}`
         : label;
     return (
-      <Card collapsible>
+      <Card collapsible id="engineering-solution" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>
             <h2 className="text-base font-semibold">Solution</h2>
@@ -894,7 +891,7 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
   }
 
   return (
-    <Card collapsible>
+    <Card collapsible id="engineering-solution" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Solution</h2>
@@ -1123,6 +1120,9 @@ function CapacitySignoffCard({ quote }: { quote: QuoteDetail }) {
   const refresh = useRefresh(quote.quoteNumber);
   const [note, setNote] = useState(signoff.note ?? '');
   const [errors, setErrors] = useState<ServerError[]>([]);
+  // FB-44 (N1204-27): why approving is refused now (an item short of capacity evidence), from the server.
+  const approveBlocked = eng.capacityApproveBlockedReason ?? null;
+  const approveBlockedId = useId();
   const save = useMutation({
     mutationFn: (status: 'approved' | 'blocked' | null) =>
       api.updateCapacitySignoff(quote.quoteNumber, {
@@ -1142,7 +1142,7 @@ function CapacitySignoffCard({ quote }: { quote: QuoteDetail }) {
     onError: (err) => setErrors(problemErrors(err)),
   });
   return (
-    <Card collapsible data-testid="capacity-signoff">
+    <Card collapsible id="capacity-signoff" className="scroll-mt-4" data-testid="capacity-signoff">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Capacity sign-off</h2>
@@ -1198,13 +1198,26 @@ function CapacitySignoffCard({ quote }: { quote: QuoteDetail }) {
               {(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} />}
             </Field>
             <FormErrors errors={errors.filter((e) => e.path !== '/note')} />
+            {/* FB-44 (N1204-27): never approved without evidence; the reason beside the disabled button
+                (the server refuses it too: the server is the control). A block needs no evidence. */}
+            {approveBlocked && signoff.status !== 'approved' && (
+              <p
+                id={approveBlockedId}
+                className="text-sm font-medium"
+                data-testid="capacity-approve-blocked"
+              >
+                {approveBlocked}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {/* Only the choices that change something: an approved sign-off does not offer Approve again. */}
               {signoff.status !== 'approved' && (
                 <Button
                   type="button"
-                  disabled={save.isPending}
+                  disabled={save.isPending || approveBlocked !== null}
+                  aria-describedby={approveBlocked ? approveBlockedId : undefined}
                   onClick={() => save.mutate('approved')}
+                  data-testid="capacity-approve"
                 >
                   Approve capacity
                 </Button>
@@ -1502,7 +1515,7 @@ function CapacityCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
   const volumeText = (n: number | null) => (n === null ? null : n.toLocaleString('en-US'));
 
   return (
-    <Card collapsible>
+    <Card collapsible id="capacity-evidence" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Capacity evidence</h2>

@@ -1,9 +1,10 @@
 import type { QuoteDetail } from '@ccq/contracts';
+import { TAB_RELATIVE_ANCHORS } from '@ccq/domain';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { RotateCcwIcon, SearchXIcon } from 'lucide-react';
 import { Tabs } from 'radix-ui';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useCan, useCurrentUser } from '@/auth';
 import {
@@ -52,8 +53,8 @@ import { UnsavedChangesGuard } from '@/components/UnsavedChangesGuard';
 import { usePublicConfig } from '@/config/public-config';
 import { FIELD_META } from '@/intake/model';
 import { api, isApiError, type ApiError } from '@/lib/api';
-import { revealCollapsed } from '@/lib/collapse';
 import { decisionLabel, forwardReadiness } from '@/lib/decision-label';
+import { focusAnchor } from '@/lib/focus-anchor';
 import { holdSummary } from '@/lib/hold-text';
 import { blockedDecision } from '@/lib/next-step';
 import {
@@ -68,6 +69,7 @@ import {
   defaultQuoteTab,
   engineeringPartFor,
   isQuoteTab,
+  ownSectionAnchor,
   tabForHash,
   tabsWithWork,
   termsWorkWaiting,
@@ -164,25 +166,27 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
     }
   }, [named, own, anchored, navigate]);
   const tab = wanted ?? own ?? 'overview';
+  // FB-44 (N1204-25): a role whose only action on the quote is one section lands there from a list too
+  // (Finance with an open payback request: the payback upload). Only with no hash and no named tab.
+  const ownSection =
+    quote && !hash && !named && tab === own ? ownSectionAnchor(quote, permissions) : null;
   // The place a hash names is on a tab that mounts with this render: bring it into view once it is there.
+  // FB-44 (N1204-25): a task link's section opens, scrolls into view and takes focus on its first control
+  // (`focusAnchor`); a link to a field (FB-41, `data-field-anchor`) focuses the field. Once per address.
+  const landedOn = useRef<string | null>(null);
   useEffect(() => {
-    const id = hash.replace(/^#/, '');
-    if (!id || !anchored || tab !== anchored) return;
+    const id = hash.replace(/^#/, '') || ownSection;
+    if (!id || !loaded) return;
+    // A tab-relative anchor (`#decision`) is on the tab the address names; the others on their own tab.
+    const relative = (TAB_RELATIVE_ANCHORS as readonly string[]).includes(id);
+    if (relative ? !named || tab !== named : (anchored ?? (ownSection ? tab : null)) !== tab) return;
+    const key = `${tab}#${id}`;
+    if (landedOn.current === key) return;
     const frame = requestAnimationFrame(() => {
-      const el = document.getElementById(id);
-      revealCollapsed(el); // a collapsed section opens when a link goes to it
-      el?.scrollIntoView({ block: 'start' });
-      // FB-41 (N1204-07): a link to a field (`data-field-anchor`) also moves focus to it.
-      if (el?.hasAttribute('data-field-anchor')) {
-        const field = el.matches('input, select, textarea, button')
-          ? el
-          : (el.querySelector<HTMLElement>('input, select, textarea, button') ??
-            (el.hasAttribute('tabindex') ? el : null));
-        field?.focus({ preventScroll: true });
-      }
+      if (focusAnchor(id)) landedOn.current = key;
     });
     return () => cancelAnimationFrame(frame);
-  }, [hash, anchored, tab, loaded]);
+  }, [hash, anchored, named, tab, loaded, ownSection]);
   return {
     tab,
     selectTab: (next) => void navigate({ search: { tab: next }, replace: true }),

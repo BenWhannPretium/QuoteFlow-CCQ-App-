@@ -442,6 +442,12 @@ export const EngineeringDetail = z.object({
    */
   canSignOffCapacity: z.boolean(),
   /**
+   * FB-44 (N1204-27): why approving capacity would be refused now: an item has fewer evidence rows than
+   * `capacity_signoff_min_evidence_per_item` ("Add capacity evidence for Item 2 before signing off.").
+   * Null when approving needs nothing more (or the setting is 0). A block never needs evidence.
+   */
+  capacityApproveBlockedReason: z.string().nullable(),
+  /**
    * FB-16 (W13-15): the caller may edit the capacity evidence rows (`capacity.edit`: the lead, the
    * assigned engineer, or the production scheduler assigned to the quote). `canEdit` is the solution.
    */

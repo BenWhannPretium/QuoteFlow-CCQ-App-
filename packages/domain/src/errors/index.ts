@@ -71,6 +71,8 @@ export const DOMAIN_ERROR_CODES = [
   'AFTER_PRICE_APPROVAL',
   'APPROVED_CHOICE',
   'OFFER_RELEASED',
+  // FB-44 (N1204-27): capacity approved with too little capacity evidence on an item.
+  'CAPACITY_EVIDENCE_REQUIRED',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

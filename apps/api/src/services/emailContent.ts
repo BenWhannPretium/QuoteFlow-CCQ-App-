@@ -8,7 +8,13 @@ import {
   listValueList,
   type NotificationRow,
 } from '@ccq/db/repos';
-import { asUserId, type Actor } from '@ccq/domain';
+import {
+  asUserId,
+  notificationTaskTarget,
+  taskTargetPath,
+  toQualifyPath,
+  type Actor,
+} from '@ccq/domain';
 
 import type { EmailDigestItem, EmailModel, EmailQuote } from '../emails';
 import type { GateService } from './gateService';
@@ -20,9 +26,8 @@ const DIGEST_GATE_KEY = 'G1';
 /** The digest lists this many quotes, then "…and N more". */
 export const DIGEST_MAX_ITEMS = 25;
 
-/** FB-25 (N18-17): To qualify with the quote's card expanded and scrolled into view. */
-export const toQualifyPath = (quoteNumber: string) =>
-  `/approvals?tab=to-qualify&quote=${encodeURIComponent(quoteNumber)}`;
+/** FB-25 (N18-17): To qualify with the quote's card expanded and scrolled into view (FB-44: shared). */
+export { toQualifyPath };
 
 export interface EmailContentDeps {
   database: Database;
@@ -33,67 +38,19 @@ export interface EmailContentDeps {
   now: () => Date;
 }
 
-/** Notification types whose deep link opens the Engineering tab of the quote. */
-const ENGINEERING_TYPES = new Set([
-  'quote.ready_for_eng_review',
-  'quote.assigned',
-  // FB-16 (W13-17): a capacity block goes to the engineer, who reworks the solution.
-  'quote.capacity_blocked',
-]);
-
 /**
- * FB-30 (N19-28): the production scheduler's notices (FB-16, W13-15) open the Capacity tab, where
- * capacity is worked. Links sent before FB-30 (`?tab=engineering`) still open the Engineering tab.
+ * Where a quote's email deep link goes (the path after `APP_BASE_URL`), by notification type.
+ *
+ * FB-44 (N1204-25): from the domain's one table (`notificationTaskTarget`), the same one the in-app
+ * notice uses, so the email and the bell always open the same section: the tab and the anchor where the
+ * reader acts (Finance's "needs a payback model" opens `?tab=quoting#payback`).
  */
-const CAPACITY_TYPES = new Set(['quote.capacity_assigned', 'quote.capacity_ready']);
-
-/** FB-36: the award's notices and the assignments open the hand-off card (Overview, `#handoff`). */
-const HANDOFF_CARD_TYPES = new Set([
-  'quote.handoff_npi_review',
-  'quote.handoff_csr_review',
-  'quote.handoff_assigned',
-  'quote.handoff_accepted',
-]);
-
-/** Where a quote's email deep link goes (the path after `APP_BASE_URL`), by notification type. */
 export function quoteEmailPath(
   type: string,
   quoteNumber: string,
   payload: Record<string, string> = {},
 ): string {
-  const n = encodeURIComponent(quoteNumber);
-  if (type === 'quote.ready_for_final_review') return `/quotes/${n}/review`;
-  // FB-15 (W13-05): a send-back opens the KAM's rework at the review step, at the field to fix.
-  if (type === 'quote.reworked') return `/intake/new?rework=${n}`;
-  // Lead review and pricing assignment: the tab of the work in question.
-  if (
-    type === 'quote.pricing_assigned' ||
-    type === 'quote.ready_for_quoting' ||
-    type === 'quote.ready_for_roi' ||
-    type === 'quote.roi_uploaded' ||
-    type === 'quote.payback_request_withdrawn'
-  ) {
-    return `/quotes/${n}?tab=quoting`;
-  }
-  if (type === 'quote.submitted_to_lead' || type === 'quote.returned_by_lead') {
-    return `/quotes/${n}?tab=${payload.kind === 'pricing' ? 'quoting' : 'engineering'}`;
-  }
-  // UX-012: a payment-terms exception is on the Commercial terms tab (FB-25); the bare quote opens on
-  // the reader's own work tab.
-  if (type === 'quote.terms_exception_requested' || type === 'quote.terms_exception_decided') {
-    return `/quotes/${n}?tab=commercial#commercial`;
-  }
-  // FB-25 (N18-17): a quote to qualify opens To qualify with its card expanded.
-  if (type === 'quote.to_qualify') return toQualifyPath(quoteNumber);
-  if (CAPACITY_TYPES.has(type)) return `/quotes/${n}?tab=capacity`;
-  // FB-36 (N1201-11, N1201-12): who receives an award: the hand-off card on the Overview.
-  if (HANDOFF_CARD_TYPES.has(type)) return `/quotes/${n}?tab=overview#handoff`;
-  // FB-22 (N17-14), FB-30: the other part of an engineering review was submitted: the tab of that part
-  // (the step's rule). The type is in-app only today, so no email carries this link yet.
-  if (type === 'quote.part_submitted') {
-    return `/quotes/${n}?tab=${payload.part === 'scheduler' ? 'capacity' : 'engineering'}`;
-  }
-  return ENGINEERING_TYPES.has(type) ? `/quotes/${n}?tab=engineering` : `/quotes/${n}`;
+  return taskTargetPath(notificationTaskTarget(type, payload), quoteNumber);
 }
 
 const stringsOnly = (value: unknown): Record<string, string> =>
