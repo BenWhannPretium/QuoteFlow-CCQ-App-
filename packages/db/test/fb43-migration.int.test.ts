@@ -9,7 +9,7 @@ import { ENG_COPY_FROM_ITEM_DESCRIPTION } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
- * FB-43 (N1204-20, "Copy from Item N"; provisional, waits on Jim Zweifel) in existing environments.
+ * FB-43 (N1204-20, "Copy from Item N"; provisional, waits on Engineering) in existing environments.
  *
  * - The setting `eng_copy_from_item_fields` is added only where it is absent, provisional, word for word as
  *   the seed (plant, machine type, machine platform).
