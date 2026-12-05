@@ -2,28 +2,50 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 import { seriousViolations } from './axe';
 import { as, ok, quoteInFinalReview } from './customer-decision';
-import { LAPTOP, PHONE, legalTriggered, sideways, userId } from './fb37-helpers';
+import { LAPTOP, PHONE, sideways, userId } from './fb37-helpers';
 import { signInAs } from './personas';
 
 // FB-41 (N1204-04 to N1204-10; Dec 4 QuoteFlow Sync): Final Review's warnings, the "Terms checked" notice,
 // the live Legal line, one Commercial-terms blocker line, the release legend, and read-only confirmed
 // terms. Synthetic data only; the quotes are created through the API.
 
-/** In Final Review, payment terms Net 30, the tooling commitment unanswered, nothing confirmed. */
-async function unanswered(request: APIRequestContext): Promise<string> {
+/**
+ * In Final Review with payment terms Net 30. By default the tooling commitment is unanswered and nothing
+ * is confirmed. Built through the API on an opportunity that may already have a quote (`preferShared`),
+ * leaving the free ones to the specs that pick one in the intake UI.
+ */
+async function inFinalReview(
+  request: APIRequestContext,
+  opts: { commitment?: boolean; confirm?: boolean } = {},
+): Promise<string> {
   const qn = await quoteInFinalReview(
     request,
     await userId(request, 'engineer'),
     await userId(request, 'pricing'),
+    { preferShared: true },
   );
-  await ok(
-    request.put(`/api/v1/quotes/${qn}/terms`, {
-      headers: as('kam'),
-      data: { termsPaymentTermsCode: 'NET_30' },
-    }),
-  );
+  const put = (path: string, persona: string, data: unknown) =>
+    ok(request.put(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }));
+  await put('terms', 'kam', {
+    termsPaymentTermsCode: 'NET_30',
+    ...(opts.commitment === undefined ? {} : { termsToolingCommitment: opts.commitment }),
+  });
+  if (opts.confirm) {
+    await put('terms/capital', 'approver', {
+      toolingFundingModel: 'COMPANY_FUNDED',
+      termsMoldOwnership: 'PRETIUM',
+      termsAmortized: false,
+      termsMinSupply: 'None',
+      termsAgreementInPlace: false,
+      finalized: true,
+    });
+  }
   return qn;
 }
+const unanswered = (request: APIRequestContext) => inFinalReview(request);
+/** A Legal trigger (the customer commits to tooling), the capital terms confirmed, the terms unchecked. */
+const legalTriggered = (request: APIRequestContext) =>
+  inFinalReview(request, { commitment: true, confirm: true });
 
 const legalLine = (page: Page) => page.getByTestId('commercial-panel').getByTestId('legal-line');
 const NO_LEGAL =
