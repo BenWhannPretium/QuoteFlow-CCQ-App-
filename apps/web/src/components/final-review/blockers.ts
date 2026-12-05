@@ -259,7 +259,7 @@ function fieldsFor(b: ReleaseBlocker, t: Terms, fundingNotAnswered: readonly str
 }
 
 /**
- * FB-41 (N1204-07; Bailey Schmitt, Dec 4: "these things are operating backwards"): every blocker whose fix
+ * FB-41 (N1204-07, Dec 4 sync: "these things are operating backwards"): every blocker whose fix
  * is on the Commercial terms tab (the tooling commitment, the terms check when required, the Legal review
  * when a trigger applies, the payment-terms exception, the capital terms and their confirmation) becomes
  * one line, "Answer the required questions on the Commercial terms tab (N left)", in the place of the

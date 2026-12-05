@@ -2,7 +2,7 @@ import type { CommercialDetail } from '@ccq/contracts';
 import { isNonStandardPaymentTerms, legalReviewReasons, legalTriggerReason } from '@ccq/domain';
 
 /**
- * FB-41 (N1204-06, N1204-09; Bailey Schmitt with Ben Whann, Dec 4): the Commercial terms tab's Legal line,
+ * FB-41 (N1204-06, N1204-09, Dec 4 sync): the Commercial terms tab's Legal line,
  * worked out from the form as it stands (saved values plus unsaved changes) with the server's own rule
  * (`legalReviewReasons`, `legal_review_triggers` and `legal_review_tooling_commitment_answer`). Before
  * FB-41 it read the saved quote while the select above it showed the unsaved choice, so the tab said "no

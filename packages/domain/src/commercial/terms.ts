@@ -67,8 +67,8 @@ export type LegalTrigger = keyof typeof LEGAL_TRIGGER_LABELS;
 /**
  * FB-41 (N1204-06): which answer to "Does the customer commit to fund or pay for tooling?" triggers the
  * Legal review (`app_setting.legal_review_tooling_commitment_answer`). Seeded `yes`, the rule before FB-41
- * (provisional: Bailey Schmitt read the question the other way, a customer who has not committed is the
- * one that needs Legal; it waits on her and Sarah Brennan). An unanswered question never triggers.
+ * (provisional: on Dec 4 the question was read the other way, a customer who has not committed is the
+ * one that needs Legal; it waits on Bailey Schmitt and Sarah Brennan). An unanswered question never triggers.
  */
 export const LEGAL_TOOLING_COMMITMENT_ANSWERS = ['yes', 'no'] as const;
 export type LegalToolingCommitmentAnswer = (typeof LEGAL_TOOLING_COMMITMENT_ANSWERS)[number];

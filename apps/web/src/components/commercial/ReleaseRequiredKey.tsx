@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 /**
- * FB-41 (N1204-08; Bailey Schmitt, Dec 4: "put the asterisks in front of terms"): the one-line key for the
+ * FB-41 (N1204-08, Dec 4 sync: "put the asterisks in front of terms"): the one-line key for the
  * asterisks on the Commercial terms tab and on Final Review's Terms and Legal. The markers are the app's
  * one style (`RequiredLabel`), on exactly what Final Review needs (`required.ts`, from the same config the
  * G4 rule reads); this line says what they mean there. Nothing is refused earlier than before.

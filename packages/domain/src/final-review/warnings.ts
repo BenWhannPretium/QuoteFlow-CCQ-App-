@@ -5,7 +5,7 @@ import { DomainError } from '../errors';
 import type { QuotingWarning } from '../pricing/record';
 
 /**
- * FB-41 (N1204-04; Bailey Schmitt, Dec 4): the warning codes the Final Review screen can show, in the
+ * FB-41 (N1204-04, Dec 4 sync): the warning codes the Final Review screen can show, in the
  * order they are listed: the open checks that do not block (`g4CheckWarnings`), the review's own
  * (`reviewWarnings`), the quoting warnings (`quotingWarnings`) and the intake's qualification screens.
  * `final_review_hidden_warnings` may name only these.
@@ -31,7 +31,8 @@ export const FINAL_REVIEW_WARNING_CODES = [
 export type FinalReviewWarningCode = (typeof FINAL_REVIEW_WARNING_CODES)[number];
 
 /**
- * FB-41 (N1204-04), seed (provisional): the three warnings Bailey Schmitt asked to drop from Final Review.
+ * FB-41 (N1204-04), seed (provisional until Bailey Schmitt confirms): the three warnings dropped from Final
+ * Review at the Dec 4 sync.
  * - `TERMS_NOT_CHECKED`: Final Review is where the terms are being checked.
  * - `G2_CAPITAL_REQUIRED`: a CCQ request always needs capital.
  * - `CAPITAL_PENDING`: pending is normal before award.

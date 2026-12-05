@@ -23,12 +23,12 @@ import {
 } from './warnings';
 
 /**
- * FB-41 (Dec 4 QuoteFlow Sync; Bailey Schmitt with Ben Whann): N1204-04 (three warnings hidden by a
+ * FB-41 (Dec 4 QuoteFlow Sync): N1204-04 (three warnings hidden by a
  * setting), N1204-05 ("Terms checked" clears only on a real change, and says so) and N1204-06 (which
  * tooling-commitment answer triggers the Legal review is a setting, seeded as before).
  */
 describe('FB-41 (N1204-04): final_review_hidden_warnings', () => {
-  it('is seeded with the three warnings Bailey asked to drop (provisional)', () => {
+  it('is seeded with the three warnings dropped on Dec 4 (provisional)', () => {
     expect(FINAL_REVIEW_HIDDEN_WARNINGS_SEED).toEqual([
       'TERMS_NOT_CHECKED',
       'G2_CAPITAL_REQUIRED',

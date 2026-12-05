@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * FB-41 (N1204-05; Ben Whann with Bailey Schmitt, Dec 4): "Terms checked" never clears without saying so.
+ * FB-41 (N1204-05, Dec 4 sync): "Terms checked" never clears without saying so.
  * When a save's change clears it (the server sets `terms.checkClearedBySave` on that save's response), the
  * Commercial terms tab and Final Review say so beside the check until someone ticks it again.
  *
