@@ -108,11 +108,13 @@ async function requoteDraftData(
     listAttachments(db, q.id),
   ]);
   const drawings = files.filter((f) => DRAWING_ATTACHMENT_KINDS.includes(f.kind as never));
+  // FB-43 (N1204-17): a drawing with no item is the quote's, so the copy links it to every item (not to
+  // item 1 only); a drawing uploaded for one item before FB-43 stays with that item.
   const copied = requoteItems(
-    items.map((item, index) => ({
+    items.map((item) => ({
       key: item.key,
       ownDrawingIds: drawings
-        .filter((f) => f.quoteItemId === item.key || (f.quoteItemId === null && index === 0))
+        .filter((f) => f.quoteItemId === item.key || f.quoteItemId === null)
         .map((f) => f.id),
       linkedDrawingIds: item.linkedDrawingIds ?? [],
       fields: item,

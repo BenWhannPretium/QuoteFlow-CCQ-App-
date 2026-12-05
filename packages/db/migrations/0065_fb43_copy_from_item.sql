@@ -1,5 +1,5 @@
 -- ── FB-43 (hand-written): multi-item quotes, copy from another item ─────────────────────────────────────
--- Dec 4 QuoteFlow Sync, N1204-20 (Ben Whann, Bailey Schmitt; provisional, waits on Jim Zweifel). No schema
+-- Dec 4 QuoteFlow Sync, N1204-20 (provisional, waits on Jim Zweifel). No schema
 -- change: FB-43's other parts (one drawings area, the BOM line once per quote, item drafts kept while
 -- switching, the pack-out label) are code only. Nothing is dropped or deprecated: attachment.quote_item_id,
 -- quote_item_drawing and the re-keying still serve the quotes that already have per-item drawings.

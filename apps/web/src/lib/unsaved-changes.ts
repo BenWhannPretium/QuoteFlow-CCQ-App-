@@ -24,11 +24,22 @@ export const LEAVE_UNSAVED_TEXT = 'You have unsaved changes on this quote. Leave
  */
 export function leaveUnsavedText(itemNames: readonly string[]): string {
   if (itemNames.length === 0) return LEAVE_UNSAVED_TEXT;
-  const list =
-    itemNames.length === 1
-      ? itemNames[0]!
-      : `${itemNames.slice(0, -1).join(', ')} and ${itemNames[itemNames.length - 1]!}`;
-  return `You have unsaved changes on this quote (${list}). Leave without saving?`;
+  return `You have unsaved changes on this quote (${nameList(itemNames)}). Leave without saving?`;
+}
+/** The names joined for a sentence: "A", "A and B", "A, B and C". */
+function nameList(names: readonly string[]): string {
+  return names.length === 1
+    ? names[0]!
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
+}
+/**
+ * FB-43: the line beside a button that waits for a save names the items holding unsaved values on a
+ * multi-item quote ("Save your changes first (Item 2 (24 oz bottle))."); without names it is the plain one.
+ */
+export function saveFirstText(itemNames: readonly string[]): string {
+  return itemNames.length === 0
+    ? SAVE_FIRST_TEXT
+    : `Save your changes first (${nameList(itemNames)}).`;
 }
 /**
  * The question asked before switching to another item while this item's cards have unsaved changes that
@@ -148,6 +159,16 @@ export function useUnsavedCards(quoteNumber: string): string[] {
     () => '[]',
   );
   return useMemo(() => JSON.parse(joined) as string[], [joined]);
+}
+
+/** FB-43: the names of the items holding unsaved values (re-rendered when the unsaved cards change). */
+export function useUnsavedItemNames(quoteNumber: string): string[] {
+  const cards = useUnsavedCards(quoteNumber);
+  // `cards` is the subscription: the names are read again whenever the unsaved cards change.
+  return useMemo(
+    () => (cards.length > 0 ? unsavedRegistry.unsavedItemNames(quoteNumber) : []),
+    [cards, quoteNumber],
+  );
 }
 
 /** Whether any card on the quote has unsaved changes. */

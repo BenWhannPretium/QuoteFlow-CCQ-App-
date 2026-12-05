@@ -1026,7 +1026,7 @@ export function PackOutCard({
         </p>
         <div className="field-row grid gap-4 sm:grid-cols-3">
           {select('packMethod', 'Pack method', methods)}
-          {/* FB-43 (N1204-21): say what it is (Jim Zweifel to confirm it is the packaging's own item
+          {/* FB-43 (N1204-21): say what it is (Engineering to confirm it is the packaging's own item
               number). The Description keeps its own hint. */}
           <Field
             label="Packaging item number"

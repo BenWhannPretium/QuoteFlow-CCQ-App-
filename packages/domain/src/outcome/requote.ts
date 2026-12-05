@@ -166,7 +166,10 @@ export function requoteRequestFields(old: Record<string, unknown>): Record<strin
 /** An old item as the copy plan reads it: its key (the old quote item id), fields and drawings. */
 export interface RequoteSourceItem {
   key: string;
-  /** The drawings the old item held (`attachment.quote_item_id` = its id, or none for item 1). */
+  /**
+   * The drawings the old item held (`attachment.quote_item_id` = its id), and (FB-43) the quote's drawings
+   * with no item, which every item holds.
+   */
   ownDrawingIds: readonly string[];
   /** The drawings it linked to (FB-19 Duplicate). */
   linkedDrawingIds: readonly string[];

@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FILE_LINK_GRACE_MS,
   LEAVE_UNSAVED_TEXT,
+  SAVE_FIRST_TEXT,
   createUnsavedRegistry,
   fileLinkJustOpened,
   itemHasUnsaved,
   leaveUnsavedText,
+  saveFirstText,
   withinFileLinkGrace,
 } from './unsaved-changes';
 
@@ -136,6 +138,20 @@ describe('the leave question on a multi-item quote', () => {
     );
     expect(leaveUnsavedText(['Item 1', 'Item 2', 'Item 4'])).toContain(
       '(Item 1, Item 2 and Item 4)',
+    );
+  });
+});
+
+describe('saveFirstText (FB-43)', () => {
+  it('is the plain line without item names (a one-item quote)', () => {
+    expect(saveFirstText([])).toBe(SAVE_FIRST_TEXT);
+  });
+  it('names the items holding unsaved values', () => {
+    expect(saveFirstText(['Item 2 (24 oz bottle)'])).toBe(
+      'Save your changes first (Item 2 (24 oz bottle)).',
+    );
+    expect(saveFirstText(['Item 1', 'Item 2', 'Item 3'])).toBe(
+      'Save your changes first (Item 1, Item 2 and Item 3).',
     );
   });
 });

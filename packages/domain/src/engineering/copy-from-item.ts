@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * FB-43 (N1204-20; Ben Whann, Bailey Schmitt): "Copy from Item N" on the Engineering tab's Solution card,
+ * FB-43 (N1204-20): "Copy from Item N" on the Engineering tab's Solution card,
  * for what is usually the same across the items of one quote. Which fields is a setting,
  * `eng_copy_from_item_fields`, seeded with plant, machine type and machine platform ("for sure plant,
  * most likely process, machine type … machine platform"), provisional: waits on Jim Zweifel to say which

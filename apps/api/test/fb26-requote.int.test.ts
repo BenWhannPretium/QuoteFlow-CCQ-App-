@@ -472,6 +472,75 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
   });
 });
 
+describe('FB-43 (N1204-17): a re-quote keeps a no-item drawing on every item', () => {
+  it('links a drawing with no item to every item, on the draft and on the new quote', async () => {
+    const keys = [uuidv7(), uuidv7()];
+    const qn = await submitDraft({
+      ...(await request(await nextFree())),
+      items: [item(keys[0]!), item(keys[1]!, { label: '24 oz bottle', containerSize: '24 oz' })],
+    });
+    const old = await quoteRow(qn);
+    // A drawing uploaded to the quote with no item (FB-43's one drawings area; metadata only, synthetic).
+    const drawingId = uuidv7();
+    await db.db.insert(schema.attachment).values({
+      id: drawingId,
+      quoteId: old.id,
+      quoteItemId: null,
+      kind: 'bottle_drawing',
+      fileName: 'synthetic-quote-drawing.pdf',
+      size: 10,
+      mime: 'application/pdf',
+      uploadedBy: old.kamUserId,
+    });
+    await db.db.execute(sql`
+      update quote set stage_key = 'EXPIRED', status = 'closed', outcome = 'expired',
+        outcome_reason_code = 'no_response', closure_owner_id = kam_user_id, closed_at = now(),
+        validity_until = '2026-09-30', submitted_at = coalesce(submitted_at, now())
+      where id = ${old.id}`);
+
+    const res = await requote(qn, { note: 'Customer came back' }, 'sales-leader');
+    ok(res, 200);
+    const started = RequoteResponse.parse(res.json());
+    const draft = await draftOf(started.draftId, 'sales-leader');
+    // Not item 1 only: both items link to the quote's drawing.
+    expect(draft.data.items!.map((i) => i.linkedDrawingIds ?? [])).toEqual([
+      [drawingId],
+      [drawingId],
+    ]);
+
+    ok(
+      await persona('sales-leader').patch(`/api/v1/quotes/drafts/${started.draftId}`, {
+        data: { quoteNeededBy: addCalendarDays(today(), 30) },
+      }),
+      200,
+    );
+    const sub = await persona('sales-leader').post(
+      `/api/v1/quotes/drafts/${started.draftId}/submit`,
+    );
+    ok(sub);
+    const { quoteNumber: newQn } = SubmitIntakeResponse.parse(sub.json());
+    const fresh = await quoteRow(newQn);
+    const newItems = await db.db
+      .select()
+      .from(schema.quoteItem)
+      .where(eq(schema.quoteItem.quoteId, fresh.id))
+      .orderBy(asc(schema.quoteItem.itemNo));
+    const links = await db.db
+      .select()
+      .from(schema.quoteItemDrawing)
+      .where(eq(schema.quoteItemDrawing.quoteId, fresh.id));
+    expect(links.map((l) => [l.quoteItemId, l.attachmentId]).sort()).toEqual(
+      newItems.map((i) => [i.id, drawingId]).sort(),
+    );
+    // The old quote's file is still the quote's (no item).
+    const [file] = await db.db
+      .select()
+      .from(schema.attachment)
+      .where(eq(schema.attachment.id, drawingId));
+    expect(file!.quoteItemId).toBeNull();
+  });
+});
+
 describe('a linked re-quote of a closed expired three-item quote (N17-30)', () => {
   it('a sales leader starts it; items are copied with their drawings as links; the KAM keeps the account', async () => {
     const keys = [uuidv7(), uuidv7(), uuidv7()];

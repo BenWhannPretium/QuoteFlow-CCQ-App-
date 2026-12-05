@@ -833,7 +833,7 @@ export class AttachmentService {
               before: { drawingStatus: drawingStatus.from },
               after: {
                 drawingStatus: drawingStatus.to,
-                reason: 'bottle_drawing uploaded',
+                reason: `${kind} uploaded`,
                 ...(quoteItemId ? { quoteItemId } : {}),
               },
             });
@@ -849,7 +849,7 @@ export class AttachmentService {
               before: { drawingStatus: change.from },
               after: {
                 drawingStatus: change.to,
-                reason: 'bottle_drawing uploaded',
+                reason: `${kind} uploaded`,
                 quoteItemId: change.id,
               },
             });

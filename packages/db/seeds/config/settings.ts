@@ -438,7 +438,7 @@ export const FB39_SETTINGS: readonly { key: string; value: unknown; description:
 ];
 
 /**
- * FB-43 (N1204-20; Ben Whann, Bailey Schmitt): which Solution fields "Copy from Item N" fills on a
+ * FB-43 (N1204-20): which Solution fields "Copy from Item N" fills on a
  * multi-item quote. Provisional: waits on Jim Zweifel. Existing environments get the same row and words
  * from the FB-43 migration.
  */

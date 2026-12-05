@@ -921,4 +921,77 @@ describe('FB-43: drawings are the quote’s', () => {
         .items.find((f) => f.id === fileId)!.quoteItemId,
     ).toBe(rows[1]!.id);
   });
+  it('a drawing put on the quote with no item moves every item on, each change audited with its kind', async () => {
+    // The file's free opportunities are few: this quote is a confirmed separate quote on an opportunity
+    // that already has one (`opportunity_active_quotes` is `warn`).
+    const [taken] = await db.db.execute<{ id: string }>(sql`
+      select q.sf_opportunity_id as id from quote q
+      where q.status <> 'closed' and q.sf_opportunity_id is not null
+      order by q.sf_opportunity_id limit 1`);
+    const data = {
+      ...(await request(taken!.id)),
+      separateQuoteConfirmed: true,
+      items: threeItems(),
+    };
+    data.items = data.items.map((i) => ({ ...i, drawingStatus: 'COMING' }));
+    const res = await submit((await createDraft(data)).id);
+    ok(res, 201);
+    const out = SubmitIntakeResponse.parse(res.json());
+    const rows = await items(out.quoteId);
+    expect(rows.map((i) => i.drawingStatus)).toEqual(['COMING', 'COMING', 'COMING']);
+
+    // A competitor's drawing, on the quote, for no item.
+    const up = await uploadDrawing(`/api/v1/quotes/${out.quoteNumber}/attachments`, {
+      kind: 'competitor_drawing',
+    });
+    ok(up, 201);
+    expect(up.json<{ item: { quoteItemId: string | null } }>().item.quoteItemId).toBeNull();
+    expect((await items(out.quoteId)).map((i) => i.drawingStatus)).toEqual([
+      'HAVE_DRAWING',
+      'HAVE_DRAWING',
+      'HAVE_DRAWING',
+    ]);
+
+    const audit = await db.db
+      .select()
+      .from(schema.auditEvent)
+      .where(eq(schema.auditEvent.quoteId, out.quoteId));
+    const moved = audit.filter(
+      (a) => (a.after as { reason?: string } | null)?.reason === 'competitor_drawing uploaded',
+    );
+    // Item 1's status is the quote's (the mirror); items 2 and 3 each get their own row.
+    expect(
+      moved
+        .map((a) => ({
+          entity: a.entity,
+          entityId: a.entityId,
+          before: a.before,
+          after: a.after,
+        }))
+        .sort((x, y) => (x.entityId ?? '').localeCompare(y.entityId ?? '')),
+    ).toEqual(
+      [
+        {
+          entity: 'quote',
+          entityId: out.quoteId,
+          before: { drawingStatus: 'COMING' },
+          after: { drawingStatus: 'HAVE_DRAWING', reason: 'competitor_drawing uploaded' },
+        },
+        ...rows.slice(1).map((r) => ({
+          entity: 'quote_item',
+          entityId: r.id,
+          before: { drawingStatus: 'COMING' },
+          after: {
+            drawingStatus: 'HAVE_DRAWING',
+            reason: 'competitor_drawing uploaded',
+            quoteItemId: r.id,
+          },
+        })),
+      ].sort((x, y) => (x.entityId ?? '').localeCompare(y.entityId ?? '')),
+    );
+    // The old fixed wording is gone.
+    expect(audit.some((a) => JSON.stringify(a.after).includes('bottle_drawing uploaded'))).toBe(
+      false,
+    );
+  });
 });

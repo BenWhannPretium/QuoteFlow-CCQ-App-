@@ -67,7 +67,7 @@ export interface ItemsProblem {
 /**
  * The live drawings of a draft (and, for a rework, of its quote), and whether an item has one.
  *
- * FB-43 (N1204-17, Bailey Schmitt's decision): drawings are the quote's. Any live drawing on the draft
+ * FB-43 (N1204-17, decided at the Dec 4 sync): drawings are the quote's. Any live drawing on the draft
  * (or on the reworked or re-quoted quote) counts for every item, whichever item it was uploaded for
  * before FB-43 (`attachment.quote_item_id`, kept for existing quotes) and whatever an item links to
  * (`linkedDrawingIds`). An item needs its own drawing or the minimum spec only while there is none.
