@@ -9,6 +9,7 @@
 1. **Change configuration.** **Admin** → **Value lists**, **Reason codes**, **Workflow labels and rules**, **App settings** or **Scoring model**. Say why in "Why are you making this change?" and click **Save change**. Once the owner signs off, set **Approval** to **Mark approved by me**.
 2. **Set user scope.** **Admin** → **Users and scope** → **Scope**. Roles come from the `SG-CCQ-*` groups in Entra; ask IT to change those.
 3. **Watch the integrations.** **Admin** → **Integrations**: Salesforce sync runs, the Fabric mirror check and the pricing-history import. Set the **Salesforce Lightning URL** in **App settings** so every quote links to its Salesforce opportunity. Until it is set, quotes show the opportunity ID, and you (only Admins) see **Set the Salesforce URL in Admin → Settings** beside it.
+3a. **Hand-off settings (FB-42, provisional).** **App settings** → **csr_teams**: each CSR lead's email and their team's emails (any case). Under the editor, **Who has signed in** shows who has signed in and holds the CSR lead or CSR role, and who still needs the role from IT. **handoff_npi_assignee_roles**: who the NPI hand-off lead may assign (PostAward, ProductEngineer). **finance_reads_costing_workbook**: whether Finance opens the costing model file.
 4. **Triage UAT reports.** **Admin** → **Feedback**: set status, owner and a GitHub issue link.
 5. **Read the audit.** **Admin** → **Audit log**, **Decision log**, **Usage report**, **ERF linkage**.
 
