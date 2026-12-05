@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { usePublicConfig } from '@/config/public-config';
 
 import { quickstartHref } from './quickstart';
 import { WELCOME_INTRO, WELCOME_TITLE, welcomeJobsFor } from './welcome';
@@ -20,7 +21,9 @@ export function WelcomeCard({
   onDismiss: () => void;
 }) {
   const headingId = useId();
-  const jobs = welcomeJobsFor(role);
+  // FB-42 (N1204-11): Finance's jobs follow finance_reads_costing_workbook.
+  const { data: config } = usePublicConfig();
+  const jobs = welcomeJobsFor(role, config?.settings);
   if (!jobs) return null;
   return (
     <section aria-labelledby={headingId} className="mb-5" data-testid="welcome-card">

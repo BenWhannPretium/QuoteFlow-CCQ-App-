@@ -284,6 +284,36 @@ export const LANDINGS: Record<LandingRole, LandingDefinition> = {
  * The role's name on screen (the landing eyebrow, the role tabs, the account menu, the usage report).
  * FB-42 (N1204-13): one map for every screen, the domain's `ROLE_LABELS` ("Pricer" for `Pricing`).
  */
+/**
+ * FB-42 (N1204-11; provisional): with `finance_reads_costing_workbook` off, Finance does not open the
+ * costing model, so its landing stops telling it to build from it (as the payback notice and the Quoting
+ * step do). Every other role, and Finance with the setting on or not yet loaded, is unchanged.
+ */
+export const FINANCE_NO_COSTING_DESCRIPTION =
+  'Quotes that need a payback model: read the request on the quote and upload the payback model.';
+export const FINANCE_NO_COSTING_WHAT_YOU_DO =
+  'On the Quoting tab, step 2 (Payback): read the request and its note, build the payback model on your template, then upload it. QuoteFlow shows a short summary of its headline figures, read from the workbook. A new upload replaces the current version; earlier versions stay in the history.';
+
+export function landingWithSettings(
+  landing: LandingDefinition,
+  settings: Record<string, unknown> | undefined,
+): LandingDefinition {
+  if (landing.role !== 'Finance' || settings?.finance_reads_costing_workbook !== false) {
+    return landing;
+  }
+  return {
+    ...landing,
+    description: FINANCE_NO_COSTING_DESCRIPTION,
+    ...(landing.cards && {
+      cards: landing.cards.map((card) =>
+        card.title === 'What you do'
+          ? { ...card, description: FINANCE_NO_COSTING_WHAT_YOU_DO }
+          : card,
+      ),
+    }),
+  };
+}
+
 export const roleLabel = (role: string): string => domainRoleLabel(role);
 
 /**

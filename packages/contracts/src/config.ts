@@ -159,4 +159,7 @@ export const PUBLIC_SETTING_KEYS = [
   'field_flag_note_max_length',
   // FB-43 (N1204-20; provisional): the Solution fields "Copy from Item N" fills (empty = no button).
   'eng_copy_from_item_fields',
+  // FB-42 (N1204-11; provisional, on): whether Finance opens the costing workbook (the Finance landing and
+  // welcome card follow it, as the Quoting step and the payback notice do).
+  'finance_reads_costing_workbook',
 ] as const;

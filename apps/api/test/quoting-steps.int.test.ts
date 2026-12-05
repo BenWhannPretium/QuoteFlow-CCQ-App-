@@ -11,7 +11,7 @@ import {
   type IntakeDraftData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import type { Role } from '@ccq/domain';
+import { isCommercialKey, toSnakeCase, type Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -770,8 +770,88 @@ describe('FB-42 (N1204-11): what Finance reads', () => {
     expect(kinds(apReview.attachments)).toEqual(
       expect.arrayContaining(['cost_model', 'price_table', 'roi_model']),
     );
+
+    // Finance's whole bodies: no key the sensitivity registry calls commercial (priceTableHidden is the
+    // flag that says the table is withheld, not a figure), and the $250,000 preliminary capital nowhere,
+    // in a field or a sentence (the timeline's capital_needed event, the review's capital warning).
+    const bodies: Record<string, unknown> = {};
+    for (const path of ['', '/attachments', '/model-summaries', '/timeline', '/review-summary']) {
+      const res = await as('Finance').get(`/api/v1/quotes/${qn}${path}`);
+      ok(res, 200);
+      bodies[path || '/'] = res.json();
+    }
+    expect(commercialKeyPaths(bodies)).toEqual([]);
+    const text = JSON.stringify(bodies);
+    // ("250,000" alone is also the revenue band's boundary in the priority explanation, not a figure.)
+    for (const figure of ['250000', '$250,000', '$250 000']) expect(text).not.toContain(figure);
+    expect(text).toContain(
+      'Capital is needed: the preliminary capital is above the capital-needed threshold',
+    );
+    // The approver still reads the figure (rule 2 for every other role).
+    expect(apReview.warnings.map((w) => w.message)).toContain(
+      'Capital is needed: preliminary capital $250,000',
+    );
+    const timeline = async (role: Role) =>
+      (await as(role).get(`/api/v1/quotes/${qn}/timeline`))
+        .json<{
+          items: { type: string; payload: Record<string, unknown> }[];
+        }>()
+        .items.find((i) => i.type === 'capital_needed')!.payload;
+    expect(await timeline('Finance')).not.toHaveProperty('prelimCapitalUsd');
+    expect(await timeline('PricingLead')).toMatchObject({ prelimCapitalUsd: 250_000 });
+
+    // The capacity CSV: the columns the Engineering tab strips go out blank for Finance.
+    const csv = async (role: Role) => {
+      const res = await as(role).get(`/api/v1/quotes/${qn}/capacity-evidence.csv`);
+      ok(res, 200);
+      const [header, row] = res.body.trim().split(/\r?\n/);
+      // Commas inside quoted cells (the basis label) are not separators.
+      const split = (line: string) =>
+        line
+          .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+          .map((c) => c.replace(/^\uFEFF?"?|"$/g, '').replace(/""/g, '"'));
+      const cols = split(header!);
+      const cells = split(row!);
+      return Object.fromEntries(cols.map((c, i) => [c, cells[i]]));
+    };
+    const finCsv = await csv('Finance');
+    const leadCsv = await csv('PricingLead');
+    for (const col of [
+      'assumed_effectiveness_pct',
+      'cycle_time_s',
+      'utilization_before_pct',
+      'utilization_after_pct',
+      'annual_capacity_units',
+      'status',
+    ]) {
+      expect(finCsv[col], col).toBe('');
+    }
+    expect(leadCsv).toMatchObject({ assumed_effectiveness_pct: '70', cycle_time_s: '14.5' });
+    expect(finCsv.site).toBe(leadCsv.site);
   });
 });
+
+/**
+ * Paths (`a.b[0].c`) of every key the sensitivity registry calls commercial that carries a figure: a
+ * number, or an object or list (`null` is a withheld value). A commercial-sounding key holding a string or
+ * a flag is not a figure (`priceBasis` is the delivery term, `pricerAssignedAt` a time, `priceTableHidden`
+ * the flag that says the table is withheld); the Price step itself is a container and is walked into.
+ * Figures written into strings are checked separately, by their text.
+ */
+function commercialKeyPaths(value: unknown, path = '', ancestors: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((v, i) => commercialKeyPaths(v, `${path}[${i}]`, ancestors));
+  }
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([k, v]) => [
+    ...(isCommercialKey(k, ancestors) &&
+    v !== null &&
+    (typeof v === 'number' || (typeof v === 'object' && !`${path}.${k}`.endsWith('.steps.price')))
+      ? [`${path}.${k}`]
+      : []),
+    ...commercialKeyPaths(v, `${path}.${k}`, [...ancestors, toSnakeCase(k)]),
+  ]);
+}
 
 /**
  * FB-42 (N1204-12): a user with the Pricing role only saves the price approval on a quote assigned to

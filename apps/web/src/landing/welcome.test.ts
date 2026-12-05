@@ -1,7 +1,7 @@
 import { ROLES } from '@ccq/domain';
 import { describe, expect, it } from 'vitest';
 
-import { LANDINGS } from './landings';
+import { LANDINGS, landingWithSettings } from './landings';
 import {
   WELCOME_INTRO,
   WELCOME_JOBS,
@@ -63,5 +63,34 @@ describe('first-run welcome card', () => {
     rememberWelcomeDismissed('user-a');
     expect(readWelcomeDismissed('user-a')).toBe(true);
     expect(readWelcomeDismissed('user-b')).toBe(false);
+  });
+});
+
+describe('FB-42 (N1204-11): Finance follows finance_reads_costing_workbook', () => {
+  it('drops the costing job while the setting is off; on, unset or another role: unchanged', () => {
+    const off = { finance_reads_costing_workbook: false };
+    expect(welcomeJobsFor('Finance', off)!.map((j) => j.job)).toEqual([
+      'Find out that a quote needs a payback model',
+      'Read the payback request and its note',
+      'Upload the payback model',
+    ]);
+    expect(welcomeJobsFor('Finance', { finance_reads_costing_workbook: true })).toBe(
+      WELCOME_JOBS.Finance,
+    );
+    expect(welcomeJobsFor('Finance')).toBe(WELCOME_JOBS.Finance);
+    expect(welcomeJobsFor('Pricing', off)).toBe(WELCOME_JOBS.Pricing);
+  });
+
+  it('the landing stops telling Finance to build from the costing model while the setting is off', () => {
+    const off = landingWithSettings(LANDINGS.Finance, { finance_reads_costing_workbook: false });
+    expect(off.description).not.toMatch(/costing model/);
+    expect(off.cards!.map((c) => c.description).join(' ')).not.toMatch(/costing model/);
+    expect(landingWithSettings(LANDINGS.Finance, { finance_reads_costing_workbook: true })).toBe(
+      LANDINGS.Finance,
+    );
+    expect(landingWithSettings(LANDINGS.Finance, undefined)).toBe(LANDINGS.Finance);
+    expect(landingWithSettings(LANDINGS.Pricing, { finance_reads_costing_workbook: false })).toBe(
+      LANDINGS.Pricing,
+    );
   });
 });

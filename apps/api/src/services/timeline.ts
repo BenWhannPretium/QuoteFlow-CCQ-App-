@@ -35,6 +35,7 @@ import {
   parseCommentCollapseMinutes,
   planCommentRecipients,
   plainTextOf,
+  redactEventPayload,
   resolveMentions,
   sanitizeCommentBody,
   timelineCategory,
@@ -166,14 +167,19 @@ export class TimelineService {
         actorId: r.actorId,
         actorName: r.actorName,
         at: r.at.toISOString(),
+        // FB-42 (N1204-11): Finance reads no figure here either (capital_needed's preliminary capital,
+        // a commercial override's values), through the same redaction as the quote.
         payload:
           r.kind === 'comment'
             ? {}
-            : r.type === 'attachment_uploaded' &&
-                typeof r.payload.attachmentId === 'string' &&
-                removedFiles.has(r.payload.attachmentId)
-              ? { ...r.payload, fileRemoved: true }
-              : r.payload,
+            : redactEventPayload(
+                r.type === 'attachment_uploaded' &&
+                  typeof r.payload.attachmentId === 'string' &&
+                  removedFiles.has(r.payload.attachmentId)
+                  ? { ...r.payload, fileRemoved: true }
+                  : r.payload,
+                ctx.actor,
+              ),
         comment:
           r.kind === 'comment'
             ? { body: typeof r.payload.body === 'string' ? r.payload.body : '', mentions }

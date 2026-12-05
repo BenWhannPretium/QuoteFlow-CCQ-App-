@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeActor } from '../test-utils';
-import { redact } from './redact';
+import { redact, redactEventPayload } from './redact';
 import { isCommercialKey, toSnakeCase } from './sensitivity';
 import { ROLES } from '../types/roles';
 
@@ -170,5 +170,45 @@ describe('redact', () => {
     for (const role of SEES_FIGURES) {
       expect(redact(history, makeActor(role))).toEqual(history);
     }
+  });
+});
+
+describe('redactEventPayload (FB-42, the quote timeline)', () => {
+  const capitalNeeded = { gateKey: 'G2', prelimCapitalUsd: 420000, capitalLikelySet: true };
+
+  it('drops the preliminary capital for Finance and keeps the rest', () => {
+    expect(redactEventPayload(capitalNeeded, makeActor('Finance'))).toEqual({
+      gateKey: 'G2',
+      capitalLikelySet: true,
+    });
+  });
+
+  it('leaves the payload as it is for every role that sees the figures', () => {
+    for (const role of ROLES.filter((r) => r !== 'Finance')) {
+      expect(redactEventPayload(capitalNeeded, makeActor(role)), role).toBe(capitalNeeded);
+    }
+  });
+
+  it('drops an override event’s values when the overridden field is commercial, not otherwise', () => {
+    const override = (field: string) => ({
+      overrideId: 'o1',
+      field,
+      from: 1,
+      to: 2,
+      fromDisplay: '1',
+      toDisplay: '2',
+      justification: 'why',
+    });
+    expect(redactEventPayload(override('target_price'), makeActor('Finance'))).toEqual({
+      overrideId: 'o1',
+      field: 'target_price',
+      justification: 'why',
+    });
+    expect(redactEventPayload(override('priority_tier'), makeActor('Finance'))).toEqual(
+      override('priority_tier'),
+    );
+    expect(redactEventPayload(override('target_price'), makeActor('PricingLead'))).toEqual(
+      override('target_price'),
+    );
   });
 });

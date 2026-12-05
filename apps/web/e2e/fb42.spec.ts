@@ -200,6 +200,13 @@ test('Finance uploads its payback model and sees no price figure, no price table
     await expect(
       page.getByTestId('attachment-row').filter({ hasText: 'cost_model.synthetic.xlsx' }),
     ).toHaveCount(0);
+    // The landing stops telling Finance to build from the costing model.
+    await open(page, '/');
+    await expect(
+      page.getByText(
+        'Quotes that need a payback model: read the request on the quote and upload the payback model.',
+      ),
+    ).toBeVisible();
   } finally {
     await setSetting(request, 'finance_reads_costing_workbook', true);
   }
