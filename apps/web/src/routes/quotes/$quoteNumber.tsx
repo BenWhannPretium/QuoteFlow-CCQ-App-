@@ -167,9 +167,13 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
   }, [named, own, anchored, navigate]);
   const tab = wanted ?? own ?? 'overview';
   // FB-44 (N1204-25): a role whose only action on the quote is one section lands there from a list too
-  // (Finance with an open payback request: the payback upload). Only with no hash and no named tab.
+  // (Finance with an open payback request: the payback upload). Only when the quote was opened with no
+  // hash and no named tab: that is known when it loads, before the effect above names the tab.
+  const quoteNumber = quote?.quoteNumber;
+  const [arrival, setArrival] = useState({ quoteNumber, bare: !hash && !named });
+  if (arrival.quoteNumber !== quoteNumber) setArrival({ quoteNumber, bare: !hash && !named });
   const ownSection =
-    quote && !hash && !named && tab === own ? ownSectionAnchor(quote, permissions) : null;
+    quote && !hash && arrival.bare && tab === own ? ownSectionAnchor(quote, permissions) : null;
   // The place a hash names is on a tab that mounts with this render: bring it into view once it is there.
   // FB-44 (N1204-25): a task link's section opens, scrolls into view and takes focus on its first control
   // (`focusAnchor`); a link to a field (FB-41, `data-field-anchor`) focuses the field. Once per address.
@@ -181,13 +185,13 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
     const relative = (TAB_RELATIVE_ANCHORS as readonly string[]).includes(id);
     if (relative ? !named || tab !== named : (anchored ?? (ownSection ? tab : null)) !== tab)
       return;
-    const key = `${tab}#${id}`;
+    const key = `${quoteNumber}:${tab}#${id}`;
     if (landedOn.current === key) return;
     const frame = requestAnimationFrame(() => {
       if (focusAnchor(id)) landedOn.current = key;
     });
     return () => cancelAnimationFrame(frame);
-  }, [hash, anchored, named, tab, loaded, ownSection]);
+  }, [hash, anchored, named, tab, loaded, ownSection, quoteNumber]);
   return {
     tab,
     selectTab: (next) => void navigate({ search: { tab: next }, replace: true }),

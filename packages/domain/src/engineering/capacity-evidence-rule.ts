@@ -65,11 +65,8 @@ export function capacityEvidenceShortText(
   const short = itemsShortOfEvidence(items, minPerItem);
   if (short.length === 0) return null;
   const what =
-    minPerItem === 1
-      ? 'capacity evidence'
-      : `at least ${minPerItem} rows of capacity evidence`;
-  const where =
-    items.length > 1 ? ` for ${listWords(short.map((n) => `Item ${n}`))}` : '';
+    minPerItem === 1 ? 'capacity evidence' : `at least ${minPerItem} rows of capacity evidence`;
+  const where = items.length > 1 ? ` for ${listWords(short.map((n) => `Item ${n}`))}` : '';
   return `Add ${what}${where} before signing off.`;
 }
 

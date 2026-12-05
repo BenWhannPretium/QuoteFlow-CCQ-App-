@@ -239,7 +239,10 @@ export class OutcomeService {
           readerRoles: actor.roles,
           kam: { id: asUserId(q.kamUserId), name: row.kamName ?? null },
           reworkSince: null,
-          hold: q.status === 'on_hold' ? { reviewDate: q.reviewDate, ownerName: null, reasonLabel: null } : null,
+          hold:
+            q.status === 'on_hold'
+              ? { reviewDate: q.reviewDate, ownerName: null, reasonLabel: null }
+              : null,
           work: {
             engineering: NO_WORK,
             pricing: NO_WORK,
@@ -252,12 +255,12 @@ export class OutcomeService {
               completedAt: row.handoffCompletedAt,
               hasRecord: row.hasHandoffRecord,
             }),
-            canAssignNpi: ctx.outcome.npiAssignmentEnabled && can(actor, 'handoff.review', resource),
+            canAssignNpi:
+              ctx.outcome.npiAssignmentEnabled && can(actor, 'handoff.review', resource),
           },
           // The list does not run G6's rules: the decision is offered as the decider's move, and the
           // quote's page says what it still needs.
-          decidableGateKeys:
-            gate && can(actor, gate.deciderPermission, resource) ? [gate.key] : [],
+          decidableGateKeys: gate && can(actor, gate.deciderPermission, resource) ? [gate.key] : [],
         });
         return {
           ...summaryDto(row, ctx),

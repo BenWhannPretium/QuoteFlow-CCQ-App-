@@ -57,7 +57,11 @@ export type TabRelativeAnchor = (typeof TAB_RELATIVE_ANCHORS)[number];
 /** Where a task link goes. */
 export type TaskTarget =
   /** A tab of the quote page, at a section (`anchor`) or at its top (null). A null tab opens the reader's own. */
-  | { kind: 'quote'; tab: QuotePageTab | null; anchor: QuoteSectionAnchor | TabRelativeAnchor | null }
+  | {
+      kind: 'quote';
+      tab: QuotePageTab | null;
+      anchor: QuoteSectionAnchor | TabRelativeAnchor | null;
+    }
   /** The Final Review screen (`/quotes/:qn/review`). */
   | { kind: 'final_review' }
   /** The KAM's rework of a sent-back intake (`/intake/new?rework=`). */

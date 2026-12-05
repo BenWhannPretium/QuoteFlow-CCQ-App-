@@ -623,19 +623,29 @@ export async function engineeringView(
   /** FB-01 (F-001): the workflow config the section lock reads. */
   workflow: LockConfig,
 ): Promise<EngineeringDetail> {
-  const [eng, items, reviews, capacity, basis, processMap, aboveUsd, costRows, costCtx, minEvidence] =
-    await Promise.all([
-      getEngReview(db, q.id),
-      listQuoteItems(db, q.id),
-      listEngReviews(db, q.id),
-      listCapacityEvidenceWithNames(db, q.id),
-      loadCapacityBasis(db),
-      loadMachineTypeProcessMap(db),
-      loadCapitalNeededAboveUsd(db),
-      listEngCostLines(db, q.id),
-      loadCostEstimateContext(db),
-      loadCapacitySignoffMinEvidence(db),
-    ]);
+  const [
+    eng,
+    items,
+    reviews,
+    capacity,
+    basis,
+    processMap,
+    aboveUsd,
+    costRows,
+    costCtx,
+    minEvidence,
+  ] = await Promise.all([
+    getEngReview(db, q.id),
+    listQuoteItems(db, q.id),
+    listEngReviews(db, q.id),
+    listCapacityEvidenceWithNames(db, q.id),
+    loadCapacityBasis(db),
+    loadMachineTypeProcessMap(db),
+    loadCapitalNeededAboveUsd(db),
+    listEngCostLines(db, q.id),
+    loadCostEstimateContext(db),
+    loadCapacitySignoffMinEvidence(db),
+  ]);
   const people = await listUsersByIds(
     db,
     [q.assignedEngineerId, q.assignedSchedulerId, eng?.acceptedBy, eng?.capacitySignoffBy].filter(

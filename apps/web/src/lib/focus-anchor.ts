@@ -11,8 +11,10 @@ import { revealCollapsed } from './collapse';
  *    link outside a card's header (a section's collapse chevron is not the task), else the section's
  *    heading, else the section itself.
  *
- * A link to one field (`data-field-anchor`, FB-41) focuses that field. Returns the element focused, or
- * null when the anchor is not on the page.
+ * A link to one field (`data-field-anchor`, FB-41) focuses that field. A section made focusable on
+ * purpose (`tabindex="-1"` in its markup: the lead's "Your decision", FB-22) takes focus itself, so it is
+ * announced by name; its first control is one Tab away. Returns the element focused, or null when the
+ * anchor is not on the page.
  */
 export function focusAnchor(
   target: string | HTMLElement | null | undefined,
@@ -38,6 +40,9 @@ const CONTROLS = [
 ].join(', ');
 
 const HEADINGS = 'h1, h2, h3, h4';
+
+/** Marks a `tabindex="-1"` this helper added (so a later visit still looks for a control first). */
+const AUTO_LANDING = 'data-anchor-landing';
 
 /** Could `el` take focus and be acted on now? */
 function actionable(el: HTMLElement): boolean {
@@ -84,6 +89,8 @@ export function focusTarget(el: HTMLElement): HTMLElement | null {
       (el.hasAttribute('tabindex') ? el : null)
     );
   }
+  // A landing made focusable on purpose (not by the fallback below) takes focus itself.
+  if (el.getAttribute('tabindex') === '-1' && !el.hasAttribute(AUTO_LANDING)) return el;
   const control = chooseFocus(
     [...el.querySelectorAll<HTMLElement>(CONTROLS)].map((c) => ({
       el: c,
@@ -96,6 +103,9 @@ export function focusTarget(el: HTMLElement): HTMLElement | null {
   const heading = el.matches(HEADINGS) ? el : el.querySelector<HTMLElement>(HEADINGS);
   const landing = heading ?? el;
   // A heading or a section is not focusable by itself: it takes focus from code only.
-  if (!landing.hasAttribute('tabindex')) landing.setAttribute('tabindex', '-1');
+  if (!landing.hasAttribute('tabindex')) {
+    landing.setAttribute('tabindex', '-1');
+    landing.setAttribute(AUTO_LANDING, '');
+  }
   return landing;
 }
