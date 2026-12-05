@@ -12,7 +12,7 @@ test('a SalesLeader qualifies one quote and stops another as not CCQ work from t
   page,
   request,
 }) => {
-  const candidates = await freeOpportunities(request, 2);
+  const candidates = await freeOpportunities(request, 2, { preferShared: true });
   const toAdvance = await submitQuote(request, candidates);
   // FB-02 (F-067): only CCQ can be submitted; G1 still redirects one that turns out not to be.
   const toRedirect = await submitQuote(request, candidates);
@@ -86,7 +86,7 @@ test('a SalesLeader qualifies one quote and stops another as not CCQ work from t
 });
 
 test('Send back to… returns the quote to the KAM with what to fix', async ({ page, request }) => {
-  const candidates = await freeOpportunities(request, 1);
+  const candidates = await freeOpportunities(request, 1, { preferShared: true });
   const quoteNumber = await submitQuote(request, candidates);
 
   await signInAs(page, 'sales-leader');

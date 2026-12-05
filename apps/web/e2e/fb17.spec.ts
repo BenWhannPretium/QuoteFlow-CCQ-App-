@@ -46,7 +46,10 @@ const inbox = async (request: APIRequestContext, persona: string) =>
 /** A qualified quote waiting in Engineering. */
 async function inEngineering(request: APIRequestContext) {
   for (const p of ['kam', 'sales-leader', 'eng-lead']) await me(request, p);
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G1/decisions`, {
       headers: as('sales-leader'),
@@ -288,7 +291,10 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(90_000);
     for (const p of ['kam', 'sales-leader']) await me(request, p);
     const leader = await me(request, 'sales-leader');
-    const qn = await submitQuote(request, await freeOpportunities(request, 1));
+    const qn = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     await signInAs(page, 'sales-leader', theme);
     for (const size of [
       { width: 1366, height: 768 },
@@ -344,7 +350,10 @@ test('the "Why?" score popover stays on the screen and scrolls inside', async ({
 }) => {
   test.setTimeout(90_000);
   for (const p of ['kam', 'sales-leader']) await me(request, p);
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await signInAs(page, 'sales-leader');
   for (const size of [
     { width: 1366, height: 768 },

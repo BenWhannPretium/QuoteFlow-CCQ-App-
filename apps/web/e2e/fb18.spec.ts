@@ -187,7 +187,10 @@ test('a KAM sees which quote is on hold on the Command Center: why, who owns it 
   test.setTimeout(150_000);
   await me(request, 'kam');
   const leader = await me(request, 'sales-leader');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const reviewDate = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
   await decideG1(request, qn, {
     outcomeKey: 'hold',
@@ -260,7 +263,10 @@ test('a Save says "Progress saved" beside its button until the form changes, and
 }) => {
   test.setTimeout(150_000);
   for (const p of ['kam', 'sales-leader', 'eng-lead']) await me(request, p);
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await decideG1(request, qn, { outcomeKey: 'advance' });
   await ok(
     request.put(`/api/v1/quotes/${qn}/eng-review`, {

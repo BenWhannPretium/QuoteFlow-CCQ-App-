@@ -11,7 +11,10 @@ test('tier override: only a SalesLeader overrides (self-applied, with a justific
   page,
   request,
 }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
 
   // FB-04 (F-065, D-028): the KAM has no override option, only a pointer to escalation.
   await signInAs(page, 'kam');
@@ -70,7 +73,10 @@ test('ship-to: the KAM self-applies with a reason; the timeline and a comment wi
   page,
   request,
 }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const leader = (await (
     await request.get('/api/v1/me', { headers: { [DEV_USER_HEADER]: 'sales-leader' } })
   ).json()) as { user: { displayName: string } };

@@ -28,6 +28,7 @@ export async function legalTriggered(
     request,
     await userId(request, 'engineer'),
     await userId(request, 'pricing'),
+    { preferShared: true },
   );
   const put = (path: string, persona: string, data: unknown) =>
     ok(request.put(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }));

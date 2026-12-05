@@ -21,7 +21,10 @@ const userId = async (request: APIRequestContext, persona: string) =>
 
 /** A quote in Final Review: priced and submitted, its terms at Net 30, the tooling commitment unanswered. */
 async function inFinalReview(request: APIRequestContext): Promise<string> {
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -67,7 +70,7 @@ test('N18-17: a sales leader opens the to-qualify notice on its card, expands th
   request,
 }) => {
   test.setTimeout(90_000);
-  const candidates = await freeOpportunities(request, 2);
+  const candidates = await freeOpportunities(request, 2, { preferShared: true });
   const qn = await submitQuote(request, candidates);
   const other = await submitQuote(request, candidates);
 

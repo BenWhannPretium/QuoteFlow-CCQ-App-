@@ -25,7 +25,10 @@ const PDF = Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << >> endobj\n%%EO
 
 /** A quote past G1 with the engineer assigned and (optionally) their solution saved at `plantCode`. */
 async function inEngineering(request: Request, plantCode: string | null, engineer = 'engineer') {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: unknown) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),
@@ -132,7 +135,10 @@ test('the timeline names a file as a link that opens it; a removed file stays pl
   request,
 }) => {
   test.setTimeout(90_000);
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const upload = async (name: string) => {
     const res = await request.post(`/api/v1/quotes/${quoteNumber}/attachments`, {
       headers: as('kam'),

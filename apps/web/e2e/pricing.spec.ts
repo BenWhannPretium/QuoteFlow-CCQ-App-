@@ -45,7 +45,10 @@ test('Pricing records the approval and submits to Final Review; the KAM reads th
   });
   expect(imported.status(), await imported.text()).toBe(200);
 
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const ok = async (res: Promise<APIResponse>, status = 200) => {
     const r = await res;
     expect(r.status(), await r.text()).toBe(status);
@@ -340,7 +343,10 @@ test('the pricing lead assigns a pricer from the Quoting tab and from the queue'
     const r = await res;
     expect(r.status(), await r.text()).toBe(status);
   };
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await ok(
     request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
       headers: as('sales-leader'),

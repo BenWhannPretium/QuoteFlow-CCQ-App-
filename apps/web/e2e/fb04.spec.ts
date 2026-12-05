@@ -30,7 +30,10 @@ async function setInstanceUrl(request: APIRequestContext, value: string) {
 // FB-31 (N19-08) changed this: the four plain choices, each explained; $0 CER and Shared are no longer
 // offered (an Admin can reactivate them). It checked "$0 CER is explained and Shared is offered".
 test('the funding options: four plain choices, each explained', async ({ page, request }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   // FB-08 (F-021): on the quote, tooling funding is Engineering's (the KAM answers it at intake).
   await signInAs(page, 'eng-lead');
   // FB-25 (N18-18): the terms have their own tab.
@@ -57,7 +60,10 @@ test('Engineering sees why a sales leader changed the tier on the queue row', as
   page,
   request,
 }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await ok(
     request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
       headers: as('sales-leader'),

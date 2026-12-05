@@ -169,7 +169,10 @@ test.describe('FB-15 intake fixes', () => {
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     const decided = await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
       headers: { [DEV_USER_HEADER]: 'sales-leader' },
       data: {

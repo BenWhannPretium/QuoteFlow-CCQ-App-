@@ -8,7 +8,10 @@ import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
 // through the API: a KAM submits, the SalesLeader qualifies (G1 Advance) → Engineering Review.
 
 async function quoteInEngReview(request: Parameters<typeof submitQuote>[0]): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const advance = await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
     headers: { [DEV_USER_HEADER]: 'sales-leader' },
     data: { outcomeKey: 'advance', note: 'e2e: qualified' },

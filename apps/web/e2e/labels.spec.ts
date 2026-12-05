@@ -14,7 +14,7 @@ test('the home dashboard says its figures are operational, not D&A-certified', a
 });
 
 test('the quote page shows the Salesforce opportunity id', async ({ page, request }) => {
-  const candidates = await freeOpportunities(request, 1);
+  const candidates = await freeOpportunities(request, 1, { preferShared: true });
   const quoteNumber = await submitQuote(request, candidates);
   await signInAs(page, 'kam');
   await page.goto(`/quotes/${quoteNumber}`);

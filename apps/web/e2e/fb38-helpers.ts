@@ -20,7 +20,10 @@ export const me = async (request: APIRequestContext, persona: string) =>
 /** A qualified quote waiting in Engineering. */
 export async function inEngineering(request: APIRequestContext) {
   for (const p of ['kam', 'sales-leader', 'eng-lead', 'pricing-lead']) await me(request, p);
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G1/decisions`, {
       headers: as('sales-leader'),

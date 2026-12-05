@@ -30,7 +30,10 @@ async function pricedInQuoting(request: APIRequestContext): Promise<string> {
   const engineerId = await userId(request, 'engineer');
   const pricerId = await userId(request, 'pricing');
   await userId(request, 'pricing-lead');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data?: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

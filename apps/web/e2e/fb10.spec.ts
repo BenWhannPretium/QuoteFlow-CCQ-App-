@@ -98,7 +98,7 @@ test('an Admin compares the draft with the live model on the open quotes: old ti
 }) => {
   await ensureDraft(request);
   // Two open quotes in sub-markets the 9-box scores differently (80 and 20 against the live 50).
-  const candidates = await freeOpportunities(request, 2);
+  const candidates = await freeOpportunities(request, 2, { preferShared: true });
   await submitQuote(request, candidates, { market: 'FOOD', subMarket: 'FOOD_SNACKS' });
   await submitQuote(request, candidates, { market: 'FOOD', subMarket: 'FOOD_HONEY_SWEETENERS' });
 
@@ -156,9 +156,13 @@ test('a quote below the platform minimum shows a warning at G1 and is not blocke
 }) => {
   await patchSetting(request, 'intake_guardrails', (v) => ({ ...v, enabled: true }));
   try {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-      estAnnualVolume: 400_000,
-    });
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+      {
+        estAnnualVolume: 400_000,
+      },
+    );
     await signInAs(page, 'sales-leader');
     await page.goto('/approvals?gate=G1');
     const card = page.locator(`[data-testid="queue-item"][data-quote="${quoteNumber}"]`);

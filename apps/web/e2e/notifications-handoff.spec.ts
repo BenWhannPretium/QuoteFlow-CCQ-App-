@@ -32,7 +32,10 @@ test('a KAM sees "Returned to you" in the bell after a G3 rework, with the reaso
   const engineerId = await userId(request, 'engineer');
   const pricerId = await userId(request, 'pricing');
   await userId(request, 'pricing-lead');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data?: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -121,7 +124,10 @@ test('T-010: a comment by the KAM alerts the assigned engineer in the bell', asy
 }) => {
   test.setTimeout(90_000);
   const engineerId = await userId(request, 'engineer');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G1/decisions`, {
       headers: as('sales-leader'),

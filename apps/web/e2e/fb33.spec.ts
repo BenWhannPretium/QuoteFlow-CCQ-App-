@@ -104,7 +104,10 @@ test.describe('FB-33 words on screen', () => {
     page,
     request,
   }) => {
-    const quote = await submitQuote(request, await freeOpportunities(request, 1));
+    const quote = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
 
     await signInAs(page, 'sales-leader');
     await page.goto('/approvals?gate=G1');
