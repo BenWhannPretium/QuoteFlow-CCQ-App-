@@ -118,7 +118,10 @@ test('N1203-02, N1203-03, N1203-05, N1203-07: markers from config, one funding m
   await signInAs(page, 'sales-leader');
   await page.goto(`/quotes/${qn}?tab=commercial`);
   const panel = page.getByTestId('commercial-panel');
-  await expect(panel.getByTestId('required-key')).toHaveCount(1);
+  // FB-41 (N1204-08) changed this: the key says what the asterisks mean (it read "Required to submit").
+  await expect(panel.getByTestId('release-required-key')).toContainText(
+    'are needed before Final Review can release the offer.',
+  );
   // The seed requires the tooling commitment and the capital terms; the Legal review is a warning.
   await expect(panel.getByLabel('Customer tooling commitment (required)')).toBeVisible();
   await expect(panel.getByLabel('Legal reviewed on', { exact: true })).toBeVisible();
@@ -190,13 +193,18 @@ test('N1203-03, N1203-04, N1203-07: Final Review shows the funding model once, C
   const items = page.getByTestId('review-blockers').locator('li');
   const texts = await items.allInnerTexts();
   expect(new Set(texts).size).toBe(texts.length);
-  const capital = items.filter({ hasText: 'capital terms' });
+  // FB-41 (N1204-07) changed this: every Commercial-terms blocker is one line, counted, to the tab's first
+  // unanswered field. It read "Confirm the capital terms: mold ownership, minimum supply, agreement in
+  // place" with "Go to the field" on this page.
+  const capital = items.filter({ hasText: 'Commercial terms tab' });
   await expect(capital).toHaveCount(1);
   await expect(capital).toContainText(
-    'Confirm the capital terms: mold ownership, minimum supply, agreement in place',
+    'Answer the required questions on the Commercial terms tab (3 left)',
   );
-  await capital.getByRole('button', { name: 'Go to the field' }).click();
-  await expect(page.getByLabel(/Mold ownership/)).toBeFocused();
+  await capital.getByRole('link', { name: 'Open the Commercial terms tab' }).click();
+  await expect(
+    page.getByTestId('commercial-panel').getByRole('combobox', { name: /Mold ownership/ }),
+  ).toBeFocused();
 });
 
 test('N1203-03 fix-forward: Confirm capital terms on the tab says when the funding model is missing', async ({

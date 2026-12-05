@@ -211,7 +211,8 @@ test('N17-25 to N17-27: the approver sees what is required and uses "Decide fina
   await signInAs(page, 'approver', 'dark');
   await page.goto(`/quotes/${qn}/review`);
   const terms = page.getByTestId('review-terms-legal');
-  await expect(terms.getByTestId('required-key')).toBeVisible();
+  // FB-41 (N1204-08) changed this: the key says what the asterisks mean (it read "Required to submit").
+  await expect(terms.getByTestId('release-required-key')).toBeVisible();
   // Mold ownership and the funding model are marked required here (and only here).
   await expect(
     terms.getByRole('combobox', { name: 'Mold ownership (required)', exact: true }),
@@ -225,11 +226,15 @@ test('N17-25 to N17-27: the approver sees what is required and uses "Decide fina
   // FB-37 (N1203-04) changed this: the confirmation and the unanswered terms are one line. It checked
   // "The approver's confirmation of the capital terms" and "Mold ownership (needed to confirm the
   // capital terms)" as two lines.
+  // FB-41 (N1204-07) changed this again: the tooling commitment and mold ownership are one line, counted,
+  // to the first on the Commercial terms tab. It checked "Confirm the capital terms: … mold ownership" and
+  // "The customer tooling commitment answered" with "Answer it on the Commercial terms tab".
   const blockers = page.getByTestId('review-blockers');
-  await expect(blockers).toContainText(/Confirm the capital terms: .*mold ownership/);
-  await expect(blockers).toContainText('The customer tooling commitment answered');
+  await expect(blockers.getByRole('listitem')).toHaveText([
+    /Answer the required questions on the Commercial terms tab \(2 left\)/,
+  ]);
   await expect(
-    blockers.getByRole('link', { name: 'Answer it on the Commercial terms tab' }),
+    blockers.getByRole('link', { name: 'Open the Commercial terms tab' }),
   ).toHaveAttribute('href', `/quotes/${qn}?tab=commercial#terms-tooling-commitment`);
   await expect(page.getByTestId('decision-bar-blockers')).toContainText(
     'The offer cannot be released yet',
@@ -239,17 +244,14 @@ test('N17-25 to N17-27: the approver sees what is required and uses "Decide fina
   await expect(bar.getByRole('button')).toHaveText(['See what blocks it', 'Decide final review']);
   expect(await seriousViolations(page)).toEqual([]);
 
-  // "Go to the field" focuses mold ownership; the approver fills it and confirms.
-  await blockers
-    .getByRole('listitem')
-    .filter({ hasText: 'Confirm the capital terms' })
-    .getByRole('button', { name: 'Go to the field' })
-    .click();
+  // The approver fills mold ownership here and confirms (FB-41: the blocker line goes to the tab instead).
   const mold = terms.getByRole('combobox', { name: 'Mold ownership (required)', exact: true });
-  await expect(mold).toBeFocused();
   await mold.selectOption({ label: 'Pretium' });
   await terms.getByTestId('confirm-capital-terms').click();
-  await expect(terms.getByTestId('capital-terms-confirmed')).toContainText('Confirmed by');
+  // FB-41 (N1204-10) changed this: once confirmed the section is read-only, with who and when (it read
+  // the form's own "Confirmed by" line).
+  await expect(terms.getByTestId('review-capital-confirmed')).toContainText('Confirmed by');
+  await expect(terms.getByTestId('confirm-capital-terms')).toHaveCount(0);
 
   // The KAM answers the tooling commitment (it is the terms owner's field).
   await ok(

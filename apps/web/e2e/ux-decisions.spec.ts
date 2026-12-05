@@ -242,32 +242,33 @@ test('UX-010: the Final Review warnings footer names what blocks the release, an
   await expect(page.getByTestId('review-screen')).toBeVisible();
 
   // ── Something blocks: the capital terms are not confirmed ──
+  // FB-41 (N1204-04) changed this: the warning shown is "Legal review not recorded"; "terms not checked"
+  // is hidden by `final_review_hidden_warnings` (seeded). It checked TERMS_NOT_CHECKED was visible.
   const warnings = page.getByTestId('review-warnings');
-  await expect(warnings.locator('li[data-code="TERMS_NOT_CHECKED"]')).toBeVisible();
+  await expect(warnings.locator('li[data-code="LEGAL_REVIEW_NOT_RECORDED"]')).toBeVisible();
+  await expect(warnings.locator('li[data-code="TERMS_NOT_CHECKED"]')).toHaveCount(0);
   const blockers = warnings.getByTestId('review-blockers');
   await expect(blockers).toContainText('The offer cannot be released yet. This blocks it:');
-  // FB-25 (N17-26, N17-27), FB-37 (N1203-04): the confirmation and the required capital terms still
-  // unanswered, as one line. FB-37 changed this: it checked six lines (the confirmation, then one line
-  // per term).
-  await expect(blockers.getByRole('listitem').first()).toContainText(
-    /Confirm the capital terms: .*mold ownership/,
-  );
-  await expect(blockers.getByRole('listitem').filter({ hasText: 'capital terms' })).toHaveCount(1);
+  // FB-25 (N17-26, N17-27), FB-37 (N1203-04), FB-41 (N1204-07): what the Commercial terms tab still
+  // needs, as one counted line (the funding model and the four capital terms). FB-41 changed this: it
+  // checked "Confirm the capital terms: … mold ownership".
+  await expect(blockers.getByRole('listitem')).toHaveText([
+    /Answer the required questions on the Commercial terms tab \(5 left\)/,
+  ]);
   // The old footer is gone while something blocks.
   await expect(warnings.getByTestId('review-warnings-footer')).toHaveCount(0);
   await expect(warnings).not.toContainText('none of them blocks it');
   expect(await seriousViolations(page)).toEqual([]);
   if (AUDIT_SCREENS) await page.screenshot({ path: screen('UX-010') });
 
-  // Where to fix it: the approver's own confirmation is on this page, and the button goes to the first
-  // unanswered term. FB-37 (N1203-04) changed this: it went to the Terms and Legal heading.
-  await blockers.getByRole('button', { name: 'Go to the field' }).click();
-  const field = page.getByTestId('review-terms-legal').locator('select:focus');
-  await expect(field).toHaveCount(1);
-  await expect(field).toBeInViewport();
+  // Where to fix it: the link opens the Commercial terms tab at the first unanswered field (the funding
+  // model). FB-41 (N1204-07) changed this: "Go to the field" focused the first term on this page.
+  await expect(
+    blockers.getByRole('link', { name: 'Open the Commercial terms tab' }),
+  ).toHaveAttribute('href', `/quotes/${qn}?tab=commercial#terms-funding-model`);
   // FB-25 (N17-25): the decision bar says so too, beside the one "Decide final review".
   await expect(page.getByTestId('decision-bar-blockers')).toContainText(
-    'Confirm the capital terms',
+    'Answer the required questions on the Commercial terms tab (5 left)',
   );
   // The decision dialog agrees: the same item is what is missing for Advance.
   await page
@@ -297,7 +298,7 @@ test('UX-010: the Final Review warnings footer names what blocks the release, an
     }),
   );
   await page.reload();
-  await expect(warnings.locator('li[data-code="TERMS_NOT_CHECKED"]')).toBeVisible();
+  await expect(warnings.locator('li[data-code="LEGAL_REVIEW_NOT_RECORDED"]')).toBeVisible();
   await expect(warnings.getByTestId('review-warnings-footer')).toHaveText(
     'Warnings inform the decision; none of them blocks it.',
   );
@@ -306,7 +307,7 @@ test('UX-010: the Final Review warnings footer names what blocks the release, an
   // The open checks that do not block keep their link to the commercial terms (FB-25: their tab).
   await expect(
     warnings
-      .locator('li[data-code="TERMS_NOT_CHECKED"]')
+      .locator('li[data-code="LEGAL_REVIEW_NOT_RECORDED"]')
       .getByRole('link', { name: 'Open the Commercial terms tab' }),
   ).toHaveAttribute('href', `/quotes/${qn}?tab=commercial#commercial`);
 
