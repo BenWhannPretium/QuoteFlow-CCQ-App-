@@ -64,15 +64,27 @@ describe('redact', () => {
     expect(out).toMatchObject({ id: 'q1', priority_score: 82, est_annual_volume: 5_000_000 });
   });
 
-  it.each(ROLES)('keeps everything for %s', (role) => {
+  // FB-42 (N1204-11; Ben, 2026-12-04): every role but Finance keeps every figure (rule 2's exception).
+  const SEES_FIGURES = ROLES.filter((role) => role !== 'Finance');
+
+  it.each(SEES_FIGURES)('keeps everything for %s', (role) => {
     expect(redact(quote(), makeActor(role))).toEqual(quote());
+  });
+
+  it('FB-42: strips every figure for Finance, as for an actor without commercial access', () => {
+    expect(redact(quote(), makeActor('Finance'))).toEqual(redact(quote(), noAccess));
+    expect(redact(quote(), makeActor('Finance'))).not.toHaveProperty('pricing_record');
+  });
+
+  it('FB-42: a Finance user who also holds a role that sees the figures keeps them (union of roles)', () => {
+    expect(redact(quote(), makeActor(['Finance', 'PricingLead']))).toEqual(quote());
   });
 
   it('matches the permission, not a hard-coded role list', () => {
     const roles = ROLES.filter((role) =>
       Object.keys(redact(quote(), makeActor(role)) as object).includes('pricing_record'),
     );
-    expect(roles).toEqual([...ROLES]);
+    expect(roles).toEqual(SEES_FIGURES);
   });
 
   it('never mutates its input', () => {
@@ -135,7 +147,7 @@ describe('redact', () => {
       linkage: { status: 'match' },
       nested: { erf: { erfNumber: '26367', plant: 'CHI' } },
     });
-    for (const role of ROLES) {
+    for (const role of SEES_FIGURES) {
       expect(redact(context, makeActor(role))).toEqual(context);
     }
     expect(redact({ pricingContext: { x: 1 }, keep: 1 }, noAccess)).toEqual({ keep: 1 });
@@ -155,7 +167,7 @@ describe('redact', () => {
       customerMatch: 'Acme (synthetic)',
       loose: { keep: 1 },
     });
-    for (const role of ROLES) {
+    for (const role of SEES_FIGURES) {
       expect(redact(history, makeActor(role))).toEqual(history);
     }
   });

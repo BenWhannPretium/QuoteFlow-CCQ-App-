@@ -31,6 +31,11 @@ export const ROLES = [
   // FB-35 (N1201-13, provisional): a CSR (customer success rep) sees the quotes from the award on, to
   // pick up the customer after the award. Entra app role CCQ.Csr.
   'Csr',
+  // FB-42 (N1204-14, provisional): a product engineer (post-award). Reads quotes from the award on, as
+  // PostAward does, and edits nothing. What they do beyond reading, whether the NPI hand-off lead may
+  // assign one (`handoff_npi_assignee_roles`) and whether they are told of awards wait on Bailey Schmitt.
+  // Entra app role CCQ.ProductEngineer (06-azure-entra-setup.md A4e, an IT action).
+  'ProductEngineer',
 ] as const;
 
 /**
@@ -39,7 +44,14 @@ export const ROLES = [
  * `user_scope`, so `can()` checks their grants against the stage and not against the owner, region or
  * account scope. Not the roles that see every quote (`app_sees_all_quotes`).
  */
-export const HANDOFF_ROLES: readonly Role[] = ['PostAward', 'NpiLead', 'CsrLead', 'Csr'];
+export const HANDOFF_ROLES: readonly Role[] = [
+  'PostAward',
+  'NpiLead',
+  'CsrLead',
+  'Csr',
+  // FB-42 (N1204-14): post-award, read-only.
+  'ProductEngineer',
+];
 
 /** FB-35: the stages the hand-off roles read: Commit & Hand Off and Closed – Won. Provisional. */
 export const HANDOFF_READ_STAGE_KEYS: readonly string[] = ['COMMIT_HANDOFF', 'AWARDED'];
@@ -48,3 +60,31 @@ export type Role = (typeof ROLES)[number];
 
 export const isRole = (value: string): value is Role =>
   (ROLES as readonly string[]).includes(value);
+
+/**
+ * FB-42 (N1204-13): a role's name on screen, wherever a person reads it (role chips, the account menu,
+ * the Admin users page, the usage report, the landing pages, the dev persona switcher). The key and the
+ * Entra value stay as they are: `Pricing` is shown as "Pricer" (Bailey Schmitt could not tell whether
+ * "Pricing" meant the pricer). Screen text, not a business rule.
+ */
+export const ROLE_LABELS: Readonly<Record<Role, string>> = {
+  KAM: 'Key account manager',
+  SalesLeader: 'Sales leader',
+  EngLead: 'Engineering lead',
+  Engineer: 'Engineer',
+  ProductionScheduler: 'Production scheduler',
+  Pricing: 'Pricer',
+  PricingLead: 'Pricing lead',
+  Finance: 'Finance',
+  Approver: 'Approver',
+  Leadership: 'Leadership',
+  Admin: 'Admin',
+  PostAward: 'NPI project engineer (post-award)',
+  NpiLead: 'NPI hand-off lead',
+  CsrLead: 'CSR lead',
+  Csr: 'CSR',
+  ProductEngineer: 'Product engineer (post-award)',
+};
+
+/** The role's name on screen; an unknown key is shown as it is. */
+export const roleLabel = (role: string): string => (isRole(role) ? ROLE_LABELS[role] : role);

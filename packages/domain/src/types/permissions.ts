@@ -70,6 +70,9 @@ export const PERMISSIONS = [
   // FB-40 (N1204-01): choose which costing column prices each quote item (in Quoting; after G3 only the
   // pricing lead fills a missing one, behind costing_column_first_choice_after_g3).
   'quoting.chooseCostingColumn',
+  // FB-42 (N1204-11): read the payback side of Quoting: the payback request, the payback model files and
+  // the payback model's summary. Finance holds it without quote.read.commercialFields.
+  'roi.read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

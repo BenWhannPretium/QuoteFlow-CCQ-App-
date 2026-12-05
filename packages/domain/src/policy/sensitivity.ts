@@ -79,3 +79,20 @@ export function isCommercialKey(key: string, ancestors: readonly string[]): bool
     (ancestor) => COMMERCIAL_FIELDS.scopedKeys[ancestor]?.includes(name) ?? false,
   );
 }
+
+/**
+ * FB-42 (N1204-11; Ben, 2026-12-04): which files are commercial, by attachment kind (the second half of
+ * the registry above, for files). Reading (listing, downloading) one of these needs
+ * `quote.read.commercialFields`: the price table, the generated offer letter (it prints the customer's
+ * piece prices) and the costing workbook. The costing workbook has an exception while the app setting
+ * `finance_reads_costing_workbook` is on (see `attachmentReadRule`). There is no price-approval file kind
+ * and the pricing-history export is not a quote file (its routes need the permission already).
+ */
+export const COMMERCIAL_ATTACHMENT_KINDS: readonly string[] = [
+  'cost_model',
+  'price_table',
+  'offer_letter',
+];
+
+/** FB-42: the payback model's files, read with `roi.read` (Finance, and every commercial reader). */
+export const PAYBACK_ATTACHMENT_KINDS: readonly string[] = ['roi_model'];
