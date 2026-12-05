@@ -938,6 +938,12 @@
         "legal": {
           "required": false,
           "reasons": [],
+          "rule": {
+            "newCustomer": true,
+            "nonstandardTerms": true,
+            "toolingCommitment": true,
+            "toolingCommitmentAnswer": "yes"
+          },
           "reviewedOn": null,
           "reviewerName": null,
           "note": null,
@@ -2307,19 +2313,7 @@
         },
         "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
       },
-      "warnings": [
-        {
-          "code": "TERMS_NOT_CHECKED",
-          "severity": "risk",
-          "message": "The commercial terms have not been checked by Sales or Pricing",
-          "link": "commercial"
-        },
-        {
-          "code": "G2_CAPITAL_REQUIRED",
-          "severity": "risk",
-          "message": "Capital is needed: preliminary capital $250,000"
-        }
-      ],
+      "warnings": [],
       "decisions": [
         {
           "id": "<uuid>",
@@ -3317,6 +3311,12 @@
         "legal": {
           "required": false,
           "reasons": [],
+          "rule": {
+            "newCustomer": true,
+            "nonstandardTerms": true,
+            "toolingCommitment": true,
+            "toolingCommitmentAnswer": "yes"
+          },
           "reviewedOn": null,
           "reviewerName": null,
           "note": null,
@@ -4686,19 +4686,7 @@
         },
         "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
       },
-      "warnings": [
-        {
-          "code": "TERMS_NOT_CHECKED",
-          "severity": "risk",
-          "message": "The commercial terms have not been checked by Sales or Pricing",
-          "link": "commercial"
-        },
-        {
-          "code": "G2_CAPITAL_REQUIRED",
-          "severity": "risk",
-          "message": "Capital is needed: preliminary capital $250,000"
-        }
-      ],
+      "warnings": [],
       "decisions": [
         {
           "id": "<uuid>",

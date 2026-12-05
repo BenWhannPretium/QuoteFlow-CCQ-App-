@@ -777,36 +777,51 @@ describe('FB-42 (N1204-11): what Finance reads', () => {
       ok(res, 200);
       return ReviewSummary.parse(res.json());
     };
-    const finReview = await review('Finance');
-    const apReview = await review('Approver');
-    expect(finReview.commercialRedacted).toBe(true);
-    expect(apReview.commercialRedacted).toBe(false);
-    expect(kinds(finReview.attachments)).not.toContain('price_table');
-    expect(kinds(finReview.attachments)).toContain('roi_model');
-    expect(kinds(apReview.attachments)).toEqual(
-      expect.arrayContaining(['cost_model', 'price_table', 'roi_model']),
+    // FB-41 (N1204-04): the seed hides the capital warning on Final Review. With nothing hidden it shows,
+    // so its words can be checked for each reader; the seed is put back afterwards.
+    const hidden = await db.db.execute<{ value: unknown }>(
+      sql`select value from app_setting where key = 'final_review_hidden_warnings'`,
     );
+    const setHidden = (value: unknown) =>
+      db.db.execute(
+        sql`update app_setting set value = ${JSON.stringify(value)}::jsonb
+            where key = 'final_review_hidden_warnings'`,
+      );
+    await setHidden([]);
+    try {
+      const finReview = await review('Finance');
+      const apReview = await review('Approver');
+      expect(finReview.commercialRedacted).toBe(true);
+      expect(apReview.commercialRedacted).toBe(false);
+      expect(kinds(finReview.attachments)).not.toContain('price_table');
+      expect(kinds(finReview.attachments)).toContain('roi_model');
+      expect(kinds(apReview.attachments)).toEqual(
+        expect.arrayContaining(['cost_model', 'price_table', 'roi_model']),
+      );
 
-    // Finance's whole bodies: no key the sensitivity registry calls commercial (priceTableHidden is the
-    // flag that says the table is withheld, not a figure), and the $250,000 preliminary capital nowhere,
-    // in a field or a sentence (the timeline's capital_needed event, the review's capital warning).
-    const bodies: Record<string, unknown> = {};
-    for (const path of ['', '/attachments', '/model-summaries', '/timeline', '/review-summary']) {
-      const res = await as('Finance').get(`/api/v1/quotes/${qn}${path}`);
-      ok(res, 200);
-      bodies[path || '/'] = res.json();
+      // Finance's whole bodies: no key the sensitivity registry calls commercial (priceTableHidden is the
+      // flag that says the table is withheld, not a figure), and the $250,000 preliminary capital nowhere,
+      // in a field or a sentence (the timeline's capital_needed event, the review's capital warning).
+      const bodies: Record<string, unknown> = {};
+      for (const path of ['', '/attachments', '/model-summaries', '/timeline', '/review-summary']) {
+        const res = await as('Finance').get(`/api/v1/quotes/${qn}${path}`);
+        ok(res, 200);
+        bodies[path || '/'] = res.json();
+      }
+      expect(commercialKeyPaths(bodies)).toEqual([]);
+      const text = JSON.stringify(bodies);
+      // ("250,000" alone is also the revenue band's boundary in the priority explanation, not a figure.)
+      for (const figure of ['250000', '$250,000', '$250 000']) expect(text).not.toContain(figure);
+      expect(text).toContain(
+        'Capital is needed: the preliminary capital is above the capital-needed threshold',
+      );
+      // The approver still reads the figure (rule 2 for every other role).
+      expect(apReview.warnings.map((w) => w.message)).toContain(
+        'Capital is needed: preliminary capital $250,000',
+      );
+    } finally {
+      await setHidden(hidden[0]?.value ?? []);
     }
-    expect(commercialKeyPaths(bodies)).toEqual([]);
-    const text = JSON.stringify(bodies);
-    // ("250,000" alone is also the revenue band's boundary in the priority explanation, not a figure.)
-    for (const figure of ['250000', '$250,000', '$250 000']) expect(text).not.toContain(figure);
-    expect(text).toContain(
-      'Capital is needed: the preliminary capital is above the capital-needed threshold',
-    );
-    // The approver still reads the figure (rule 2 for every other role).
-    expect(apReview.warnings.map((w) => w.message)).toContain(
-      'Capital is needed: preliminary capital $250,000',
-    );
     const timeline = async (role: Role) =>
       (await as(role).get(`/api/v1/quotes/${qn}/timeline`))
         .json<{
