@@ -54,7 +54,10 @@ const me = async (request: APIRequestContext, persona: string) =>
 
 /** Engineered into Quoting with $420,000 of capital (so a payback model may be asked for). */
 async function inQuoting(request: APIRequestContext, engineerId: string): Promise<string> {
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -223,7 +226,9 @@ test('a CSR lead with a team is offered only that team; with no team, every CSR'
   const engineer = await me(request, 'engineer');
   const pricer = await me(request, 'pricing');
   await setSetting(request, 'handoff_csr_assignment_enabled', true);
-  const qn = await quoteInCustomerDecision(request, engineer.id, pricer.id);
+  const qn = await quoteInCustomerDecision(request, engineer.id, pricer.id, {
+    preferShared: true,
+  });
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G5/decisions`, {
       headers: as('kam'),
