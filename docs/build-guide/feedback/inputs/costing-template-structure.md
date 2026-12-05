@@ -59,3 +59,18 @@ Checked 2026-11-12 through the FB-14 reader on Linux (scratch, read-only, the ma
 
 - Is this the layout Pricing keeps using until the makeover, and when does the new template land?
 - On the new template: which cells hold unit cost, price and contribution margin ($ and %), and is there one column per variant?
+
+## FB-40 (2026-12-04): the map is switched on, with its variant columns
+
+Per the step file (N1204-01), the `Summary` sheet prices one variant per column: 3 sizes × 5 resin mixes in the workbook Pricing showed on 2026-12-04, columns B to P, each labelled in row 4. The workbook itself is not in the repo and nothing from it was copied: the synthetic stand-in is `buildErfCostingWorkbook` in `packages/integrations/test/synthetic-workbooks.ts` (made-up labels, a made-up row-5 name, cached formula values).
+
+- **Switched on.** `erf_costing_pre_makeover` is seeded `active: true`, still `provisional: true`. Migration 0067 switches it on in an existing environment only where the setting is unapproved and unedited (`approved_at IS NULL AND version = 1`); an Admin-added map is kept.
+- **Variant columns** (`variants` on the map): from B, at most to P, stopping at the first column whose row-4 label is empty. For each column: the label (row 4), `offer_piece_price` (row 16, unit `usd_per_1000`, proposed), total cost (row 13), CM % (row 18) and annual volume (row 22). They are stored as `model_summary_field` rows with `variant_col` and `variant_label`.
+- **Never read**: rows 1 to 3 and row 5 of `Summary` (row 5 holds the customer's name). The reader's cell list cannot name them (`cellsToKeep` and a unit test check this).
+- **Formulas**: Revenue (row 15), CM % (row 18) and CM $ (row 27) are formulas; QuoteFlow reads the value Excel cached when the file was saved, as for every map.
+- **The offer letter** takes each item's price from the column Pricing chose for it (`quote_item_costing_variant`); a one-item quote takes the first column.
+
+### Still to confirm with Gemma
+
+- Is row 16 the price **per 1,000 pieces** (seeded `usd_per_1000`, provisional), or per piece? The only basis for per 1,000 is the FB-40 step file's note, marked "Unconfirmed"; `target_price` (`Summary!B16`) takes the same unit.
+- Is row 4 always the variant label, and does every variant always sit in its own column from B, with no gap?

@@ -857,4 +857,26 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/quotes/${SAMPLE_QUOTE}/field-flags/${SAMPLE_CONFIG_ID}`,
     permission: 'quote.flagField',
   },
+  // FB-40 (N1204-01): read a Quoting model again (quote.read; the service then requires the kind's upload
+  // permission or config.manage, fb40-costing-columns.int.test.ts), the Admin's bulk read, and each
+  // item's costing column (quoting.chooseCostingColumn, then planCostingColumnChoice). Allowed roles get
+  // 404 on the sample quote; the Admin's bulk read runs (nothing to read in the matrix database).
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/attachments/:id/model-summary/read-again',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/attachments/${SAMPLE_ATTACHMENT}/model-summary/read-again`,
+    permission: 'quote.read',
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/admin/model-summaries/read-again',
+    permission: 'config.manage',
+  },
+  {
+    method: 'PUT',
+    route: '/api/v1/quotes/:quoteNumber/items/:itemId/costing-column',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/items/${SAMPLE_CONFIG_ID}/costing-column`,
+    permission: 'quoting.chooseCostingColumn',
+    sampleBody: { attachmentId: SAMPLE_ATTACHMENT, variantCol: 'B' },
+  },
 ];

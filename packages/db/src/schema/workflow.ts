@@ -12,6 +12,7 @@ import {
   pgTable,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -2114,9 +2115,13 @@ export const modelSummary = documented(
       attachmentId: c(
         uuid('attachment_id')
           .notNull()
-          .unique()
           .references(() => attachment.id, { onDelete: 'restrict' }),
         'The attachment version the summary was read from.',
+      ),
+      readNo: c(
+        integer('read_no').notNull().default(1),
+        'FB-40: which read of that version this is: 1 at upload, then 2, 3, ... for each "Read the workbook again". The highest read_no is the summary of the version; earlier reads are kept.',
+        SYSTEM,
       ),
       quoteId: c(quoteRef(), "Quote (the attachment's)."),
       kind: c(text('kind').notNull(), 'Attachment kind: cost_model | roi_model | price_table.'),
@@ -2132,6 +2137,11 @@ export const modelSummary = documented(
         text('template_id'),
         'The model_summary_templates map used (null when none matched).',
       ),
+      mapsKey: c(
+        text('maps_key'),
+        'FB-40: a fingerprint (SHA-256) of the active maps for the kind when this read was made; null for reads before FB-40. The Admin bulk read takes a version again only when the current maps differ from those it was read with.',
+        SYSTEM,
+      ),
       mapProvisional: c(
         boolean('map_provisional'),
         'Whether that map was provisional when the summary was read.',
@@ -2141,18 +2151,20 @@ export const modelSummary = documented(
       durationMs: c(integer('duration_ms'), 'How long the read took (ms).', SYSTEM),
     },
     (t) => [
+      unique('model_summary_attachment_read_no_unique').on(t.attachmentId, t.readNo),
       index('model_summary_quote_idx').on(t.quoteId),
       check('model_summary_kind_check', inList(t.kind, MODEL_SUMMARY_KINDS)),
       check('model_summary_status_check', inList(t.status, MODEL_SUMMARY_STATUSES)),
       check('model_summary_reason_check', inList(t.reason, MODEL_SUMMARY_REASONS)),
       check('model_summary_field_count_check', sql`${t.fieldCount} >= 0`),
+      check('model_summary_read_no_check', sql`${t.readNo} >= 1`),
     ],
   ),
   {
     area: 'workflow',
     owner: 'Uploader (read from the workbook)',
     description:
-      'FB-14 (D-013): the one-page summary read from an uploaded costing or payback model version (cached cell values only; QuoteFlow never recomputes them). Insert-only.',
+      'FB-14 (D-013): the one-page summary read from an uploaded costing or payback model version (cached cell values only; QuoteFlow never recomputes them). Insert-only. FB-40: a version may be read again (read_no 2, 3, ...); the highest read_no counts.',
   },
 );
 
@@ -2179,6 +2191,14 @@ export const modelSummaryField = documented(
       itemNo: c(
         smallint('item_no'),
         "FB-20: the quote item the figure belongs to (1 = the first item); null = the whole quote. From the map's itemNo.",
+      ),
+      variantCol: c(
+        text('variant_col'),
+        "FB-40: the variant column the figure was read from (B, C, ...: the map's variants); null for a field of the map's own fields.",
+      ),
+      variantLabel: c(
+        text('variant_label'),
+        "FB-40: that column's label (the map's label row), as the workbook holds it; null with variant_col.",
       ),
       valueType: c(text('value_type').notNull(), 'number | text | date.'),
       sheet: c(text('sheet').notNull(), 'Sheet the value was read from.'),
@@ -2671,5 +2691,58 @@ export const quoteFieldFlag = documented(
     owner: KAM,
     description:
       'FB-38 (N1203-10, provisional, off until Bailey Schmitt has tried it): intake answers flagged for the KAM before a send-back, each with a note. Attached to the send-back decision, shown to the KAM on the rework, cleared on resubmit.',
+  },
+);
+
+/**
+ * FB-40 (N1204-01): which costing column prices each quote item. The costing workbook prices several
+ * variants side by side (one column each); a quote with two or more items on a multi-variant workbook
+ * needs a column per item for its offer letter. Insert-only: every choice is a row, and the newest per
+ * item counts (a new costing version keeps a choice whose column is still in the workbook).
+ */
+export const quoteItemCostingVariant = documented(
+  pgTable(
+    'quote_item_costing_variant',
+    {
+      ...baseColumns(),
+      quoteId: c(quoteRef(), 'Quote (for row-level security).', SYSTEM),
+      quoteItemId: c(
+        uuid('quote_item_id')
+          .notNull()
+          .references(() => quoteItem.id, { onDelete: 'restrict' }),
+        'The item priced.',
+        PRICING,
+      ),
+      attachmentId: c(
+        uuid('attachment_id')
+          .notNull()
+          .references(() => attachment.id, { onDelete: 'restrict' }),
+        'The costing workbook version (cost_model attachment) the column was chosen on.',
+        PRICING,
+      ),
+      variantCol: c(
+        text('variant_col').notNull(),
+        "The column chosen (B, C, ...), one of that version's variant columns.",
+        PRICING,
+      ),
+      chosenBy: c(userRef('chosen_by').notNull(), 'Who chose it.', PRICING),
+      chosenAt: c(timestamptz('chosen_at').notNull(), 'When it was chosen (UTC).', PRICING),
+      afterG3: c(
+        boolean('after_g3').notNull().default(false),
+        'Chosen after Pricing approval (G3): a first choice the pricing lead filled for an item that had none (app_setting costing_column_first_choice_after_g3).',
+        PRICING,
+      ),
+    },
+    (t) => [
+      index('quote_item_costing_variant_item_idx').on(t.quoteItemId, t.chosenAt),
+      index('quote_item_costing_variant_quote_idx').on(t.quoteId),
+      check('quote_item_costing_variant_col_check', sql`${t.variantCol} ~ '^[A-Z]{1,3}$'`),
+    ],
+  ),
+  {
+    area: 'workflow',
+    owner: PRICING,
+    description:
+      'FB-40 (N1204-01): the costing column chosen for each quote item (the offer letter prices the item from it). Insert-only; the newest row per item counts.',
   },
 );

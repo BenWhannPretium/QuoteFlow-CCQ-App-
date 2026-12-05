@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { parseDefinedNameRange, readWorkbookCells, WorkbookReadError } from './cellReader';
 import {
   buildCostingWorkbook,
+  buildErfCostingWorkbook,
+  ERF_SYNTHETIC_CUSTOMER,
   buildJunkWorkbook,
   buildPaybackWorkbook,
 } from '../../test/synthetic-workbooks';
@@ -129,5 +131,25 @@ describe('readWorkbookCells (synthetic workbooks)', () => {
       formula: true,
     });
     expect(wb.cells.get('ECE SUMMARY')!.get('C2')).toMatchObject({ kind: 'text' });
+  });
+
+  it('FB-40: keeps only the cells a map names (row 5, the customer, is never held)', async () => {
+    const keepRows = new Set([4, 13, 15, 16, 18, 22]);
+    const wb = await readWorkbookCells(await buildErfCostingWorkbook(), {
+      ...opts,
+      sheetsToRead: () => new Set(['Summary', 'ECE SUMMARY']),
+      cellsToKeep: () => (sheet, address) => {
+        if (sheet !== 'Summary') return address === 'C2';
+        const m = /^([A-Z]+)(\d+)$/.exec(address)!;
+        return keepRows.has(Number(m[2]));
+      },
+    });
+    const summary = wb.cells.get('Summary')!;
+    // Row 15 is a formula (price per 1,000 x volume / 1,000) read by its cached value.
+    expect(summary.get('B15')).toEqual({ kind: 'number', value: 80_000, formula: true });
+    expect(summary.get('P4')).toMatchObject({ kind: 'text' });
+    for (const ref of ['A5', 'B5', 'P5', 'A1', 'A2', 'A3'])
+      expect(summary.has(ref), ref).toBe(false);
+    expect(JSON.stringify([...summary.values()])).not.toContain(ERF_SYNTHETIC_CUSTOMER);
   });
 });

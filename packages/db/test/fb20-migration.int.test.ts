@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 
-import {
-  ERF_COSTING_TEMPLATE_SEED,
-  MODEL_SUMMARY_TEMPLATES_SEED,
-  PERMISSION_MATRIX,
-} from '@ccq/domain';
+import { PERMISSION_MATRIX } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
+import {
+  MODEL_SUMMARY_TEMPLATES_0042,
+  MODEL_SUMMARY_TEMPLATES_0048,
+} from './model-summary-history';
 import { OFFER_LETTER_TEMPLATE_0048 } from './offer-letter-history';
 import type { Tx } from '../src/client';
 
@@ -43,20 +43,8 @@ const runMigration = async (tx: Tx) => {
   for (const s of statements) await tx.execute(sql.raw(s));
 };
 
-const json = <T>(v: T): unknown => JSON.parse(JSON.stringify(v));
-
 /** The costing map as FB-14 seeded it: no offer piece price, the FB-14 note. */
-const PRE_FB20_TEMPLATES = json(
-  MODEL_SUMMARY_TEMPLATES_SEED.map((t) =>
-    t.templateId === ERF_COSTING_TEMPLATE_SEED.templateId
-      ? {
-          ...t,
-          note: t.note!.replace(/ FB-20: .*$/, ''),
-          fields: t.fields.filter((f) => f.key !== 'offer_piece_price'),
-        }
-      : t,
-  ),
-);
+const PRE_FB20_TEMPLATES = MODEL_SUMMARY_TEMPLATES_0042;
 
 async function toPreFb20State(tx: Tx) {
   await tx.execute(sql`delete from app_setting where key like 'offer_letter_%'`);
@@ -115,7 +103,8 @@ describe('0048 FB-20 data migration', () => {
         },
         { key: 'offer_letter_wording_approved', value: false, provisional: true },
       ]);
-      expect(await templates(tx)).toEqual(json(MODEL_SUMMARY_TEMPLATES_SEED));
+      // What 0048 wrote (FB-40's 0067 later switches the map on with its variant columns).
+      expect(await templates(tx)).toEqual(MODEL_SUMMARY_TEMPLATES_0048);
       // What 0048 wrote: FB-35's migration (fb35_handoff_roles) later adds the three hand-off roles and widens PostAward's
       // offer.read from Closed – Won to Commit & Hand Off too (fb35-migration test).
       const expected = (['offer.generate', 'offer.read'] as const).flatMap((p) =>
@@ -136,7 +125,7 @@ describe('0048 FB-20 data migration', () => {
       // Idempotent: a second run adds nothing and does not add the field twice.
       await runMigration(tx);
       expect(await settings(tx)).toHaveLength(3);
-      expect(await templates(tx)).toEqual(json(MODEL_SUMMARY_TEMPLATES_SEED));
+      expect(await templates(tx)).toEqual(MODEL_SUMMARY_TEMPLATES_0048);
     });
   });
 

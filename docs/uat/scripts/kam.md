@@ -372,6 +372,13 @@ From the Dec 4 sync (N1204-05, N1204-06, N1204-09). Which tooling-commitment ans
 | 166 | Tick **Terms checked** and **Save terms**. Save again without changing anything, then change only the **Notes**, then change **Tooling payment** and save. | The first two saves keep "Checked by <you> on <date>". The change to the tooling payment clears it and says so: "Your change cleared “Terms checked”. Tick it again once the terms are right." Tick it again and save: the line goes. | | |
 | 167 | On the tab, read the key above the fields. | "Fields marked * are needed before Final Review can release the offer." | | |
 
+## FB-40: the offer letter reads the costing workbook (2026-12-04)
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 168 | On a two-item quote in Customer Decision whose costing workbook has a costing column chosen for each item, open **Overview** → **Offer letter**. | Each item's price is the price per 1,000 from the column Pricing chose for it on the **Quoting** tab. | | |
+| 169 | On a two-item quote in Customer Decision where Pricing has not chosen a column for an item, open the **Offer letter** card. | The card cannot make the letter yet and says, for each item without one: "The costing column for Item <n> is not chosen. Pricing chooses it on the Quoting tab." Ask the pricing lead; once they choose it, the letter can be made. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

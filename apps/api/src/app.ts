@@ -128,6 +128,8 @@ export interface AppDeps {
   mail?: MailTransport;
   /** Test seam: the Fabric mirror reader (defaults to the REST API when FABRIC_* ids are set, B-27). */
   fabric?: FabricMirrorReader;
+  /** Test seam (FB-40): how many versions the Admin's bulk "read again" takes a call (default 50). */
+  modelSummaryBulkCap?: number;
 }
 
 const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));

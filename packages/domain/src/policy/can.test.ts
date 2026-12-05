@@ -155,6 +155,9 @@ const EXPECTED: Record<string, Role[]> = {
   // FB-38 (N1203-10, provisional): the outer bound only. Who may flag a given quote is the current gate's
   // configured decider (`canFlagField`, field-flags.test.ts covers allowed and denied for every role).
   'quote.flagField': ['KAM', 'SalesLeader', 'EngLead', 'PricingLead', 'Approver'],
+  // FB-40 (N1204-01): the outer bound only. When (Quoting, or the lead's late first choice after G3) is
+  // planCostingColumnChoice (costing-columns.test.ts covers allowed and denied for every role).
+  'quoting.chooseCostingColumn': ['Pricing', 'PricingLead', 'Admin'],
 };
 
 describe('FB-38 quote.flagField', () => {
