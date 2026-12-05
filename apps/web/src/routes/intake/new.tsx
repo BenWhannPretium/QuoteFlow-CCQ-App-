@@ -975,7 +975,9 @@ function Wizard({
                 setItems((list) =>
                   list.map((it) =>
                     which === 'all' ||
-                    !(it.drawingStatus && cfg.intake.drawingProvidedCodes.includes(it.drawingStatus))
+                    !(
+                      it.drawingStatus && cfg.intake.drawingProvidedCodes.includes(it.drawingStatus)
+                    )
                       ? { ...it, drawingStatus: code }
                       : it,
                   ),

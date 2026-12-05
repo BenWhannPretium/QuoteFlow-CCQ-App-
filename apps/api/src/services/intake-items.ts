@@ -93,8 +93,7 @@ export async function drawingCheck(
   return {
     ids,
     hasRender: all.some((f) => (RENDER_ATTACHMENT_KINDS as readonly string[]).includes(f.kind)),
-    has: (item) =>
-      files.length > 0 || (item.linkedDrawingIds ?? []).some((id) => ids.has(id)),
+    has: (item) => files.length > 0 || (item.linkedDrawingIds ?? []).some((id) => ids.has(id)),
   };
 }
 

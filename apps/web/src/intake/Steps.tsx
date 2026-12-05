@@ -2713,10 +2713,7 @@ export function ReviewStep({
           goTo={(step, field) => goTo(step, field, many ? specMissingItem : undefined)}
           {...(many && specMissingItem
             ? {
-                itemName: draftItemName(
-                  items.items[specMissingItem - 1]!,
-                  specMissingItem - 1,
-                ),
+                itemName: draftItemName(items.items[specMissingItem - 1]!, specMissingItem - 1),
               }
             : {})}
           concept={Boolean(
