@@ -60,6 +60,7 @@ import {
   deliverPlanned,
 } from './handoff-notifications';
 import {
+  csrTeamOf,
   customerDecisionView,
   handoffAssignments,
   handoffValues,
@@ -359,11 +360,16 @@ export class OutcomeService {
               displayName: assignee.displayName,
               active: assignee.active,
               roles: assignee.roles,
+              email: assignee.email,
+              upn: assignee.upn,
             }
           : null,
         actorId: actor.userId,
         now,
         receivingRoles: ctx.outcome.receivingRoles,
+        // FB-42 (N1204-14, N1204-15): who the NPI lead may assign; a CSR lead's own team, when listed.
+        npiAssigneeRoles: ctx.outcome.npiAssigneeRoles,
+        csrTeam: kind === 'csr' ? await csrTeamOf(tx, actor, ctx.outcome.csrTeams) : null,
       });
       if (!plan.ok) {
         throw new OutcomeError(

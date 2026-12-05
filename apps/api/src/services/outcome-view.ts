@@ -14,7 +14,9 @@ import type { DbOrTx } from '@ccq/db';
 import {
   getHandoffRecord,
   getSetting,
+  getUserWithRoles,
   listActiveUsersWithRoles,
+  listActiveUsersWithRolesAndEmail,
   listCurrentModelVersions,
   listSfStageMap,
   listUsersByIds,
@@ -25,14 +27,21 @@ import {
 import {
   ACCEPTANCE_EVIDENCE_TYPES,
   CSR_ROLE,
+  CSR_TEAMS_SETTING,
   CUSTOMER_DECISION_STAGE_KEY,
+  HANDOFF_NPI_ASSIGNEE_ROLES_SETTING,
+  csrTeamForAssigner,
+  csrTeamsOrEmpty,
+  matchesAnyEmail,
+  npiAssigneeRolesOrSeed,
+  type CsrTeam,
+  type Role,
   HANDOFF_CSR_ASSIGNMENT_SETTING,
   HANDOFF_CSR_HELP_SEED,
   HANDOFF_CSR_HELP_SETTING,
   HANDOFF_NPI_ASSIGNMENT_SETTING,
   HANDOFF_NPI_HELP_SEED,
   HANDOFF_NPI_HELP_SETTING,
-  NPI_ENGINEER_ROLE,
   HANDOFF_RECEIVING_ROLES_SEED,
   HANDOFF_STAGE_KEYS,
   NEGOTIATING_OUTCOME,
@@ -88,6 +97,44 @@ export interface OutcomeSettings {
   csrAssignmentEnabled: boolean;
   npiHelp: string;
   csrHelp: string;
+  /**
+   * FB-42 (N1204-14, provisional): the roles the NPI hand-off lead may assign (`handoff_npi_assignee_roles`,
+   * seeded `PostAward`; a malformed value reads as the seed).
+   */
+  npiAssigneeRoles: Role[];
+  /** FB-42 (N1204-15, provisional): each CSR lead's team (`csr_teams`, seeded `[]`: every CSR). */
+  csrTeams: CsrTeam[];
+}
+
+/**
+ * FB-42 (N1204-15): the CSR lead's team for `actor` (by their email or UPN, any case), or null for every
+ * active CSR (no entry in `csr_teams`, or an Admin). The picker and the server's refusal both use it.
+ */
+export async function csrTeamOf(
+  db: DbOrTx,
+  actor: Actor,
+  teams: readonly CsrTeam[],
+): Promise<CsrTeam | null> {
+  if (teams.length === 0) return null;
+  const me = await getUserWithRoles(db, actor.userId);
+  return csrTeamForAssigner(teams, {
+    email: me?.email ?? null,
+    upn: me?.upn ?? null,
+    roles: actor.roles,
+  });
+}
+
+/** FB-42: the CSR picker: the lead's team when they have one, otherwise every active CSR (as before). */
+async function csrCandidatesFor(
+  db: DbOrTx,
+  actor: Actor,
+  teams: readonly CsrTeam[],
+): Promise<{ id: string; displayName: string }[]> {
+  const team = await csrTeamOf(db, actor, teams);
+  if (!team) return listActiveUsersWithRoles(db, [CSR_ROLE]);
+  return (await listActiveUsersWithRolesAndEmail(db, [CSR_ROLE]))
+    .filter((u) => matchesAnyEmail(u, team.memberEmails))
+    .map((u) => ({ id: u.id, displayName: u.displayName }));
 }
 
 export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> {
@@ -104,6 +151,8 @@ export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> 
     csrOn,
     npiHelp,
     csrHelp,
+    npiAssignees,
+    teams,
   ] = await Promise.all([
     getSetting(db, 'validity_warning_days'),
     getSetting(db, 'handoff_receiving_roles'),
@@ -117,6 +166,8 @@ export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> 
     getSetting(db, HANDOFF_CSR_ASSIGNMENT_SETTING),
     getSetting(db, HANDOFF_NPI_HELP_SETTING),
     getSetting(db, HANDOFF_CSR_HELP_SETTING),
+    getSetting(db, HANDOFF_NPI_ASSIGNEE_ROLES_SETTING),
+    getSetting(db, CSR_TEAMS_SETTING),
   ]);
   // FB-26 (N17-32): display only: a malformed link is hidden rather than breaking the quote page.
   const cerLink = (v: unknown, key: string) => {
@@ -166,6 +217,8 @@ export async function loadOutcomeSettings(db: DbOrTx): Promise<OutcomeSettings> 
     csrAssignmentEnabled: csrOn === true,
     npiHelp: typeof npiHelp === 'string' && npiHelp.trim() ? npiHelp : HANDOFF_NPI_HELP_SEED,
     csrHelp: typeof csrHelp === 'string' && csrHelp.trim() ? csrHelp : HANDOFF_CSR_HELP_SEED,
+    npiAssigneeRoles: npiAssigneeRolesOrSeed(npiAssignees),
+    csrTeams: csrTeamsOrEmpty(teams),
   };
 }
 
@@ -391,9 +444,12 @@ export async function customerDecisionView(
     !!handoff && settings.npiAssignmentEnabled && can(actor, 'handoff.review', state);
   const canAssignCsr =
     !!handoff && settings.csrAssignmentEnabled && can(actor, 'handoff.assignCsr', state);
+  // FB-42: the NPI picker offers the roles in handoff_npi_assignee_roles (seeded PostAward, as before);
+  // a CSR lead with a team in csr_teams is offered only their team (matched by email or UPN, any case);
+  // anyone else (no team, or an Admin) every active CSR, as before.
   const [npiCandidates, csrCandidates] = await Promise.all([
-    canAssignNpi ? listActiveUsersWithRoles(db, [NPI_ENGINEER_ROLE]) : [],
-    canAssignCsr ? listActiveUsersWithRoles(db, [CSR_ROLE]) : [],
+    canAssignNpi ? listActiveUsersWithRoles(db, settings.npiAssigneeRoles) : [],
+    canAssignCsr ? csrCandidatesFor(db, actor, settings.csrTeams) : [],
   ]);
   const nameOf = (id: string | null | undefined) => (id ? (names.get(id) ?? null) : null);
   const part = (

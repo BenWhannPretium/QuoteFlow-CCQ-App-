@@ -344,6 +344,23 @@ describe('the lead send-back email (DR-pricing-finance-05)', () => {
   });
 });
 
+describe('FB-42 (N1204-11): the payback request and the costing workbook', () => {
+  it('tells Finance to build from the costing model while it may open it, and not once it may not', () => {
+    const on = renderEmail(
+      model('quote.ready_for_roi', { payload: FIXTURES['quote.ready_for_roi'] ?? {} }),
+    );
+    expect(on.text).toContain('Build it from the costing model and upload it on the Quoting tab.');
+    const off = renderEmail(
+      model('quote.ready_for_roi', {
+        payload: { ...FIXTURES['quote.ready_for_roi'], costingFile: 'no' },
+      }),
+    );
+    expect(off.text).not.toContain('costing model');
+    expect(off.text).toContain('Upload it on the Quoting tab.');
+    expect(off.html).not.toContain('costing model');
+  });
+});
+
 describe('html escaping', () => {
   it('escapes interpolated values and keeps nested templates', () => {
     expect(escapeHtml(`<a href="x">&'`)).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;');

@@ -29,6 +29,7 @@ import {
   asQuoteId,
   asUserId,
   can,
+  canReadAttachmentKind,
   canSeeCommercialFields,
   computeTimeInStage,
   filterFinalReviewQueue,
@@ -45,6 +46,7 @@ import {
   type WorkflowConfig,
 } from '@ccq/domain';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { finalReviewChecks } from './commercial';
 import { engineeringView } from './engineering-view';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
@@ -273,13 +275,18 @@ export class FinalReviewService {
         );
       }
       const q = row.quote;
-      const [state, raw, attachments, pricing] = await Promise.all([
+      const [state, raw, allAttachments, pricing, read] = await Promise.all([
         loadQuoteState(tx, q.id),
         listGateDecisionsWithNames(tx, q.id),
         listAttachments(tx, q.id),
         getPricingRecord(tx, q.id),
+        loadAttachmentReadSettings(tx),
       ]);
       const quoteState = state!;
+      // FB-42 (N1204-11): only the files the caller may open (Finance: no price table or offer letter).
+      const attachments = allAttachments.filter((a) =>
+        canReadAttachmentKind(actor, a.kind, quoteState, read),
+      );
       const summary = summaryDto(row, ctx);
       const commercial = canSeeCommercialFields(actor);
       const [engineering, quoting] = await Promise.all([

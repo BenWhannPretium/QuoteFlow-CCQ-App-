@@ -128,7 +128,7 @@ export const attachmentRoutes: FastifyPluginAsyncZod<AttachmentRoutesOptions> = 
       schema: {
         tags,
         summary:
-          "The quote's files (kind, name, size, uploader, date), oldest first, with whether the caller may remove each. Follows quote.read scope",
+          "The quote's files (kind, name, size, uploader, date), oldest first, with whether the caller may remove each. Follows quote.read scope. FB-42: only the kinds the caller may read: the price table, the offer letter and the costing workbook need quote.read.commercialFields (the costing workbook also roi.upload while finance_reads_costing_workbook is on), the payback model roi.read",
         security,
         params: QuoteNumberParams,
         response: { 200: AttachmentListResponse },
@@ -147,17 +147,18 @@ export const attachmentRoutes: FastifyPluginAsyncZod<AttachmentRoutesOptions> = 
   );
 
   // FB-14 (F-031 summary half, D-013): the one-page summary of the current costing, payback and price
-  // table models, read from each workbook at upload. Figures, so quote.read.commercialFields (every role
-  // that reads a quote holds it today, CLAUDE.md rule 2); app_setting.model_summary_visible off returns
-  // no figures at all.
+  // table models, read from each workbook at upload. Figures: FB-42 (N1204-11) returns each kind only to
+  // whoever may read it (the payback summary with roi.read, costing and price table with
+  // quote.read.commercialFields), so the route needs quote.read and the service filters (403 with
+  // neither permission); app_setting.model_summary_visible off returns no figures at all.
   app.get(
     '/quotes/:quoteNumber/model-summaries',
     {
-      config: { permission: 'quote.read.commercialFields' },
+      config: { permission: 'quote.read' },
       schema: {
         tags,
         summary:
-          "The summaries of the quote's current Quoting models (costing, payback, price table): the figures read from each workbook's cached values at upload, the file, version, uploader and date, and advisory warnings (an Excel error, a blank headline figure, a zero or negative payback, a payback above the hurdle). Read-only; nothing is recomputed. `visible: false` when an Admin has turned the figures off. Follows quote.read scope",
+          "The summaries of the quote's current Quoting models (costing, payback, price table): the figures read from each workbook's cached values at upload, the file, version, uploader and date, and advisory warnings (an Excel error, a blank headline figure, a zero or negative payback, a payback above the hurdle). Read-only; nothing is recomputed. `visible: false` when an Admin has turned the figures off. Follows quote.read scope. FB-42: only the kinds the caller may read: the payback summary with roi.read, the costing and price-table summaries with quote.read.commercialFields (Finance gets the payback summary only); 403 with neither",
         security,
         params: QuoteNumberParams,
         response: { 200: ModelSummaryListResponse },
@@ -219,7 +220,7 @@ export const attachmentRoutes: FastifyPluginAsyncZod<AttachmentRoutesOptions> = 
       schema: {
         tags,
         summary:
-          'Download a file: authorization check, an audit row, then a 302 to a short-lived link (SharePoint download URL, Blob SAS or a signed local link). `format=json` returns the link instead (the SPA)',
+          'Download a file: authorization check, an audit row, then a 302 to a short-lived link (SharePoint download URL, Blob SAS or a signed local link). `format=json` returns the link instead (the SPA). FB-42: 404 for a file of a kind the caller may not read (as the list)',
         security,
         params: AttachmentParams,
         querystring: AttachmentDownloadQuery,

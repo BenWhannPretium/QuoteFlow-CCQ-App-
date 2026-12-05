@@ -10,7 +10,7 @@ import {
 import { schema, type DbClient } from '@ccq/db';
 import { proposalCalendarDate } from '@ccq/domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, prepareModels } from './model-helpers';
@@ -766,5 +766,112 @@ describe('an acceptance made by an assignment holds whatever handoff_receiving_r
       cerStatus: 'not_required',
       receivingRole: 'npi_post_award_pm',
     });
+  });
+});
+
+/**
+ * FB-42 (Dec 4 QuoteFlow Sync; provisional): the NPI picker follows `handoff_npi_assignee_roles`
+ * (N1204-14) and a CSR lead's picker follows their team in `csr_teams` (N1204-15). Emails here are the
+ * synthetic personas' example.com addresses; the setting ships empty.
+ */
+describe('FB-42: the pickers follow handoff_npi_assignee_roles and csr_teams', () => {
+  async function setJson(key: string, value: unknown) {
+    await db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = ${key}`,
+    );
+  }
+  const emailOf = async (key: string) => {
+    const [u] = await db.db
+      .select({ email: schema.appUser.email, upn: schema.appUser.upn })
+      .from(schema.appUser)
+      .where(eq(schema.appUser.id, await userId(key)));
+    return (u!.email ?? u!.upn).toUpperCase();
+  };
+  const candidates = async (qn: string, by: string, part: 'npi' | 'csr') =>
+    (await detail(qn, by)).customerDecision.handoffAssignment![part].candidates.map((c) => c.id);
+
+  beforeAll(async () => {
+    await userId('product-engineer');
+  });
+  afterEach(async () => {
+    await setJson('handoff_npi_assignee_roles', ['PostAward']);
+    await setJson('csr_teams', []);
+  });
+
+  it('seeds both settings as today: PostAward only, no teams', async () => {
+    const rows = await db.db
+      .select({ key: schema.appSetting.key, value: schema.appSetting.value })
+      .from(schema.appSetting)
+      .where(inArray(schema.appSetting.key, ['handoff_npi_assignee_roles', 'csr_teams']))
+      .orderBy(schema.appSetting.key);
+    expect(rows).toEqual([
+      { key: 'csr_teams', value: [] },
+      { key: 'handoff_npi_assignee_roles', value: ['PostAward'] },
+    ]);
+  });
+
+  it('the NPI picker offers the roles the setting names, and the server refuses any other', async () => {
+    await npi(true);
+    const qn = await inCommit();
+    const pe = await userId('product-engineer');
+    const pa = await userId('post-award');
+    // Seeded: the NPI project engineer only.
+    expect(await candidates(qn, 'npi-lead', 'npi')).toContain(pa);
+    expect(await candidates(qn, 'npi-lead', 'npi')).not.toContain(pe);
+    expect((await assignNpi(qn, 'npi-lead', 'product-engineer')).statusCode).toBe(422);
+    // ProductEngineer only.
+    await setJson('handoff_npi_assignee_roles', ['ProductEngineer']);
+    expect(await candidates(qn, 'npi-lead', 'npi')).toEqual([pe]);
+    expect((await assignNpi(qn, 'npi-lead', 'post-award')).statusCode).toBe(422);
+    ok(await assignNpi(qn, 'npi-lead', 'product-engineer'), 200);
+    expect(await handoffRow(qn)).toMatchObject({ npiEngineerId: pe });
+    // The product engineer reads the quote it was given, and edits nothing.
+    expect(
+      (await detail(qn, 'product-engineer')).customerDecision.handoffAssignment?.npi,
+    ).toMatchObject({ assigneeId: pe, canAssign: false });
+  });
+
+  it('no team (the seed, or a lead not listed): every active CSR, as before', async () => {
+    await csr(true);
+    const qn = await inCommit();
+    const csrId = await userId('csr');
+    expect(await candidates(qn, 'csr-lead', 'csr')).toContain(csrId);
+    await setJson('csr_teams', [
+      { leadEmail: 'someone.else@example.com', memberEmails: ['nobody@example.com'] },
+    ]);
+    expect(await candidates(qn, 'csr-lead', 'csr')).toContain(csrId);
+    ok(await assignCsr(qn, 'csr-lead', 'csr'), 200);
+  });
+
+  it('a lead with a team sees only their team, matched by email without regard to case; the server refuses anyone else', async () => {
+    await csr(true);
+    const csrId = await userId('csr');
+    const lead = await emailOf('csr-lead');
+    // A team without the CSR: nobody to offer, and the assignment is refused.
+    await setJson('csr_teams', [{ leadEmail: lead, memberEmails: ['nobody@example.com'] }]);
+    const qn = await inCommit();
+    expect(await candidates(qn, 'csr-lead', 'csr')).toEqual([]);
+    const refused = await assignCsr(qn, 'csr-lead', 'csr');
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.body).toContain('your own team');
+    expect((await handoffRow(qn)).csrUserId).toBeNull();
+    // An Admin is offered everyone and may assign anyone.
+    expect(await candidates(qn, 'admin', 'csr')).toContain(csrId);
+    // The CSR on the lead's team (the email upper-cased in the setting): offered and assigned.
+    await setJson('csr_teams', [
+      { leadEmail: lead, memberEmails: ['nobody@example.com', await emailOf('csr')] },
+    ]);
+    expect(await candidates(qn, 'csr-lead', 'csr')).toEqual([csrId]);
+    ok(await assignCsr(qn, 'csr-lead', 'csr'), 200);
+    expect((await handoffRow(qn)).csrUserId).toBe(csrId);
+  });
+
+  it('an Admin assigns a CSR outside every team', async () => {
+    await csr(true);
+    await setJson('csr_teams', [
+      { leadEmail: await emailOf('csr-lead'), memberEmails: ['nobody@example.com'] },
+    ]);
+    const qn = await inCommit();
+    ok(await assignCsr(qn, 'admin', 'csr'), 200);
   });
 });

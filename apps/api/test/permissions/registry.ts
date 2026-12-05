@@ -684,12 +684,14 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/quotes/${SAMPLE_QUOTE}/roi-model`,
     permission: 'roi.upload',
   },
-  // FB-14 (D-013): model summaries are figures (quote.read.commercialFields: every role today, rule 2).
+  // FB-14 (D-013): model summaries are figures. FB-42 (N1204-11): the gate is the quote.read floor and
+  // the service returns each kind to whoever may read it (the payback summary with roi.read, costing and
+  // price table with quote.read.commercialFields; 403 with neither): quoting-steps.int.test.ts.
   {
     method: 'GET',
     route: '/api/v1/quotes/:quoteNumber/model-summaries',
     url: `/api/v1/quotes/${SAMPLE_QUOTE}/model-summaries`,
-    permission: 'quote.read.commercialFields',
+    permission: 'quote.read',
   },
   {
     method: 'GET',

@@ -24,6 +24,9 @@ export const SERVICE_CHECKED_PERMISSIONS: Partial<Record<Permission, string>> = 
     'POST /quotes/:quoteNumber/terms/exception/decision, a request in its tier (floor quote.read): terms-fb31.int.test.ts',
   'terms.exception.decide.senior':
     'POST /quotes/:quoteNumber/terms/exception/decision, a request in its tier (floor quote.read): terms-fb31.int.test.ts',
+  // FB-42 (N1204-11): the payback model file and its summary, by kind (policy/attachment-access.ts).
+  'roi.read':
+    'GET /quotes/:quoteNumber/model-summaries, GET /quotes/:quoteNumber/attachments and GET /attachments/:id/download, the roi_model kind (floor quote.read): quoting-steps.int.test.ts',
 };
 
 const describeGrant = (role: Role, grant: Grant): string => {
