@@ -315,7 +315,11 @@ export class FinalReviewService {
         g2Outcome: g2?.outcomeKey ?? null,
         g2Note: g2?.note ?? null,
         // FB-17 (W13-22): capital needed, from the figure, the flag or an old "capital required".
-        capital: capitalNeed(quoteState.fields, ctx.commercial.derived.capitalNeededAboveUsd),
+        // FB-42 (N1204-11): the figure stays out of the message for a reader without the figures (Finance).
+        capital: withoutCapitalFigure(
+          capitalNeed(quoteState.fields, ctx.commercial.derived.capitalNeededAboveUsd),
+          commercial,
+        ),
         priceApproved: priceApprovalStatus(record).approved,
         // FB-19: the capacity rows of every item.
         capacityEvidenceRows:
@@ -375,4 +379,12 @@ export class FinalReviewService {
       return result;
     });
   }
+}
+
+/** FB-42 (N1204-11): capital need as a reader without `quote.read.commercialFields` may be told it. */
+function withoutCapitalFigure<T extends { prelimCapitalUsd: number | null }>(
+  need: T,
+  commercial: boolean,
+): T {
+  return commercial ? need : { ...need, prelimCapitalUsd: null };
 }

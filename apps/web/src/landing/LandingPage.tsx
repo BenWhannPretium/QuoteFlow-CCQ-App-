@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { SkeletonCard } from '@/components/Skeletons';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { usePublicConfig } from '@/config/public-config';
 import type { AnalyticsSearch } from '@/lib/analytics-search';
 import { api } from '@/lib/api';
 import {
@@ -29,7 +30,13 @@ import { cn } from '@/lib/utils';
 import { useDocumentTitle } from '@/shell/useDocumentTitle';
 
 import { RoleDashboard } from './Dashboards';
-import { LANDINGS, landingFor, landingRolesFor, type LandingDefinition } from './landings';
+import {
+  LANDINGS,
+  landingFor,
+  landingRolesFor,
+  landingWithSettings,
+  type LandingDefinition,
+} from './landings';
 import { quickstartHref } from './quickstart';
 import { readWelcomeDismissed, rememberWelcomeDismissed, welcomeJobsFor } from './welcome';
 import { WelcomeCard } from './WelcomeCard';
@@ -164,7 +171,7 @@ function ViewSwitch({
 }
 
 function MyWork({
-  landing,
+  landing: definition,
   eyebrow,
   views,
 }: {
@@ -173,11 +180,14 @@ function MyWork({
   views: ReactNode;
 }) {
   const me = useCurrentUser();
+  // FB-42 (N1204-11): Finance's copy follows finance_reads_costing_workbook.
+  const { data: config } = usePublicConfig();
+  const landing = landingWithSettings(definition, config?.settings);
   const roles = landingRolesFor(me.roles);
   useDocumentTitle(commandCenterTitle(landing.title));
   // First run: the welcome card, until this person puts it away (remembered per user).
   const [welcomed, setWelcomed] = useState(() => readWelcomeDismissed(me.user.id));
-  const showWelcome = !welcomed && welcomeJobsFor(landing.role) !== null;
+  const showWelcome = !welcomed && welcomeJobsFor(landing.role, config?.settings) !== null;
   const quickstartLink = useRef<HTMLAnchorElement>(null);
   const dismissWelcome = () => {
     rememberWelcomeDismissed(me.user.id);

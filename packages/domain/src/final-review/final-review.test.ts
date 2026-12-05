@@ -780,6 +780,23 @@ describe('review warnings', () => {
     expect(capital({})).toEqual([]);
   });
 
+  it('FB-42: a reader without the figures (Finance) is told capital is needed, without the figure', () => {
+    const need = capitalNeed({ prelim_capital_usd: 250_000 });
+    expect(
+      reviewWarnings({
+        ...base,
+        g2Outcome: 'proceed',
+        capital: { ...need, prelimCapitalUsd: null },
+      }),
+    ).toEqual([
+      {
+        code: 'G2_CAPITAL_REQUIRED',
+        severity: 'risk',
+        message: 'Capital is needed: the preliminary capital is above the capital-needed threshold',
+      },
+    ]);
+  });
+
   it('passes the quoting and qualification warnings through, and says when a tier bars the viewer', () => {
     const out = reviewWarnings({
       ...base,

@@ -134,8 +134,26 @@ export const WELCOME_JOBS: Record<Role, WelcomeJobs> = {
 };
 
 /** The role's three jobs; null for a role this build does not know (the card is then left out). */
-export const welcomeJobsFor = (role: string): WelcomeJobs | null =>
-  (WELCOME_JOBS as Record<string, WelcomeJobs | undefined>)[role] ?? null;
+export const welcomeJobsFor = (
+  role: string,
+  settings?: Record<string, unknown>,
+): WelcomeJobs | null => {
+  const jobs = (WELCOME_JOBS as Record<string, WelcomeJobs | undefined>)[role] ?? null;
+  // FB-42 (N1204-11; provisional): with `finance_reads_costing_workbook` off, Finance does not open the
+  // costing model; it reads the request instead.
+  if (jobs && role === 'Finance' && settings?.finance_reads_costing_workbook === false) {
+    return jobs.map((j) =>
+      j.job === 'Download the current costing model' ? FINANCE_NO_COSTING_JOB : j,
+    ) as unknown as WelcomeJobs;
+  }
+  return jobs;
+};
+
+/** FB-42: Finance's second job while it does not open the costing model. */
+export const FINANCE_NO_COSTING_JOB = {
+  job: 'Read the payback request and its note',
+  where: 'the quote’s Quoting tab, step 2',
+} as const;
 
 // Whether a person has dismissed the card, per user, in `localStorage`. The preferences API holds email
 // switches only (one per notification type, an unknown key is refused), so this cannot live there

@@ -448,6 +448,23 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       cycleTimeS: 14.5,
       toolingNotes: 'Reuse the 2025 mold base',
     });
+    // FB-42 (N1204-11): capital readiness is commercial; Finance reads the panel without it.
+    const finPanel = RequoteSourceResponse.parse(
+      (await persona('finance').get(`/api/v1/quotes/${newQn}/requote-source`)).json(),
+    );
+    expect(finPanel).toMatchObject({
+      readable: true,
+      capitalReadiness: null,
+      capitalReadinessLabel: null,
+    });
+    // The engineering facts as the lead reads them (the item summary's own figures are redacted).
+    expect(finPanel.items[0]).toMatchObject({
+      itemNo: 1,
+      plantCode: 'AURORA',
+      cavitation: 8,
+      cycleTimeS: 14.5,
+      toolingNotes: 'Reuse the 2025 mold base',
+    });
     // Not a re-quote: 404.
     expect((await persona('eng-lead').get(`/api/v1/quotes/${qn}/requote-source`)).statusCode).toBe(
       404,
