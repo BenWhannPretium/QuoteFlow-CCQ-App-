@@ -1124,13 +1124,15 @@
           "fileName": "cost_model.xlsx",
           "uploadedByName": "Lorenza McGlynn",
           "uploadedAt": "<time>",
-          "status": "not_configured",
-          "reason": null,
-          "reasonText": "No summary is set up for this kind of file yet.",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
           "templateId": null,
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
           "fields": [],
           "warnings": []
         },
@@ -1148,6 +1150,8 @@
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
           "fields": [],
           "warnings": []
         },
@@ -1165,10 +1169,13 @@
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": true,
           "fields": [],
           "warnings": []
         }
-      ]
+      ],
+      "costingColumns": null
     }
   },
   "PricingLead GET /quotes/:qn/timeline": {
@@ -3497,13 +3504,15 @@
           "fileName": "cost_model.xlsx",
           "uploadedByName": "Lorenza McGlynn",
           "uploadedAt": "<time>",
-          "status": "not_configured",
-          "reason": null,
-          "reasonText": "No summary is set up for this kind of file yet.",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
           "templateId": null,
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
           "fields": [],
           "warnings": []
         },
@@ -3521,6 +3530,8 @@
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
           "fields": [],
           "warnings": []
         },
@@ -3538,10 +3549,13 @@
           "templateLabel": null,
           "mapProvisional": null,
           "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
           "fields": [],
           "warnings": []
         }
-      ]
+      ],
+      "costingColumns": null
     }
   },
   "KAM GET /quotes/:qn/timeline": {
