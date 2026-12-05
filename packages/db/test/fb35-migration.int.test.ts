@@ -55,7 +55,7 @@ const NEW = { kind: 'stages', stageKeys: ['COMMIT_HANDOFF', 'AWARDED'] };
 /** The pre-FB-35 state: no rows for the new roles, PostAward reading Closed – Won only. */
 async function preFb35(tx: Tx) {
   await tx.execute(sql`DELETE FROM role_permission WHERE role IN ('NpiLead', 'CsrLead', 'Csr')`);
-  // FB-42's roi.read (0067) did not exist yet.
+  // FB-42's roi.read (0068) did not exist yet.
   await tx.execute(sql`DELETE FROM role_permission WHERE permission = 'roi.read'`);
   await tx.execute(sql`
     UPDATE role_permission SET qualifier = ${JSON.stringify(OLD)}::jsonb, version = 1, approved_at = null
@@ -74,7 +74,7 @@ async function handoffGrants(tx: Tx) {
 /**
  * Permissions a later migration adds for the hand-off roles: FB-36's assignments come from 0062
  * (fb36-migration.int.test.ts), FB-39's promise date from 0064 (fb39-migration.int.test.ts) and FB-42's
- * roi.read from 0067 (fb42-migration.int.test.ts), so 0061 does not insert them.
+ * roi.read from 0068 (fb42-migration.int.test.ts), so 0061 does not insert them.
  */
 const LATER_PERMISSIONS = new Set([
   'handoff.review',
@@ -82,7 +82,7 @@ const LATER_PERMISSIONS = new Set([
   'handoff.promiseDate',
   'roi.read',
 ]);
-/** The hand-off roles 0061 knew; FB-42's ProductEngineer comes from 0067 (fb42-migration test). */
+/** The hand-off roles 0061 knew; FB-42's ProductEngineer comes from 0068 (fb42-migration test). */
 const FB35_ROLES: readonly string[] = ['PostAward', 'NpiLead', 'CsrLead', 'Csr'];
 
 /**
