@@ -4288,6 +4288,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "maps_key": {
+          "name": "maps_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "map_provisional": {
           "name": "map_provisional",
           "type": "boolean",

@@ -102,6 +102,26 @@ const iso = (d: Date) => d.toISOString();
  * CM%"), for the blocker when an uploaded workbook does not match. Labels only (the template's own words),
  * never a cell's content.
  */
+/**
+ * FB-40: each item's costing column for the offer letter's audit row: the column, how it was settled
+ * (chosen, the default first column, or missing) and whether the choice that priced it was made after
+ * Pricing approval (G3, the pricing lead's late first choice). Null when the map reads no columns.
+ */
+export function auditedCostingColumns(
+  facts: Pick<OfferFacts, 'items' | 'costing'>,
+): { itemNo: number; col: string | null; status: string; chosenAfterG3: boolean }[] | null {
+  const newest = new Map<number, boolean>();
+  for (const c of facts.costing?.choices ?? []) newest.set(c.itemNo, c.afterG3 ?? false);
+  return (
+    offerItemColumns(facts)?.map((c) => ({
+      itemNo: c.itemNo,
+      col: c.col,
+      status: c.status,
+      chosenAfterG3: c.status === 'chosen' && (newest.get(c.itemNo) ?? false),
+    })) ?? null
+  );
+}
+
 export function costingTemplateFacts(
   templates: readonly ModelSummaryTemplate[],
 ): OfferCostingTemplate {
@@ -306,7 +326,7 @@ export class OfferLetterService {
       const itemNoById = new Map(itemRows.map((r) => [r.id, r.itemNo]));
       const choices = choiceRows.flatMap((c) => {
         const itemNo = itemNoById.get(c.quoteItemId);
-        return itemNo === undefined ? [] : [{ itemNo, col: c.variantCol }];
+        return itemNo === undefined ? [] : [{ itemNo, col: c.variantCol, afterG3: c.afterG3 }];
       });
       const status = (summary?.status ?? 'none') as OfferCostingFacts['status'];
       costing = {
@@ -654,13 +674,9 @@ export class OfferLetterService {
             costModelAttachmentId: costing.attachmentId,
             costModelVersion: costing.version,
             acknowledgedWarnings: readiness.warnings.map((w) => w.code),
-            // FB-40: the costing column that priced each item (null: the map reads no columns).
-            costingColumns:
-              offerItemColumns(facts)?.map((c) => ({
-                itemNo: c.itemNo,
-                col: c.col,
-                status: c.status,
-              })) ?? null,
+            // FB-40: the costing column that priced each item (null: the map reads no columns), and
+            // whether the pricing lead chose it after Pricing approval (G3).
+            costingColumns: auditedCostingColumns(facts),
           },
         });
         await insertActivityEvent(tx, {

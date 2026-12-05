@@ -10,6 +10,7 @@ import {
   costingColumnWarning,
   costingVariants,
   extractModelSummary,
+  activeMapsSource,
   isBulkReadAgainCandidate,
   parseCostingColumnFirstChoiceAfterG3,
   parseModelSummaryTemplates,
@@ -354,17 +355,69 @@ describe('FB-40 read the workbook again', () => {
     expect(ROLES.filter(payback).sort()).toEqual(['Admin', 'Finance', 'PricingLead']);
   });
 
-  it('works at any stage for a summary that is not complete; refuses a complete one after Quoting', () => {
+  it('in Quoting: any status; after Pricing approval only a version the maps could not read', () => {
     const late = makeQuote('CUSTOMER_DECISION');
+    const code = (
+      role: Role,
+      quote: ReturnType<typeof makeQuote>,
+      current: Parameters<typeof planReadAgain>[3],
+    ) => {
+      const plan = planReadAgain(makeActor(role), 'cost_model', quote, current);
+      return plan.ok ? 'ok' : plan.error.code;
+    };
+    for (const status of ['complete', 'partial', 'unavailable', 'not_configured'] as const) {
+      expect(code('Pricing', quoting, { status, reason: null }), status).toBe('ok');
+    }
+    for (const role of ['Pricing', 'PricingLead', 'Admin'] as Role[]) {
+      expect(code(role, late, { status: 'none' }), role).toBe('ok');
+      expect(code(role, late, { status: 'not_configured', reason: null }), role).toBe('ok');
+      expect(code(role, late, { status: 'unavailable', reason: 'not_recognised' }), role).toBe(
+        'ok',
+      );
+      // Figures the approvers saw, or a file problem: a send-back, as a new upload would need.
+      expect(code(role, late, { status: 'complete', reason: null }), role).toBe('SECTION_LOCKED');
+      expect(code(role, late, { status: 'partial', reason: null }), role).toBe('SECTION_LOCKED');
+      expect(code(role, late, { status: 'unavailable', reason: 'unreadable' }), role).toBe(
+        'SECTION_LOCKED',
+      );
+    }
+  });
+
+  it('never looser than the upload: a closed quote, and the lead-review lock in Quoting', () => {
+    const closed = makeQuote('QUOTING', { status: 'closed' });
+    for (const role of ['Pricing', 'PricingLead', 'Admin'] as Role[]) {
+      const plan = planReadAgain(makeActor(role), 'cost_model', closed, {
+        status: 'not_configured',
+      });
+      expect(plan.ok ? 'ok' : plan.error.code, role).toBe('QUOTE_CLOSED');
+    }
+    const submitted = makeQuote('QUOTING', { pricingSubmittedAt: new Date('2026-12-04T15:00Z') });
+    const pricer = planReadAgain(makeActor('Pricing'), 'cost_model', submitted, {
+      status: 'not_configured',
+    });
+    expect(pricer.ok ? 'ok' : pricer.error.code).toBe('LOCKED_FOR_REVIEW');
     expect(
-      planReadAgain(makeActor('Admin'), 'cost_model', late, { status: 'not_configured' }).ok,
+      planReadAgain(makeActor('PricingLead'), 'cost_model', submitted, { status: 'not_configured' })
+        .ok,
     ).toBe(true);
-    const done = planReadAgain(makeActor('Admin'), 'cost_model', late, { status: 'complete' });
-    expect(done.ok).toBe(false);
-    if (!done.ok) expect(done.error.code).toBe('SECTION_LOCKED');
+    // The lock is the pricer's part: Finance's payback model is not locked by it.
     expect(
-      planReadAgain(makeActor('Admin'), 'cost_model', quoting, { status: 'complete' }).ok,
+      planReadAgain(makeActor('Finance'), 'roi_model', submitted, { status: 'not_configured' }).ok,
     ).toBe(true);
+  });
+
+  it('the maps a read is made with: null with none active, the same string for the same maps', () => {
+    const off = { ...ERF_COSTING_TEMPLATE_SEED, active: false };
+    expect(activeMapsSource([off], 'cost_model')).toBeNull();
+    expect(activeMapsSource([ERF_COSTING_TEMPLATE_SEED], 'price_table')).toBeNull();
+    const a = activeMapsSource([ERF_COSTING_TEMPLATE_SEED], 'cost_model');
+    expect(a).not.toBeNull();
+    expect(activeMapsSource([off, ERF_COSTING_TEMPLATE_SEED], 'cost_model')).toBe(a);
+    const moved = {
+      ...ERF_COSTING_TEMPLATE_SEED,
+      recognise: { ...ERF_COSTING_TEMPLATE_SEED.recognise, sheet: 'Summary 2' },
+    };
+    expect(activeMapsSource([moved], 'cost_model')).not.toBe(a);
   });
 
   it('the bulk read picks up not configured and not recognised, nothing else', () => {
@@ -479,6 +532,54 @@ describe('FB-40 offer letter prices from the chosen column', () => {
     expect(r.canGenerate).toBe(false);
   });
 
+  it('a map without variants (an Admin-edited one) behaves as before FB-40: partial blocks the letter', () => {
+    const perItem = (itemNo: number, value: number): OfferCostingField => ({
+      key: 'offer_piece_price',
+      itemNo,
+      unit: 'usd_per_1000',
+      state: 'ok',
+      number: value,
+      variantCol: null,
+      variantLabel: null,
+    });
+    const base = offerFacts();
+    const plain = (status: 'complete' | 'partial') =>
+      offerFacts({
+        costing: { ...base.costing!, status, fields: [perItem(1, 80), perItem(2, 90)] },
+      });
+    const partial = evaluateOfferReadiness(plain('partial'), offerSettings());
+    expect(partial.canGenerate).toBe(false);
+    expect(partial.blockers.find((b) => b.code === 'summary_not_complete')).toMatchObject({
+      fixAt: 'quoting',
+    });
+    // Complete: priced from each item's own field, with no column to choose.
+    const complete = evaluateOfferReadiness(plain('complete'), offerSettings());
+    expect(complete.blockers.map((b) => b.code)).not.toContain('summary_not_complete');
+    expect(complete.blockers.map((b) => b.code)).not.toContain('costing_column_missing');
+    expect(
+      offerItemPrices(plain('complete'), offerSettings()).map((x) => x.piecePricePer1000),
+    ).toEqual(['80.0000', '90.0000']);
+  });
+
+  it('with variant columns a partial summary is checked per item: only a blank chosen column blocks', () => {
+    const base = offerFacts();
+    const f = offerFacts({
+      costing: {
+        ...base.costing!,
+        status: 'partial',
+        fields: [variantPrice('B', 80.5), variantPrice('C', null)],
+        choices: [
+          { itemNo: 1, col: 'B' },
+          { itemNo: 2, col: 'C' },
+        ],
+      },
+    });
+    const r = evaluateOfferReadiness(f, offerSettings());
+    expect(r.blockers.map((b) => b.code)).not.toContain('summary_not_complete');
+    expect(r.blockers.some((b) => b.itemNo === 2)).toBe(true);
+    expect(r.blockers.some((b) => b.itemNo === 1)).toBe(false);
+  });
+
   it('a one-item quote takes column B with no choice', () => {
     const f = offerFacts();
     f.items = [f.items[0]!];
@@ -536,8 +637,14 @@ describe('FB-40 plain blocker texts', () => {
     );
   });
 
-  it('complete and partial are not refused at summary level', () => {
+  it('complete is not refused; partial only when the summary has variant columns (per item)', () => {
     expect(summaryProblem({ status: 'complete', reason: null }, hint)).toBeNull();
-    expect(summaryProblem({ status: 'partial', reason: null }, hint)).toBeNull();
+    expect(summaryProblem({ status: 'partial', reason: null }, hint, true)).toBeNull();
+    // A map without variants (an Admin-edited one): a partial summary blocks, as before FB-40.
+    expect(summaryProblem({ status: 'partial', reason: null }, hint)).toEqual({
+      message:
+        'Some figures in the costing workbook were not found or not calculated, so it cannot price the letter. Pricing fixes the workbook and uploads it again. After Pricing approval, that needs a send-back to Quoting.',
+      fixAt: 'quoting',
+    });
   });
 });

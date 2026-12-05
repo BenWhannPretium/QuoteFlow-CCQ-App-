@@ -410,16 +410,24 @@ const UNREADABLE_WHY: Partial<Record<ModelSummaryReason, string>> = {
 
 /**
  * FB-40 (N1204-01): why the costing summary cannot price the letter, in plain words, and who fixes it.
- * Null when it can (complete, or partial: each item's price is then checked on its own).
+ * Null when it can: complete; or partial when the summary has variant columns (`perItem`: each item's
+ * price is then checked on its own, from its column). A partial summary without variant columns (a map
+ * without `variants`, such as an Admin-edited one) blocks the letter, as before FB-40.
  */
 export function summaryProblem(
   costing: Pick<OfferCostingFacts, 'status' | 'reason'>,
   template: OfferCostingTemplate | undefined,
+  perItem = false,
 ): { message: string; fixAt: OfferFixAt } | null {
   switch (costing.status) {
     case 'complete':
-    case 'partial':
       return null;
+    case 'partial':
+      if (perItem) return null;
+      return {
+        message: `Some figures in the costing workbook were not found or not calculated, so it cannot price the letter. Pricing fixes the workbook and uploads it again. ${AFTER_APPROVAL}`,
+        fixAt: 'quoting',
+      };
     case 'not_configured':
       if (template?.active) {
         return {
@@ -523,9 +531,11 @@ export function evaluateOfferReadiness(
       'admin',
     );
   } else {
-    // FB-40 (N1204-01): say what is wrong and who fixes it. A partial summary is not refused here: each
-    // item's price is checked below, so a missing price is named for its item.
-    const problem = summaryProblem(costing, facts.costingTemplate);
+    // FB-40 (N1204-01): say what is wrong and who fixes it. A partial summary with variant columns is not
+    // refused here: each item's price is checked below, from its column, so a missing price is named for
+    // its item. Without variant columns a partial summary blocks, as before FB-40.
+    const perItem = costing.fields.some((f) => f.variantCol && f.key === 'offer_piece_price');
+    const problem = summaryProblem(costing, facts.costingTemplate, perItem);
     if (problem) block('summary_not_complete', problem.message, problem.fixAt);
     else pricesReadable = true;
   }

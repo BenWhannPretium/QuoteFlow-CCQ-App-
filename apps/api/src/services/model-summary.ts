@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Transform, type Readable } from 'node:stream';
 
 import type {
@@ -41,6 +42,7 @@ import {
   type Actor,
   type QuoteState,
   MODEL_SUMMARY_LIMITS_SEED,
+  activeMapsSource,
   activeTemplates,
   cellsToKeep,
   extractModelSummary,
@@ -55,6 +57,7 @@ import {
   type ModelSummaryExtraction,
   type ModelSummaryKind,
   type ModelSummaryLimits,
+  type ModelSummaryReason,
   type ModelSummaryTemplate,
   PRICING_QUEUE_STAGE_KEY,
 } from '@ccq/domain';
@@ -150,6 +153,17 @@ export interface SummaryRun {
   extraction: ModelSummaryExtraction;
   template: ModelSummaryTemplate | null;
   durationMs: number;
+  /** FB-40: the fingerprint of the active maps the read was made with (`model_summary.maps_key`). */
+  mapsKey: string | null;
+}
+
+/** FB-40: SHA-256 of the active maps for the kind; null when none is active. */
+export function mapsKeyFor(
+  templates: readonly ModelSummaryTemplate[],
+  kind: ModelSummaryKind,
+): string | null {
+  const source = activeMapsSource(templates, kind);
+  return source === null ? null : createHash('sha256').update(source).digest('hex');
 }
 
 /**
@@ -167,6 +181,7 @@ export async function runModelSummary(
     extraction,
     template: settings.templates.find((t) => t.templateId === extraction.templateId) ?? null,
     durationMs: Math.max(0, Math.round(now() - start)),
+    mapsKey: mapsKeyFor(settings.templates, kind),
   });
   // No active map for the kind: nothing to read (quiet). Checked before touching the bytes.
   if (activeTemplates(settings.templates, kind).length === 0) {
@@ -305,7 +320,10 @@ export async function modelSummariesView(
     const canReadAgain =
       !!viewer &&
       status !== 'complete' &&
-      planReadAgain(viewer.actor, a.kind as ModelSummaryKind, viewer.state, { status }).ok;
+      planReadAgain(viewer.actor, a.kind as ModelSummaryKind, viewer.state, {
+        status,
+        reason: (s?.reason ?? null) as ModelSummaryReason | null,
+      }).ok;
     return { ...view, canReadAgain };
   });
   const costingColumns = viewer
@@ -681,6 +699,7 @@ export class ModelSummaryService {
         status: s.status,
         reason: s.reason,
         templateId: s.templateId,
+        mapsKey: run.mapsKey,
         mapProvisional: run.template?.provisional ?? null,
         extractedAt: now,
         durationMs: run.durationMs,
@@ -734,6 +753,7 @@ export class ModelSummaryService {
     const [previous] = await listModelSummaries(tx, [a.id]);
     const plan = planReadAgain(actor, kind, state, {
       status: (previous?.status as ModelSummaryView['status'] | undefined) ?? 'none',
+      reason: (previous?.reason ?? null) as ModelSummaryReason | null,
     });
     if (!plan.ok) {
       if (plan.error.code === 'NOT_PERMITTED') {
@@ -741,6 +761,9 @@ export class ModelSummaryService {
       }
       throw new ServiceProblem(409, plan.error.code, plan.error.message);
     }
+    // As the upload: in Quoting, a pricing section locked by a decision is not changed.
+    if (state.stageKey === PRICING_QUEUE_STAGE_KEY)
+      await assertSectionUnlocked(tx, 'pricing', state);
     return { quote, a: { ...a, quoteId: quote.id }, kind, previous: previous ?? null };
   }
 
@@ -804,8 +827,9 @@ export class ModelSummaryService {
 
   /**
    * POST /admin/model-summaries/read-again (`config.manage`): every current version whose newest summary
-   * the map could not read (not_configured, or unavailable / not_recognised), oldest first, at most
-   * `BULK_READ_AGAIN_CAP` a call. Each read is its own transaction and audit row; one more row records
+   * the map could not read (not_configured, or unavailable / not_recognised), of a kind with an active
+   * map, and read with other maps than today's (`maps_key`), oldest first, at most `BULK_READ_AGAIN_CAP` a
+   * call. So a call never reads the same version twice under the same maps, and `remaining` reaches 0. Each read is its own transaction and audit row; one more row records
    * the call and its counts. A version whose file cannot be fetched counts as still not readable.
    */
   async readAgainBulk(
@@ -816,10 +840,15 @@ export class ModelSummaryService {
     if (!can(actor, 'config.manage')) {
       throw new ServiceProblem(403, 'forbidden', 'Only an Admin reads every workbook again');
     }
-    const { candidates, settings } = await withTx(async (tx) => ({
-      candidates: await listReadAgainCandidates(tx),
-      settings: await loadModelSummarySettings(tx),
-    }));
+    const { candidates, settings } = await withTx(async (tx) => {
+      const settings = await loadModelSummarySettings(tx);
+      // Only kinds with an active map, and only versions read with other maps than today's.
+      const maps = MODEL_SUMMARY_KINDS.flatMap((kind) => {
+        const mapsKey = mapsKeyFor(settings.templates, kind);
+        return mapsKey ? [{ kind, mapsKey }] : [];
+      });
+      return { settings, candidates: await listReadAgainCandidates(tx, maps) };
+    });
     const cap = this.opts.bulkCap ?? BULK_READ_AGAIN_CAP;
     const batch = candidates.slice(0, cap);
     let nowReadable = 0;

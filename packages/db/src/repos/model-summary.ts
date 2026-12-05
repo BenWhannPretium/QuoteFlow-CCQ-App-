@@ -130,12 +130,17 @@ export async function listCostingChoiceHistory(
 /**
  * FB-40: the current Quoting model versions whose newest summary was never readable because of the map
  * (not_configured, or unavailable / not_recognised), oldest upload first: the Admin's bulk "read again".
+ * Only the kinds in `maps` (those with an active map), and only versions whose newest read was made with
+ * other maps than today's (`maps_key` differs, or is null for a read before FB-40): re-reading under the
+ * same maps would give the same answer.
  */
 export async function listReadAgainCandidates(
   db: DbOrTx,
+  maps: readonly { kind: string; mapsKey: string }[],
 ): Promise<
   { attachmentId: string; quoteId: string; kind: string; status: string; reason: string | null }[]
 > {
+  if (maps.length === 0) return [];
   const rows = await db.execute<{
     attachment_id: string;
     quote_id: string;
@@ -145,13 +150,17 @@ export async function listReadAgainCandidates(
   }>(sql`
     select a.id as attachment_id, a.quote_id, a.kind, s.status, s.reason
     from attachment a
+    join (values ${sql.join(
+      maps.map((m) => sql`(${m.kind}, ${m.mapsKey})`),
+      sql`, `,
+    )}) as k(kind, maps_key) on k.kind = a.kind
     join lateral (
-      select ms.status, ms.reason from model_summary ms
+      select ms.status, ms.reason, ms.maps_key from model_summary ms
       where ms.attachment_id = a.id order by ms.read_no desc limit 1
     ) s on true
     where a.quote_id is not null and a.version is not null
       and a.superseded_at is null and a.removed_at is null
-      and a.kind in ('cost_model', 'roi_model', 'price_table')
+      and s.maps_key is distinct from k.maps_key
       and (s.status = 'not_configured' or (s.status = 'unavailable' and s.reason = 'not_recognised'))
     order by a.created_at, a.id`);
   return [...rows].map((r) => ({

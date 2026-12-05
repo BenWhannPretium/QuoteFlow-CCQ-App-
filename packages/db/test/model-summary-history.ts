@@ -6,6 +6,7 @@ import { MODEL_SUMMARY_TEMPLATES_SEED } from '@ccq/domain';
  *
  * FB-40 (0065) switched the pre-makeover costing map on, gave it its variant columns and moved the offer
  * piece price from one cell (`Summary!B16`, item 1, per piece) to every variant column (row 16, per 1,000).
+ * It also gave `target_price` (the same cell, `Summary!B16`) the same unit, per 1,000; it was `usd`.
  * Before FB-40 the map's other fields and the payback map were as the seed has them now.
  */
 
@@ -36,12 +37,13 @@ function erfAt(fb20: boolean) {
     MODEL_SUMMARY_TEMPLATES_SEED.map((t) => {
       if (t.templateId !== ERF) return t;
       const { variants: _variants, ...rest } = t;
+      const fields = t.fields.map((f) => (f.key === 'target_price' ? { ...f, unit: 'usd' } : f));
       return {
         ...rest,
         label: LABEL_0042,
         active: false,
         note: fb20 ? NOTE_0048 : NOTE_0048.replace(/ FB-20: .*$/, ''),
-        fields: fb20 ? [...t.fields, OFFER_PIECE_PRICE_FIELD_0048] : t.fields,
+        fields: fb20 ? [...fields, OFFER_PIECE_PRICE_FIELD_0048] : fields,
       };
     }),
   ) as unknown;

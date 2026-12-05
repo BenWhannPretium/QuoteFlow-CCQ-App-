@@ -16,6 +16,7 @@ import { schema, type DbClient } from '@ccq/db';
 import { ROLES, type Role } from '@ccq/domain';
 import {
   buildErfCostingWorkbook,
+  buildJunkWorkbook,
   ERF_SYNTHETIC_CUSTOMER,
   ERF_SYNTHETIC_LABELS,
 } from '@ccq/integrations/test/synthetic-workbooks';
@@ -23,7 +24,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { signOffCapacity } from './capacity-helpers';
-import { confirmCapitalTerms, uploadModelFile } from './model-helpers';
+import { confirmCapitalTerms, uploadModel, uploadModelFile } from './model-helpers';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -507,43 +508,109 @@ describe('FB-40: read the workbook again', () => {
     expect((await readAgain(b.qn, v1, 'Pricing')).statusCode).toBe(404);
   });
 
-  it('the Admin’s bulk read: capped, counted and audited; others are refused', async () => {
+  it('the Admin’s bulk read: capped, counted and audited, and it ends; others are refused', async () => {
     const quotes = [await inQuoting(1), await inQuoting(1), await inQuoting(1)];
+    const junk = await inQuoting(1);
     await withCostingMapOff(async () => {
       for (const q of quotes) await uploadCosting(q.qn);
+      // Read again under today's maps, this one is still not recognised: read once, then left alone.
+      await uploadCosting(junk.qn, await buildJunkWorkbook());
     });
+    // More price tables than the cap: no map reads a price table, so they are never candidates.
+    for (const q of quotes) ok(await uploadModel(app, q.qn, 'price_table', 'PricingLead'), 201);
     expect(
       (await as('PricingLead').post('/api/v1/admin/model-summaries/read-again')).statusCode,
     ).toBe(403);
     const first = await as('Admin').post('/api/v1/admin/model-summaries/read-again');
     ok(first);
     const r1 = ModelSummaryBulkReadAgainResponse.parse(first.json());
-    expect(r1.cap).toBe(BULK_CAP);
-    expect(r1.candidates).toBeGreaterThanOrEqual(3);
-    expect(r1.read).toBe(BULK_CAP);
+    expect(r1).toMatchObject({ cap: BULK_CAP, candidates: 4, read: BULK_CAP, remaining: 2 });
     expect(r1.nowReadable).toBe(BULK_CAP);
-    expect(r1.stillNotReadable).toBe(0);
-    expect(r1.remaining).toBe(r1.candidates - BULK_CAP);
     const [bulk] = await auditAfter('model_summary', null);
     expect(bulk!.after).toMatchObject({
       event: 'model_summary.read_again_bulk',
-      candidates: r1.candidates,
+      candidates: 4,
       read: BULK_CAP,
       nowReadable: BULK_CAP,
     });
-    // Call again until nothing is left: every one of these quotes ends complete.
-    let remaining = r1.remaining;
-    while (remaining > 0) {
-      const next = ModelSummaryBulkReadAgainResponse.parse(
-        (await as('Admin').post('/api/v1/admin/model-summaries/read-again')).json(),
-      );
-      expect(next.candidates).toBe(remaining);
-      remaining = next.remaining;
-    }
+    const second = ModelSummaryBulkReadAgainResponse.parse(
+      (await as('Admin').post('/api/v1/admin/model-summaries/read-again')).json(),
+    );
+    expect(second).toMatchObject({
+      candidates: 2,
+      read: 2,
+      nowReadable: 1,
+      stillNotReadable: 1,
+      remaining: 0,
+    });
+    // Nothing is left: the unrecognised workbook was read with today's maps, the price tables have none.
+    const third = ModelSummaryBulkReadAgainResponse.parse(
+      (await as('Admin').post('/api/v1/admin/model-summaries/read-again')).json(),
+    );
+    expect(third).toMatchObject({ candidates: 0, read: 0, remaining: 0 });
     for (const q of quotes) {
       const s = (await summaries(q.qn)).summaries.find((x) => x.kind === 'cost_model')!;
       expect(s).toMatchObject({ status: 'complete', readNo: 2 });
     }
+    const j = (await summaries(junk.qn)).summaries.find((x) => x.kind === 'cost_model')!;
+    expect(j).toMatchObject({ status: 'unavailable', reason: 'not_recognised', readNo: 2 });
+    const tables = await db.db
+      .select({ readNo: schema.modelSummary.readNo })
+      .from(schema.modelSummary)
+      .where(eq(schema.modelSummary.kind, 'price_table'));
+    expect(tables.length).toBe(3);
+    expect(tables.every((t) => t.readNo === 1)).toBe(true);
+  });
+
+  it('never looser than the upload: the lead-review lock, and after Pricing approval only an unreadable version', async () => {
+    // Submitted to the pricing lead: only the lead reads the costing workbook again.
+    const a = await inQuoting(1);
+    const costA = await withCostingMapOff(() => uploadCosting(a.qn));
+    ok(
+      await as('PricingLead').post(`/api/v1/quotes/${a.qn}/pricing-assignment`, {
+        pricerId: await userId('Pricing'),
+      }),
+    );
+    ok(
+      await as('Pricing').put(`/api/v1/quotes/${a.qn}/pricing-record`, {
+        approvedBy: await userId('Pricing'),
+        approvedAt: new Date(clock.getTime() - HOUR).toISOString(),
+        erfRefs: ['ERF26-402'],
+        costingCompleted: true,
+      }),
+    );
+    ok(
+      await as('Pricing').put(`/api/v1/quotes/${a.qn}/capital-readiness`, {
+        capitalReadiness: 'pre_approved',
+      }),
+    );
+    ok(await as('Pricing').post(`/api/v1/quotes/${a.qn}/quoting/submit`));
+    const locked = await readAgain(a.qn, costA, 'Pricing');
+    expect(locked.statusCode, locked.body).toBe(409);
+    expect(code(locked)).toBe('LOCKED_FOR_REVIEW');
+    ok(await readAgain(a.qn, costA, 'PricingLead'));
+
+    // After G3: a summary the approvers saw is not read again; one the maps could not read is.
+    const b = await inQuoting(1);
+    const costB = await uploadCosting(b.qn);
+    await g3(b.qn);
+    for (const role of ['Pricing', 'PricingLead', 'Admin'] as Role[]) {
+      const res = await readAgain(b.qn, costB, role);
+      expect(res.statusCode, `${role}: ${res.body}`).toBe(409);
+      expect(code(res)).toBe('SECTION_LOCKED');
+    }
+    const c = await inQuoting(1);
+    const costC = await withCostingMapOff(() => uploadCosting(c.qn));
+    await g3(c.qn);
+    expect((await summaries(c.qn)).summaries[0]!.canReadAgain).toBe(true);
+    const late = await readAgain(c.qn, costC, 'Pricing');
+    ok(late);
+    expect(ModelSummaryReadAgainResponse.parse(late.json())).toMatchObject({
+      readNo: 2,
+      status: 'complete',
+    });
+    // Now complete after G3: no more reads.
+    expect((await readAgain(c.qn, costC, 'Admin')).statusCode).toBe(409);
   });
 });
 
@@ -597,10 +664,11 @@ describe('FB-40: after Pricing approval, and the offer letter', () => {
       [2, '90.0000'],
     ]);
     const [audit] = await auditAfter('offer_letter', quoteId);
+    // The late first choice (item 2, by the pricing lead after G3) is named on the letter's audit row.
     expect(audit!.after).toMatchObject({
       costingColumns: [
-        { itemNo: 1, col: 'C', status: 'chosen' },
-        { itemNo: 2, col: 'D', status: 'chosen' },
+        { itemNo: 1, col: 'C', status: 'chosen', chosenAfterG3: false },
+        { itemNo: 2, col: 'D', status: 'chosen', chosenAfterG3: true },
       ],
     });
     // After the letter: nothing changes.

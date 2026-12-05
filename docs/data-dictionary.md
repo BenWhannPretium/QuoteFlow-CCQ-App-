@@ -678,6 +678,7 @@ FB-14 (D-013): the one-page summary read from an uploaded costing or payback mod
 | `status` | text | no |  |  | complete \| partial (some fields not found or not calculated) \| unavailable (see reason) \| not_configured (no active map for the kind). | Uploader (read from the workbook) |
 | `reason` | text | yes |  |  | Why it is unavailable: not_xlsx \| too_large \| unreadable \| timed_out \| not_recognised \| not_calculated \| fields_not_found. Never cell contents. | Uploader (read from the workbook) |
 | `template_id` | text | yes |  |  | The model_summary_templates map used (null when none matched). | Uploader (read from the workbook) |
+| `maps_key` | text | yes |  |  | FB-40: a fingerprint (SHA-256) of the active maps for the kind when this read was made; null for reads before FB-40. The Admin bulk read takes a version again only when the current maps differ from those it was read with. | CCQ (system) |
 | `map_provisional` | boolean | yes |  |  | Whether that map was provisional when the summary was read. | Uploader (read from the workbook) |
 | `field_count` | integer | no |  |  | Fields stored in model_summary_field. | Uploader (read from the workbook) |
 | `extracted_at` | timestamp with time zone | no |  |  | When the workbook was read (UTC). | Uploader (read from the workbook) |
