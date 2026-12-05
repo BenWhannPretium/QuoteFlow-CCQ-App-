@@ -76,4 +76,13 @@ Added 2026-12-04 (Dec 4 QuoteFlow Sync; Ben's decision from Bailey Schmitt's ask
 | 17 | Ask an Admin to set **finance_reads_costing_workbook** to off (Admin → Settings), then reload **Quoting**. Ask the pricer to send a new payback request on another quote. | **1. Costing**: "The costing model is on file. Your role does not open it." The costing model is gone from **Attachments**. The new request's bell notice and email end "Upload it on the Quoting tab." with no "Build it from the costing model". Ask the Admin to turn the setting back on. | | |
 | 18 | Open the quote's **Final Review** summary when it gets there (ask the approver for the link). | The files listed have no price table and no offer letter; the price approval shows its status only. | | |
 
+## Part E: Land on your task (FB-44, N1204-25)
+
+Added 2026-12-04 (Dec 4 QuoteFlow Sync). Use a quote where the pricer has just asked you for a payback model.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 19 | Click the bell and open "<quote> needs a payback model". Then open the email's **Open Quoting** link. | Both open the **Quoting** tab at **2. Payback**, scrolled to it, with the keyboard focus on **Upload the payback model** (press Enter to pick the file). | | |
+| 20 | From **Pipeline**, open the same quote. | It opens at **2. Payback** with the focus on **Upload the payback model**: it is your only task on the quote. Once you have uploaded it, the quote opens at the top again. | | |
+
 **Sign-off:** Tester ______________________ Date __________
