@@ -179,7 +179,8 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
     if (!id || !loaded) return;
     // A tab-relative anchor (`#decision`) is on the tab the address names; the others on their own tab.
     const relative = (TAB_RELATIVE_ANCHORS as readonly string[]).includes(id);
-    if (relative ? !named || tab !== named : (anchored ?? (ownSection ? tab : null)) !== tab) return;
+    if (relative ? !named || tab !== named : (anchored ?? (ownSection ? tab : null)) !== tab)
+      return;
     const key = `${tab}#${id}`;
     if (landedOn.current === key) return;
     const frame = requestAnimationFrame(() => {

@@ -14,6 +14,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as ApprovalsRouteImport } from './routes/approvals'
 import { Route as BoardRouteImport } from './routes/board'
+import { Route as HandoffsRouteImport } from './routes/handoffs'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PricingHistoryRouteImport } from './routes/pricing-history'
 import { Route as ProposalsRouteImport } from './routes/proposals'
@@ -65,6 +66,11 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
 const BoardRoute = BoardRouteImport.update({
   id: '/board',
   path: '/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HandoffsRoute = HandoffsRouteImport.update({
+  id: '/handoffs',
+  path: '/handoffs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/board': typeof BoardRoute
+  '/handoffs': typeof HandoffsRoute
   '/notifications': typeof NotificationsRoute
   '/pricing-history': typeof PricingHistoryRoute
   '/proposals': typeof ProposalsRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/board': typeof BoardRoute
+  '/handoffs': typeof HandoffsRoute
   '/notifications': typeof NotificationsRoute
   '/pricing-history': typeof PricingHistoryRoute
   '/proposals': typeof ProposalsRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/board': typeof BoardRoute
+  '/handoffs': typeof HandoffsRoute
   '/notifications': typeof NotificationsRoute
   '/pricing-history': typeof PricingHistoryRoute
   '/proposals': typeof ProposalsRoute
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/board'
+    | '/handoffs'
     | '/notifications'
     | '/pricing-history'
     | '/proposals'
@@ -346,6 +356,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/board'
+    | '/handoffs'
     | '/notifications'
     | '/pricing-history'
     | '/proposals'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/board'
+    | '/handoffs'
     | '/notifications'
     | '/pricing-history'
     | '/proposals'
@@ -415,6 +427,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   ApprovalsRoute: typeof ApprovalsRoute
   BoardRoute: typeof BoardRoute
+  HandoffsRoute: typeof HandoffsRoute
   NotificationsRoute: typeof NotificationsRoute
   PricingHistoryRoute: typeof PricingHistoryRoute
   ProposalsRoute: typeof ProposalsRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/board'
       fullPath: '/board'
       preLoaderRoute: typeof BoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/handoffs': {
+      id: '/handoffs'
+      path: '/handoffs'
+      fullPath: '/handoffs'
+      preLoaderRoute: typeof HandoffsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -706,6 +726,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   ApprovalsRoute: ApprovalsRoute,
   BoardRoute: BoardRoute,
+  HandoffsRoute: HandoffsRoute,
   NotificationsRoute: NotificationsRoute,
   PricingHistoryRoute: PricingHistoryRoute,
   ProposalsRoute: ProposalsRoute,

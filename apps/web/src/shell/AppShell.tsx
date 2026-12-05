@@ -1,3 +1,4 @@
+import { COMMIT_STAGE_KEY } from '@ccq/domain';
 import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -21,7 +22,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const { data: config } = usePublicConfig();
   const g1Enabled = config?.gates.find((g) => g.key === 'G1')?.enabled ?? true;
-  const items = navItemsFor(me, { g1Enabled });
+  // FB-44 (N1204-26): the hand-off list is labelled with the stage's configured name.
+  const handoffLabel = config?.stages.find((s) => s.key === COMMIT_STAGE_KEY)?.label;
+  const items = navItemsFor(me, { g1Enabled, handoffLabel });
   return (
     <TooltipProvider delayDuration={300}>
       <div className="bg-background min-h-dvh">

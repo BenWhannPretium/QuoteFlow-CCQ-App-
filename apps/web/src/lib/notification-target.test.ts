@@ -148,7 +148,10 @@ describe('where the notices open', () => {
 
 /** FB-44 (N1204-25): the control a task link focuses. */
 describe('chooseFocus', () => {
-  const c = (el: string, over: Partial<{ marked: boolean; inHeader: boolean; actionable: boolean }>) => ({
+  const c = (
+    el: string,
+    over: Partial<{ marked: boolean; inHeader: boolean; actionable: boolean }>,
+  ) => ({
     el,
     marked: false,
     inHeader: false,
@@ -177,7 +180,9 @@ describe('chooseFocus', () => {
   });
 
   it('is null when nothing can be acted on (the heading takes focus)', () => {
-    expect(chooseFocus([c('chevron', { inHeader: true }), c('x', { actionable: false })])).toBeNull();
+    expect(
+      chooseFocus([c('chevron', { inHeader: true }), c('x', { actionable: false })]),
+    ).toBeNull();
   });
 });
 

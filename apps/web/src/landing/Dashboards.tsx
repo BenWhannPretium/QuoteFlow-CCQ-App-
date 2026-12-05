@@ -13,6 +13,7 @@ import type {
   SalesLeaderDashboard,
   StagePipeline,
 } from '@ccq/contracts';
+import type { TaskKey } from '@ccq/domain';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon } from 'lucide-react';
@@ -29,6 +30,7 @@ import { TierChip } from '@/components/TierChip';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePublicConfig } from '@/config/public-config';
 import { api } from '@/lib/api';
+import { taskLinkFor } from '@/lib/notification-target';
 import { absoluteTime, calendarDate } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -79,10 +81,12 @@ const Empty = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
-const quoteLink = (quoteNumber: string) => (
+/** A quote's number as a link; with `task`, to the section where that task is done (FB-44). */
+const quoteLink = (quoteNumber: string, task?: TaskKey) => (
   <Link
-    to="/quotes/$quoteNumber"
-    params={{ quoteNumber }}
+    {...(task
+      ? taskLinkFor(task, quoteNumber)
+      : { to: '/quotes/$quoteNumber', params: { quoteNumber } })}
     className="text-foreground font-medium underline-offset-2 hover:underline"
   >
     {quoteNumber}
@@ -108,7 +112,16 @@ const MoreLink = ({
   </Link>
 );
 
-function QuoteList({ items, ageLabel = 'in stage' }: { items: DashQuote[]; ageLabel?: string }) {
+function QuoteList({
+  items,
+  ageLabel = 'in stage',
+  task,
+}: {
+  items: DashQuote[];
+  ageLabel?: string;
+  /** FB-44 (N1204-25): each row opens the section where this task is done. */
+  task?: TaskKey;
+}) {
   return (
     <ul className="divide-y">
       {items.map((q) => (
@@ -117,7 +130,7 @@ function QuoteList({ items, ageLabel = 'in stage' }: { items: DashQuote[]; ageLa
           className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm"
         >
           <span className="grid min-w-0">
-            {quoteLink(q.quoteNumber)}
+            {quoteLink(q.quoteNumber, task)}
             <span className="text-muted-foreground truncate text-xs">{q.account}</span>
           </span>
           <span className="flex flex-wrap items-center gap-2">
@@ -611,7 +624,7 @@ function Engineering({ d }: { d: EngineeringDashboard }) {
           {d.mine.items.length === 0 ? (
             <Empty>Nothing is assigned to you.</Empty>
           ) : (
-            <QuoteList items={d.mine.items} />
+            <QuoteList items={d.mine.items} task="engineering" />
           )}
         </Block>
       )}
