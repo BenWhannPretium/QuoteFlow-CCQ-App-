@@ -881,4 +881,7 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     permission: 'quoting.chooseCostingColumn',
     sampleBody: { attachmentId: SAMPLE_ATTACHMENT, variantCol: 'B' },
   },
+  // FB-44 (N1204-26): the KAM's "Commit & Hand Off" list. Floor: handoff.edit (KAM own, SalesLeader,
+  // Admin); each row is checked again through the policy (fb44-find-your-work.int.test.ts).
+  { method: 'GET', route: '/api/v1/quotes/mine/handoffs', permission: 'handoff.edit' },
 ];

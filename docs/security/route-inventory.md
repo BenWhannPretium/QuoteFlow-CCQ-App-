@@ -5,7 +5,7 @@
 > `routeMatrix.test.ts` fails if this file is stale, and `test/permissions/matrix.int.test.ts` sends
 > every route below as every role (allowed: not 401/403; denied: 403 problem+json) and anonymously (401).
 
-149 routes: 3 public, 6 for any signed-in role, 140 gated by a matrix permission.
+150 routes: 3 public, 6 for any signed-in role, 141 gated by a matrix permission.
 
 Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the
 quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.
@@ -157,6 +157,7 @@ quote with `assertCan`, and Postgres RLS enforces the data scope as the second l
 | POST | `/api/v1/quotes/drafts/:id/attachments` | `quote.create` | KAM, SalesLeader, Admin |  |
 | POST | `/api/v1/quotes/drafts/:id/submit` | `quote.create` | KAM, SalesLeader, Admin |  |
 | GET | `/api/v1/quotes/export.csv` | `export.csv` | KAM, SalesLeader, EngLead, Pricing, PricingLead, Approver, Leadership, Admin |  |
+| GET | `/api/v1/quotes/mine/handoffs` | `handoff.edit` | KAM (own), SalesLeader, Admin |  |
 | GET | `/api/v1/quotes/mine/proposals` | `outcome.record` | KAM (own), SalesLeader |  |
 | GET | `/api/v1/salesforce/opportunities` | `quote.create` | KAM, SalesLeader, Admin |  |
 | GET | `/api/v1/salesforce/opportunities/:id` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |

@@ -484,6 +484,13 @@
       "when": 1795150000019,
       "tag": "0068_fb42_roles_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1795150000020,
+      "tag": "0069_fb44_capacity_evidence",
+      "breakpoints": true
     }
   ]
 }

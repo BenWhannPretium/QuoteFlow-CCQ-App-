@@ -74,6 +74,8 @@ import {
   FINANCE_READS_COSTING_WORKBOOK_SETTING,
   HANDOFF_NPI_ASSIGNEE_ROLES_SEED,
   HANDOFF_NPI_ASSIGNEE_ROLES_SETTING,
+  CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED,
+  CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -524,6 +526,20 @@ export const FB42_SETTINGS: readonly { key: string; value: unknown; description:
     key: CSR_TEAMS_SETTING,
     value: [...CSR_TEAMS_SEED],
     description: CSR_TEAMS_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-44 (N1204-27; Ben Whann, Bailey Schmitt, Dec 4 QuoteFlow Sync): capacity is never approved with no
+ * capacity evidence. Existing environments get the same row and words from FB-44's migration.
+ */
+export const CAPACITY_SIGNOFF_MIN_EVIDENCE_DESCRIPTION =
+  'FB-44 (N1204-27): the capacity evidence rows every item of a quote needs before the production scheduler may approve capacity. Approving is refused (and the button is disabled with the reason) until each item has at least this many rows; blocking capacity with a note never needs evidence, and a sign-off already recorded is left alone. Seed: 1 (Ben Whann and Bailey Schmitt, 2026-12-04). 0 = no check (approving works as before FB-44). Provisional: whether one row per item is enough, or one per plant or line, waits on Bailey Schmitt.';
+export const FB44_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
+    value: CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED,
+    description: CAPACITY_SIGNOFF_MIN_EVIDENCE_DESCRIPTION,
   },
 ];
 
@@ -1094,6 +1110,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB40_SETTINGS,
   // ── FB-42 (N1204-11, N1204-14, N1204-15): Finance's costing file, NPI assignees, CSR teams. Provisional.
   ...FB42_SETTINGS,
+  // ── FB-44 (N1204-27): capacity evidence before a capacity approval. Provisional, 1; migration 0069.
+  ...FB44_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>
