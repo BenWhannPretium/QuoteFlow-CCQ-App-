@@ -17,22 +17,66 @@ import { DEV_USER_HEADER, freeOpportunities, isoDaysFromNow, pickFirstFree } fro
 const as = (persona: string) => ({ [DEV_USER_HEADER]: persona });
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n', 'latin1');
 
-/** Free opportunities whose Salesforce record has at least two product specifications (a few). */
+/** Whether the opportunity has an account and at least two Salesforce product specifications. */
+async function twoProducts(request: APIRequestContext, id: string) {
+  const res = await request.get(`/api/v1/salesforce/opportunities/${id}`, { headers: as('kam') });
+  const body = (await res.json()) as {
+    opportunity: { name: string; accountId: string | null };
+    productSpecs: unknown[];
+  };
+  return body.productSpecs.length >= 2 && body.opportunity.accountId
+    ? { id, name: body.opportunity.name }
+    : null;
+}
+
+/**
+ * Opportunities with two Salesforce products for the intake. The specs share a fixed pool of 87 open
+ * synthetic opportunities and a full run uses nearly all of them, so this spec starts a **separate
+ * quote** on one that already has a quote (`opportunity_active_quotes` is seeded `warn`), and takes a
+ * free one only when no such opportunity is found (an early or single-spec run).
+ */
 async function opportunitiesWithTwoProducts(request: APIRequestContext) {
-  const found: { id: string; name: string }[] = [];
-  for (const id of await freeOpportunities(request, 40)) {
-    const res = await request.get(`/api/v1/salesforce/opportunities/${id}`, { headers: as('kam') });
-    const body = (await res.json()) as {
-      opportunity: { name: string; accountId: string | null };
-      productSpecs: unknown[];
+  const taken: { id: string; name: string }[] = [];
+  for (const q of ['Bottle', 'Jar', 'Container', '16oz', '24oz', '32oz', '8oz']) {
+    const res = await request.get(
+      `/api/v1/salesforce/opportunities?q=${q}&mine=false&openOnly=true&limit=50`,
+      { headers: as('kam') },
+    );
+    const { items } = (await res.json()) as {
+      items: { id: string; accountId: string | null; activeQuote: unknown }[];
     };
-    if (body.productSpecs.length >= 2 && body.opportunity.accountId) {
-      found.push({ id, name: body.opportunity.name });
-      if (found.length === 5) break;
+    for (const o of items) {
+      if (!o.activeQuote || !o.accountId || taken.some((t) => t.id === o.id)) continue;
+      const found = await twoProducts(request, o.id);
+      if (found) taken.push(found);
+      if (taken.length === 5) return { separate: true, candidates: taken };
     }
   }
-  expect(found.length, 'a free opportunity with two Salesforce products').toBeGreaterThan(0);
-  return found;
+  if (taken.length > 0) return { separate: true, candidates: taken };
+  const free: { id: string; name: string }[] = [];
+  for (const id of await freeOpportunities(request, 40)) {
+    const found = await twoProducts(request, id);
+    if (found) free.push(found);
+    if (free.length === 5) break;
+  }
+  expect(free.length, 'an opportunity with two Salesforce products').toBeGreaterThan(0);
+  return { separate: false, candidates: free };
+}
+
+/** In the intake picker, starts a separate quote on the first candidate that offers one (step 2). */
+async function pickSeparate(page: Page, candidates: readonly { id: string; name: string }[]) {
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  for (const { id, name } of candidates) {
+    await page.getByLabel('Find the Salesforce opportunity').fill(name);
+    const card = page.locator(`[data-testid="opportunity-card"][data-opportunity-id="${id}"]`);
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const start = card.getByRole('button', { name: /^Start a separate quote/ });
+    if (!(await start.isVisible())) continue;
+    await start.click();
+    await expect(page.getByTestId('intake-wizard')).toHaveAttribute('data-step', '2');
+    return id;
+  }
+  return null;
 }
 
 async function selectIfEmpty(page: Page, id: string, label: string) {
@@ -90,12 +134,12 @@ test('FB-43: one drawing for a two-item quote; switching items keeps typed value
   test.setTimeout(240_000);
 
   // ── N1204-17: a KAM submits a two-item intake with one drawing, and no item picker ──
-  const candidates = await opportunitiesWithTwoProducts(request);
+  const { separate, candidates } = await opportunitiesWithTwoProducts(request);
   await signInAs(page, 'kam');
   await page.goto('/intake/new');
   expect(
-    await pickFirstFree(page, candidates),
-    'a free opportunity with two products',
+    separate ? await pickSeparate(page, candidates) : await pickFirstFree(page, candidates),
+    'an opportunity with two products',
   ).not.toBeNull();
   for (const part of ['city', 'state']) {
     const input = page.locator(`#intake-ship-to-${part}`);
@@ -118,6 +162,8 @@ test('FB-43: one drawing for a two-item quote; switching items keeps typed value
   await page.getByRole('button', { name: /^Next/ }).click();
   await expect(page.getByTestId('intake-wizard')).toHaveAttribute('data-step', '4');
 
+  // A separate quote on an opportunity that has one: the KAM confirms it (FB-19).
+  if (separate) await page.getByTestId('separate-quote-confirm').check();
   // One drawings area: no "Drawings for" picker.
   await expect(page.getByTestId('drawing-item-picker')).toHaveCount(0);
   await expect(page.getByLabel('Drawings for')).toHaveCount(0);
