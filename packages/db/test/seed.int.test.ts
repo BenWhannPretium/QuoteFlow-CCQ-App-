@@ -229,8 +229,8 @@ describe('config seeds', () => {
 });
 
 describe('synthetic data', () => {
-  it('has 19 users (FB-07 added Finance, FB-16 the production scheduler, FB-35 the four hand-off personas), ~70 customers (some not yet established) and 102 opportunities in the report mix', async () => {
-    expect(await count('app_user')).toBe(19);
+  it('has 20 users (FB-07 added Finance, FB-16 the production scheduler, FB-35 the four hand-off personas, FB-42 the product engineer), ~70 customers (some not yet established) and 102 opportunities in the report mix', async () => {
+    expect(await count('app_user')).toBe(20);
     expect(await count('customer')).toBe(70);
     expect(
       await count('customer', sql`status = 'not_yet_established' and sf_account_id is null`),
@@ -356,6 +356,6 @@ describe('synthetic data', () => {
     const result = await db.transaction((tx) => seedSynthetic(tx));
     expect(result.quotes).toBe('already-present');
     expect(await count('gate_decision')).toBe(before);
-    expect(await count('app_user')).toBe(19);
+    expect(await count('app_user')).toBe(20);
   });
 });

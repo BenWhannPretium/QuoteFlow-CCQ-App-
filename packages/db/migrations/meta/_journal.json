@@ -463,6 +463,13 @@
       "when": 1795150000013,
       "tag": "0065_fb43_copy_from_item",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795150000014,
+      "tag": "0066_fb42_roles_finance",
+      "breakpoints": true
     }
   ]
 }

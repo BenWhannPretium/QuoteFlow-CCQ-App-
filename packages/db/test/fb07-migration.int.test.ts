@@ -235,7 +235,9 @@ describe('0031 FB-07 data migration', () => {
 });
 
 describe('F-083: Finance under RLS', () => {
-  it('sees every quote, like Pricing, and the pricing-app history', async () => {
+  // FB-42 (N1204-11): Finance no longer reads the pricing-app history (fb42-migration.int.test.ts counts
+  // its rows); it still sees every quote, with every figure redacted in the API.
+  it('sees every quote, like Pricing; the pricing-app history returns no rows (FB-42)', async () => {
     const [finance, pricing] = await Promise.all([
       asPersona(db, 'finance', (tx) =>
         raw<{ n: number }>(tx, sql`select count(*)::int as n from quote`),
@@ -247,10 +249,8 @@ describe('F-083: Finance under RLS', () => {
     expect(finance[0]!.n).toBeGreaterThan(0);
     expect(finance[0]!.n).toBe(pricing[0]!.n);
     await asPersona(db, 'finance', async (tx) => {
-      // The policy admits the role (the table may be empty in the synthetic data).
-      await expect(
-        raw(tx, sql`select 1 from pricing_history_record limit 1`),
-      ).resolves.toBeDefined();
+      // The policy no longer admits the role (FB-42): the query runs and returns nothing.
+      await expect(raw(tx, sql`select 1 from pricing_history_record limit 1`)).resolves.toEqual([]);
       const [ctx] = await raw<{ visible: boolean }>(
         tx,
         sql`select app_sees_all_quotes() as visible`,
