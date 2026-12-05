@@ -5,6 +5,7 @@ import {
   itemFactKeys,
   quoteItemFacts,
   ruleIsPerItem,
+  ruleIsQuoteOnce,
   type QuoteItemFacts,
 } from './item-rules';
 import { requirementItemNo, requirementLines, requirementText } from './requirement-labels';
@@ -86,7 +87,9 @@ describe('evaluateQuoteRules', () => {
     expect(errors[0]!.message.startsWith('Item')).toBe(false);
   });
 
-  it('capital per item: an item that needs capital needs the BOM (quote level)', () => {
+  // FB-43 (N1204-18), a deliberate change: before FB-43 the line named the item ("Item 2 (item 2): …")
+  // and a quote with two items needing capital listed it twice. One BOM covers every item.
+  it('capital per item: an item that needs capital needs the BOM, one line for the quote', () => {
     const needs = quote([
       facts(1),
       facts(2, { prelim_capital_usd: 50_000, eng_capital_needed: true }),
@@ -94,8 +97,40 @@ describe('evaluateQuoteRules', () => {
     const errors = evaluateQuoteRules(G2, needs);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.field).toBe('eng_capital_needed,equipment_bom_on_file');
-    expect(errors[0]!.message).toMatch(/^Item 2/);
+    expect(errors[0]!.message).not.toMatch(/^Item/);
     expect(evaluateQuoteRules(G2, { ...needs, equipment_bom_on_file: true })).toEqual([]);
+  });
+
+  it('FB-43: every item needs capital and no BOM: the BOM line once, unprefixed', () => {
+    const all = quote([
+      facts(1, { prelim_capital_usd: 10_000, eng_capital_needed: true }),
+      facts(2, { prelim_capital_usd: 20_000, eng_capital_needed: true }),
+      facts(3, { prelim_capital_usd: 30_000, eng_capital_needed: true }),
+    ]);
+    const errors = evaluateQuoteRules(G2, all);
+    expect(errors.map((e) => e.field)).toEqual(['eng_capital_needed,equipment_bom_on_file']);
+    expect(requirementLines(errors)).toEqual([
+      'The equipment BOM uploaded on the Engineering tab (capital is needed: the budgetary capital estimate is above the threshold)',
+    ]);
+    // One upload clears it for every item; no item needing capital needs no BOM.
+    expect(evaluateQuoteRules(G2, { ...all, equipment_bom_on_file: true })).toEqual([]);
+    expect(evaluateQuoteRules(G2, quote([facts(1), facts(2)]))).toEqual([]);
+  });
+
+  it('FB-43: a one-item quote reads the BOM rule exactly as before', () => {
+    const one = quote([facts(1, { eng_capital_needed: true })]);
+    expect(evaluateQuoteRules(G2, one).map((e) => e.message)).toEqual(
+      evaluateRules(G2, one).map((e) => e.message),
+    );
+  });
+
+  it('FB-43: only a rule reading item and quote facts is reported for the quote', () => {
+    const keys = itemFactKeys([facts(1), facts(2)]);
+    expect(ruleIsQuoteOnce(G2[3]!, keys)).toBe(true);
+    expect(ruleIsQuoteOnce(present('plant_code'), keys)).toBe(false);
+    expect(ruleIsQuoteOnce(present('capacity_signoff_status'), keys)).toBe(false);
+    const itemsOnly = { anyOf: [present('plant_code'), present('prelim_capital_usd')] };
+    expect(ruleIsQuoteOnce(itemsOnly, keys)).toBe(false);
   });
 
   it('which rules are per item follows from the item facts, not from a list of fields', () => {

@@ -15,6 +15,10 @@ import type { RequiredRule } from '../types/workflow-config';
  * passes, and with more than one item each failure names its item ("Item 2 (24 oz bottle): …"). Which
  * rules are per item is not listed anywhere: it follows from the configured rules and the facts the
  * state builder puts on items, so an Admin's rule change keeps working.
+ *
+ * FB-43 (N1204-18): a rule that reads both an item fact and a quote-only fact (the equipment BOM when
+ * capital is needed) is the quote's: checked against every item, reported once, unprefixed
+ * (`ruleIsQuoteOnce`).
  */
 
 /** Keys on an item entry that identify it rather than describe it (never make a rule per item). */
@@ -46,6 +50,18 @@ export function ruleIsPerItem(rule: RequiredRule, itemKeys: ReadonlySet<string>)
   return fieldsReferenced(rule).some((f) => itemKeys.has(f.split('.')[0] ?? ''));
 }
 
+/**
+ * FB-43 (N1204-18): a rule that reads an item fact **and** a fact only the quote carries is the quote's
+ * requirement, checked against every item: the equipment BOM rule (`anyOf[eng_capital_needed == false,
+ * equipment_bom_on_file == true]`) needs the one BOM of the quote when any item needs capital. It fails
+ * when any item fails, and is reported once, without an item's name: one BOM covers every item, so the
+ * fix is one upload, not one per item. A rule that reads only item facts stays per item.
+ */
+export function ruleIsQuoteOnce(rule: RequiredRule, itemKeys: ReadonlySet<string>): boolean {
+  const fields = fieldsReferenced(rule).map((f) => f.split('.')[0] ?? '');
+  return fields.some((f) => itemKeys.has(f)) && fields.some((f) => !itemKeys.has(f));
+}
+
 /** One item's view of the quote: the quote's fields with the item's facts on top. */
 export function itemView(fields: FieldValues, item: QuoteItemFacts): FieldValues {
   const { item_no: _n, label: _l, quote_item_id: _id, ...facts } = item;
@@ -68,6 +84,14 @@ export function evaluateQuoteRules(
   for (const rule of rules) {
     if (!ruleIsPerItem(rule, keys)) {
       out.push(...evaluateRule(rule, fields));
+      continue;
+    }
+    if (ruleIsQuoteOnce(rule, keys)) {
+      // FB-43: the first failing item's error, unprefixed, once for the quote.
+      const failing = items
+        .map((item) => evaluateRule(rule, itemView(fields, item)))
+        .find((e) => e.length > 0);
+      if (failing) out.push(...failing);
       continue;
     }
     for (const item of items) {

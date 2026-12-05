@@ -399,8 +399,8 @@ function Wizard({
     queryFn: () => api.quoteAttachments(reworkNumber),
     enabled: Boolean(reworkNumber),
   });
-  // FB-19: a drawing counts for its own item (and for the items that link to it); a drawing with no item
-  // (uploaded before FB-19) counts for item 1, as on the server.
+  // FB-43 (N1204-17): drawings are the quote's: any drawing on file counts for every item, as on the
+  // server (`drawingCheck`). Without one, each item needs its minimum spec.
   const drawings = useMemo(
     () =>
       [...(draftFiles.data?.items ?? []), ...(quoteFiles.data?.items ?? [])].filter((f) =>
@@ -409,14 +409,14 @@ function Wizard({
     [draftFiles.data, quoteFiles.data],
   );
   const hasDrawingFor = useCallback(
-    (item: IntakeItemData, index: number) =>
-      drawings.some((f) => f.quoteItemId === item.key || (f.quoteItemId === null && index === 0)) ||
+    (item: IntakeItemData) =>
+      drawings.length > 0 ||
       (item.linkedDrawingIds ?? []).some((id) => drawings.some((f) => f.id === id)),
     [drawings],
   );
   const hasDrawing = useMemo(() => {
     const open = draftItems(data)[sel];
-    return open ? hasDrawingFor(open, sel) : false;
+    return open ? hasDrawingFor(open) : false;
   }, [data, sel, hasDrawingFor]);
   // FB-24 (N17-03): a sample photo / render on file counts for a concept request (as on the server).
   const hasRender = useMemo(
@@ -971,6 +971,15 @@ function Wizard({
               updateItem,
               itemEvaluation,
               itemNames,
+              setDrawingStatus: (code, which) =>
+                setItems((list) =>
+                  list.map((it) =>
+                    which === 'all' ||
+                    !(it.drawingStatus && cfg.intake.drawingProvidedCodes.includes(it.drawingStatus))
+                      ? { ...it, drawingStatus: code }
+                      : it,
+                  ),
+                ),
             }}
           />
         )}

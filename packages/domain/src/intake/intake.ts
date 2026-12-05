@@ -769,6 +769,14 @@ export function intakeItemValues(values: FieldValues): FieldValues[] | null {
 const issueKey = (i: IntakeIssue) => `${i.code}|${i.field}|${i.message}`;
 
 /**
+ * FB-43 (N1204-17): warnings that name an item field but are about the quote, so a multi-item intake
+ * reports them once, unprefixed. Drawings are the quote's (a drawing on the quote counts for every item,
+ * `drawingCheck`), so "no drawing" is one line for the quote, not one per item. The per-item rule
+ * `DRAWING_OR_MIN_SPEC_REQUIRED` stays per item: without a drawing, each item needs its minimum spec.
+ */
+const QUOTE_ONCE_WARNINGS: ReadonlySet<string> = new Set(['DRAWING_MISSING']);
+
+/**
  * Blocking vs warning for an intake. Pure: the API calls it on every autosave (to show the review)
  * and again inside the submit transaction (the authority). `now` judges the need-by dates.
  *
@@ -831,7 +839,8 @@ export function evaluateIntake(
       }
     }
     for (const issue of result.warnings) {
-      if (isItemField(issue.field)) mine.warnings.push(own(issue));
+      if (isItemField(issue.field) && !QUOTE_ONCE_WARNINGS.has(issue.code))
+        mine.warnings.push(own(issue));
       else if (!seenWarnings.has(issueKey(issue))) {
         seenWarnings.add(issueKey(issue));
         warnings.push(issue);
