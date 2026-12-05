@@ -33,7 +33,10 @@ const noSideScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function inEngineering(request: Request) {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: unknown) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),

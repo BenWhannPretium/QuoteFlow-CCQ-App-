@@ -43,7 +43,10 @@ const decide = (
 
 /** Submitted by the KAM persona, then sent back at G1 with a reason and a note. */
 async function reworkedQuote(request: APIRequestContext): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await decide(request, quoteNumber, 'G1', 'sales-leader', {
     outcomeKey: 'rework',
     reasonCode: 'missing_information',
@@ -87,7 +90,10 @@ test.describe('UX-002: whose move it is, under the stage tracker', () => {
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     await decide(request, quoteNumber, 'G1', 'sales-leader', { outcomeKey: 'advance' });
 
     await signInAs(page, 'eng-lead');
@@ -117,7 +123,10 @@ test.describe('UX-002: whose move it is, under the stage tracker', () => {
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     const owner = await me(request, 'sales-leader');
     await decide(request, quoteNumber, 'G1', 'sales-leader', {
       outcomeKey: 'hold',
@@ -167,7 +176,10 @@ test.describe('UX-003: no decision is offered on a quote that is not waiting for
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
 
     await signInAs(page, 'sales-leader');
     await page.goto(`/quotes/${quoteNumber}`);
@@ -210,7 +222,10 @@ test('UX-006: the Gate decisions card shows the reason’s label, not its stored
 
 /** Qualified, then engineered and advanced by the engineering lead: in Quoting, Engineering locked. */
 async function quoteInQuoting(request: APIRequestContext): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const put = (path: string, data: unknown) =>
     ok(request.put(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as('eng-lead'), data }));
   await decide(request, quoteNumber, 'G1', 'sales-leader', { outcomeKey: 'advance' });
@@ -345,7 +360,10 @@ test('UX-014: a quote that cannot be opened says why it might be, and offers the
 
   // A quote that exists but is outside the reader's scope reads exactly the same: the page does not
   // say which of the two it is. (`kam-owner` sees only the quotes they own.)
-  const someoneElses = await submitQuote(request, await freeOpportunities(request, 1));
+  const someoneElses = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const other = await page.context().browser()!.newPage();
   await signInAs(other, 'kam-owner');
   await other.goto(`/quotes/${someoneElses}`);
@@ -362,7 +380,10 @@ test('UX-015: the stage tracker shows "Engineering & Capacity" in full on a desk
   page,
   request,
 }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await decide(request, quoteNumber, 'G1', 'sales-leader', { outcomeKey: 'advance' });
   await signInAs(page, 'eng-lead');
 

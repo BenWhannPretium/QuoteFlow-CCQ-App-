@@ -40,7 +40,10 @@ async function quoteInFinalReview(
   pricingId: string,
   capital: 'none' | 'needed' | 'pending',
 ): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${quoteNumber}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

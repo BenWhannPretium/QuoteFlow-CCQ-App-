@@ -9,7 +9,10 @@ import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
 // for. Tests that need data make it through the API (a KAM submits, the SalesLeader qualifies).
 
 async function quoteInEngReview(request: Parameters<typeof submitQuote>[0]): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const advance = await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
     headers: { [DEV_USER_HEADER]: 'sales-leader' },
     data: { outcomeKey: 'advance', note: 'e2e: qualified' },
@@ -24,7 +27,10 @@ test.describe('role dashboards', () => {
     request,
   }) => {
     test.setTimeout(90_000);
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     await signInAs(page, 'kam');
     await page.goto('/');
     await expect(page.getByTestId('landing')).toHaveAttribute('data-role', 'KAM');
@@ -65,7 +71,7 @@ test.describe('role dashboards', () => {
   });
 
   test('SalesLeader: the new intake is waiting to be qualified', async ({ page, request }) => {
-    await submitQuote(request, await freeOpportunities(request, 1));
+    await submitQuote(request, await freeOpportunities(request, 1, { preferShared: true }));
     await signInAs(page, 'sales-leader');
     await page.goto('/');
     await expect(page.getByTestId('landing')).toHaveAttribute('data-role', 'SalesLeader');

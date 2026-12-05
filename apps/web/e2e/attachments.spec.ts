@@ -78,9 +78,13 @@ test.describe('Attachments', () => {
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-      drawingStatus: 'COMING',
-    });
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+      {
+        drawingStatus: 'COMING',
+      },
+    );
     await signInAs(page, 'kam');
     await page.goto(`/quotes/${quoteNumber}?tab=attachments`);
     const panel = page.getByTestId('attachments');
@@ -141,7 +145,10 @@ test.describe('Attachments', () => {
   });
 
   test('an Approver sees and downloads files but cannot upload', async ({ page, request }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     const res = await request.post(`/api/v1/quotes/${quoteNumber}/attachments`, {
       headers: asKam,
       multipart: {
@@ -198,7 +205,10 @@ test.describe('Attachments at 390 × 844', () => {
     page,
     request,
   }) => {
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     await signInAs(page, 'kam');
     await page.goto(`/quotes/${quoteNumber}?tab=attachments`);
     // FB-24 (N17-06): no separate camera control; the phone's normal file picker offers the camera.

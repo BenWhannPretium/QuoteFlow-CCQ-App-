@@ -79,9 +79,13 @@ async function approvedThreeItemQuote(request: APIRequestContext): Promise<strin
   }
   const engineerId = await id('engineer');
   const pricingId = await id('pricing');
-  const qn = await submitQuote(request, await freeOpportunities(request, 3), {
-    items: [item(1), item(2), item(3)],
-  });
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 3, { preferShared: true }),
+    {
+      items: [item(1), item(2), item(3)],
+    },
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>
@@ -168,7 +172,10 @@ test('before Final Review approves the quote, the offer letter card is not shown
   page,
   request,
 }) => {
-  const qn = await submitQuote(request, await freeOpportunities(request, 3));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 3, { preferShared: true }),
+  );
   await signInAs(page, 'kam');
   // UX-012: the card appears once a letter can exist. Wait for the server's answer, then for the
   // Overview, so "absent" is not just "not loaded yet".

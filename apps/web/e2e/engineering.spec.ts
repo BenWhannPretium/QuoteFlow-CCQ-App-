@@ -17,7 +17,10 @@ test('EngLead assigns â†’ Engineer completes the review with capacity evidence â
   test.setTimeout(120_000);
   // Provision the EngLead (the e2e database is config-seeded only) so the arrival alert has a recipient.
   await request.get('/api/v1/me', { headers: { [DEV_USER_HEADER]: 'eng-lead' } });
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const advance = await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
     headers: { [DEV_USER_HEADER]: 'sales-leader' },
     data: { outcomeKey: 'advance', note: 'e2e: qualified' },
@@ -328,7 +331,10 @@ test('EngLead assigns â†’ Engineer completes the review with capacity evidence â
 });
 
 test('the KAM sees the Engineering tab read-only, capital included', async ({ page, request }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
     headers: { [DEV_USER_HEADER]: 'sales-leader' },
     data: { outcomeKey: 'advance' },
@@ -361,7 +367,10 @@ test('an unfinished review shows what is still needed in words and offers no but
   page,
   request,
 }) => {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await request.post(`/api/v1/quotes/${quoteNumber}/gates/G1/decisions`, {
     headers: { [DEV_USER_HEADER]: 'sales-leader' },
     data: { outcomeKey: 'advance' },
@@ -398,7 +407,10 @@ test('the engineer submits to the engineering lead, who sends it back with a not
       user: { id: string };
     }
   ).user.id;
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: object) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),
@@ -492,7 +504,10 @@ test('the engineer enters two lines, sees before and after, and downloads the CS
       user: { id: string };
     }
   ).user.id;
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: object) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),

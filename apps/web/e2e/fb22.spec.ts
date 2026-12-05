@@ -22,7 +22,10 @@ const SOLUTION = {
 
 /** A quote past G1 with the given engineer (and scheduler) assigned. */
 async function inEngineering(request: Request, engineerPersona: string, withScheduler: boolean) {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: unknown) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),

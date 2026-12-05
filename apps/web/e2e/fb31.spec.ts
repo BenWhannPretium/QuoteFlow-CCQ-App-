@@ -54,7 +54,11 @@ async function checkLayouts(page: Page, where: string) {
 
 /** A quote past G1 (in Engineering Review), set up through the API. */
 async function inEngineering(request: APIRequestContext, over: Record<string, unknown> = {}) {
-  const qn = await submitQuote(request, await freeOpportunities(request, 1), over);
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    over,
+  );
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G1/decisions`, {
       headers: as('sales-leader'),

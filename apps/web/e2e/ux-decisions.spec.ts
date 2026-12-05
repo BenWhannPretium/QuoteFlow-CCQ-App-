@@ -46,7 +46,7 @@ const daysFromNow = (days: number) =>
 /** A submitted quote waiting for G1. */
 async function waitingForG1(request: APIRequestContext): Promise<string> {
   for (const p of ['kam', 'sales-leader']) await me(request, p);
-  return submitQuote(request, await freeOpportunities(request, 1));
+  return submitQuote(request, await freeOpportunities(request, 1, { preferShared: true }));
 }
 
 /** The choices a decision dialog offers, in order (each radio's accessible name). */
@@ -189,7 +189,10 @@ async function inFinalReviewUnconfirmed(request: APIRequestContext): Promise<str
   }
   const engineer = await me(request, 'engineer');
   const pricing = await me(request, 'pricing');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

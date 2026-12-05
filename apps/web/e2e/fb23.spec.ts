@@ -44,23 +44,27 @@ test('an engineer enters tooling, labor and pack-out per item; the pricer sees t
   request,
 }) => {
   test.setTimeout(180_000);
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-    returnableDunnage: true,
-    items: [
-      {
-        ...ITEM,
-        key: '0193f2a0-0000-4000-8000-000000002301',
-        label: '16 oz bottle',
-        containerSize: '16 oz',
-      },
-      {
-        ...ITEM,
-        key: '0193f2a0-0000-4000-8000-000000002302',
-        label: '24 oz bottle',
-        containerSize: '24 oz',
-      },
-    ],
-  });
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    {
+      returnableDunnage: true,
+      items: [
+        {
+          ...ITEM,
+          key: '0193f2a0-0000-4000-8000-000000002301',
+          label: '16 oz bottle',
+          containerSize: '16 oz',
+        },
+        {
+          ...ITEM,
+          key: '0193f2a0-0000-4000-8000-000000002302',
+          label: '24 oz bottle',
+          containerSize: '24 oz',
+        },
+      ],
+    },
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: unknown) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),

@@ -32,7 +32,12 @@ async function inFinalReview(request: APIRequestContext, kamPersona = 'kam'): Pr
   const pricingId = await id('pricing');
   await id('approver');
   await id('pricing-lead');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1), {}, kamPersona);
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    {},
+    kamPersona,
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

@@ -139,7 +139,10 @@ test.describe('390 × 844: tap targets and overflow on the working screens', () 
 
   test('quote page, queues, analytics and preferences', async ({ page, request }) => {
     test.setTimeout(120_000);
-    const qn = await submitQuote(request, await freeOpportunities(request, 1));
+    const qn = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     for (const [persona, path] of [
       ['kam', `/quotes/${qn}`],
       ['kam', '/quotes'],

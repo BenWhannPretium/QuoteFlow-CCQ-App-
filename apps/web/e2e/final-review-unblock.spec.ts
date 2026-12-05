@@ -30,7 +30,10 @@ async function uncheckedInFinalReview(request: APIRequestContext): Promise<strin
   const engineerId = await id('engineer');
   const pricingId = await id('pricing');
   await id('approver');
-  const qn = await submitQuote(request, await freeOpportunities(request, 1));
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const post = (path: string, persona: string, data: unknown) =>
     ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
   const put = (path: string, persona: string, data: unknown) =>

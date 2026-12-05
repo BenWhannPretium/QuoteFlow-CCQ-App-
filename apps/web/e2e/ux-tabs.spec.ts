@@ -62,7 +62,10 @@ const capacityRow = (analystId: string) => ({
  * solution and one capacity row saved: everything the engineer needs before submitting to the lead.
  */
 async function readyForTheLead(request: APIRequestContext) {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = caller(request, quoteNumber);
   const engineer = await userOf(request, 'engineer');
   await userOf(request, 'eng-lead');
@@ -76,7 +79,10 @@ async function readyForTheLead(request: APIRequestContext) {
 
 /** A quote the engineering lead has advanced: it is in Quoting, waiting on Pricing. */
 async function inQuoting(request: APIRequestContext) {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = caller(request, quoteNumber);
   const engineer = await userOf(request, 'engineer');
   for (const persona of ['eng-lead', 'pricing', 'pricing-lead', 'finance']) {
@@ -248,9 +254,13 @@ test('UX-001: a save by someone else is not your unsaved change, and your save d
   test.setTimeout(120_000);
   // The engineer has the quote, with the solution and capacity saved. The drawing is still to come, so
   // the first drawing uploaded makes the page read the quote again (see below).
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-    drawingStatus: 'COMING',
-  });
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    {
+      drawingStatus: 'COMING',
+    },
+  );
   const call = caller(request, quoteNumber);
   const engineer = await userOf(request, 'engineer');
   await userOf(request, 'eng-lead');
@@ -353,9 +363,13 @@ test('UX-001: a decision waits for the save, and a failed refresh keeps what is 
   test.setTimeout(120_000);
   // A quote the engineering lead can decide: the work is complete and capacity is approved. Its drawing
   // is still to come, so the first drawing uploaded changes the quote (see the refresh below).
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-    drawingStatus: 'COMING',
-  });
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    {
+      drawingStatus: 'COMING',
+    },
+  );
   const call = caller(request, quoteNumber);
   const engineer = await userOf(request, 'engineer');
   await userOf(request, 'eng-lead');

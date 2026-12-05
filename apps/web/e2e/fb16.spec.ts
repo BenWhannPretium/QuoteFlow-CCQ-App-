@@ -16,7 +16,10 @@ const as = (persona: string) => ({ [DEV_USER_HEADER]: persona });
 
 /** A quote in Engineering with the engineer assigned, the review started and the solution saved. */
 async function inEngineering(request: Parameters<typeof submitQuote>[0]) {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   const call = async (method: 'post' | 'put', path: string, persona: string, data?: unknown) => {
     const res = await request[method](`/api/v1/quotes/${quoteNumber}/${path}`, {
       headers: as(persona),

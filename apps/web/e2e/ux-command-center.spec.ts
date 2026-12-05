@@ -50,7 +50,10 @@ test.describe('UX-005: the stage lists say who a quote is for', () => {
   }) => {
     test.setTimeout(90_000);
     // At least one quote of the KAM's, on hold so that it heads its stage.
-    const made = await submitQuote(request, await freeOpportunities(request, 1));
+    const made = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     const leader = (await (
       await request.get('/api/v1/me', { headers: as('sales-leader') })
     ).json()) as {
@@ -131,9 +134,13 @@ test.describe('UX-007: the timeline names the item a rework removed', () => {
     request,
   }) => {
     test.setTimeout(120_000);
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1), {
-      items: [intakeItem('16 oz bottle', '16 oz'), intakeItem('24 oz bottle', '24 oz')],
-    });
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+      {
+        items: [intakeItem('16 oz bottle', '16 oz'), intakeItem('24 oz bottle', '24 oz')],
+      },
+    );
     const quote = (path = '') => `quotes/${quoteNumber}${path}`;
     await call(request, 'sales-leader', 'post', quote('/gates/G1/decisions'), {
       outcomeKey: 'advance',
@@ -187,7 +194,10 @@ test.describe('UX-007: the timeline names the item a rework removed', () => {
 
 /** A quote the sales leader has qualified: it sits in the engineering queue. */
 async function quoteInEngineering(request: APIRequestContext): Promise<string> {
-  const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+  const quoteNumber = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+  );
   await call(request, 'sales-leader', 'post', `quotes/${quoteNumber}/gates/G1/decisions`, {
     outcomeKey: 'advance',
   });
@@ -293,7 +303,10 @@ test.describe('UX-013: plain words on the Command Center and the intake', () => 
   }) => {
     test.setTimeout(90_000);
     // A quote the sales leader sent back for rework.
-    const quoteNumber = await submitQuote(request, await freeOpportunities(request, 1));
+    const quoteNumber = await submitQuote(
+      request,
+      await freeOpportunities(request, 1, { preferShared: true }),
+    );
     await call(request, 'sales-leader', 'post', `quotes/${quoteNumber}/gates/G1/decisions`, {
       outcomeKey: 'rework',
       reasonCode: 'missing_information',
