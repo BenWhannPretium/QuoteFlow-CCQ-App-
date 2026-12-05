@@ -235,7 +235,12 @@ describe('FB-44 B: the Commit & Hand Off list (N1204-26)', () => {
   let other: string;
   beforeAll(async () => {
     mine = await inCommit('kam');
-    other = await inCommit('kam-owner');
+    // Another KAM's quote: made the same way, then handed to the owner-scoped KAM persona (whose own
+    // Salesforce opportunities are not in the free pool).
+    other = await inCommit('kam');
+    await db.db.execute(
+      sql`update quote set kam_user_id = ${await userId('kam-owner')} where quote_number = ${other}`,
+    );
   }, 240_000);
 
   it('allows the roles holding handoff.edit and refuses every other role', async () => {
