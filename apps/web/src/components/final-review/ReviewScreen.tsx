@@ -454,7 +454,7 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
   // FB-41 (N1204-05): the approver's change (the funding model) cleared "Terms checked": say so here.
   const checkCleared = useCheckCleared(quoteNumber, t.checkedAt);
   const refresh = async (next?: QuoteDetail) => {
-    if (next) noteCheckCleared(quoteNumber, next);
+    if (next) noteCheckCleared(quoteNumber, next, t.checkedAt);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: reviewSummaryKey(quoteNumber) }),
       queryClient.invalidateQueries({ queryKey: quoteQueryKey(quoteNumber) }),

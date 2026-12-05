@@ -6,9 +6,11 @@ import { useSyncExternalStore } from 'react';
  * Commercial terms tab and Final Review say so beside the check until someone ticks it again.
  *
  * The flag lives outside the forms (like `useSaved`): the terms editor and the capital-terms form are
- * re-keyed by their own save, and the review screen reloads, so state inside them would be lost.
+ * re-keyed by their own save, and the review screen reloads, so state inside them would be lost. It keeps
+ * the "Terms checked" time the change cleared, so a render that still holds the quote from before the save
+ * is not taken for a new tick.
  */
-const cleared = new Set<string>();
+const cleared = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -17,10 +19,11 @@ export const checkClearedStore = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  isCleared: (quoteNumber: string) => cleared.has(quoteNumber),
-  mark(quoteNumber: string) {
-    if (cleared.has(quoteNumber)) return;
-    cleared.add(quoteNumber);
+  /** The "Terms checked" time a change cleared, `null` if unknown; `undefined` when nothing was cleared. */
+  clearedAt: (quoteNumber: string) => cleared.get(quoteNumber),
+  mark(quoteNumber: string, previousCheckedAt: string | null) {
+    if (cleared.get(quoteNumber) === previousCheckedAt) return;
+    cleared.set(quoteNumber, previousCheckedAt);
     emit();
   },
   forget(quoteNumber: string) {
@@ -28,12 +31,18 @@ export const checkClearedStore = {
   },
 };
 
-/** After a save: remember whether its change cleared "Terms checked". */
+/**
+ * After a save: remember whether its change cleared "Terms checked". `previousCheckedAt` is the check the
+ * screen showed before the save.
+ */
 export function noteCheckCleared(
   quoteNumber: string,
   next: { commercial: { terms: { checkClearedBySave?: boolean | undefined } } },
+  previousCheckedAt: string | null,
 ): void {
-  if (next.commercial.terms.checkClearedBySave) checkClearedStore.mark(quoteNumber);
+  if (next.commercial.terms.checkClearedBySave) {
+    checkClearedStore.mark(quoteNumber, previousCheckedAt);
+  }
 }
 
 /**
@@ -41,17 +50,28 @@ export function noteCheckCleared(
  * been ticked again since (`checkedAt` is the quote's current "Terms checked").
  */
 export function useCheckCleared(quoteNumber: string, checkedAt: string | null): boolean {
-  const flagged = useSyncExternalStore(
+  const clearedAt = useSyncExternalStore(
     checkClearedStore.subscribe,
-    () => checkClearedStore.isCleared(quoteNumber),
-    () => false,
+    () => checkClearedStore.clearedAt(quoteNumber),
+    () => undefined,
   );
-  if (flagged && checkedAt) {
-    // Ticked again: the line has said what it needed to.
-    queueMicrotask(() => checkClearedStore.forget(quoteNumber));
-    return false;
-  }
-  return flagged;
+  const state = checkClearedState(clearedAt, checkedAt);
+  if (state === 'forget') queueMicrotask(() => checkClearedStore.forget(quoteNumber));
+  return state === 'show';
+}
+
+/**
+ * What the notice does, from the check a change cleared (`undefined`: none) and the check on screen: show
+ * it while the check is clear; hide it while the screen still holds the quote from before the save (the
+ * same check); forget it once a new check is given.
+ */
+export function checkClearedState(
+  clearedAt: string | null | undefined,
+  checkedAt: string | null,
+): 'show' | 'hide' | 'forget' {
+  if (clearedAt === undefined) return 'hide';
+  if (checkedAt === null) return 'show';
+  return checkedAt === clearedAt ? 'hide' : 'forget';
 }
 
 /** The words, the same on the tab and on Final Review. */

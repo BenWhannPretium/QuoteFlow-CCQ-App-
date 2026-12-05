@@ -176,7 +176,8 @@ function useQuoteTab(quote: QuoteDetail | undefined): {
       if (el?.hasAttribute('data-field-anchor')) {
         const field = el.matches('input, select, textarea, button')
           ? el
-          : el.querySelector<HTMLElement>('input, select, textarea, button');
+          : (el.querySelector<HTMLElement>('input, select, textarea, button') ??
+            (el.hasAttribute('tabindex') ? el : null));
         field?.focus({ preventScroll: true });
       }
     });

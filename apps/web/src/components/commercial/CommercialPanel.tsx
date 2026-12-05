@@ -142,11 +142,24 @@ export function CommercialPanel({
  * capital flag) applies the saved quote here. FB-37 (N1203-01): the Final Review summary and queue are
  * refreshed too, so the review screen's blockers and the decision dialog read the same, saved quote.
  */
+/**
+ * FB-41 (N1204-07): a read-only value Final Review's Commercial-terms line can land on (`data-field-anchor`;
+ * focusable by script only, so the reader's place is shown without adding a tab stop).
+ */
+function ReadOnlyAnchor({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} tabIndex={-1} data-field-anchor="" className="scroll-mt-32 rounded-sm">
+      {children}
+    </span>
+  );
+}
+
 function useApplyQuote(quote: Pick<QuoteDetail, 'quoteNumber'>) {
   const queryClient = useQueryClient();
   return async (next: QuoteDetail) => {
     // FB-41 (N1204-05): a save whose change cleared "Terms checked" says so beside the check.
-    noteCheckCleared(quote.quoteNumber, next);
+    const before = queryClient.getQueryData<QuoteDetail>(quoteQueryKey(quote.quoteNumber));
+    noteCheckCleared(quote.quoteNumber, next, before?.commercial.terms.checkedAt ?? null);
     queryClient.setQueryData(quoteQueryKey(quote.quoteNumber), next);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: timelineQueryKey(quote.quoteNumber) }),
@@ -520,7 +533,12 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
                   Tooling commitment
                 </RequiredLabel>
               ),
-              value: yesNo(c.terms.termsToolingCommitment),
+              // FB-41 (N1204-07): Final Review's line lands here for a reader who cannot answer it.
+              value: (
+                <ReadOnlyAnchor id="terms-tooling-commitment">
+                  {yesNo(c.terms.termsToolingCommitment) ?? '–'}
+                </ReadOnlyAnchor>
+              ),
             },
             // FB-25 (N17-28): not shown at a standard code (it is always "No" there).
             ...(c.terms.termsPaymentTermsCode && standard.includes(c.terms.termsPaymentTermsCode)
@@ -536,9 +554,13 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             {
               id: 'checked',
               label: <RequiredLabel required={required.termsChecked}>Terms checked</RequiredLabel>,
-              value: c.terms.checkedAt
-                ? `${c.terms.checkedByName ?? 'Someone'}, ${absoluteTime(c.terms.checkedAt)}`
-                : null,
+              value: (
+                <ReadOnlyAnchor id="terms-checked">
+                  {c.terms.checkedAt
+                    ? `${c.terms.checkedByName ?? 'Someone'}, ${absoluteTime(c.terms.checkedAt)}`
+                    : '–'}
+                </ReadOnlyAnchor>
+              ),
             },
             // FB-41 (N1204-09): only when a trigger applies or a review is recorded.
             ...(showLegalFields
@@ -546,11 +568,15 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
                   {
                     id: 'legal',
                     label: <RequiredLabel required={legalMarked}>Legal reviewed</RequiredLabel>,
-                    value: c.legal.reviewedOn
-                      ? `${c.legal.reviewedOn} by ${c.legal.reviewerName ?? '–'}`
-                      : c.legal.reviewerName
-                        ? `No date recorded (reviewer: ${c.legal.reviewerName})`
-                        : null,
+                    value: (
+                      <ReadOnlyAnchor id="terms-legal-review">
+                        {c.legal.reviewedOn
+                          ? `${c.legal.reviewedOn} by ${c.legal.reviewerName ?? '–'}`
+                          : c.legal.reviewerName
+                            ? `No date recorded (reviewer: ${c.legal.reviewerName})`
+                            : '–'}
+                      </ReadOnlyAnchor>
+                    ),
                   },
                 ]
               : []),
