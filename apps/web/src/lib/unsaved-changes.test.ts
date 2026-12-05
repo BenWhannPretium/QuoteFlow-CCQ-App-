@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   FILE_LINK_GRACE_MS,
+  LEAVE_UNSAVED_TEXT,
+  SAVE_FIRST_TEXT,
   createUnsavedRegistry,
   fileLinkJustOpened,
   itemHasUnsaved,
+  leaveUnsavedText,
+  saveFirstText,
   withinFileLinkGrace,
 } from './unsaved-changes';
 
@@ -102,5 +106,52 @@ describe('a capacity row typed on the Capacity tab', () => {
     expect(itemHasUnsaved(registry.cards('CCQ-2026-00001'), 'item-1')).toBe(true);
     registry.report('CCQ-2026-00001', 'capacity:item-1', false);
     expect(registry.has('CCQ-2026-00001')).toBe(false);
+  });
+});
+
+/** FB-43 (N1204-19): switching items keeps what was typed, and leaving names the items. */
+describe('the leave question on a multi-item quote', () => {
+  it('names the items with unsaved changes, in item order', () => {
+    const registry = createUnsavedRegistry();
+    registry.nameItems('CCQ-2026-00001', {
+      'item-1': 'Item 1 (16 oz bottle)',
+      'item-2': 'Item 2',
+      'item-3': 'Item 3 (jar)',
+    });
+    registry.report('CCQ-2026-00001', 'pack-out:item-3', true);
+    registry.report('CCQ-2026-00001', 'solution:item-1', true);
+    registry.report('CCQ-2026-00001', 'price-approval', true);
+    expect(registry.unsavedItemNames('CCQ-2026-00001')).toEqual([
+      'Item 1 (16 oz bottle)',
+      'Item 3 (jar)',
+    ]);
+    expect(leaveUnsavedText(registry.unsavedItemNames('CCQ-2026-00001'))).toBe(
+      'You have unsaved changes on this quote (Item 1 (16 oz bottle) and Item 3 (jar)). Leave without saving?',
+    );
+    expect(registry.unsavedItemNames('CCQ-2026-00002')).toEqual([]);
+  });
+
+  it('is the plain question without item names', () => {
+    expect(leaveUnsavedText([])).toBe(LEAVE_UNSAVED_TEXT);
+    expect(leaveUnsavedText(['Item 2'])).toBe(
+      'You have unsaved changes on this quote (Item 2). Leave without saving?',
+    );
+    expect(leaveUnsavedText(['Item 1', 'Item 2', 'Item 4'])).toContain(
+      '(Item 1, Item 2 and Item 4)',
+    );
+  });
+});
+
+describe('saveFirstText (FB-43)', () => {
+  it('is the plain line without item names (a one-item quote)', () => {
+    expect(saveFirstText([])).toBe(SAVE_FIRST_TEXT);
+  });
+  it('names the items holding unsaved values', () => {
+    expect(saveFirstText(['Item 2 (24 oz bottle)'])).toBe(
+      'Save your changes first (Item 2 (24 oz bottle)).',
+    );
+    expect(saveFirstText(['Item 1', 'Item 2', 'Item 3'])).toBe(
+      'Save your changes first (Item 1, Item 2 and Item 3).',
+    );
   });
 });

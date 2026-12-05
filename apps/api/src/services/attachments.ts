@@ -647,10 +647,14 @@ export class AttachmentService {
         let modelCtx: Awaited<ReturnType<typeof modelContext>> | null = null;
         let drawingStatus: AttachmentUploadResponse['drawingStatus'] = null;
         const hasDrawing = await AttachmentService.hasDrawingCodes(tx);
-        // FB-19: a drawing belongs to one item (the draft item's key, or the quote item's id).
+        // FB-19: a drawing sent with an item (the draft item's key, or the quote item's id) is that item's.
+        // FB-43 (N1204-17): one sent without an item is the quote's (`quote_item_id` null) and counts for
+        // every item, so every item's drawing status moves on (before FB-43 it went to item 1).
         const drawingKind = (DRAWING_ATTACHMENT_KINDS as readonly string[]).includes(kind);
         let quoteItemId: string | null = null;
         let mirrorQuote = false;
+        /** FB-43: the other items whose drawing status a quote-level drawing moved on (audited below). */
+        const otherItemStatus: { id: string; from: string | null; to: string }[] = [];
         if ('quoteNumber' in target) {
           const { quote, state } = await this.readableQuote(tx, actor, target.quoteNumber);
           quoteId = quote.id;
@@ -659,21 +663,33 @@ export class AttachmentService {
           if (isQuotingModelKind(kind)) modelCtx = await authorizeModel(tx, actor, kind, state);
           else if (isEngineeringKind(kind)) await authorizeEngineeringFile(tx, actor, state);
           else if (isHandoffKind(kind)) authorizeHandoffFile(actor, state);
-          if (drawingKind) {
+          if (drawingKind && fields.data.itemKey) {
             const items = await listQuoteItems(tx, quote.id);
-            const item = fields.data.itemKey
-              ? items.find((i) => i.id === fields.data.itemKey)
-              : items[0];
-            if (fields.data.itemKey && !item) throw unknownItem();
-            quoteItemId = item?.id ?? null;
+            const item = items.find((i) => i.id === fields.data.itemKey);
+            if (!item) throw unknownItem();
+            quoteItemId = item.id;
             // Item 1's status is the quote's (the mirror); another item has its own.
-            const from = item && item.itemNo !== 1 ? item.drawingStatus : quote.drawingStatus;
+            const from = item.itemNo !== 1 ? item.drawingStatus : quote.drawingStatus;
             const to = drawingStatusAfterUpload(kind, from, hasDrawing);
             if (to) {
               drawingStatus = { from, to };
-              if (item) await updateQuoteItem(tx, item.id, { drawingStatus: to });
+              await updateQuoteItem(tx, item.id, { drawingStatus: to });
               // The quote mirrors item 1 (FB-19 decision 6); its own update is below.
-              mirrorQuote = !item || item.itemNo === 1;
+              mirrorQuote = item.itemNo === 1;
+            }
+          } else if (drawingKind) {
+            // FB-43: the quote's drawing. Item 1's status is the quote's (the mirror); the others' their own.
+            for (const item of await listQuoteItems(tx, quote.id)) {
+              const from = item.itemNo !== 1 ? item.drawingStatus : quote.drawingStatus;
+              const to = drawingStatusAfterUpload(kind, from, hasDrawing);
+              if (!to) continue;
+              await updateQuoteItem(tx, item.id, { drawingStatus: to });
+              if (item.itemNo !== 1) otherItemStatus.push({ id: item.id, from, to });
+            }
+            const to = drawingStatusAfterUpload(kind, quote.drawingStatus, hasDrawing);
+            if (to) {
+              drawingStatus = { from: quote.drawingStatus, to };
+              mirrorQuote = true;
             }
           }
         } else {
@@ -683,14 +699,20 @@ export class AttachmentService {
             const items = draftItems(data);
             const index = fields.data.itemKey
               ? items.findIndex((i) => i.key === fields.data.itemKey)
-              : 0;
+              : -1;
             if (fields.data.itemKey && index < 0) throw unknownItem();
-            const item = items[index];
-            quoteItemId = item?.key ?? null;
-            const to = drawingStatusAfterUpload(kind, item?.drawingStatus ?? null, hasDrawing);
-            if (to && item) {
-              drawingStatus = { from: item.drawingStatus ?? null, to };
-              const next = items.map((it, i) => (i === index ? { ...it, drawingStatus: to } : it));
+            quoteItemId = index >= 0 ? (items[index]?.key ?? null) : null;
+            // FB-43: without an item the drawing is the quote's, and every item's status moves on.
+            const next: typeof items = [];
+            for (const [i, it] of items.entries()) {
+              const to =
+                index < 0 || i === index
+                  ? drawingStatusAfterUpload(kind, it.drawingStatus ?? null, hasDrawing)
+                  : null;
+              if (to && !drawingStatus) drawingStatus = { from: it.drawingStatus ?? null, to };
+              next.push(to ? { ...it, drawingStatus: to } : it);
+            }
+            if (drawingStatus) {
               await updateQuoteDraft(tx, draft.id, {
                 data: normalizeDraftData({ ...data, items: next }, uuidv7),
               });
@@ -811,8 +833,24 @@ export class AttachmentService {
               before: { drawingStatus: drawingStatus.from },
               after: {
                 drawingStatus: drawingStatus.to,
-                reason: 'bottle_drawing uploaded',
+                reason: `${kind} uploaded`,
                 ...(quoteItemId ? { quoteItemId } : {}),
+              },
+            });
+          }
+          // FB-43: a quote-level drawing moved the other items' drawing status on too.
+          for (const change of otherItemStatus) {
+            await recordAudit(tx, actor, meta, {
+              at: now,
+              action: 'update',
+              entity: 'quote_item',
+              entityId: change.id,
+              quoteId,
+              before: { drawingStatus: change.from },
+              after: {
+                drawingStatus: change.to,
+                reason: `${kind} uploaded`,
+                quoteItemId: change.id,
               },
             });
           }

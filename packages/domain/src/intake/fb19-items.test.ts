@@ -131,6 +131,34 @@ describe('evaluateIntake with items', () => {
     expect(spec[0]).toMatchObject({ item: 2, missing: ['height_mm'] });
   });
 
+  // FB-43 (N1204-17): drawings are the quote's. The caller (`drawingCheck`) gives every item the same
+  // answer; the domain reports "no drawing" once and still asks each item for its minimum spec.
+  it('FB-43: one quote drawing satisfies every item', () => {
+    const r = evaluateIntake(
+      { ...request, items: [item(), item({ height_mm: null }), item({ height_mm: null })] },
+      config,
+      NOW,
+    );
+    expect(r.blocking.filter((b) => b.code === 'DRAWING_OR_MIN_SPEC_REQUIRED')).toEqual([]);
+    expect(r.warnings.filter((w) => w.code === 'DRAWING_MISSING')).toEqual([]);
+    expect(r.ready).toBe(true);
+  });
+
+  it('FB-43: no drawing at all: the minimum spec per item, "no drawing" once for the quote', () => {
+    const none = { has_drawing_attachment: false };
+    const r = evaluateIntake(
+      { ...request, items: [item(none), item({ ...none, height_mm: null }), item(none)] },
+      config,
+      NOW,
+    );
+    const spec = r.blocking.filter((b) => b.code === 'DRAWING_OR_MIN_SPEC_REQUIRED');
+    expect(spec.map((b) => b.item)).toEqual([2]);
+    const missing = r.warnings.filter((w) => w.code === 'DRAWING_MISSING');
+    expect(missing).toHaveLength(1);
+    expect(missing[0]!.item).toBeUndefined();
+    expect(missing[0]!.message).toBe('Quotes without a drawing usually take longer.');
+  });
+
   it('each item is needed on or after the quote date (Zachary Cairns: items can differ)', () => {
     const r = evaluateIntake(
       {

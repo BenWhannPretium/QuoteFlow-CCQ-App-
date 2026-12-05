@@ -60,6 +60,8 @@ import {
   FIELD_FLAGS_ENABLED_SEED,
   SF_OPPORTUNITY_RECORD_TYPES_SEED,
   SF_OPPORTUNITY_RECORD_TYPES_SETTING,
+  ENG_COPY_FROM_ITEM_SEED,
+  ENG_COPY_FROM_ITEM_SETTING,
   FIELD_FLAGS_SETTING,
   FIELD_FLAG_NOTE_MAX_SEED,
   FIELD_FLAG_NOTE_MAX_SETTING,
@@ -432,6 +434,20 @@ export const FB39_SETTINGS: readonly { key: string; value: unknown; description:
     key: SF_OPPORTUNITY_RECORD_TYPES_SETTING,
     value: [...SF_OPPORTUNITY_RECORD_TYPES_SEED],
     description: SF_OPPORTUNITY_RECORD_TYPES_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-43 (N1204-20): which Solution fields "Copy from Item N" fills on a
+ * multi-item quote. Provisional: waits on Jim Zweifel. Existing environments get the same row and words
+ * from the FB-43 migration.
+ */
+export const ENG_COPY_FROM_ITEM_DESCRIPTION = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd. The process is derived from the machine type, so it follows. An empty list hides the button. Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
+export const FB43_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: ENG_COPY_FROM_ITEM_SETTING,
+    value: [...ENG_COPY_FROM_ITEM_SEED],
+    description: ENG_COPY_FROM_ITEM_DESCRIPTION,
   },
 ];
 
@@ -995,6 +1011,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB38_SETTINGS,
   // ── FB-39 (N1203-14): the opportunity record types the intake offers. Provisional, [] (every type); 0064.
   ...FB39_SETTINGS,
+  ...FB43_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

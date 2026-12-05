@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/input';
 import { revealCollapsed } from '@/lib/collapse';
 import { absoluteTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
-import { SAVE_FIRST_TEXT, useHasUnsavedChanges } from '@/lib/unsaved-changes';
+import { saveFirstText, useHasUnsavedChanges, useUnsavedItemNames } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 
 import { problemErrors, type ServerError } from './forms';
@@ -157,6 +157,8 @@ export function LeadReviewActions<T>({
   // Typed values that are not saved yet would be left behind, so Submit and the decisions wait for the
   // save.
   const unsaved = useHasUnsavedChanges(quoteNumber);
+  // FB-43: on a multi-item quote the "save first" line names the items holding unsaved values.
+  const unsavedItems = useUnsavedItemNames(quoteNumber);
   const saveFirstId = useId();
   const submitting = useMutation({
     mutationFn: submit,
@@ -298,7 +300,7 @@ export function LeadReviewActions<T>({
         <p role="status" className={unsaved ? 'text-muted-foreground' : 'sr-only'}>
           {unsaved && (
             <span id={saveFirstId} data-testid="save-first">
-              {SAVE_FIRST_TEXT}
+              {saveFirstText(unsavedItems)}
             </span>
           )}
         </p>
@@ -500,6 +502,8 @@ export function PartSubmit<T>({
   const [errors, setErrors] = useState<ServerError[]>([]);
   const inFlight = useRef(false);
   const unsaved = useHasUnsavedChanges(quoteNumber);
+  // FB-43: on a multi-item quote the "save first" line names the items holding unsaved values.
+  const unsavedItems = useUnsavedItemNames(quoteNumber);
   const saveFirstId = useId();
   const submitting = useMutation({
     mutationFn: submit,
@@ -581,7 +585,7 @@ export function PartSubmit<T>({
           <p role="status" className={unsaved ? 'text-muted-foreground' : 'sr-only'}>
             {unsaved && (
               <span id={saveFirstId} data-testid="save-first">
-                {SAVE_FIRST_TEXT}
+                {saveFirstText(unsavedItems)}
               </span>
             )}
           </p>

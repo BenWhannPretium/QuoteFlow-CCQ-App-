@@ -40,6 +40,7 @@ import {
   itemView,
   quoteItemFacts,
   ruleIsPerItem,
+  ruleIsQuoteOnce,
   submissionRules,
   pairFitsMap,
   parseAssignmentRules,
@@ -538,7 +539,9 @@ function visibleReview(
 
 /**
  * FB-19: what each item still needs before the engineer can submit to the lead: the submission rules
- * that read an item's facts, checked against that item (with its own "capital needed").
+ * that read an item's facts, checked against that item (with its own "capital needed"). FB-43 (N1204-18):
+ * not a quote's requirement checked against the items (`ruleIsQuoteOnce`, the equipment BOM): that is
+ * listed once, for the quote, never in an item's count.
  */
 function itemToDo(
   state: QuoteState,
@@ -550,7 +553,8 @@ function itemToDo(
   const config = workflow as Partial<WorkflowConfig>;
   if (!items || !config.gates || !config.outcomes) return out;
   const rules = submissionRules('engineering', config as WorkflowConfig);
-  const perItem = rules.filter((r) => ruleIsPerItem(r, itemFactKeys(items)));
+  const keys = itemFactKeys(items);
+  const perItem = rules.filter((r) => ruleIsPerItem(r, keys) && !ruleIsQuoteOnce(r, keys));
   for (const item of items) {
     const view = {
       ...itemView(state.fields, item),

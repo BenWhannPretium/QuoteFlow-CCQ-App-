@@ -157,4 +157,6 @@ export const PUBLIC_SETTING_KEYS = [
   // only while it is on).
   'field_flags_enabled',
   'field_flag_note_max_length',
+  // FB-43 (N1204-20; provisional): the Solution fields "Copy from Item N" fills (empty = no button).
+  'eng_copy_from_item_fields',
 ] as const;

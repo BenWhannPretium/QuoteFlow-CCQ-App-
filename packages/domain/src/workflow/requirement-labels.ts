@@ -162,9 +162,11 @@ export function requirementText(item: { field?: string | undefined; message: str
 
 /**
  * EL-04 / EN-12: a "Still needed" list as lines to show. Each line names its item on a multi-item
- * quote; quote-level lines (the BOM, the budgetary capital total, the sign-off) stay unprefixed and
- * come first, then each item's lines in item order. Within each group the rules' order is kept, and
- * a line shows once (FB-16 W13-12: "Process & machine type" is two rules but one pick, per item).
+ * quote; lines without an item's name come first, then each item's lines in item order. Within each
+ * group the rules' order is kept, and a line shows once by its full text, item name included (FB-16
+ * W13-12: "Process & machine type" is two rules but one pick, per item). This function does not make a
+ * line quote-level: the rule evaluation does. FB-43 (N1204-18): `evaluateQuoteRules` reports the
+ * equipment BOM rule once for the quote, unprefixed (`ruleIsQuoteOnce`), so its line shows once.
  */
 export function requirementLines(
   items: readonly { field?: string | undefined; message: string }[],

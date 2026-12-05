@@ -65,9 +65,12 @@ export interface ItemsProblem {
 }
 
 /**
- * The live drawings of a draft (and, for a rework, of its quote), and which item each counts for: its
- * own (`attachment.quote_item_id` = the item's key), one it links to (`linkedDrawingIds`), and a drawing
- * with no item (uploaded before FB-19) for item 1.
+ * The live drawings of a draft (and, for a rework, of its quote), and whether an item has one.
+ *
+ * FB-43 (N1204-17, decided at the Dec 4 sync): drawings are the quote's. Any live drawing on the draft
+ * (or on the reworked or re-quoted quote) counts for every item, whichever item it was uploaded for
+ * before FB-43 (`attachment.quote_item_id`, kept for existing quotes) and whatever an item links to
+ * (`linkedDrawingIds`). An item needs its own drawing or the minimum spec only while there is none.
  */
 export async function drawingCheck(
   db: DbOrTx,
@@ -90,9 +93,7 @@ export async function drawingCheck(
   return {
     ids,
     hasRender: all.some((f) => (RENDER_ATTACHMENT_KINDS as readonly string[]).includes(f.kind)),
-    has: (item, index) =>
-      files.some((f) => f.quoteItemId === item.key || (f.quoteItemId === null && index === 0)) ||
-      (item.linkedDrawingIds ?? []).some((id) => ids.has(id)),
+    has: (item) => files.length > 0 || (item.linkedDrawingIds ?? []).some((id) => ids.has(id)),
   };
 }
 

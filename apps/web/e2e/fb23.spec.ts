@@ -133,7 +133,7 @@ test('an engineer enters tooling, labor and pack-out per item; the pricer sees t
   // ── A bagged pack-out: 84 per bag × 2 per layer × 22 layers; 28 pallets ──
   const pack = tab.getByTestId('pack-out-form');
   await pack.getByTestId('pack-out-packMethod').selectOption({ label: 'Bagged' });
-  await pack.getByLabel('Item number').fill('BAG-0001');
+  await pack.getByLabel('Packaging item number').fill('BAG-0001');
   await pack.getByTestId('pack-out-unitsPerBag').fill('84');
   await pack.getByTestId('pack-out-containersPerLayer').fill('2');
   await pack.getByTestId('pack-out-layersPerPallet').fill('22');

@@ -2309,11 +2309,14 @@ function DrawingOrSpec({
   goTo,
   concept = false,
   hasRender = false,
+  itemName,
 }: {
   evaluation: IntakeEvaluation;
   cfg: WizardConfig;
   hasDrawing: boolean;
   goTo: (step: number, field?: string) => void;
+  /** FB-43: on a multi-item quote with no drawing, the item whose minimum spec is shown. */
+  itemName?: string;
   /** FB-24 (N17-03): a concept request needs a render, a photo or a drawing; the spec is optional. */
   concept?: boolean;
   hasRender?: boolean;
@@ -2371,7 +2374,8 @@ function DrawingOrSpec({
         <Notice tone="blocking">
           <p className="font-semibold">Attach a drawing, or complete the minimum spec</p>
           <p className="text-sm">
-            Engineering needs a bottle or competitor drawing to quote. Without one, fill in:
+            Engineering needs a bottle or competitor drawing to quote. Without one, fill in
+            {itemName ? ` for ${itemName}` : ''}:
           </p>
           <ul className="mt-1 grid gap-1">
             {missing.map((f) => (
@@ -2419,6 +2423,12 @@ export interface ReviewItemsProps {
   itemEvaluation: IntakeEvaluation;
   /** Item names by key ("Item 2 (24 oz bottle)"), for the files list. */
   itemNames: Readonly<Record<string, string>>;
+  /**
+   * FB-43 (N1204-17): the drawing status is set for the quote: on every item (`all`, the KAM's pick), or
+   * on every item that does not already say it has a drawing (`without-drawing`, after an upload, as the
+   * server does).
+   */
+  setDrawingStatus: (code: string | null, which: 'all' | 'without-drawing') => void;
 }
 
 type ReviewRow = [string, string | null | undefined];
@@ -2555,10 +2565,17 @@ export function ReviewStep({
   items: ReviewItemsProps;
 }) {
   const many = items.items.length > 1;
-  const selectedItem = items.items[items.selected];
-  const selectedNo = items.selected + 1;
-  const hasDrawing = selectedItem ? items.hasDrawingFor(selectedItem, items.selected) : false;
-  const drawingMissing = items.itemEvaluation.warnings.find((w) => w.code === 'DRAWING_MISSING');
+  // FB-43 (N1204-17): drawings are the quote's, so one drawing area for every item. A drawing on file
+  // counts for every item; without one, each item needs its minimum spec (the first item still missing
+  // it is shown, with Fix links to that item's fields).
+  const hasDrawing = items.items.some((item, i) => items.hasDrawingFor(item, i));
+  const drawingMissing = evaluation.warnings.find((w) => w.code === 'DRAWING_MISSING');
+  const specMissingItem =
+    evaluation.blocking.find((b) => b.code === 'DRAWING_OR_MIN_SPEC_REQUIRED')?.item ?? undefined;
+  // One drawing status for the quote: shown when every item holds the same one (an older quote's items
+  // may differ, and the KAM can set them all at once).
+  const statuses = new Set(items.items.map((i) => i.drawingStatus ?? null));
+  const sharedStatus = statuses.size === 1 ? [...statuses][0]! : null;
   const rfpIssue = evaluation.blocking.find(
     (b) => b.field === 'rfp_link' && b.code === 'INVALID_VALUE',
   );
@@ -2569,7 +2586,6 @@ export function ReviewStep({
     valueLabel(cfg, list, code) || '—';
   // FB-31 (N19-07): who must approve a non-standard request (terms_exception_routes).
   const reviewNonStandardText = useNonStandardTermsText(data.requestedPaymentTerms);
-  const pickerId = useId();
 
   const drawingText = (item: IntakeItemData, index: number) =>
     items.hasDrawingFor(item, index)
@@ -2689,30 +2705,17 @@ export function ReviewStep({
     <div className="grid gap-4">
       <RequiredKey />
       <Section title="Drawing and files">
-        {/* FB-19 (W13-32): drawings belong to an item; the minimum spec is checked per item. */}
-        {many && (
-          <div className="grid content-start gap-1.5" data-testid="drawing-item-picker">
-            <label htmlFor={pickerId} className="text-sm font-medium">
-              Drawings for
-            </label>
-            <NativeSelect
-              id={pickerId}
-              value={String(items.selected)}
-              onChange={(e) => items.onSelect(Number(e.target.value))}
-            >
-              {items.items.map((item, i) => (
-                <option key={item.key} value={i}>
-                  {draftItemName(item, i)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        )}
+        {/* FB-43 (N1204-17): one place for the quote's drawings; the minimum spec is still per item. */}
         <DrawingOrSpec
-          evaluation={items.itemEvaluation}
+          evaluation={evaluation}
           cfg={cfg}
           hasDrawing={hasDrawing}
-          goTo={(step, field) => goTo(step, field, many ? selectedNo : undefined)}
+          goTo={(step, field) => goTo(step, field, many ? specMissingItem : undefined)}
+          {...(many && specMissingItem
+            ? {
+                itemName: draftItemName(items.items[specMissingItem - 1]!, specMissingItem - 1),
+              }
+            : {})}
           concept={Boolean(
             data.requestClass && cfg.intake.minSpecExemptClasses.includes(data.requestClass),
           )}
@@ -2720,28 +2723,26 @@ export function ReviewStep({
         />
         <Field
           {...meta(cfg, 'drawing_status')}
-          label={
-            many
-              ? `Drawing status (${draftItemName(selectedItem!, items.selected)})`
-              : 'Drawing status'
-          }
+          label="Drawing status"
           note={drawingMissing ? drawingMissing.message : undefined}
         >
           <Select
             id={fid('drawing_status')}
             listKey="drawing_status"
-            value={items.itemData.drawingStatus}
-            onChange={(v) => items.updateItem({ drawingStatus: v })}
+            value={sharedStatus}
+            {...(statuses.size > 1 ? { placeholder: 'Differs by item: choose one for all' } : {})}
+            onChange={(v) => items.setDrawingStatus(v, 'all')}
             cfg={cfg}
           />
         </Field>
-        {/* B-16: files wait in the draft's folder and move to the quote's on submit. */}
+        {/* B-16: files wait in the draft's folder and move to the quote's on submit. FB-43: a drawing is
+            uploaded for the quote (no item); one uploaded for an item before FB-43 still names it. */}
         <AttachmentsPanel
           target={{ draftId }}
           heading="Drawing and other files"
           headingLevel={3}
-          onDrawingStatus={(code) => items.updateItem({ drawingStatus: code })}
-          itemKey={selectedItem?.key ?? null}
+          onDrawingStatus={(code) => items.setDrawingStatus(code, 'without-drawing')}
+          itemKey={null}
           {...(many ? { itemNames: items.itemNames } : {})}
         />
         {/* F-014: the customer's RFP or bid portal (https only). */}
