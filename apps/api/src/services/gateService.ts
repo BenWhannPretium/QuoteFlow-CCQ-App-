@@ -48,6 +48,7 @@ import {
   parseWorkflowConfig,
   planProposalRelease,
   quotingWarnings,
+  withoutHiddenWarnings,
   releasesProposal,
   reviewWarnings,
   withCapacityApproved,
@@ -491,6 +492,7 @@ export class GateService {
                       state,
                       before.warnings,
                       ctx.commercial.derived.capitalNeededAboveUsd,
+                      ctx.commercial.finalReviewHiddenWarnings,
                     ),
                   ],
                   // FB-01 (F-069): the terms and Legal review as the approver saw them.
@@ -857,15 +859,19 @@ export class GateService {
   }
 }
 
-/** What the approver was told to weigh, as it stood at the G4 decision. */
+/**
+ * What the approver was told to weigh, as it stood at the G4 decision. FB-41 (N1204-04): less the warnings
+ * `final_review_hidden_warnings` hides (the screen did not show them, so the decision does not record them).
+ */
 function finalReviewWarnings(
   state: QuoteState,
   qualification: readonly { code: string; message: string }[],
   capitalNeededAboveUsd: number | undefined,
+  hidden: readonly string[],
 ) {
   const pricing = pricingEvidence(state);
   const capacity = state.fields.capacity_evidence;
-  return reviewWarnings({
+  const all = reviewWarnings({
     qualification,
     quoting: quotingWarnings(pricing),
     g2Outcome: (state.fields.g2_outcome as string | null | undefined) ?? null,
@@ -876,6 +882,7 @@ function finalReviewWarnings(
     capacityEvidenceRows: Array.isArray(capacity) ? capacity.length : 0,
     requirement: null,
   });
+  return withoutHiddenWarnings(all, hidden);
 }
 
 /** The current version's pricing record as the G3 rules saw it (snake_case fields → domain values). */

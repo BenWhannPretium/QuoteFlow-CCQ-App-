@@ -349,6 +349,8 @@ const setSetting = (key: string, value: unknown) =>
   db.db.execute(
     sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = ${key}`,
   );
+/** FB-41 (N1204-04): the seeded `final_review_hidden_warnings`. */
+const HIDDEN_SEED = ['TERMS_NOT_CHECKED', 'G2_CAPITAL_REQUIRED', 'CAPITAL_PENDING'];
 
 beforeAll(async () => {
   const fresh = await freshSfDatabase('final_review');
@@ -567,9 +569,14 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
       capitalPendingJustification: SECRETS.justification,
     });
     expect(dto.quoting.g2).toMatchObject({ outcomeKey: 'capital_required' });
-    // open warnings, attachments (FB-07: the costing and ROI models), decisions so far
-    expect(dto.warnings.map((w) => w.code)).toEqual(
-      expect.arrayContaining(['G2_CAPITAL_REQUIRED', 'CAPITAL_PENDING']),
+    // open warnings, attachments (FB-07: the costing and ROI models), decisions so far. FB-41 (N1204-04):
+    // `final_review_hidden_warnings` (seeded) hides "capital is needed" and "capital is pending" here; the
+    // FB-41 block below shows them again with an empty list.
+    expect(dto.warnings.map((w) => w.code)).not.toEqual(
+      expect.arrayContaining(['G2_CAPITAL_REQUIRED']),
+    );
+    expect(dto.warnings.map((w) => w.code)).not.toEqual(
+      expect.arrayContaining(['CAPITAL_PENDING']),
     );
     // FB-06 (F-058): the equipment BOM Engineering uploaded for "Capital required" is on the review too.
     // FB-21 (N17-21): nobody asked Finance for a payback model, so there is none.
@@ -616,6 +623,16 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
   });
 
   it('FB-17: capital needed from the capital figure is flagged for the approver, with the figure', async () => {
+    // FB-41 (N1204-04): the seed hides this warning; with nothing hidden it reads as before FB-41.
+    await setSetting('final_review_hidden_warnings', []);
+    try {
+      await capitalNeededFlagged();
+    } finally {
+      await setSetting('final_review_hidden_warnings', HIDDEN_SEED);
+    }
+  });
+
+  async function capitalNeededFlagged() {
     const qn = await inFinalReview({ prelimCapitalUsd: 600_000 });
     const { dto } = await summary(qn);
     expect(dto.quoting.g2).toMatchObject({ outcomeKey: 'proceed', outcomeLabel: 'Advance' });
@@ -637,7 +654,7 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
     expect(plain.quoting.capitalNeeded).toBe(false);
     expect(plain.warnings.map((w) => w.code)).not.toContain('G2_CAPITAL_REQUIRED');
     expect(plain.attachments.map((a) => a.kind)).not.toContain('equipment_bom');
-  });
+  }
 
   it('shows every commercial part to the other roles too (2026-10-30), without a decision', async () => {
     const qn = await inFinalReview({ g2: 'capital_required' });
@@ -1382,6 +1399,212 @@ describe('B-26: the offer is ready before it is released (deck slide 13)', () =>
     expect(GateDecisionResponse.parse(held.json()).quote).toMatchObject({
       stageKey: 'FINAL_REVIEW',
       status: 'on_hold',
+    });
+  });
+});
+
+// ── FB-41 (Dec 4 QuoteFlow Sync) ───────────────────────────────────────────────────────────────
+
+describe('FB-41 (N1204-04): final_review_hidden_warnings', () => {
+  it('is seeded with the three warnings, provisional', async () => {
+    const rows = await db.db
+      .select()
+      .from(schema.appSetting)
+      .where(eq(schema.appSetting.key, 'final_review_hidden_warnings'));
+    expect(rows).toEqual([expect.objectContaining({ value: HIDDEN_SEED, provisional: true })]);
+  });
+
+  /** "Capital required" (capital is needed and pending), with the terms saved but not checked. */
+  async function allThreeOpen() {
+    const qn = await inFinalReview({ g2: 'capital_required', terms: false });
+    ok(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
+        termsPaymentTermsCode: 'NET_30',
+        termsToolingCommitment: false,
+      }),
+      200,
+    );
+    return qn;
+  }
+
+  it('the summary leaves the three out; an empty list shows them exactly as before', async () => {
+    const qn = await allThreeOpen();
+    const codes = async () => (await summary(qn)).dto.warnings.map((w) => w.code);
+    const seeded = await codes();
+    for (const code of HIDDEN_SEED) expect(seeded).not.toContain(code);
+    await setSetting('final_review_hidden_warnings', []);
+    try {
+      const all = await codes();
+      expect(all).toEqual(expect.arrayContaining(HIDDEN_SEED));
+      // Nothing else changes: the seeded list is the empty list less the three.
+      expect(all.filter((c) => !HIDDEN_SEED.includes(c))).toEqual(seeded);
+    } finally {
+      await setSetting('final_review_hidden_warnings', HIDDEN_SEED);
+    }
+  });
+
+  it('G4 neither asks the approver to acknowledge a hidden warning nor records one', async () => {
+    const qn = await allThreeOpen();
+    // With nothing hidden, a screen that did not show "terms not checked" is out of date.
+    await setSetting('final_review_hidden_warnings', []);
+    try {
+      const stale = await decide(qn, { outcomeKey: 'approve', acknowledgedWarnings: [] });
+      expect(stale.statusCode, stale.body).toBe(422);
+      expect(errorCodes(stale)).toEqual(['STALE_WARNINGS']);
+    } finally {
+      await setSetting('final_review_hidden_warnings', HIDDEN_SEED);
+    }
+    // Seeded: the screen showed none of the three, and the decision goes through.
+    ok(await decide(qn, { outcomeKey: 'approve', acknowledgedWarnings: [] }));
+    const [d] = await g4Decisions(qn);
+    expect(d!.payload).toMatchObject({ acknowledgedWarnings: [] });
+    const recorded = (d!.evidence as { review: { warnings: { code: string }[] } }).review.warnings;
+    for (const code of HIDDEN_SEED) expect(recorded.map((w) => w.code)).not.toContain(code);
+  });
+});
+
+describe('FB-41 (N1204-05): "Terms checked" clears only on a real change, and says so', () => {
+  /** Checked by the KAM after the approver confirmed the capital terms. */
+  async function checked() {
+    const qn = await inFinalReview();
+    // The approver's confirmation set the funding model, which cleared the KAM's earlier check (case 4).
+    expect((await quoteRow(qn)).termsCheckedAt).toBeNull();
+    ok(await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { checked: true }), 200);
+    return qn;
+  }
+
+  type Terms = ReturnType<typeof QuoteDetail.parse>['commercial']['terms'];
+  const terms = (res: { statusCode: number; body: string; json: () => unknown }): Terms => {
+    expect(res.statusCode, res.body).toBe(200);
+    return QuoteDetail.parse(res.json()).commercial.terms;
+  };
+
+  it('1. re-saving the terms unchanged keeps the check (no "cleared" in the response)', async () => {
+    const qn = await checked();
+    const before = (await quoteRow(qn)).termsCheckedAt;
+    expect(before).not.toBeNull();
+    tick();
+    const t = terms(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
+        termsPaymentTermsCode: 'NET_30',
+        termsToolingCommitment: false,
+      }),
+    );
+    expect(t.checkedAt).toBe(before!.toISOString());
+    expect(t.checkClearedBySave).toBeUndefined();
+  });
+
+  it('2. a Sales edit with the box still ticked: a note keeps it; a changed term clears it and says so', async () => {
+    const qn = await checked();
+    // The tab sends `checked` only when the box changes, so a ticked box sends nothing.
+    const note = terms(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { termsNotes: 'Spoke to the buyer' }),
+    );
+    expect(note.checkedAt).not.toBeNull();
+    expect(note.checkClearedBySave).toBeUndefined();
+    const changed = terms(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { termsToolingPayment: 'UPFRONT' }),
+    );
+    expect(changed.checkedAt).toBeNull();
+    expect(changed.checkClearedBySave).toBe(true);
+    // Ticking it again in the same save as a change keeps it ticked, by whoever ticked it.
+    const again = terms(
+      await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
+        termsToolingPayment: null,
+        checked: true,
+      }),
+    );
+    expect(again.checkedAt).not.toBeNull();
+    expect(again.checkClearedBySave).toBeUndefined();
+    // Unticking it on purpose is not reported as cleared by a change.
+    const off = terms(await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { checked: false }));
+    expect(off.checkedAt).toBeNull();
+    expect(off.checkClearedBySave).toBeUndefined();
+  });
+
+  it('3. an Engineering save: the same MOQ keeps it; a new MOQ clears it and says so', async () => {
+    const qn = await checked();
+    const same = terms(
+      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, { termsMoq: null }),
+    );
+    expect(same.checkedAt).not.toBeNull();
+    expect(same.checkClearedBySave).toBeUndefined();
+    const moq = terms(
+      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, { termsMoq: '25k' }),
+    );
+    expect(moq.checkedAt).toBeNull();
+    expect(moq.checkClearedBySave).toBe(true);
+  });
+
+  it('4. the approver’s funding change: the same model keeps it; a new one clears it and says so', async () => {
+    const qn = await checked();
+    const same = terms(
+      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+        toolingFundingModel: 'COMPANY_FUNDED',
+      }),
+    );
+    expect(same.checkedAt).not.toBeNull();
+    expect(same.checkClearedBySave).toBeUndefined();
+    const changed = terms(
+      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+        toolingFundingModel: 'CUSTOMER_FUNDED',
+      }),
+    );
+    expect(changed.checkedAt).toBeNull();
+    expect(changed.checkClearedBySave).toBe(true);
+  });
+});
+
+describe('FB-41 (N1204-06): legal_review_tooling_commitment_answer', () => {
+  type Legal = ReturnType<typeof QuoteDetail.parse>['commercial']['legal'];
+  const legal = (res: { statusCode: number; body: string; json: () => unknown }): Legal => {
+    expect(res.statusCode, res.body).toBe(200);
+    return QuoteDetail.parse(res.json()).commercial.legal;
+  };
+
+  it('is seeded "yes", provisional', async () => {
+    const rows = await db.db
+      .select()
+      .from(schema.appSetting)
+      .where(eq(schema.appSetting.key, 'legal_review_tooling_commitment_answer'));
+    expect(rows).toEqual([expect.objectContaining({ value: 'yes', provisional: true })]);
+  });
+
+  it('"no": a No triggers the Legal review, a Yes does not, unanswered never; Final Review agrees', async () => {
+    const qn = await inFinalReview({ terms: false, capital: false });
+    const put = (body: Record<string, unknown>) =>
+      persona('kam').put(`/api/v1/quotes/${qn}/terms`, body);
+    await setSetting('legal_review_tooling_commitment_answer', 'no');
+    try {
+      expect(legal(await put({ termsPaymentTermsCode: 'NET_30' }))).toMatchObject({
+        required: false,
+        reasons: [],
+        rule: { toolingCommitment: true, toolingCommitmentAnswer: 'no' },
+      });
+      expect(legal(await put({ termsToolingCommitment: false }))).toMatchObject({
+        required: true,
+        reasons: [
+          { code: 'tooling_commitment', reason: 'the customer has not committed to fund tooling' },
+        ],
+      });
+      expect((await summary(qn)).dto.termsAndLegal.legal).toMatchObject({
+        required: true,
+        reasons: [{ reason: 'the customer has not committed to fund tooling' }],
+      });
+      expect(legal(await put({ termsToolingCommitment: true }))).toMatchObject({
+        required: false,
+        reasons: [],
+      });
+    } finally {
+      await setSetting('legal_review_tooling_commitment_answer', 'yes');
+    }
+    // Seeded "yes": the rule before FB-41.
+    expect(legal(await put({ termsToolingCommitment: true }))).toMatchObject({
+      required: true,
+      reasons: [
+        { code: 'tooling_commitment', reason: 'the customer has committed to fund tooling' },
+      ],
+      rule: { toolingCommitmentAnswer: 'yes' },
     });
   });
 });

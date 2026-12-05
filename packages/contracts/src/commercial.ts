@@ -237,11 +237,28 @@ export const CommercialDetail = z.object({
      * the tab marks as required exactly what Final Review needs. The same list as the review summary's.
      */
     requiredChecks: z.array(z.string()),
+    /**
+     * FB-41 (N1204-05): set (true) only on the response to a terms save whose change cleared "Terms
+     * checked", so the screen can say so. Never set on a read.
+     */
+    checkClearedBySave: z.boolean().optional(),
   }),
   legal: z.object({
     /** A configured trigger applies (app_setting `legal_review_triggers`): G4 Advance needs the review. */
     required: z.boolean(),
-    reasons: z.array(z.object({ code: z.string(), label: z.string() })),
+    /** FB-41 (N1204-06): `reason` is the trigger in words ("the customer has committed to fund tooling"). */
+    reasons: z.array(z.object({ code: z.string(), label: z.string(), reason: z.string() })),
+    /**
+     * FB-41 (N1204-06): the rule itself (`legal_review_triggers` and
+     * `legal_review_tooling_commitment_answer`), so the tab works the Legal line out from the form as it
+     * stands, before saving, with the server's own function (`legalReviewReasons`).
+     */
+    rule: z.object({
+      newCustomer: z.boolean(),
+      nonstandardTerms: z.boolean(),
+      toolingCommitment: z.boolean(),
+      toolingCommitmentAnswer: z.enum(['yes', 'no']),
+    }),
     reviewedOn: z.string().nullable(),
     reviewerName: z.string().nullable(),
     note: z.string().nullable(),

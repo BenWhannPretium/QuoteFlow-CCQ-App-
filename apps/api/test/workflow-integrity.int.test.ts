@@ -755,6 +755,14 @@ describe('F-069: the approver is not blocked by fields other roles own (T-026)',
     db.db.execute(
       sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'g4_required_checks'`,
     );
+  // FB-41 (N1204-04): these tests read "terms not checked", which `final_review_hidden_warnings` hides in
+  // the seed; with nothing hidden they read exactly as before FB-41.
+  const setHidden = (value: string[]) =>
+    db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'final_review_hidden_warnings'`,
+    );
+  beforeAll(() => setHidden([]));
+  afterAll(() => setHidden(['TERMS_NOT_CHECKED', 'G2_CAPITAL_REQUIRED', 'CAPITAL_PENDING']));
 
   /** In Final Review with the terms unchecked and a Legal trigger (tooling commitment) fired. */
   async function uncheckedWithLegal() {
