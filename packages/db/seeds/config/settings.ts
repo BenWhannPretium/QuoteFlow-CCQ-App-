@@ -455,7 +455,7 @@ export const FB43_SETTINGS: readonly { key: string; value: unknown; description:
 /**
  * FB-40 (N1204-01; Ben Whann, Bailey Schmitt, Dec 4 QuoteFlow Sync): after Pricing approval the pricing
  * lead may fill a missing costing column, so a missed choice never forces a send-back. Existing
- * environments get the same row and words from 0065.
+ * environments get the same row and words from 0066.
  */
 export const COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_DESCRIPTION =
   "FB-40 (N1204-01): after Pricing approval (G3), may the pricing lead fill a first costing column for an item that has none, until the offer letter is generated? On, so a missed choice never forces a send-back to Quoting. A column G3 approved can never be changed after G3 (that needs a send-back). Off: no choice is accepted after G3. Each late choice is audited and named in the offer letter's audit row. Provisional until Bailey Schmitt decides.";
@@ -1028,7 +1028,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-39 (N1203-14): the opportunity record types the intake offers. Provisional, [] (every type); 0064.
   ...FB39_SETTINGS,
   ...FB43_SETTINGS,
-  // ── FB-40 (N1204-01): the late costing-column window after G3. Provisional, on; migration 0065.
+  // ── FB-40 (N1204-01): the late costing-column window after G3. Provisional, on; migration 0066.
   ...FB40_SETTINGS,
 ];
 

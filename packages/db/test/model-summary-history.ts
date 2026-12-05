@@ -4,7 +4,7 @@ import { MODEL_SUMMARY_TEMPLATES_SEED } from '@ccq/domain';
  * `app_setting.model_summary_templates` as earlier migrations wrote it, so a migration test can start from
  * the state an environment had, whatever the seed says today (as `offer-letter-history.ts`).
  *
- * FB-40 (0065) switched the pre-makeover costing map on, gave it its variant columns and moved the offer
+ * FB-40 (0066) switched the pre-makeover costing map on, gave it its variant columns and moved the offer
  * piece price from one cell (`Summary!B16`, item 1, per piece) to every variant column (row 16, per 1,000).
  * It also gave `target_price` (the same cell, `Summary!B16`) the same unit, per 1,000; it was `usd`.
  * Before FB-40 the map's other fields and the payback map were as the seed has them now.
@@ -54,7 +54,7 @@ export const MODEL_SUMMARY_TEMPLATES_0042 = erfAt(false);
 /** What FB-20's migration (0048) wrote: the costing map inactive, with the item 1 piece price. */
 export const MODEL_SUMMARY_TEMPLATES_0048 = erfAt(true);
 
-/** The model_summary_templates description before FB-40 (0065 rewrites its last sentence). */
+/** The model_summary_templates description before FB-40 (0066 rewrites its last sentence). */
 export const PRE_FB40_DESCRIPTION_PHRASE = 'and the pre-makeover ERF costing layout (inactive).';
 export const FB40_DESCRIPTION_PHRASE =
   'and the pre-makeover ERF costing layout (FB-40: switched on, with its variant columns B to P for the per-item offer letter price).';

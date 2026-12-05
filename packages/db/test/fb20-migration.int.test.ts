@@ -103,7 +103,7 @@ describe('0048 FB-20 data migration', () => {
         },
         { key: 'offer_letter_wording_approved', value: false, provisional: true },
       ]);
-      // What 0048 wrote (FB-40's 0065 later switches the map on with its variant columns).
+      // What 0048 wrote (FB-40's 0066 later switches the map on with its variant columns).
       expect(await templates(tx)).toEqual(MODEL_SUMMARY_TEMPLATES_0048);
       // What 0048 wrote: FB-35's migration (fb35_handoff_roles) later adds the three hand-off roles and widens PostAward's
       // offer.read from Closed – Won to Commit & Hand Off too (fb35-migration test).
