@@ -400,9 +400,10 @@ export function CostLinesCard({
   const stored = new Set(review.costLines.map((l) => l.lineKey));
   const shown = costLinesForItem(defs, group, review.processType, stored);
   const initial = costForm(review, defs);
-  const [form, setForm] = useSyncedForm(initial);
-  const [open, setOpen] = useState(tooling || review.costLines.some((l) => l.group === group));
   const card = cardKey(group);
+  // FB-43 (N1204-19): what was typed is kept per item while another item is shown.
+  const [form, setForm] = useSyncedForm(initial, `${card}:${itemId ?? ''}`);
+  const [open, setOpen] = useState(tooling || review.costLines.some((l) => l.group === group));
   const { save, errors, status } = useCardSave(
     quote,
     itemId,
@@ -649,7 +650,7 @@ export function LaborCard({
     packersPerLine: str(review.packersPerLine),
     operatorsPerLine: str(review.operatorsPerLine),
   };
-  const [form, setForm] = useSyncedForm(initial);
+  const [form, setForm] = useSyncedForm(initial, `labor:${itemId ?? ''}`);
   const { save, errors, status } = useCardSave(
     quote,
     itemId,
@@ -862,7 +863,7 @@ export function PackOutCard({
     config?.settings.pack_out_rule,
   );
   const initial = packForm(review);
-  const [form, setForm] = useSyncedForm(initial);
+  const [form, setForm] = useSyncedForm(initial, `pack-out:${itemId ?? ''}`);
   const { save, errors, status } = useCardSave(
     quote,
     itemId,
@@ -1025,9 +1026,11 @@ export function PackOutCard({
         </p>
         <div className="field-row grid gap-4 sm:grid-cols-3">
           {select('packMethod', 'Pack method', methods)}
+          {/* FB-43 (N1204-21): say what it is (Jim Zweifel to confirm it is the packaging's own item
+              number). The Description keeps its own hint. */}
           <Field
-            label="Item number"
-            hint="What the parts are packed in or on"
+            label="Packaging item number"
+            hint="The item number of the bag, box or pallet the parts are packed in or on"
             error={err('packContainerItemNo')}
           >
             {(id) => (

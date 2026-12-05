@@ -1,19 +1,21 @@
 import { useBlocker } from '@tanstack/react-router';
 
 import {
-  LEAVE_UNSAVED_TEXT,
   fileLinkJustOpened,
+  leaveUnsavedText,
+  unsavedRegistry,
   useHasUnsavedChanges,
 } from '@/lib/unsaved-changes';
 
-/** Another tab of the same quote is not leaving: its cards stay on the page. Anything else asks. */
-const asksBeforeLeaving = ({
-  current,
-  next,
-}: {
-  current: { pathname: string };
-  next: { pathname: string };
-}): boolean => current.pathname !== next.pathname && !window.confirm(LEAVE_UNSAVED_TEXT);
+/**
+ * Another tab of the same quote is not leaving: its cards stay on the page. Anything else asks, naming
+ * the items with unsaved changes on a multi-item quote (FB-43, N1204-19).
+ */
+const asksBeforeLeaving =
+  (quoteNumber: string) =>
+  ({ current, next }: { current: { pathname: string }; next: { pathname: string } }): boolean =>
+    current.pathname !== next.pathname &&
+    !window.confirm(leaveUnsavedText(unsavedRegistry.unsavedItemNames(quoteNumber)));
 
 /** A reload or a closed window asks too (the browser's own words), but a file download does not. */
 const asksBeforeUnload = (): boolean => !fileLinkJustOpened();
@@ -25,7 +27,7 @@ const asksBeforeUnload = (): boolean => !fileLinkJustOpened();
 export function UnsavedChangesGuard({ quoteNumber }: { quoteNumber: string }) {
   const unsaved = useHasUnsavedChanges(quoteNumber);
   useBlocker({
-    shouldBlockFn: asksBeforeLeaving,
+    shouldBlockFn: asksBeforeLeaving(quoteNumber),
     enableBeforeUnload: asksBeforeUnload,
     disabled: !unsaved,
   });

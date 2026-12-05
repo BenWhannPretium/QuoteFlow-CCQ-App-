@@ -184,10 +184,11 @@ export function EquipmentBomCard({ quote }: { quote: QuoteDetail }) {
       <CardContent className="grid gap-3">
         <p className="text-muted-foreground text-sm">
           Upload the equipment list for this quote: the Engineering Program Office project workbook,
-          or its one-page summary (the CSR BOM). A rough estimate is fine at this stage; the
-          detailed list comes after the capital request is approved. Mark each line C (capital) or P
-          (customer paid). QuoteFlow stores the file and its versions. It does not read the numbers
-          in it.
+          or its one-page summary (the CSR BOM). {/* FB-43 (N1204-18): one BOM per quote. */}
+          {eng.items.length > 1 && 'One BOM covers every item on the quote. '}A rough estimate is
+          fine at this stage; the detailed list comes after the capital request is approved. Mark
+          each line C (capital) or P (customer paid). QuoteFlow stores the file and its versions. It
+          does not read the numbers in it.
         </p>
         <EquipmentBomLine bom={bom} />
         {bom.requiredForCapital && !bom.current && eng.inQueue && (
@@ -390,8 +391,9 @@ export function PricingInputsCard({
   const eng = quote.engineering;
   const { data: config } = usePublicConfig();
   const initial = extrasForm(eng.review);
-  // Untouched fields follow the server; only what is typed and not saved differs from `initial`.
-  const [form, setForm] = useSyncedForm(initial);
+  // Untouched fields follow the server; only what is typed and not saved differs from `initial`. FB-43:
+  // kept per item while another item is shown.
+  const [form, setForm] = useSyncedForm(initial, `two-step:${itemId ?? ''}`);
   const [errors, setErrors] = useState<ServerError[]>([]);
   // FB-16 (W13-13, W13-14): both rules are settings (provisional), read from the public config.
   const twoStepPlants: TwoStepPlantMachineTypes = settingOr(

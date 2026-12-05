@@ -16,6 +16,7 @@ import {
 import { parseAssignmentRules } from '../engineering/assignment-rules';
 import { parseCapacityBasis } from '../engineering/capacity';
 import { parseCapitalNeededAboveUsd } from '../engineering/capital-needed';
+import { engCopyFromItemFieldsSchema } from '../engineering/copy-from-item';
 import {
   parseEngineeringCostDefaults,
   parseEngineeringCostLines,
@@ -602,6 +603,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Process type behind each machine type (the engineer picks the machine type; the process is derived)',
     'json',
     notNull('machine_type_process_map', parseMachineTypeProcessMap),
+  ),
+  // FB-43 (N1204-20; provisional, waits on Jim Zweifel): which Solution fields "Copy from Item N" fills.
+  spec(
+    'eng_copy_from_item_fields',
+    'engineering',
+    'Multi-item quotes: the Solution fields "Copy from Item N" fills on item 2 and up (plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd; the process follows the machine type; empty = no button)',
+    'json',
+    z_('eng_copy_from_item_fields', engCopyFromItemFieldsSchema),
   ),
   spec(
     'two_step_plant_machine_types',

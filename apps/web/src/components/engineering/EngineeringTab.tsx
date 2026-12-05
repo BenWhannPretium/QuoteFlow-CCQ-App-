@@ -48,13 +48,19 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { usePublicConfig } from '@/config/public-config';
 import { api, downloadBlob, uploadAttachment } from '@/lib/api';
 import { decisionLabel, forwardReadiness, otherDecisionsLabel } from '@/lib/decision-label';
-import { useSyncedForm } from '@/lib/synced-form';
+import { useFormDrafts, useSyncedForm } from '@/lib/synced-form';
 import { absoluteTime, todayCentral } from '@/lib/time';
 import { toast } from '@/lib/toast';
-import { useReportUnsaved } from '@/lib/unsaved-changes';
+import {
+  itemHasUnsaved,
+  unsavedRegistry,
+  useReportUnsaved,
+  useUnsavedCards,
+} from '@/lib/unsaved-changes';
 import { RETIRED_SUFFIX } from '@/lib/value-label';
 
 import { AssignDialog, engQueueQueryKey } from './AssignDialog';
+import { CopyFromItem } from './CopyFromItem';
 import {
   CostLinesCapitalLine,
   CostLinesCard,
@@ -62,7 +68,7 @@ import {
   PackOutCard,
 } from './EngineeringCostCards';
 import { EquipmentBomCard, LegacyNotes, PricingInputsCard } from './EngineeringExtras';
-import { useEngineeringItem } from './item-context';
+import { useEngineeringItem, useEngineeringItemQuote } from './item-context';
 import { CapacityRecommendation, EngineeringRecommendation } from './Recommendations';
 import { attachmentsQueryKey } from '../attachments/Attachments';
 import {
@@ -106,10 +112,20 @@ function useItemView(quote: QuoteDetail) {
   );
   const view = eng.items[index];
   const itemId = view?.id;
+  // FB-43 (N1204-19): the leave question names the items with unsaved changes.
+  const names =
+    eng.items.length > 1
+      ? JSON.stringify(Object.fromEntries(eng.items.map((i) => [i.id, i.name])))
+      : null;
+  useEffect(() => {
+    if (names)
+      unsavedRegistry.nameItems(quote.quoteNumber, JSON.parse(names) as Record<string, string>);
+  }, [quote.quoteNumber, names]);
   return {
     many: eng.items.length > 1,
     index,
-    // UX-001: showing another item takes this item's cards off both tabs, and what was typed in them.
+    // UX-001: showing another item takes this item's cards off both tabs. FB-43 (N1204-19): the
+    // Engineering cards keep what was typed per item (the page's draft store), so nothing is lost.
     select,
     itemQuote: view ? withItemView(quote, view) : quote,
     itemId,
@@ -415,7 +431,9 @@ function withItemView(quote: QuoteDetail, view: EngItemView): QuoteDetail {
 
 /**
  * FB-19 (W13-32): the item switcher: one tab per item with what it still needs ("Item 2: 24 oz bottle ·
- * 3 to do", or a tick when it is done).
+ * 3 to do", or a tick when it is done). FB-43 (N1204-19): an item with typed values not saved yet (on
+ * screen or kept while another item is shown) is marked with a dot and "Unsaved", read as part of the
+ * button's name.
  */
 function ItemSwitcher({
   items,
@@ -426,12 +444,15 @@ function ItemSwitcher({
   active: number;
   onSelect: (index: number) => void;
 }) {
+  const quoteNumber = useEngineeringItemQuote();
+  const unsaved = useUnsavedCards(quoteNumber ?? '');
   return (
     <nav aria-label="Items" data-testid="item-switcher">
       <ul className="flex flex-wrap gap-2">
         {items.map((item, i) => {
           const open = i === active;
           const todo = item.toDo.length;
+          const dirty = quoteNumber !== null && itemHasUnsaved(unsaved, item.id);
           return (
             <li key={item.id}>
               <button
@@ -452,6 +473,15 @@ function ItemSwitcher({
                   <CheckCircle2Icon aria-label="complete" className="size-4" />
                 ) : (
                   <span className="text-xs">· {todo} to do</span>
+                )}
+                {dirty && (
+                  <span
+                    className="flex items-center gap-1 text-xs font-medium"
+                    data-testid="item-unsaved"
+                  >
+                    <span aria-hidden="true" className="bg-warning size-2 rounded-full" />
+                    Unsaved
+                  </span>
                 )}
               </button>
             </li>
@@ -719,8 +749,11 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
     required.has(field) ? `${label} (required)` : label;
   const initial = solutionForm(review);
   // A field the user has not typed in follows the server (a save from another tab, or by the lead); what
-  // they typed is kept. So `form` differs from `initial` only by what is typed and not saved.
-  const [form, setForm] = useSyncedForm(initial);
+  // they typed is kept. So `form` differs from `initial` only by what is typed and not saved. FB-43
+  // (N1204-19): kept per item while another item is shown.
+  const cardId = `solution:${itemId ?? ''}`;
+  const [form, setForm] = useSyncedForm(initial, cardId);
+  const drafts = useFormDrafts();
   const [errors, setErrors] = useState<ServerError[]>([]);
   // FB-16 (W13-13): why the machine type was cleared when the plant changed ("X does not run Y").
   const [cleared, setCleared] = useState<string | null>(null);
@@ -804,7 +837,7 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
   });
   const changed = (Object.keys(form) as SolutionKey[]).some((k) => form[k] !== initial[k]);
   // UX-001: typed and not saved. Not while the card is read-only (locked, or submitted to the lead).
-  useReportUnsaved(quote.quoteNumber, `solution:${itemId ?? ''}`, eng.canEdit && changed);
+  useReportUnsaved(quote.quoteNumber, cardId, eng.canEdit && changed);
 
   if (!eng.canEdit) {
     // DR-cross-cutting-12: a plant, machine or process taken off its list reads "(no longer offered)",
@@ -878,6 +911,20 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
             if (!invalid) save.mutate();
           }}
         >
+          {/* FB-43 (N1204-20): item 2 and up can copy what is usually the same from another item. */}
+          <CopyFromItem
+            items={eng.items}
+            itemId={itemId}
+            form={form}
+            sourceValues={(id) =>
+              drafts?.get<Record<SolutionKey, string>>(`solution:${id}`)?.form ??
+              solutionForm(eng.items.find((i) => i.id === id)!.review)
+            }
+            apply={(patch) => {
+              setCleared(null);
+              setForm((f) => ({ ...f, ...patch }));
+            }}
+          />
           <div className="field-row grid gap-4 sm:grid-cols-3">
             {/* FB-16 (W13-13): the plant comes first; it decides which machine types are offered. */}
             <Field
