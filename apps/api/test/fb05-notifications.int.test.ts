@@ -71,6 +71,7 @@ const PERSONA: Record<Role, string> = {
   NpiLead: 'npi-lead',
   CsrLead: 'csr-lead',
   Csr: 'csr',
+  ProductEngineer: 'product-engineer',
 };
 
 let free: string[] = [];

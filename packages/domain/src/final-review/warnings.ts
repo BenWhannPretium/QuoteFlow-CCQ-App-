@@ -55,10 +55,12 @@ export function reviewWarnings(input: ReviewWarningInput): ReviewWarning[] {
     out.push({
       code: 'G2_CAPITAL_REQUIRED',
       severity: 'risk',
-      message:
-        capital.reasons.includes('prelim_capital') && capital.prelimCapitalUsd !== null
+      message: !capital.reasons.includes('prelim_capital')
+        ? 'Capital is needed: the quote is flagged capital likely'
+        : capital.prelimCapitalUsd !== null
           ? `Capital is needed: preliminary capital ${formatCapitalUsd(capital.prelimCapitalUsd)}`
-          : 'Capital is needed: the quote is flagged capital likely',
+          : // FB-42 (N1204-11): the reader may not see the figure (Finance).
+            'Capital is needed: the preliminary capital is above the capital-needed threshold',
     });
   }
   if (input.g2Outcome === 'proceed_with_risk') {

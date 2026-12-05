@@ -50,6 +50,8 @@ import {
   attachmentKindAllowedAt,
   attachmentRemoval,
   can,
+  canReadAttachmentKind,
+  canReadModelSummaryKind,
   canUploadAttachment,
   checkFileContent,
   checkUploadRequest,
@@ -82,6 +84,7 @@ import {
 import { FileStoreError, type FileStore, type StoredFile } from '@ccq/integrations';
 import type { FastifyBaseLogger } from 'fastify';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { loadCommercialSettings } from './commercial';
 import { deliverPlanned } from './handoff-notifications';
 import { assertSectionUnlocked } from './locks';
@@ -414,8 +417,15 @@ export class AttachmentService {
     const now = this.now();
     const result = await withTx(async (tx) => {
       const { quote, state } = await this.readableQuote(tx, actor, quoteNumber);
-      const settings = await AttachmentService.settings(tx);
-      const rows = await listAttachments(tx, quote.id);
+      const [settings, read] = await Promise.all([
+        AttachmentService.settings(tx),
+        loadAttachmentReadSettings(tx),
+      ]);
+      // FB-42 (N1204-11): only the kinds the caller may read (Finance: no price table, no offer letter,
+      // the costing workbook only while finance_reads_costing_workbook is on).
+      const rows = (await listAttachments(tx, quote.id)).filter((r) =>
+        canReadAttachmentKind(actor, r.kind, state, read),
+      );
       return {
         quoteId: quote.id,
         unsettled: this.unsettled(
@@ -434,8 +444,10 @@ export class AttachmentService {
   }
 
   /**
-   * FB-14 (D-013): the summaries of the quote's current Quoting models. The route needs
-   * `quote.read.commercialFields`; the quote's scope is checked here (404 when it is not readable).
+   * FB-14 (D-013): the summaries of the quote's current Quoting models. The quote's scope is checked here
+   * (404 when it is not readable). FB-42 (N1204-11): only the kinds the caller may read, by
+   * `canReadModelSummaryKind` (the payback summary with roi.read; costing and price table with
+   * quote.read.commercialFields); 403 when that leaves none they could ever read.
    */
   async modelSummaries(
     withTx: AttachmentsWithTx,
@@ -444,10 +456,17 @@ export class AttachmentService {
   ): Promise<{ quoteId: string; view: ModelSummaryListResponse }> {
     return withTx(async (tx) => {
       const { quote, state } = await this.readableQuote(tx, actor, quoteNumber);
-      if (!can(actor, 'quote.read.commercialFields', state)) {
+      if (!can(actor, 'quote.read.commercialFields', state) && !can(actor, 'roi.read', state)) {
         throw new ServiceProblem(403, 'forbidden', 'You cannot see the figures on this quote');
       }
-      return { quoteId: quote.id, view: await modelSummariesView(tx, quote.id) };
+      const view = await modelSummariesView(tx, quote.id);
+      return {
+        quoteId: quote.id,
+        view: {
+          ...view,
+          summaries: view.summaries.filter((s) => canReadModelSummaryKind(actor, s.kind, state)),
+        },
+      };
     });
   }
 
@@ -1004,13 +1023,19 @@ export class AttachmentService {
     });
   }
 
-  /** The row if the caller may read it: RLS first, then the quote's domain read check. */
+  /**
+   * The row if the caller may read it: RLS first, then the quote's domain read check, then (FB-42) its
+   * kind: a file of a kind the caller may not read is not found for them, as a quote outside their scope.
+   */
   private async visibleAttachment(tx: Tx, actor: Actor, id: string, forUpdate = false) {
     const row = await getAttachment(tx, id, forUpdate);
     if (!row || row.removedAt) throw notFound();
     if (row.quoteId) {
       const state = await loadQuoteState(tx, row.quoteId);
       if (!state || !can(actor, 'quote.read', state)) throw notFound();
+      if (!canReadAttachmentKind(actor, row.kind, state, await loadAttachmentReadSettings(tx))) {
+        throw notFound();
+      }
     }
     return row;
   }

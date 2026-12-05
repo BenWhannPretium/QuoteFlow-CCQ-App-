@@ -68,6 +68,7 @@ import {
 } from '@ccq/domain';
 import type { FastifyBaseLogger } from 'fastify';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { loadCapitalNeededAboveUsd } from './engineering-view';
 import { deliverPlanned } from './handoff-notifications';
 import { returnToAssignee, submitToLead, type LeadReviewDeps } from './lead-review';
@@ -750,6 +751,8 @@ export class PricingService {
       const record = await this.recordFor(tx, actor, loaded);
       await this.savePayback(tx, actor, meta, loaded.q.id, record, payback.request, plan.next, now);
       const name = await this.nameOf(tx, actor.userId);
+      // FB-42 (N1204-11): "build it from the costing model" only while Finance may open that file.
+      const { financeReadsCostingWorkbook } = await loadAttachmentReadSettings(tx);
       await insertActivityEvent(tx, {
         quoteId: loaded.q.id,
         type: 'payback_requested',
@@ -764,10 +767,11 @@ export class PricingService {
         actor.userId,
         () => ({
           title: `${quoteNumber} needs a payback model`,
-          body: `${name ?? 'Pricing'} asked Finance for a payback model.${plan.next.note ? ` Their note: ${plan.next.note}` : ''} Build it from the costing model and upload it on the Quoting tab.`,
+          body: `${name ?? 'Pricing'} asked Finance for a payback model.${plan.next.note ? ` Their note: ${plan.next.note}` : ''} ${financeReadsCostingWorkbook ? 'Build it from the costing model and upload it on the Quoting tab.' : 'Upload it on the Quoting tab.'}`,
           payload: {
             ...(name ? { actor: name } : {}),
             ...(plan.next.note ? { note: plan.next.note } : {}),
+            ...(financeReadsCostingWorkbook ? {} : { costingFile: 'no' }),
           },
         }),
         loaded.q.id,

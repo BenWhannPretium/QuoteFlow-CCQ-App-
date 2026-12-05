@@ -7,6 +7,8 @@ import {
   listValueList,
 } from '@ccq/db/repos';
 import {
+  canReadAttachmentKind,
+  canReadModelSummaryKind,
   PRICING_QUEUE_STAGE_KEY,
   QUOTING_MODEL_KINDS,
   ROI_NOT_REQUIRED_TEXT,
@@ -28,6 +30,7 @@ import {
   type WorkflowConfig,
 } from '@ccq/domain';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { loadCommercialSettings } from './commercial';
 
 /**
@@ -94,12 +97,17 @@ export async function quotingStepsView(
   state: QuoteState,
   record: PricingRecordValues | null,
 ): Promise<QuotingStepsView> {
-  const [models, settings, funding, finance] = await Promise.all([
+  const [models, settings, funding, finance, read] = await Promise.all([
     currentModels(db, q.id),
     loadCommercialSettings(db),
     listValueList(db, 'tooling_funding_model', { activeOnly: false }),
     listActiveUsersWithRoles(db, [...ROI_OWNER_ROLES]),
+    loadAttachmentReadSettings(db),
   ]);
+  // FB-42 (N1204-11): a file the caller may not open is not named to them (Finance: the price table, and
+  // the costing model while finance_reads_costing_workbook is off). The steps still follow the files.
+  const mayRead = (kind: QuotingModelKind) => canReadAttachmentKind(actor, kind, state, read);
+  const shown = (kind: QuotingModelKind) => (mayRead(kind) ? models[kind] : null);
   const derived = derivedDecisionFields(state.fields, settings.derived);
   // FB-21 (N17-21): the payback request on this version, and when the current payback model came in.
   const payback = paybackFromFields(state.fields);
@@ -171,12 +179,14 @@ export async function quotingStepsView(
     current: steps.current,
     costing: {
       status: steps.costing.status,
-      model: models.cost_model,
+      model: shown('cost_model'),
       attested: steps.costing.attested,
       attestedByName: name(steps.costing.attestedBy),
       attestedAt: iso(steps.costing.attestedAt),
       noModelOnFile: steps.costing.noModelOnFile,
       canUpload: mayUpload('cost_model'),
+      modelHidden: models.cost_model !== null && !mayRead('cost_model'),
+      summaryVisible: canReadModelSummaryKind(actor, 'cost_model', state),
     },
     roi: {
       status: steps.roi.status,
@@ -196,7 +206,7 @@ export async function quotingStepsView(
       canRequest,
       canWithdraw,
       financeUsers: finance.length,
-      model: models.roi_model,
+      model: shown('roi_model'),
       olderThanCostModel: steps.roi.olderThanCostModel,
       canUpload: mayUpload('roi_model'),
     },
@@ -204,8 +214,9 @@ export async function quotingStepsView(
       status: steps.price.status,
       confirmedByName: name(steps.price.confirmedBy),
       confirmedAt: iso(steps.price.confirmedAt),
-      priceTable: models.price_table,
+      priceTable: shown('price_table'),
       canUploadPriceTable: mayUpload('price_table'),
+      priceTableHidden: !mayRead('price_table'),
     },
   };
 }

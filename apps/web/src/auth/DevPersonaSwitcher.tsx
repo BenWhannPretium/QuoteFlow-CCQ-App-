@@ -1,3 +1,4 @@
+import { roleLabel } from '@ccq/domain';
 import { useId } from 'react';
 
 import { useAuth } from './context';
@@ -31,7 +32,7 @@ export function DevPersonaSwitcher() {
       >
         {dev.personas.map((p) => (
           <option key={p.key} value={p.key} className="bg-card text-foreground">
-            {p.key} ({p.roles.join(', ')}
+            {p.key} ({p.roles.map(roleLabel).join(', ')}
             {p.scope.type === 'all' ? '' : `; ${p.scope.type}`})
           </option>
         ))}

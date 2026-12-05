@@ -64,6 +64,7 @@ import {
   parseOfferLetterWordingApproved,
 } from '../offer-letter';
 import { parseReceivingRoles } from '../outcome/handoff';
+import { parseCsrTeams, parseNpiAssigneeRoles } from '../outcome/handoff-assignment';
 import {
   parseCerLinkUrl,
   parseLinkedRequoteAllowedFrom,
@@ -72,6 +73,7 @@ import {
 import { parseSalesforceInstanceUrl, parseSfOutcomeStageNames } from '../outcome/sf-stage';
 import { parseValidityWarningDays } from '../outcome/validity';
 import { overridableFieldSchema, parseOverrideSettings } from '../overrides/config';
+import { parseFinanceReadsCostingWorkbook } from '../policy/attachment-access';
 import {
   CAPITAL_READINESS_VALUES,
   parseCapitalReadinessDefault,
@@ -976,6 +978,37 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Salesforce write-back: minutes to wait between tries',
     'json',
     notNull('sf_writeback_retry_minutes', parseSfWritebackRetryMinutes),
+  ),
+  // FB-42 (N1204-11, N1204-14, N1204-15; provisional): Finance and the costing workbook, who the NPI
+  // hand-off lead may assign, and each CSR lead's team.
+  spec(
+    'finance_reads_costing_workbook',
+    'pricing',
+    'Finance may open the costing workbook to build the payback model (off = only roles that see the figures)',
+    'boolean',
+    (v) => {
+      if (typeof v !== 'boolean') {
+        throw new DomainError(
+          'INVALID_CONFIG',
+          'finance_reads_costing_workbook must be true or false',
+        );
+      }
+      return parseFinanceReadsCostingWorkbook(v);
+    },
+  ),
+  spec(
+    'handoff_npi_assignee_roles',
+    'proposal',
+    'Roles the NPI hand-off lead may assign (post-award roles only: PostAward, ProductEngineer)',
+    'json',
+    parseNpiAssigneeRoles,
+  ),
+  spec(
+    'csr_teams',
+    'proposal',
+    'CSR teams: each CSR lead assigns only from their own team ([] = every CSR lead sees every CSR)',
+    'json',
+    parseCsrTeams,
   ),
 ];
 

@@ -518,6 +518,14 @@ describe('FB-23: locks and who may edit', () => {
       const read = await as(role).get(`/api/v1/quotes/${qn}`);
       if (read.statusCode === 200) {
         const eng = QuoteDetail.parse(read.json()).engineering;
+        if (role === 'Finance') {
+          // FB-42 (N1204-11; Ben, 2026-12-04): rule 2's exception. Finance reads the cost line, not
+          // its amount, and no totals.
+          expect(eng.review.costLines[0]?.lineKey, role).toBe('molds');
+          expect(eng.review.costLines[0]?.amountUsd, role).toBeUndefined();
+          expect(eng.costTotals, role).toBeNull();
+          continue;
+        }
         // Rule 2: every role that reads the quote sees the figures.
         expect(eng.review.costLines[0]?.amountUsd, role).toEqual(expect.any(Number));
         expect(eng.costTotals?.projectTotalUsd, role).toEqual(expect.any(Number));

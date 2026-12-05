@@ -145,14 +145,10 @@ describe('model kinds', () => {
 });
 
 describe('F-083: the Finance role reads quotes and uploads the ROI, nothing else', () => {
-  it('holds exactly quote.read, quote.read.commercialFields, roi.upload and offer.read', () => {
-    // FB-20: offer.read, the quote's offer letters (read-only, like every quote reader).
-    expect(permissionsForRoles(['Finance'])).toEqual([
-      'quote.read',
-      'quote.read.commercialFields',
-      'roi.upload',
-      'offer.read',
-    ]);
+  it('holds exactly quote.read, roi.upload and roi.read (FB-42: no figures, no offer letter)', () => {
+    // FB-42 (N1204-11; Ben, 2026-12-04): Finance uploads the payback model and sees nothing commercial:
+    // quote.read.commercialFields and offer.read (FB-20) are gone; roi.read reads its own upload back.
+    expect(permissionsForRoles(['Finance'])).toEqual(['quote.read', 'roi.upload', 'roi.read']);
   });
 
   it('roi.upload: Finance, the pricing lead (provisional fallback) and Admin', () => {

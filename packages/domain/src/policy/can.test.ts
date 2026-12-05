@@ -34,7 +34,8 @@ const EXPECTED: Record<string, Role[]> = {
     'Leadership',
     'Admin',
   ],
-  // 2026-10-30: every role (no role enters data it cannot see).
+  // 2026-10-30: every role (no role enters data it cannot see). FB-42 (N1204-11; Ben, 2026-12-04): but
+  // Finance, which uploads the payback model and sees nothing commercial.
   'quote.read.commercialFields': [
     'KAM',
     'SalesLeader',
@@ -42,7 +43,6 @@ const EXPECTED: Record<string, Role[]> = {
     'Engineer',
     'Pricing',
     'PricingLead',
-    'Finance',
     'ProductionScheduler',
     'Approver',
     'Leadership',
@@ -52,6 +52,8 @@ const EXPECTED: Record<string, Role[]> = {
     'NpiLead',
     'CsrLead',
     'Csr',
+    // FB-42 (N1204-14)
+    'ProductEngineer',
   ],
   'gate.G1.decide': ['SalesLeader'],
   'engQueue.read': ['EngLead', 'Engineer', 'ProductionScheduler', 'Leadership', 'Admin'],
@@ -66,6 +68,25 @@ const EXPECTED: Record<string, Role[]> = {
   'roi.upload': ['PricingLead', 'Finance', 'Admin'],
   // FB-21 (N17-21): Pricing holds it only on a quote assigned to them (qualified, see below).
   'payback.request': ['PricingLead'],
+  // FB-42 (N1204-11): the payback side: Finance, and every role that holds quote.read.commercialFields.
+  'roi.read': [
+    'KAM',
+    'SalesLeader',
+    'EngLead',
+    'Engineer',
+    'Pricing',
+    'PricingLead',
+    'Finance',
+    'ProductionScheduler',
+    'Approver',
+    'Leadership',
+    'Admin',
+    'PostAward',
+    'NpiLead',
+    'CsrLead',
+    'Csr',
+    'ProductEngineer',
+  ],
   'finalReview.read': ['Approver', 'Leadership', 'Admin'],
   'gate.G4.decide': ['Approver'],
   // FB-08 (F-082, off until A-035)
@@ -92,7 +113,7 @@ const EXPECTED: Record<string, Role[]> = {
     'Approver',
     'Leadership',
     'Admin',
-    'Finance',
+    // FB-42 (N1204-11): not Finance (a letter prints the customer's piece prices).
     'ProductionScheduler',
   ],
   'offer.generate': ['SalesLeader', 'Pricing', 'PricingLead', 'Admin'],
@@ -175,8 +196,15 @@ describe('permission matrix', () => {
 
   it.each(PERMISSIONS)('%s: role-level grants match architecture §3.4', (permission) => {
     for (const role of ROLES) {
-      // The hand-off roles' other grants are stage-qualified: checked per stage below.
-      if (HANDOFF_ROLES.includes(role) && permission !== 'quote.read.commercialFields') continue;
+      // The hand-off roles' other grants are stage-qualified: checked per stage below. Their figures
+      // (quote.read.commercialFields, FB-42's roi.read) are unqualified: the quote's own read scopes them.
+      if (
+        HANDOFF_ROLES.includes(role) &&
+        permission !== 'quote.read.commercialFields' &&
+        permission !== 'roi.read'
+      ) {
+        continue;
+      }
       expect(can(makeActor(role), permission), `${role} / ${permission}`).toBe(
         EXPECTED[permission]!.includes(role),
       );
@@ -197,11 +225,14 @@ describe('permission matrix', () => {
       NpiLead: ['handoff.review', 'handoff.promiseDate'],
       CsrLead: ['handoff.assignCsr'],
     };
+    // FB-42 (N1204-11, N1204-14): roi.read like every role that sees the figures; ProductEngineer holds
+    // exactly what PostAward holds.
     expect(granted).toEqual([
       'quote.read',
       'quote.read.commercialFields',
       ...(fb36[role] ?? []),
       'offer.read',
+      'roi.read',
     ]);
   });
 
@@ -389,7 +420,7 @@ describe('qualified grants', () => {
     '%s edits nothing, in any stage (FB-36: but its own assignment)',
     (role) => {
       const actor = makeActor(role, { userId: KAM_ID });
-      const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read'];
+      const reads = ['quote.read', 'quote.read.commercialFields', 'offer.read', 'roi.read'];
       // FB-36: the NPI hand-off lead's and a CSR lead's assignment, from the award on.
       // FB-39 (N1203-13): the NPI hand-off lead also sets the promise date (provisional).
       const own: Partial<Record<string, string[]>> = {

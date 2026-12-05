@@ -3,13 +3,15 @@ import {
   AttachmentUploadResponse,
   IntakeDraft,
   MeResponse,
+  ModelSummaryListResponse,
   QuoteDetail,
+  ReviewSummary,
   SfOpportunityDetail,
   SubmitIntakeResponse,
   type IntakeDraftData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import type { Role } from '@ccq/domain';
+import { isCommercialKey, toSnakeCase, type Role } from '@ccq/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -233,16 +235,12 @@ afterAll(async () => {
 });
 
 describe('F-083: the Finance role', () => {
-  it('signs in with quote.read, quote.read.commercialFields, roi.upload and offer.read, and nothing else', async () => {
+  it('signs in with quote.read, roi.upload and roi.read, and nothing else (FB-42)', async () => {
     const me = MeResponse.parse((await as('Finance').get('/api/v1/me')).json());
     expect(me.roles).toEqual(['Finance']);
-    // FB-20: offer.read, the quote's offer letters (read-only, like every quote reader).
-    expect([...me.permissions].sort()).toEqual([
-      'offer.read',
-      'quote.read',
-      'quote.read.commercialFields',
-      'roi.upload',
-    ]);
+    // FB-42 (N1204-11; Ben, 2026-12-04): quote.read.commercialFields and offer.read (FB-20) are gone;
+    // roi.read reads its own payback model back.
+    expect([...me.permissions].sort()).toEqual(['quote.read', 'roi.read', 'roi.upload']);
   });
 
   it('reads the quote, its Quoting tab and its files; changes nothing else', async () => {
@@ -256,7 +254,9 @@ describe('F-083: the Finance role', () => {
       status: 'not_requested',
       canUpload: true,
     });
-    expect(d.quoting.commercialRedacted).toBe(false);
+    // FB-42 (N1204-11): every figure is redacted for Finance; the costing workbook file stays readable
+    // while finance_reads_costing_workbook is on (the seed).
+    expect(d.quoting.commercialRedacted).toBe(true);
     const list = await files(qn, 'Finance');
     expect(list.map((f) => f.kind)).toContain('cost_model');
     expect(
@@ -617,5 +617,308 @@ describe('F-081: "Price approved"', () => {
     const cfg = await as('PricingLead').get('/api/v1/config/public');
     expect(cfg.body).toContain('"Price approved"');
     expect(cfg.body).not.toContain('capital ready');
+  });
+});
+
+/**
+ * FB-42 (N1204-11; Ben, 2026-12-04, from Bailey Schmitt's ask at the Dec 4 QuoteFlow Sync): Finance
+ * uploads the payback model and sees no price, margin or capital figure, no price table, no offer letter
+ * and no costing summary. The costing workbook file stays readable while `finance_reads_costing_workbook`
+ * is on (the seed, provisional). Checked on the response bodies; every other role's bodies are unchanged.
+ */
+describe('FB-42 (N1204-11): what Finance reads', () => {
+  const setCostingWorkbook = (on: boolean) =>
+    db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(on)}::jsonb
+          where key = 'finance_reads_costing_workbook'`,
+    );
+  const summaries = async (qn: string, role: Role) => {
+    const res = await as(role).get(`/api/v1/quotes/${qn}/model-summaries`);
+    ok(res, 200);
+    return ModelSummaryListResponse.parse(res.json()).summaries;
+  };
+  const kinds = (items: { kind: string }[]) => [...new Set(items.map((i) => i.kind))].sort();
+  /** The kinds the role's timeline names in file events (uploads and removals). */
+  const fileEventKinds = async (qn: string, role: Role) => {
+    const res = await as(role).get(`/api/v1/quotes/${qn}/timeline?limit=100`);
+    ok(res, 200);
+    return [
+      ...new Set(
+        res
+          .json<{ items: { type: string; payload: Record<string, unknown> }[] }>()
+          .items.filter((i) => i.type === 'attachment_uploaded' || i.type === 'attachment_removed')
+          .map((i) => String(i.payload.kind)),
+      ),
+    ].sort();
+  };
+  const paybackNotices = async (qn: string) =>
+    db.db
+      .select({ body: schema.notification.body, payload: schema.notification.payload })
+      .from(schema.notification)
+      .where(
+        and(
+          eq(schema.notification.quoteId, await quoteId(qn)),
+          eq(schema.notification.type, 'quote.ready_for_roi'),
+        ),
+      );
+
+  it('the costing workbook follows the setting; the payback request stops saying "build it from the costing model"', async () => {
+    const qn = await inQuoting('capital_needed');
+    ok(await uploadModel(app, qn, 'cost_model', 'Pricing'));
+    const costing = (await files(qn)).find((f) => f.kind === 'cost_model')!;
+    await setCostingWorkbook(false);
+    try {
+      // Finance: no costing file in the list, the download is not found, the step says it is on file.
+      expect(kinds(await files(qn, 'Finance'))).toEqual(['equipment_bom']);
+      // Nor does the timeline name it to Finance.
+      expect(await fileEventKinds(qn, 'Finance')).toEqual(['equipment_bom']);
+      expect(await fileEventKinds(qn, 'Pricing')).toEqual(['cost_model', 'equipment_bom']);
+      const dl = await as('Finance').get(`/api/v1/attachments/${costing.id}/download?format=json`);
+      expect(dl.statusCode).toBe(404);
+      const fin = await steps(qn, 'Finance');
+      expect(fin.costing).toMatchObject({ model: null, modelHidden: true, summaryVisible: false });
+      expect(fin.costing.status).toBe((await steps(qn)).costing.status);
+      // Every other role: unchanged.
+      expect(kinds(await files(qn, 'Pricing'))).toEqual(['cost_model', 'equipment_bom']);
+      const pr = await steps(qn, 'Pricing');
+      expect(pr.costing).toMatchObject({ modelHidden: false, summaryVisible: true });
+      expect(pr.costing.model).toMatchObject({ version: 1 });
+      ok(await as('Pricing').get(`/api/v1/attachments/${costing.id}/download?format=json`), 200);
+
+      // The payback request asked while the setting is off: the bell and the email drop the sentence.
+      ok(
+        await as('PricingLead').post(`/api/v1/quotes/${qn}/quoting/payback-request`, {
+          note: 'Board pack (synthetic)',
+        }),
+        200,
+      );
+      const rows = await paybackNotices(qn);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) {
+        expect(r.body).not.toContain('costing model');
+        expect(r.body).toContain('Upload it on the Quoting tab.');
+        expect(r.payload).toMatchObject({ costingFile: 'no' });
+      }
+    } finally {
+      await setCostingWorkbook(true);
+    }
+    // On again (the seed): Finance reads the costing workbook file, never its summary.
+    expect(kinds(await files(qn, 'Finance'))).toEqual(['cost_model', 'equipment_bom']);
+    ok(await as('Finance').get(`/api/v1/attachments/${costing.id}/download?format=json`), 200);
+    expect((await steps(qn, 'Finance')).costing).toMatchObject({
+      modelHidden: false,
+      summaryVisible: false,
+    });
+  });
+
+  it('Finance reads its payback model and summary, never the price table, the offer letter, the costing summary or a figure; other roles unchanged', async () => {
+    const qn = await inQuoting('capital_needed');
+    ok(await uploadModel(app, qn, 'cost_model', 'Pricing'));
+    await pricingRecorded(qn);
+    ok(await as('PricingLead').post(`/api/v1/quotes/${qn}/quoting/payback-request`, {}), 200);
+    // Finance asked: the bell and the email say to build from the costing model (the setting is on).
+    const asked = await paybackNotices(qn);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((r) => r.body.includes('Build it from the costing model'))).toBe(true);
+    expect(asked.every((r) => !('costingFile' in (r.payload as object)))).toBe(true);
+    tick();
+    ok(await uploadModel(app, qn, 'roi_model', 'Finance', 'Payback (synthetic).xlsx'));
+    ok(await uploadModel(app, qn, 'price_table', 'PricingLead'));
+
+    // The Quoting view.
+    const fin = await detail(qn, 'Finance');
+    const pr = await detail(qn, 'Pricing');
+    expect(fin.quoting.commercialRedacted).toBe(true);
+    expect(pr.quoting.commercialRedacted).toBe(false);
+    expect(fin.quoting.pricingRecord ?? null).toBeNull();
+    expect(fin.quoting.pricingRecords ?? []).toEqual([]);
+    expect(pr.quoting.pricingRecord).toBeTruthy();
+    expect(fin.quoting.steps.roi.model).toMatchObject({ fileName: 'Payback (synthetic).xlsx' });
+    expect(fin.quoting.steps.price).toMatchObject({ priceTable: null, priceTableHidden: true });
+    expect(pr.quoting.steps.price.priceTable).toMatchObject({ version: 1 });
+    expect(pr.quoting.steps.price.priceTableHidden).toBe(false);
+    // The priority: the raw value behind a commercial input is hidden; points stay.
+    for (const b of fin.priority.breakdown.filter((x) => x.sensitive && !x.unknown)) {
+      expect(b.raw, b.key).toBeNull();
+    }
+    expect(pr.priority.breakdown).toEqual((await detail(qn, 'PricingLead')).priority.breakdown);
+
+    // The files: the payback model and the costing workbook (the setting is on); no price table.
+    expect(kinds(await files(qn, 'Finance'))).toEqual(['cost_model', 'equipment_bom', 'roi_model']);
+    const all = await files(qn, 'Pricing');
+    expect(kinds(all)).toEqual(['cost_model', 'equipment_bom', 'price_table', 'roi_model']);
+    expect(kinds(await files(qn, 'KAM'))).toEqual(kinds(all));
+    const table = all.find((f) => f.kind === 'price_table')!;
+    expect(
+      (await as('Finance').get(`/api/v1/attachments/${table.id}/download?format=json`)).statusCode,
+    ).toBe(404);
+    ok(await as('KAM').get(`/api/v1/attachments/${table.id}/download?format=json`), 200);
+    const roi = all.find((f) => f.kind === 'roi_model')!;
+    ok(await as('Finance').get(`/api/v1/attachments/${roi.id}/download?format=json`), 200);
+
+    // The model summaries: the payback one only.
+    expect(kinds(await summaries(qn, 'Finance'))).toEqual(['roi_model']);
+    const prSummaries = kinds(await summaries(qn, 'Pricing'));
+    expect(prSummaries).toEqual(expect.arrayContaining(['cost_model', 'roi_model']));
+    expect(kinds(await summaries(qn, 'Approver'))).toEqual(prSummaries);
+
+    // Routes gated on the figures or the offer letter: refused.
+    for (const url of [
+      `/api/v1/quotes/${qn}/pricing-context`,
+      `/api/v1/quotes/${qn}/offer-letter`,
+    ]) {
+      expect((await as('Finance').get(url)).statusCode, url).toBe(403);
+    }
+
+    // The review summary (Final Review): the lead approves the price, the quote moves on.
+    ok(await decide(qn, 'G3', { outcomeKey: 'submit' }, 'PricingLead'));
+    const review = async (role: Role) => {
+      const res = await as(role).get(`/api/v1/quotes/${qn}/review-summary`);
+      ok(res, 200);
+      return ReviewSummary.parse(res.json());
+    };
+    const finReview = await review('Finance');
+    const apReview = await review('Approver');
+    expect(finReview.commercialRedacted).toBe(true);
+    expect(apReview.commercialRedacted).toBe(false);
+    expect(kinds(finReview.attachments)).not.toContain('price_table');
+    expect(kinds(finReview.attachments)).toContain('roi_model');
+    expect(kinds(apReview.attachments)).toEqual(
+      expect.arrayContaining(['cost_model', 'price_table', 'roi_model']),
+    );
+
+    // Finance's whole bodies: no key the sensitivity registry calls commercial (priceTableHidden is the
+    // flag that says the table is withheld, not a figure), and the $250,000 preliminary capital nowhere,
+    // in a field or a sentence (the timeline's capital_needed event, the review's capital warning).
+    const bodies: Record<string, unknown> = {};
+    for (const path of ['', '/attachments', '/model-summaries', '/timeline', '/review-summary']) {
+      const res = await as('Finance').get(`/api/v1/quotes/${qn}${path}`);
+      ok(res, 200);
+      bodies[path || '/'] = res.json();
+    }
+    expect(commercialKeyPaths(bodies)).toEqual([]);
+    const text = JSON.stringify(bodies);
+    // ("250,000" alone is also the revenue band's boundary in the priority explanation, not a figure.)
+    for (const figure of ['250000', '$250,000', '$250 000']) expect(text).not.toContain(figure);
+    expect(text).toContain(
+      'Capital is needed: the preliminary capital is above the capital-needed threshold',
+    );
+    // The approver still reads the figure (rule 2 for every other role).
+    expect(apReview.warnings.map((w) => w.message)).toContain(
+      'Capital is needed: preliminary capital $250,000',
+    );
+    const timeline = async (role: Role) =>
+      (await as(role).get(`/api/v1/quotes/${qn}/timeline`))
+        .json<{
+          items: { type: string; payload: Record<string, unknown> }[];
+        }>()
+        .items.find((i) => i.type === 'capital_needed')!.payload;
+    expect(await timeline('Finance')).not.toHaveProperty('prelimCapitalUsd');
+    expect(await timeline('PricingLead')).toMatchObject({ prelimCapitalUsd: 250_000 });
+    // The timeline names no file Finance may not open: no price-table upload; the pricing lead sees it.
+    expect(await fileEventKinds(qn, 'Finance')).toEqual([
+      'cost_model',
+      'equipment_bom',
+      'roi_model',
+    ]);
+    expect(await fileEventKinds(qn, 'PricingLead')).toEqual([
+      'cost_model',
+      'equipment_bom',
+      'price_table',
+      'roi_model',
+    ]);
+
+    // The capacity CSV: the columns the Engineering tab strips go out blank for Finance.
+    const csv = async (role: Role) => {
+      const res = await as(role).get(`/api/v1/quotes/${qn}/capacity-evidence.csv`);
+      ok(res, 200);
+      const [header, row] = res.body.trim().split(/\r?\n/);
+      // Commas inside quoted cells (the basis label) are not separators.
+      const split = (line: string) =>
+        line
+          .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+          .map((c) => c.replace(/^\uFEFF?"?|"$/g, '').replace(/""/g, '"'));
+      const cols = split(header!);
+      const cells = split(row!);
+      return Object.fromEntries(cols.map((c, i) => [c, cells[i]]));
+    };
+    const finCsv = await csv('Finance');
+    const leadCsv = await csv('PricingLead');
+    for (const col of [
+      'assumed_effectiveness_pct',
+      'cycle_time_s',
+      'utilization_before_pct',
+      'utilization_after_pct',
+      'annual_capacity_units',
+      'status',
+    ]) {
+      expect(finCsv[col], col).toBe('');
+    }
+    expect(leadCsv).toMatchObject({ assumed_effectiveness_pct: '70', cycle_time_s: '14.5' });
+    expect(finCsv.site).toBe(leadCsv.site);
+  });
+});
+
+/**
+ * Paths (`a.b[0].c`) of every key the sensitivity registry calls commercial that carries a figure: a
+ * number, or an object or list (`null` is a withheld value). A commercial-sounding key holding a string or
+ * a flag is not a figure (`priceBasis` is the delivery term, `pricerAssignedAt` a time, `priceTableHidden`
+ * the flag that says the table is withheld); the Price step itself is a container and is walked into.
+ * Figures written into strings are checked separately, by their text.
+ */
+function commercialKeyPaths(value: unknown, path = '', ancestors: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((v, i) => commercialKeyPaths(v, `${path}[${i}]`, ancestors));
+  }
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([k, v]) => [
+    ...(isCommercialKey(k, ancestors) &&
+    v !== null &&
+    (typeof v === 'number' || (typeof v === 'object' && !`${path}.${k}`.endsWith('.steps.price')))
+      ? [`${path}.${k}`]
+      : []),
+    ...commercialKeyPaths(v, `${path}.${k}`, [...ancestors, toSnakeCase(k)]),
+  ]);
+}
+
+/**
+ * FB-42 (N1204-12): a user with the Pricing role only saves the price approval on a quote assigned to
+ * them. quoting.edit is not qualified by assignment (the matrix grants it to Pricing outright), so a
+ * pricer the quote is not assigned to may save it too; only the lead-review lock stops them.
+ */
+describe('FB-42 (N1204-12): the pricer saves the price approval', () => {
+  const save = async (qn: string) =>
+    as('Pricing').put(`/api/v1/quotes/${qn}/pricing-record`, {
+      approvedBy: await userId('Pricing'),
+      approvedAt: new Date(clock.getTime() - HOUR).toISOString(),
+      pricingBasisNote: 'Synthetic basis',
+    });
+
+  it('on a quote assigned to them', async () => {
+    const qn = await inQuoting();
+    ok(
+      await as('PricingLead').post(`/api/v1/quotes/${qn}/pricing-assignment`, {
+        pricerId: await userId('Pricing'),
+      }),
+      200,
+    );
+    const me = MeResponse.parse((await as('Pricing').get('/api/v1/me')).json());
+    expect(me.roles).toEqual(['Pricing']);
+    ok(await save(qn), 200);
+    expect((await detail(qn)).quoting.pricingRecord).toMatchObject({
+      pricingBasisNote: 'Synthetic basis',
+    });
+  });
+
+  it('on a quote assigned to someone else, or to nobody (quoting.edit is not assignment-qualified)', async () => {
+    const qn = await inQuoting();
+    ok(await save(qn), 200);
+    ok(
+      await as('PricingLead').post(`/api/v1/quotes/${qn}/pricing-assignment`, {
+        pricerId: await userId('PricingLead'),
+      }),
+      200,
+    );
+    ok(await save(qn), 200);
   });
 });

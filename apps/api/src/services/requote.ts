@@ -30,6 +30,7 @@ import {
   CAPITAL_READINESS_LABELS,
   DRAWING_ATTACHMENT_KINDS,
   can,
+  canSeeCommercialFields,
   linkedRequoteEligibility,
   requoteItems,
   requoteRequestFields,
@@ -325,7 +326,11 @@ export class RequoteService {
       const approver = pricing?.priceApprovedBy
         ? (await listUsersByIds(tx, [pricing.priceApprovedBy]))[0]
         : undefined;
-      const readiness = (pricing?.capitalReadiness ?? null) as CapitalReadiness | null;
+      // FB-42 (N1204-11): capital readiness is commercial (sensitivity.ts), as on the Quoting tab: a reader
+      // without the figures (Finance) gets null.
+      const readiness = canSeeCommercialFields(actor)
+        ? ((pricing?.capitalReadiness ?? null) as CapitalReadiness | null)
+        : null;
       return {
         quoteNumber: old.quoteNumber,
         readable: true,

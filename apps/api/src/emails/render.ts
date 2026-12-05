@@ -327,7 +327,11 @@ const COPY: Record<string, Copy> = {
           ? `${p.actor} asked Finance for a payback model.`
           : 'Pricing asked Finance for a payback model.',
         p.note ? `Their note: ${p.note}` : '',
-        'Build it from the costing model and upload it on the Quoting tab.',
+        // FB-42 (N1204-11): only while Finance may open the costing workbook
+        // (finance_reads_costing_workbook; `costingFile: 'no'` when it was off at the request).
+        p.costingFile === 'no'
+          ? 'Upload it on the Quoting tab.'
+          : 'Build it from the costing model and upload it on the Quoting tab.',
       ),
     cta: 'Open Quoting',
   },

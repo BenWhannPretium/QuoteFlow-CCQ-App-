@@ -526,7 +526,9 @@ function visibleReview(
     actor,
   );
   return {
-    review: visible.review,
+    // FB-42 (N1204-11): the redaction drops the cost totals subtree for Finance; the contract keeps the
+    // key (null), as for an item with no cost lines.
+    review: { ...visible.review, costTotals: visible.review.costTotals ?? null },
     capacityEvidence: visible.capacityEvidence.map((row) => ({
       ...row,
       utilizationLevel:
@@ -715,13 +717,13 @@ export async function engineeringView(
     equipmentBom: await equipmentBomView(db, actor, q, state, workflow),
     suggestedEngineer,
     items: itemViews,
-    // FB-23: the quote's totals (the sum over items); the redaction strips nothing for any role (rule 2).
-    ...redact(
-      {
-        costTotals: sumCostTotals(itemViews.map((v) => v.review.costTotals ?? null)),
-      },
-      actor,
-    ),
+    // FB-23: the quote's totals (the sum over items). FB-42 (N1204-11): null for Finance, which the
+    // redaction strips them for (rule 2's exception); every other role sees them.
+    costTotals:
+      redact(
+        { costTotals: sumCostTotals(itemViews.map((v) => v.review.costTotals ?? null)) },
+        actor,
+      ).costTotals ?? null,
     returnableDunnage: q.returnableDunnage,
   };
 }

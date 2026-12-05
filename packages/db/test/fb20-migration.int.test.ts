@@ -117,10 +117,15 @@ describe('0048 FB-20 data migration', () => {
       ]);
       expect(await templates(tx)).toEqual(json(MODEL_SUMMARY_TEMPLATES_SEED));
       // What 0048 wrote: FB-35's migration (fb35_handoff_roles) later adds the three hand-off roles and widens PostAward's
-      // offer.read from Closed – Won to Commit & Hand Off too (fb35-migration test).
+      // offer.read from Closed – Won to Commit & Hand Off too (fb35-migration test). FB-42's migration
+      // (fb42_roles_finance) later adds ProductEngineer and removes Finance's offer.read (fb42-migration
+      // test), so Finance's row is what 0048 wrote and the matrix no longer holds.
       const expected = (['offer.generate', 'offer.read'] as const).flatMap((p) =>
-        Object.entries(PERMISSION_MATRIX[p])
-          .filter(([role]) => !['NpiLead', 'CsrLead', 'Csr'].includes(role))
+        Object.entries({
+          ...PERMISSION_MATRIX[p],
+          ...(p === 'offer.read' ? { Finance: true as const } : {}),
+        })
+          .filter(([role]) => !['NpiLead', 'CsrLead', 'Csr', 'ProductEngineer'].includes(role))
           .map(([role, grant]) => ({
             role,
             permission: p,

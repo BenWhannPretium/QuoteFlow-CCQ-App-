@@ -67,6 +67,9 @@ export const PERMISSIONS = [
   // FB-38 (N1203-10, provisional, behind field_flags_enabled): flag an intake answer for the KAM before
   // a send-back. Who may flag a given quote is the current gate's configured decider (field-flags/).
   'quote.flagField',
+  // FB-42 (N1204-11): read the payback side of Quoting: the payback request, the payback model files and
+  // the payback model's summary. Finance holds it without quote.read.commercialFields.
+  'roi.read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -69,6 +69,8 @@ export const PERSONA_EXPECTATIONS: { persona: string; landing: string; nav: stri
   { persona: 'npi-lead', landing: 'NpiLead', nav: ['home', 'pipeline'] },
   { persona: 'csr-lead', landing: 'CsrLead', nav: ['home', 'pipeline'] },
   { persona: 'csr', landing: 'Csr', nav: ['home', 'pipeline'] },
+  // FB-42 (N1204-14): the product engineer (post-award) reads quotes from the award on, nothing else.
+  { persona: 'product-engineer', landing: 'ProductEngineer', nav: ['home', 'pipeline'] },
 ];
 
 /** Sign in as a dev persona (the app reads it from sessionStorage before the first API call). */
