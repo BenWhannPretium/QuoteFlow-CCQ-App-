@@ -65,4 +65,15 @@ Added 2026-11-17 for the approved UX changes (`docs/audit/03-ux-proposals.md`).
 | 13 | Sign in on a browser where you have not opened QuoteFlow before (or in a private window). Read the card at the top of the **Command Center**. Click its link, then **Got it**. Reload the page. | A card **Welcome to QuoteFlow**: "Your main jobs here, and where each one is done." Three jobs: "Find out that a quote needs a payback model: **your notifications and email**.", "Download the current costing model: **the quote’s Quoting tab, step 1**." and "Upload the payback model: **the quote’s Quoting tab, step 2**." The link "Read the one-page quick-start for Finance" opens the quick-start in a new tab. **Got it** puts the card away for good (for you, in this browser); it does not come back after a reload. | | |
 | 14 | From **Pipeline**, open a quote in Quoting that waits for its payback model (FB-21: someone asked you for one and you have not uploaded it yet). Read the line under the stage tracker. Click the **Overview** tab and read it again. | The quote opens on the **Quoting** tab without a click. The line reads "Waiting on you. Next: upload the payback model." On **Overview** the line has a button **Open the Quoting tab**. After you upload the model, the line names Pricing or the pricing lead instead. | | |
 
+## Part D: What Finance sees (FB-42, N1204-11, provisional)
+
+Added 2026-12-04 (Dec 4 QuoteFlow Sync; Ben's decision from Bailey Schmitt's ask). Use `<CCQ-QT-4>` after the pricing lead has uploaded a price table.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 15 | Open `<CCQ-QT-4>` → **Quoting**. Read **1. Costing**, **2. Payback** and **3. Price approved**. | **1. Costing** shows the costing model file (it downloads) and **no costing summary**. **2. Payback** shows your payback model and its summary. **3. Price approved** says whether the price is approved, by whom and when, and no basis, range note, capital readiness or price table (no line about a price table at all). | | |
+| 16 | Open **Overview** and **Attachments**. Look for a price, a margin, a capital figure, the price table or the offer letter. | None of them. The Attachments list has no price table and no offer letter. The priority's "Why this priority?" shows points, and "Based on a restricted commercial figure" where the figure would be. | | |
+| 17 | Ask an Admin to set **finance_reads_costing_workbook** to off (Admin → Settings), then reload **Quoting**. Ask the pricer to send a new payback request on another quote. | **1. Costing**: "The costing model is on file. Your role does not open it." The costing model is gone from **Attachments**. The new request's bell notice and email end "Upload it on the Quoting tab." with no "Build it from the costing model". Ask the Admin to turn the setting back on. | | |
+| 18 | Open the quote's **Final Review** summary when it gets there (ask the approver for the link). | The files listed have no price table and no offer letter; the price approval shows its status only. | | |
+
 **Sign-off:** Tester ______________________ Date __________

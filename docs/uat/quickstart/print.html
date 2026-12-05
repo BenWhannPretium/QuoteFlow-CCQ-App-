@@ -16,6 +16,8 @@
   pending never blocks, payback model only on request, submit to the pricing lead at the top too.
   Updated 2026-12-02 for FB-35: one section for the hand-off roles (NPI hand-off lead, NPI project
   engineer (post-award), CSR lead, CSR).
+  Updated 2026-12-04 for FB-42: Finance sees no commercial figures; the product engineer (post-award)
+  and CSR teams in the hand-off section; the hand-off settings in the Admin section.
 -->
 <style>
   :root {
@@ -322,10 +324,11 @@
 <h1>QuoteFlow quick-start: Finance (payback model)</h1>
 <p><strong>What QuoteFlow is for you.</strong> Quotes where the pricer or the pricing lead has asked for a payback model. Pricing uploads the costing model (costs and the initial price assumptions); you build the payback from it on your template and upload the payback model. You are an input, not an approver: the pricing lead approves the price (G3, <strong>Price approved</strong>), and while a request is open the price waits for your payback model.</p>
 <p><strong>Your Command Center.</strong> <strong>Payback requests</strong>, with what to do. Your menu: <strong>Command Center</strong>, <strong>Pipeline</strong>. Your role reads quotes, uploads the payback model and may comment on a quote; it changes nothing else.</p>
+<p><strong>What you see (FB-42).</strong> The payback request, your payback model and its summary, and the costing model <strong>file</strong> you build the payback from. You do not see prices, margins, capital figures, the price approval details, the price table, the offer letter or the costing model's summary: QuoteFlow says "Your role does not open it" where they would be. If an Admin turns off <strong>finance_reads_costing_workbook</strong>, the costing model file is hidden too, and the request no longer tells you to build from it.</p>
 <h2>What you'll do</h2>
 <ol>
 <li><strong>Get told.</strong> When the pricer or the pricing lead asks for a payback model, you get a bell notice and an email: "… needs a payback model", with their note if they wrote one. It opens the quote's <strong>Quoting</strong> tab. A costing model upload on its own does not tell you.</li>
-<li><strong>Take the assumptions.</strong> <strong>Costing, payback and price approval</strong> → <strong>1. Costing</strong>: download the current costing model (the latest version is flagged <strong>current</strong>).</li>
+<li><strong>Take the assumptions.</strong> <strong>Costing, payback and price approval</strong> → <strong>1. Costing</strong>: download the current costing model (the latest version is flagged <strong>current</strong>). Its summary is not shown to you (FB-42).</li>
 <li><strong>Upload the payback model.</strong> <strong>2. Payback</strong> says who asked and when. Click <strong>Upload the payback model</strong> (an Excel workbook (.xlsx), up to 100 MB). Whoever asked and the pricing leads are told.</li>
 <li><strong>Check the summary.</strong> After the upload, QuoteFlow shows a short summary of the headline figures it read from your workbook. It is read-only: you cannot edit it in QuoteFlow. An Excel error, a negative or zero payback, or a blank headline figure shows as a warning. A warning never blocks anything.</li>
 <li><strong>Request withdrawn?</strong> You are told "… no longer needs a payback model", with the reason: you can stop work on it. The price no longer waits for it.</li>
@@ -409,6 +412,7 @@
 <li><strong>Change configuration.</strong> <strong>Admin</strong> → <strong>Value lists</strong>, <strong>Reason codes</strong>, <strong>Workflow labels and rules</strong>, <strong>App settings</strong> or <strong>Scoring model</strong>. Say why in "Why are you making this change?" and click <strong>Save change</strong>. Once the owner signs off, set <strong>Approval</strong> to <strong>Mark approved by me</strong>. After you change <strong>model_summary_templates</strong>, click <strong>Read uploaded workbooks again</strong> under it: QuoteFlow reads up to 50 current workbooks that it could not read before, keeps each new reading beside the old one and says how many it could read.</li>
 <li><strong>Set user scope.</strong> <strong>Admin</strong> → <strong>Users and scope</strong> → <strong>Scope</strong>. Roles come from the <code>SG-CCQ-*</code> groups in Entra; ask IT to change those.</li>
 <li><strong>Watch the integrations.</strong> <strong>Admin</strong> → <strong>Integrations</strong>: Salesforce sync runs, the Fabric mirror check and the pricing-history import. Set the <strong>Salesforce Lightning URL</strong> in <strong>App settings</strong> so every quote links to its Salesforce opportunity. Until it is set, quotes show the opportunity ID, and you (only Admins) see <strong>Set the Salesforce URL in Admin → Settings</strong> beside it.</li>
+<li><strong>Hand-off settings (FB-42, provisional).</strong> <strong>App settings</strong> → <strong>csr_teams</strong>: each CSR lead's email and their team's emails (any case). Under the editor, <strong>Who has signed in</strong> shows who has signed in and holds the CSR lead or CSR role, and who still needs the role from IT. <strong>handoff_npi_assignee_roles</strong>: who the NPI hand-off lead may assign (PostAward, ProductEngineer). <strong>finance_reads_costing_workbook</strong>: whether Finance opens the costing model file.</li>
 <li><strong>Triage UAT reports.</strong> <strong>Admin</strong> → <strong>Feedback</strong>: set status, owner and a GitHub issue link.</li>
 <li><strong>Read the audit.</strong> <strong>Admin</strong> → <strong>Audit log</strong>, <strong>Decision log</strong>, <strong>Usage report</strong>, <strong>ERF linkage</strong>.</li>
 </ol>
@@ -443,6 +447,8 @@
 <li><strong>CSR lead.</strong> You are told at the award too ("CCQ-… was awarded: assign a CSR"). Choose the CSR in <strong>Assign a CSR</strong> and click <strong>Assign</strong>. It never holds up closing the quote.</li>
 <li><strong>NPI project engineer (post-award) and CSR.</strong> You are told "You were assigned to CCQ-…"; the card names you.</li>
 <li>Only people who have signed in to QuoteFlow once are in the lists.</li>
+<li><strong>Product engineer (post-award)</strong> (FB-42). You read awarded quotes as the NPI project engineer does. The NPI hand-off lead can assign you once an Admin adds your role to <strong>handoff_npi_assignee_roles</strong> (Bailey decides).</li>
+<li><strong>CSR teams</strong> (FB-42). Once an Admin enters your team in <strong>csr_teams</strong>, a CSR lead's <strong>Assign a CSR</strong> list shows only the CSRs on their team, and QuoteFlow refuses anyone else ("Choose a CSR from your own team"). A lead with no team entered, and an Admin, still see every CSR. Every member, sales associates and representatives too, needs the CSR role from IT.</li>
 </ul>
 <h2>What changed</h2>
 <ul>
