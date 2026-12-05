@@ -229,14 +229,21 @@ describe('evaluateOfferReadiness', () => {
     partial.costing = {
       ...partial.costing!,
       status: 'unavailable',
+      reason: 'not_recognised',
       reasonText:
         'This workbook does not match a known template, so no summary is shown. The file is stored.',
     };
+    partial.costingTemplate = {
+      active: true,
+      hint: 'Summary sheet with Total, Revenue and CM%',
+    };
     const r = evaluateOfferReadiness(partial, settings());
     expect(r.blockers.map((b) => b.code)).toEqual(['summary_not_complete']);
-    expect(r.blockers[0]!.message).toMatch(
-      /^The costing workbook has no readable price summary \(This workbook does not match a known template.*\)\. Ask Pricing to fix the workbook or an Admin to set up the template\.$/,
+    // FB-40: says what is wrong and who fixes it, and keeps the Quoting link.
+    expect(r.blockers[0]!.message).toBe(
+      'This workbook does not match the costing template (it has no Summary sheet with Total, Revenue and CM%). Upload the costing workbook. After Pricing approval, that needs a send-back to Quoting.',
     );
+    expect(r.blockers[0]!.fixAt).toBe('quoting');
   });
 
   it('refuses a costing workbook uploaded after the G4 approval, unless switched off', () => {

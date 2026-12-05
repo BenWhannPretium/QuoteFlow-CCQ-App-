@@ -81,11 +81,11 @@ const good = () => ({
 });
 
 describe('model summary config', () => {
-  it('parses the seeded maps: payback active, the pre-makeover costing map inactive, all provisional', () => {
+  it('parses the seeded maps: payback and (FB-40) the pre-makeover costing map active, all provisional', () => {
     const maps = parseModelSummaryTemplates(MODEL_SUMMARY_TEMPLATES_SEED);
     expect(maps.map((m) => [m.templateId, m.kind, m.active, m.provisional])).toEqual([
       ['payback_calculator', 'roi_model', true, true],
-      ['erf_costing_pre_makeover', 'cost_model', false, true],
+      ['erf_costing_pre_makeover', 'cost_model', true, true],
     ]);
     expect(PAYBACK_TEMPLATE_SEED.fields.length).toBeGreaterThanOrEqual(10);
     expect(PAYBACK_TEMPLATE_SEED.fields.length).toBeLessThanOrEqual(14);
@@ -140,7 +140,14 @@ describe('template recognition', () => {
       'Summary',
     ]);
     expect(sheetsToRead([T], 'cost_model', names).size).toBe(0);
-    expect(sheetsToRead([ERF_COSTING_TEMPLATE_SEED], 'cost_model', []).size).toBe(0);
+    expect(
+      sheetsToRead([{ ...ERF_COSTING_TEMPLATE_SEED, active: false }], 'cost_model', []).size,
+    ).toBe(0);
+    // FB-40: switched on, the costing map reads its recognition sheets.
+    expect([...sheetsToRead([ERF_COSTING_TEMPLATE_SEED], 'cost_model', [])].sort()).toEqual([
+      'ECE SUMMARY',
+      'Summary',
+    ]);
   });
 });
 
@@ -286,18 +293,23 @@ describe('extractModelSummary', () => {
       templateId: null,
       fields: [],
     });
-    expect(extractModelSummary(junk, MODEL_SUMMARY_TEMPLATES_SEED, 'cost_model').status).toBe(
-      'not_configured',
-    );
+    // FB-40: the seeded costing map is active, so a junk costing upload is not recognised.
+    expect(extractModelSummary(junk, MODEL_SUMMARY_TEMPLATES_SEED, 'cost_model')).toMatchObject({
+      status: 'unavailable',
+      reason: 'not_recognised',
+    });
     expect(extractModelSummary(junk, [T], 'price_table').status).toBe('not_configured');
-    // The inactive costing map is not used even on a workbook it would match.
+    // An inactive costing map is not used even on a workbook it would match.
     const erf = snap({
       Summary: { A13: t('Total'), A15: t('Revenue'), A18: t('CM%'), B13: n(1) },
       'ECE SUMMARY': { C2: t('ECE SUMMARY') },
     });
     expect(templateMatches(erf, ERF_COSTING_TEMPLATE_SEED)).toBe(true);
-    expect(extractModelSummary(erf, MODEL_SUMMARY_TEMPLATES_SEED, 'cost_model').status).toBe(
-      'not_configured',
+    const off = [PAYBACK_TEMPLATE_SEED, { ...ERF_COSTING_TEMPLATE_SEED, active: false }];
+    expect(extractModelSummary(erf, off, 'cost_model').status).toBe('not_configured');
+    // FB-40: the seed switches it on, so the same workbook is read (and a junk one is not recognised).
+    expect(extractModelSummary(erf, MODEL_SUMMARY_TEMPLATES_SEED, 'cost_model').templateId).toBe(
+      'erf_costing_pre_makeover',
     );
   });
 
@@ -415,10 +427,16 @@ describe('FB-20: per-item offer fields', () => {
     ).toThrow(/costing map/);
   });
 
-  it('seeds the piece price on the inactive pre-makeover map, item 1, per piece, proposed', () => {
-    const f = ERF_COSTING_TEMPLATE_SEED.fields.find((x) => x.key === 'offer_piece_price');
-    expect(ERF_COSTING_TEMPLATE_SEED.active).toBe(false);
-    expect(f).toMatchObject({ ref: 'B16', itemNo: 1, unit: 'usd_per_unit', proposed: true });
+  it('FB-40: seeds the piece price as a variant field (row 16 of each column, per 1,000, proposed)', () => {
+    expect(ERF_COSTING_TEMPLATE_SEED.active).toBe(true);
+    expect(ERF_COSTING_TEMPLATE_SEED.fields.some((x) => x.key === 'offer_piece_price')).toBe(false);
+    const v = ERF_COSTING_TEMPLATE_SEED.variants!;
+    expect(v).toMatchObject({ sheet: 'Summary', firstCol: 'B', lastCol: 'P', labelRow: 4 });
+    expect(v.fields.find((x) => x.key === 'offer_piece_price')).toMatchObject({
+      row: 16,
+      unit: 'usd_per_1000',
+      proposed: true,
+    });
     expect(ERF_COSTING_TEMPLATE_SEED.fields.some((x) => x.key === 'offer_mold_charge')).toBe(false);
     expect(parseModelSummaryTemplates(MODEL_SUMMARY_TEMPLATES_SEED)).toHaveLength(2);
   });

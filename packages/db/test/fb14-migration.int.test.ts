@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 
-import { MODEL_SUMMARY_LIMITS_SEED, MODEL_SUMMARY_TEMPLATES_SEED } from '@ccq/domain';
+import { MODEL_SUMMARY_LIMITS_SEED } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { G3_HELP_0042, ROI_DESCRIPTION_0042 } from './g3-rules-history';
 import { raw, testDb } from './helpers';
+import { MODEL_SUMMARY_TEMPLATES_0042 } from './model-summary-history';
 import type { Tx } from '../src/client';
 
 /**
@@ -84,20 +85,9 @@ describe('0042 FB-14 data migration', () => {
         { key: 'model_summary_limits', value: MODEL_SUMMARY_LIMITS_SEED, provisional: true },
         {
           key: 'model_summary_templates',
-          // As FB-14 seeded it: FB-20 (0048) later adds the offer piece price to the costing map.
-          value: JSON.parse(
-            JSON.stringify(
-              MODEL_SUMMARY_TEMPLATES_SEED.map((t) =>
-                t.templateId === 'erf_costing_pre_makeover'
-                  ? {
-                      ...t,
-                      note: t.note!.replace(/ FB-20: .*$/, ''),
-                      fields: t.fields.filter((f) => f.key !== 'offer_piece_price'),
-                    }
-                  : t,
-              ),
-            ),
-          ) as unknown,
+          // As FB-14 seeded it: FB-20 (0048) later adds the offer piece price to the costing map and
+          // FB-40 (0065) switches it on with its variant columns.
+          value: MODEL_SUMMARY_TEMPLATES_0042,
           provisional: true,
         },
         { key: 'model_summary_visible', value: true, provisional: true },

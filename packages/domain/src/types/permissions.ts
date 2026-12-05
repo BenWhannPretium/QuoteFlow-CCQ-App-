@@ -67,6 +67,9 @@ export const PERMISSIONS = [
   // FB-38 (N1203-10, provisional, behind field_flags_enabled): flag an intake answer for the KAM before
   // a send-back. Who may flag a given quote is the current gate's configured decider (field-flags/).
   'quote.flagField',
+  // FB-40 (N1204-01): choose which costing column prices each quote item (in Quoting; after G3 only the
+  // pricing lead fills a missing one, behind costing_column_first_choice_after_g3).
+  'quoting.chooseCostingColumn',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

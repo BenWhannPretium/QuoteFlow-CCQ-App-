@@ -54,6 +54,7 @@ import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
 import {
+  parseCostingColumnFirstChoiceAfterG3,
   parseModelSummaryLimits,
   parseModelSummaryTemplates,
   parseModelSummaryVisible,
@@ -710,7 +711,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
   spec(
     'model_summary_templates',
     'pricing',
-    'Model summary maps: per template, the attachment kind, how to recognise it (sheet + label cells) and the cells to read (a defined name, else an A1 address). Inactive maps are not used',
+    'Model summary maps: per template, the attachment kind, how to recognise it (sheet + label cells) and the cells to read (a defined name, else an A1 address). Inactive maps are not used. Variants: one column per variant (a label row and named rows), for the offer letter price of each item',
     'json',
     notNull('model_summary_templates', parseModelSummaryTemplates),
   ),
@@ -727,6 +728,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Model summary work cap: largest file read (bytes), time limit (ms), most cells kept',
     'json',
     notNull('model_summary_limits', parseModelSummaryLimits),
+  ),
+  // FB-40 (N1204-01; provisional, seeded on): after G3 the pricing lead may fill a missing costing column.
+  spec(
+    'costing_column_first_choice_after_g3',
+    'pricing',
+    'After Pricing approval, the pricing lead may fill a missing costing column for an item (until the offer letter is generated)',
+    'boolean',
+    notNull('costing_column_first_choice_after_g3', parseCostingColumnFirstChoiceAfterG3),
   ),
   // FB-20 (F-070): the offer letter. Provisional; the wording waits on Legal.
   spec(

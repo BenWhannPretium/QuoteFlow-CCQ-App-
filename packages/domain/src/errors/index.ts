@@ -67,6 +67,10 @@ export const DOMAIN_ERROR_CODES = [
   'ACCEPTANCE_BY_ASSIGNMENT',
   // FB-38 (N1203-10): a flag on an intake answer while `field_flags_enabled` is off.
   'FIELD_FLAGS_OFF',
+  // FB-40 (N1204-01): an item's costing column after Pricing approval (G3).
+  'AFTER_PRICE_APPROVAL',
+  'APPROVED_CHOICE',
+  'OFFER_RELEASED',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

@@ -261,6 +261,106 @@ export function offerCostingMap(itemCount: number) {
   };
 }
 
+/** FB-40: one variant column of `buildErfCostingWorkbook` (made-up figures). */
+export interface ErfVariant {
+  /** Row 4, the variant's label. */
+  label: string;
+  /** Row 16, the target price per 1,000 pieces. */
+  pricePer1000: Cached;
+  /** Row 13, the total cost per 1,000. Default 70% of the price. */
+  cost?: Cached;
+  /** Row 22, the annual volume. Default 1,000,000. */
+  volume?: number;
+}
+
+/** FB-40: made-up row-4 labels for the fifteen columns B to P (a size and a finish, never a real part). */
+export const ERF_SYNTHETIC_LABELS = Array.from(
+  { length: 15 },
+  (_, i) => `Synthetic ${8 + i * 2} oz, finish ${String.fromCharCode(65 + i)}`,
+);
+
+/** The made-up customer name the workbook carries in row 5 (QuoteFlow must never read it). */
+export const ERF_SYNTHETIC_CUSTOMER = 'Synthetic Customer Name Ltd';
+
+const ERF_COLUMNS = Array.from({ length: 15 }, (_, i) => String.fromCharCode(66 + i)); // B..P
+
+/**
+ * FB-40 (N1204-01): a costing workbook shaped like the real pre-makeover ERF costing workbook (structure
+ * from `docs/build-guide/feedback/inputs/costing-template-structure.md`; every value made up):
+ *
+ *   - `Summary`: rows 1 to 3 a made-up header, row 4 one label per variant column (B to P, up to 15),
+ *     row 5 a made-up customer name in every used column, A13 "Total", A15 "Revenue", A16 "Target
+ *     Price", A18 "CM%", A22 "Volume"; row 15 is a formula `=B16*B22/1000` with its cached value (the
+ *     price per 1,000 times the volume), row 18 `=(B16-B13)/B16` and row 27 (CM$ on volume), cached;
+ *     a made-up capital block in U22:V24.
+ *   - `ECE SUMMARY` with "ECE SUMMARY" in C2.
+ *
+ * Default: all fifteen columns, with made-up prices.
+ */
+export async function buildErfCostingWorkbook(
+  variants: ErfVariant[] = ERF_SYNTHETIC_LABELS.map((label, i) => ({
+    label,
+    pricePer1000: 80 + i * 5,
+  })),
+): Promise<Buffer> {
+  if (variants.length > ERF_COLUMNS.length) throw new Error('at most 15 variants (B to P)');
+  const wb = new ExcelJS.Workbook();
+  const s = wb.addWorksheet('Summary');
+  s.getCell('A1').value = 'ERF SYNTHETIC-040';
+  s.getCell('A2').value = 'Synthetic costing summary';
+  s.getCell('A3').value = 'Prepared for testing only';
+  s.getCell('A4').value = 'Description';
+  s.getCell('A5').value = 'Customer';
+  s.getCell('A13').value = 'Total ';
+  s.getCell('A15').value = 'Revenue ';
+  s.getCell('A16').value = 'Target Price ';
+  s.getCell('A18').value = 'CM%';
+  s.getCell('A22').value = 'Volume';
+  s.getCell('A27').value = 'CM$ Vol';
+  // The capital block the map reads (first size): made-up round numbers.
+  s.getCell('U22').value = 'Project Total:';
+  put(s, 'V22', 300_000);
+  s.getCell('U24').value = 'Net Cost to Pretium:';
+  put(s, 'V24', 250_000);
+  variants.forEach((v, i) => {
+    const col = ERF_COLUMNS[i]!;
+    const volume = v.volume ?? 1_000_000;
+    s.getCell(`${col}4`).value = v.label;
+    s.getCell(`${col}5`).value = ERF_SYNTHETIC_CUSTOMER;
+    const price = v.pricePer1000;
+    const cost: Cached =
+      v.cost ?? (typeof price === 'number' ? Math.round(price * 0.7 * 100) / 100 : 'blank');
+    put(s, `${col}13`, cost, `SUM(${col}30:${col}40)`);
+    if (typeof price === 'number') s.getCell(`${col}16`).value = price;
+    else put(s, `${col}16`, price);
+    s.getCell(`${col}22`).value = volume;
+    put(
+      s,
+      `${col}15`,
+      typeof price === 'number' ? (price * volume) / 1000 : 'uncalculated',
+      `${col}16*${col}22/1000`,
+    );
+    put(
+      s,
+      `${col}18`,
+      typeof price === 'number' && typeof cost === 'number'
+        ? Math.round(((price - cost) / price) * 10_000) / 10_000
+        : 'uncalculated',
+      `(${col}16-${col}13)/${col}16`,
+    );
+    put(
+      s,
+      `${col}27`,
+      typeof price === 'number' && typeof cost === 'number'
+        ? Math.round((price - cost) * volume) / 1000
+        : 'uncalculated',
+      `(${col}16-${col}13)*${col}22/1000`,
+    );
+  });
+  wb.addWorksheet('ECE SUMMARY').getCell('C2').value = 'ECE SUMMARY';
+  return toBuffer(wb);
+}
+
 /** A valid .xlsx that matches no template. */
 export async function buildJunkWorkbook(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
@@ -288,6 +388,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       buildPaybackWorkbook({ irr: { error: '#NUM!' }, payback: -1.5 }),
     ],
     ['costing-pre-makeover.synthetic.xlsx', buildCostingWorkbook()],
+    ['costing-erf-15-variants.synthetic.xlsx', buildErfCostingWorkbook()],
     [
       'costing-offer-3-items.synthetic.xlsx',
       buildOfferCostingWorkbook([

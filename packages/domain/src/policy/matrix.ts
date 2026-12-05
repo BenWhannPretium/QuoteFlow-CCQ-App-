@@ -308,6 +308,10 @@ export const PERMISSION_MATRIX: Readonly<
     PricingLead: true,
     Approver: true,
   },
+  // FB-40 (N1204-01; provisional): which costing column prices each quote item. The pricer (as
+  // quoting.edit), the pricing lead and Admin, while the quote is in Quoting. After G3 only the pricing
+  // lead, and only a first choice for an item with none (planCostingColumnChoice, model-summary/).
+  'quoting.chooseCostingColumn': { Pricing: true, PricingLead: true, Admin: true },
 };
 
 /** The roles that hold a permission, ignoring qualifiers. */

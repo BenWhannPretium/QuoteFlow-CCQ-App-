@@ -272,8 +272,8 @@ beforeAll(async () => {
     now: () => clock,
   });
   await app.ready();
-  // The synthetic one-column-per-item costing map, active in this test only (the seeded real-layout
-  // map stays inactive).
+  // The synthetic one-column-per-item costing map, active in this test only. FB-40 switched the seeded
+  // real-layout map on; it comes first but does not recognise this layout, so the synthetic map reads it.
   const [maps] = await db.db
     .select()
     .from(schema.appSetting)
@@ -698,9 +698,12 @@ describe('FB-20: refusals that come from the workbook', () => {
     const { qn } = await inCustomerDecision({ n: 1, workbook: await buildJunkWorkbook() });
     const v = await view(qn);
     expect(v.blockers.map((b) => b.code)).toEqual(['summary_not_complete']);
-    expect(v.blockers[0]!.message).toMatch(
-      /^The costing workbook has no readable price summary \(.+\)\. Ask Pricing to fix the workbook or an Admin to set up the template\.$/,
-    );
+    // FB-40 (N1204-01): what is wrong and who fixes it.
+    expect(v.blockers[0]).toMatchObject({
+      fixAt: 'quoting',
+      message:
+        'This workbook does not match the costing template (it has no Summary sheet with Total, Revenue and CM%). Upload the costing workbook. After Pricing approval, that needs a send-back to Quoting.',
+    });
   });
 });
 

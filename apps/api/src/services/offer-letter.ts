@@ -19,6 +19,7 @@ import {
   insertAttachment,
   insertOfferLetter,
   listAttachments,
+  listCostingChoices,
   listGateDecisions,
   listOfferLetters,
   listQuoteItems,
@@ -39,6 +40,7 @@ import {
   evaluateOfferReadiness,
   formatUsd,
   modelSummaryReasonText,
+  offerItemColumns,
   offerItemPrices,
   parseAttachmentSettings,
   parseOfferLetterBlockIfCostingChanged,
@@ -49,7 +51,10 @@ import {
   renderFolderTemplate,
   sanitizeFileName,
   type Actor,
+  type ModelSummaryReason,
+  type ModelSummaryTemplate,
   type OfferCostingFacts,
+  type OfferCostingTemplate,
   type OfferFacts,
   type OfferInputs,
   type OfferItemFacts,
@@ -91,6 +96,29 @@ interface OfferContext {
 }
 
 const iso = (d: Date) => d.toISOString();
+
+/**
+ * FB-40: what the active costing template looks for, in words ("Summary sheet with Total, Revenue and
+ * CM%"), for the blocker when an uploaded workbook does not match. Labels only (the template's own words),
+ * never a cell's content.
+ */
+export function costingTemplateFacts(
+  templates: readonly ModelSummaryTemplate[],
+): OfferCostingTemplate {
+  const t = templates.find((x) => x.kind === 'cost_model' && x.active);
+  if (!t) return { active: false, hint: null };
+  const words = t.recognise.labels
+    .filter((l) => !l.sheet || l.sheet === t.recognise.sheet)
+    .map((l) => l.contains);
+  const list =
+    words.length <= 1
+      ? (words[0] ?? '')
+      : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]!}`;
+  return {
+    active: true,
+    hint: list ? `${t.recognise.sheet} sheet with ${list}` : `${t.recognise.sheet} sheet`,
+  };
+}
 
 /**
  * FB-20 (F-070): the customer offer letter. `view` says whether a letter can be made and what it will
@@ -269,10 +297,17 @@ export class OfferLetterService {
       .sort((a, b) => (b.version ?? 0) - (a.version ?? 0))[0];
     let costing: OfferCostingFacts | null = null;
     if (current) {
-      const [summary, users] = await Promise.all([
+      const [summary, users, choiceRows] = await Promise.all([
         getModelSummaryByAttachment(tx, current.id),
         listUsersByIds(tx, [current.uploadedBy]),
+        listCostingChoices(tx, q.id),
       ]);
+      // FB-40: each item's chosen costing column (by item number; the readiness resolves the rest).
+      const itemNoById = new Map(itemRows.map((r) => [r.id, r.itemNo]));
+      const choices = choiceRows.flatMap((c) => {
+        const itemNo = itemNoById.get(c.quoteItemId);
+        return itemNo === undefined ? [] : [{ itemNo, col: c.variantCol }];
+      });
       const status = (summary?.status ?? 'none') as OfferCostingFacts['status'];
       costing = {
         attachmentId: current.id,
@@ -281,9 +316,10 @@ export class OfferLetterService {
         uploadedAt: current.createdAt,
         uploadedByName: users[0]?.displayName ?? null,
         status,
+        reason: (summary?.reason ?? null) as ModelSummaryReason | null,
         reasonText:
           status === 'none'
-            ? 'no summary was read for this version; upload it again'
+            ? 'no summary was read for this version; read the workbook again on the Quoting tab'
             : summary
               ? modelSummaryReasonText(
                   summary.status as Parameters<typeof modelSummaryReasonText>[0],
@@ -297,8 +333,11 @@ export class OfferLetterService {
               unit: f.unit,
               state: f.state,
               number: f.number,
+              variantCol: f.variantCol,
+              variantLabel: f.variantLabel,
             }))
           : [],
+        choices,
       };
     }
 
@@ -342,6 +381,7 @@ export class OfferLetterService {
       items,
       summaryVisible: summarySettings.visible,
       costing,
+      costingTemplate: costingTemplateFacts(summarySettings.templates),
     };
     return { row, state, facts, settings, configError };
   }
@@ -614,6 +654,13 @@ export class OfferLetterService {
             costModelAttachmentId: costing.attachmentId,
             costModelVersion: costing.version,
             acknowledgedWarnings: readiness.warnings.map((w) => w.code),
+            // FB-40: the costing column that priced each item (null: the map reads no columns).
+            costingColumns:
+              offerItemColumns(facts)?.map((c) => ({
+                itemNo: c.itemNo,
+                col: c.col,
+                status: c.status,
+              })) ?? null,
           },
         });
         await insertActivityEvent(tx, {

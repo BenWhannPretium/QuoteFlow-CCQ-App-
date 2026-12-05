@@ -11,7 +11,7 @@ Columns marked *Commercial* are stripped server-side for roles without `quote.re
 
 - **Identity and access (`schema/identity.ts`):** [`app_user`](#app_user), [`role_permission`](#role_permission), [`user_preference`](#user_preference), [`user_role`](#user_role), [`user_scope`](#user_scope)
 - **Reference and config (`schema/config.ts`):** [`app_setting`](#app_setting), [`gate_definition`](#gate_definition), [`gate_outcome_definition`](#gate_outcome_definition), [`reason_code`](#reason_code), [`scoring_model`](#scoring_model), [`segregation_rule`](#segregation_rule), [`sf_stage_map`](#sf_stage_map), [`stage_definition`](#stage_definition), [`transition_rule`](#transition_rule), [`value_list`](#value_list)
-- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
+- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_costing_variant`](#quote_item_costing_variant), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
 - **Events and audit (`schema/events.ts`):** [`activity_event`](#activity_event), [`audit_event`](#audit_event), [`audit_event_fabric`](#audit_event_fabric), [`feedback`](#feedback), [`notification`](#notification)
 - **Integration (`schema/integration.ts`):** [`integration_run`](#integration_run), [`pricing_history_record`](#pricing_history_record), [`sf_writeback_outbox`](#sf_writeback_outbox)
 
@@ -661,7 +661,7 @@ Hand-off record (CR-41/42, B-13): opened by an award, completed in Commit & Hand
 
 ### model_summary
 
-FB-14 (D-013): the one-page summary read from an uploaded costing or payback model version (cached cell values only; QuoteFlow never recomputes them). Insert-only.
+FB-14 (D-013): the one-page summary read from an uploaded costing or payback model version (cached cell values only; QuoteFlow never recomputes them). Insert-only. FB-40: a version may be read again (read_no 2, 3, ...); the highest read_no counts.
 
 **Owner:** Uploader (read from the workbook)
 
@@ -672,6 +672,7 @@ FB-14 (D-013): the one-page summary read from an uploaded costing or payback mod
 | `updated_at` | timestamp with time zone | no | now() |  | When the row was last changed (UTC). | CCQ (system) |
 | `created_by` | uuid | yes |  | app_user.id | User who created the row; null for system jobs and seeds. | CCQ (system) |
 | `attachment_id` | uuid | no |  | attachment.id | The attachment version the summary was read from. | Uploader (read from the workbook) |
+| `read_no` | integer | no | 1 |  | FB-40: which read of that version this is: 1 at upload, then 2, 3, ... for each "Read the workbook again". The highest read_no is the summary of the version; earlier reads are kept. | CCQ (system) |
 | `quote_id` | uuid | no |  | quote.id | Quote (the attachment's). | Uploader (read from the workbook) |
 | `kind` | text | no |  |  | Attachment kind: cost_model \| roi_model \| price_table. | Uploader (read from the workbook) |
 | `status` | text | no |  |  | complete \| partial (some fields not found or not calculated) \| unavailable (see reason) \| not_configured (no active map for the kind). | Uploader (read from the workbook) |
@@ -682,7 +683,7 @@ FB-14 (D-013): the one-page summary read from an uploaded costing or payback mod
 | `extracted_at` | timestamp with time zone | no |  |  | When the workbook was read (UTC). | Uploader (read from the workbook) |
 | `duration_ms` | integer | yes |  |  | How long the read took (ms). | CCQ (system) |
 
-**Checks:** `model_summary_kind_check`, `model_summary_status_check`, `model_summary_reason_check`, `model_summary_field_count_check`
+**Checks:** `model_summary_kind_check`, `model_summary_status_check`, `model_summary_reason_check`, `model_summary_field_count_check`, `model_summary_read_no_check`
 
 **Indexes:** `model_summary_quote_idx`
 
@@ -705,6 +706,8 @@ FB-14: the figures of a model summary, one row per mapped field, as the workbook
 | `label` | text | no |  |  | Label shown, as the map said at the time. | Uploader (read from the workbook) |
 | `unit` | text | no |  |  | usd \| units \| years \| percent (a fraction) \| count \| text \| usd_per_unit \| usd_per_1000 (FB-20: a price per piece or per 1,000 pieces). | Uploader (read from the workbook) |
 | `item_no` | smallint | yes |  |  | FB-20: the quote item the figure belongs to (1 = the first item); null = the whole quote. From the map's itemNo. | Uploader (read from the workbook) |
+| `variant_col` | text | yes |  |  | FB-40: the variant column the figure was read from (B, C, ...: the map's variants); null for a field of the map's own fields. | Uploader (read from the workbook) |
+| `variant_label` | text | yes |  |  | FB-40: that column's label (the map's label row), as the workbook holds it; null with variant_col. | Uploader (read from the workbook) |
 | `value_type` | text | no |  |  | number \| text \| date. | Uploader (read from the workbook) |
 | `sheet` | text | no |  |  | Sheet the value was read from. | Uploader (read from the workbook) |
 | `cell_ref` | text | no |  |  | A1 address read (or the defined name not found). | Uploader (read from the workbook) |
@@ -1155,6 +1158,30 @@ FB-19: the items of a quote (one quote number, several items quoted together). I
 **Checks:** `quote_item_item_no_check`, `quote_item_label_length_check`, `quote_item_dimensions_positive_check`, `quote_item_decoration_print_colors_check`
 
 **Indexes:** `quote_item_quote_item_no_uidx`
+
+### quote_item_costing_variant
+
+FB-40 (N1204-01): the costing column chosen for each quote item (the offer letter prices the item from it). Insert-only; the newest row per item counts.
+
+**Owner:** Pricing
+
+| Column | Type | Null | Default | References | Meaning | Owner |
+|---|---|---|---|---|---|---|
+| `id` | uuid | no | app-generated |  | Primary key. UUID v7, generated in app code. | CCQ (system) |
+| `created_at` | timestamp with time zone | no | now() |  | When the row was created (UTC). | CCQ (system) |
+| `updated_at` | timestamp with time zone | no | now() |  | When the row was last changed (UTC). | CCQ (system) |
+| `created_by` | uuid | yes |  | app_user.id | User who created the row; null for system jobs and seeds. | CCQ (system) |
+| `quote_id` | uuid | no |  | quote.id | Quote (for row-level security). | CCQ (system) |
+| `quote_item_id` | uuid | no |  | quote_item.id | The item priced. | Pricing |
+| `attachment_id` | uuid | no |  | attachment.id | The costing workbook version (cost_model attachment) the column was chosen on. | Pricing |
+| `variant_col` | text | no |  |  | The column chosen (B, C, ...), one of that version's variant columns. | Pricing |
+| `chosen_by` | uuid | no |  | app_user.id | Who chose it. | Pricing |
+| `chosen_at` | timestamp with time zone | no |  |  | When it was chosen (UTC). | Pricing |
+| `after_g3` | boolean | no | false |  | Chosen after Pricing approval (G3): a first choice the pricing lead filled for an item that had none (app_setting costing_column_first_choice_after_g3). | Pricing |
+
+**Checks:** `quote_item_costing_variant_col_check`
+
+**Indexes:** `quote_item_costing_variant_item_idx`, `quote_item_costing_variant_quote_idx`
 
 ### quote_item_drawing
 

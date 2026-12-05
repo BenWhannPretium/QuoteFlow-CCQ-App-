@@ -32,6 +32,10 @@ export const ModelSummaryFieldView = z.object({
   ]),
   /** FB-20: the quote item the figure belongs to; null = the whole quote. */
   itemNo: z.number().int().nullable().default(null),
+  /** FB-40: the variant column the figure was read from (B, C, ...); null for a map's own field. */
+  variantCol: z.string().nullable().default(null),
+  /** FB-40: that column's label (the map's label row). */
+  variantLabel: z.string().nullable().default(null),
   type: z.enum(['number', 'text', 'date']),
   /** Where it was read (shown on hover / for an Admin checking the map). */
   sheet: z.string(),
@@ -80,10 +84,57 @@ export const ModelSummaryView = z.object({
   /** The map was provisional when the summary was read. */
   mapProvisional: z.boolean().nullable(),
   extractedAt: z.string().nullable(),
+  /** FB-40: which read of this version is shown (1 at upload; 2, 3, ... after "Read the workbook again"). */
+  readNo: z.number().int().nullable().default(null),
+  /** FB-40: the caller may read this version again now (shown when the status is not complete). */
+  canReadAgain: z.boolean().default(false),
   fields: z.array(ModelSummaryFieldView),
   warnings: z.array(ModelSummaryWarningView),
 });
 export type ModelSummaryView = z.infer<typeof ModelSummaryView>;
+
+/** FB-40 (N1204-01): one variant column of the costing workbook (`Summary` B to P). */
+export const CostingVariantView = z.object({
+  col: z.string(),
+  label: z.string(),
+  /** The variant's figures (piece price first), as the summary read them. */
+  fields: z.array(ModelSummaryFieldView),
+});
+export type CostingVariantView = z.infer<typeof CostingVariantView>;
+
+/** FB-40: one quote item's costing column. */
+export const CostingColumnItemView = z.object({
+  itemId: z.uuid().nullable(),
+  itemNo: z.number().int(),
+  /** The KAM's short name for the item. */
+  label: z.string().nullable(),
+  /** The column pricing the item; null while a choice is needed. */
+  col: z.string().nullable(),
+  /** chosen | default (one variant or one item: column B) | missing (a choice is needed). */
+  status: z.enum(['chosen', 'default', 'missing']),
+  /** A choice whose column is not in the current costing workbook (asked again). */
+  staleCol: z.string().nullable(),
+  chosenByName: z.string().nullable(),
+  chosenAt: z.string().nullable(),
+  /** The choice was a first choice filled after Pricing approval (G3). */
+  afterG3: z.boolean(),
+  /** The caller may choose (or change) this item's column now (the server decides; it checks again). */
+  canChoose: z.boolean(),
+  /** Why the caller may not, when they otherwise could (after G3: who may and what to do instead). */
+  cannotChooseReason: z.string().nullable(),
+});
+export type CostingColumnItemView = z.infer<typeof CostingColumnItemView>;
+
+/** FB-40: the costing columns of the current costing workbook and each item's choice. */
+export const CostingColumnsView = z.object({
+  attachmentId: z.uuid(),
+  version: z.number().int(),
+  variants: z.array(CostingVariantView),
+  items: z.array(CostingColumnItemView),
+  /** "The offer letter will need a costing column for Item 2." (advisory; null when none is missing). */
+  warning: z.string().nullable(),
+});
+export type CostingColumnsView = z.infer<typeof CostingColumnsView>;
 
 export const ModelSummaryListResponse = z.object({
   /** app_setting.model_summary_visible: false hides the figures (the files still show). */
@@ -91,5 +142,56 @@ export const ModelSummaryListResponse = z.object({
   hiddenText: z.string().nullable(),
   /** The current version of each Quoting model on the quote, costing first. */
   summaries: z.array(ModelSummaryView),
+  /**
+   * FB-40: each item's costing column, when the current costing workbook's summary reads variant columns;
+   * null otherwise (and when the figures are hidden).
+   */
+  costingColumns: CostingColumnsView.nullable().default(null),
 });
 export type ModelSummaryListResponse = z.infer<typeof ModelSummaryListResponse>;
+
+/** FB-40: POST /quotes/:qn/attachments/:id/model-summary/read-again. */
+export const ModelSummaryReadAgainParams = z.object({
+  quoteNumber: z.string().regex(/^CCQ-\d{4}-\d{5}$/, 'A quote number looks like CCQ-2026-00001'),
+  id: z.uuid(),
+});
+export const ModelSummaryReadAgainResponse = z.object({
+  attachmentId: z.uuid(),
+  readNo: z.number().int(),
+  previousStatus: ModelSummaryStatus,
+  status: ModelSummaryStatus,
+  /** The new summary's plain reason when it is still not complete. */
+  reasonText: z.string().nullable(),
+});
+export type ModelSummaryReadAgainResponse = z.infer<typeof ModelSummaryReadAgainResponse>;
+
+/** FB-40: POST /admin/model-summaries/read-again. */
+export const ModelSummaryBulkReadAgainResponse = z.object({
+  /** Current versions whose newest summary is not_configured or unavailable/not_recognised (before this call). */
+  candidates: z.number().int(),
+  /** Read again by this call (at most `cap`). */
+  read: z.number().int(),
+  /** Of those, now complete or partial. */
+  nowReadable: z.number().int(),
+  /** Of those, still not readable (their status is unchanged or another failure). */
+  stillNotReadable: z.number().int(),
+  /** Left for another call. */
+  remaining: z.number().int(),
+  cap: z.number().int(),
+});
+export type ModelSummaryBulkReadAgainResponse = z.infer<typeof ModelSummaryBulkReadAgainResponse>;
+
+/** FB-40: PUT /quotes/:qn/items/:itemId/costing-column. */
+export const CostingColumnParams = z.object({
+  quoteNumber: z.string().regex(/^CCQ-\d{4}-\d{5}$/, 'A quote number looks like CCQ-2026-00001'),
+  itemId: z.uuid(),
+});
+export const ChooseCostingColumnBody = z.object({
+  /** The costing workbook version the choice was made on (the current one; a stale page is refused). */
+  attachmentId: z.uuid(),
+  variantCol: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{1,3}$/, 'a column letter'),
+});
+export type ChooseCostingColumnBody = z.infer<typeof ChooseCostingColumnBody>;
