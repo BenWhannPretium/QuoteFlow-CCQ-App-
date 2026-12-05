@@ -130,6 +130,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-42 (Dec 4 feedback): Finance's costing workbook, CSR teams and the CSR switch. Global app
+      // settings, so it runs after every other project and puts each back when it ends.
+      name: 'fb42-settings',
+      testMatch: ['fb42.spec.ts'],
+      dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings', 'fb38-flags'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       testMatch: [
         'mobile.spec.ts',
