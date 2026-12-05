@@ -138,9 +138,15 @@ test('N1204-06, N1204-09: the Legal line follows the form; the Legal fields show
     'A Legal review applies: the customer has committed to fund tooling (when you save).',
   );
   await expect(panel.getByTestId('legal-fields')).toBeVisible();
-  // Back to "Not answered": nothing applies again.
+  // A date typed, then back to "Not answered": nothing applies, but the fields stay open while they hold
+  // the unsaved date, so it is neither hidden nor dropped from the save.
+  const reviewedOn = panel.getByLabel(/Legal reviewed on/);
+  await reviewedOn.fill('2026-12-01');
   await commitment.selectOption({ label: 'Not answered' });
   await expect(legalLine(page)).toHaveText(NO_LEGAL);
+  await expect(reviewedOn).toHaveValue('2026-12-01');
+  // Cleared again: nothing to keep, so the fields go.
+  await reviewedOn.fill('');
   await expect(panel.getByTestId('legal-fields')).toHaveCount(0);
 
   // Saved: the tab and Final Review say the same.
@@ -154,6 +160,11 @@ test('N1204-06, N1204-09: the Legal line follows the form; the Legal fields show
   await expect(page.getByTestId('review-legal-line')).toHaveText(
     'A Legal review applies: the customer has committed to fund tooling.',
   );
+  // C.1: the Overview's Terms glance agrees after saving.
+  await page.goto(`/quotes/${qn}?tab=overview`);
+  const glance = page.getByTestId('glance-terms');
+  await expect(glance).toContainText('Customer tooling commitment');
+  await expect(glance).toContainText('Triggered (Tooling commitment), not recorded');
 });
 
 test('N1204-05, N1204-10: confirmed terms are read-only on Final Review; a change on the tab says it cleared the check', async ({
@@ -167,6 +178,8 @@ test('N1204-05, N1204-10: confirmed terms are read-only on Final Review; a chang
   );
   await signInAs(page, 'approver');
   await page.setViewportSize(LAPTOP);
+  await page.goto(`/quotes/${qn}?tab=overview`);
+  await expect(page.getByTestId('glance-terms')).toContainText('Terms checked');
   await page.goto(`/quotes/${qn}/review`);
   const section = page.getByTestId('review-terms-legal');
   const confirmed = section.getByTestId('review-capital-confirmed');
@@ -188,6 +201,13 @@ test('N1204-05, N1204-10: confirmed terms are read-only on Final Review; a chang
   await expect(page.getByTestId('terms-check-cleared')).toHaveText(
     'Your change cleared “Terms checked”. Sales or Pricing ticks it again once the terms are right.',
   );
+  // C.1: Final Review and the Overview's Terms glance agree that it is no longer checked.
+  await page.goto(`/quotes/${qn}/review`);
+  await expect(page.getByTestId('review-terms-legal')).toContainText('Not checked');
+  await page.goto(`/quotes/${qn}?tab=overview`);
+  const glance = page.getByTestId('glance-terms');
+  await expect(glance).toContainText('Customer tooling commitment');
+  await expect(glance).not.toContainText('Terms checked');
 });
 
 test('FB-41 screens at 1366 × 768 and 390 px, light and dark: no sideways scroll, axe clean', async ({

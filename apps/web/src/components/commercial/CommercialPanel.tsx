@@ -387,7 +387,12 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
     changed('termsPaymentTermsCode') ||
     changed('termsNonstandard');
   // FB-41 (N1204-09): the Legal date and reviewer only when a trigger applies, or a review is recorded.
-  const showLegalFields = live.required || !!c.legal.reviewedOn || !!c.legal.reviewerName;
+  // They stay open while they hold unsaved input, so a date typed before the answer changed is kept, seen
+  // and saved rather than dropped behind the "No Legal review needed" line.
+  const legalTyped =
+    changed('legalReviewedOn') || changed('legalReviewerName') || changed('legalNote');
+  const showLegalFields =
+    live.required || legalTyped || !!c.legal.reviewedOn || !!c.legal.reviewerName;
   const legalMarked = c.terms.requiredChecks.includes('legal_review') && live.required;
   // FB-41 (N1204-05): a save's change cleared "Terms checked" and nobody has ticked it again.
   const checkCleared = useCheckCleared(quote.quoteNumber, c.terms.checkedAt);
