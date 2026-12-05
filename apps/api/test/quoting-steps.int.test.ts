@@ -638,6 +638,19 @@ describe('FB-42 (N1204-11): what Finance reads', () => {
     return ModelSummaryListResponse.parse(res.json()).summaries;
   };
   const kinds = (items: { kind: string }[]) => [...new Set(items.map((i) => i.kind))].sort();
+  /** The kinds the role's timeline names in file events (uploads and removals). */
+  const fileEventKinds = async (qn: string, role: Role) => {
+    const res = await as(role).get(`/api/v1/quotes/${qn}/timeline?limit=100`);
+    ok(res, 200);
+    return [
+      ...new Set(
+        res
+          .json<{ items: { type: string; payload: Record<string, unknown> }[] }>()
+          .items.filter((i) => i.type === 'attachment_uploaded' || i.type === 'attachment_removed')
+          .map((i) => String(i.payload.kind)),
+      ),
+    ].sort();
+  };
   const paybackNotices = async (qn: string) =>
     db.db
       .select({ body: schema.notification.body, payload: schema.notification.payload })
@@ -657,6 +670,9 @@ describe('FB-42 (N1204-11): what Finance reads', () => {
     try {
       // Finance: no costing file in the list, the download is not found, the step says it is on file.
       expect(kinds(await files(qn, 'Finance'))).toEqual(['equipment_bom']);
+      // Nor does the timeline name it to Finance.
+      expect(await fileEventKinds(qn, 'Finance')).toEqual(['equipment_bom']);
+      expect(await fileEventKinds(qn, 'Pricing')).toEqual(['cost_model', 'equipment_bom']);
       const dl = await as('Finance').get(`/api/v1/attachments/${costing.id}/download?format=json`);
       expect(dl.statusCode).toBe(404);
       const fin = await steps(qn, 'Finance');
@@ -799,6 +815,18 @@ describe('FB-42 (N1204-11): what Finance reads', () => {
         .items.find((i) => i.type === 'capital_needed')!.payload;
     expect(await timeline('Finance')).not.toHaveProperty('prelimCapitalUsd');
     expect(await timeline('PricingLead')).toMatchObject({ prelimCapitalUsd: 250_000 });
+    // The timeline names no file Finance may not open: no price-table upload; the pricing lead sees it.
+    expect(await fileEventKinds(qn, 'Finance')).toEqual([
+      'cost_model',
+      'equipment_bom',
+      'roi_model',
+    ]);
+    expect(await fileEventKinds(qn, 'PricingLead')).toEqual([
+      'cost_model',
+      'equipment_bom',
+      'price_table',
+      'roi_model',
+    ]);
 
     // The capacity CSV: the columns the Engineering tab strips go out blank for Finance.
     const csv = async (role: Role) => {
