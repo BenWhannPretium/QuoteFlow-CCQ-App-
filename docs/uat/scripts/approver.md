@@ -161,6 +161,20 @@ The Legal review counts when its **date** is recorded: the reviewer's name and t
 | 59 | As the approver, on a quote in Final Review open the **Commercial terms** tab. Change the **Tooling funding model** under **MOQ & tooling funding** and **Save funding model**. Then scroll to the bottom. | Saved; the capital-terms confirmation is cleared if it was given. At the bottom: "Terms done? Review the quote and record the Final Review decision." and **Review and decide**, which opens the review screen. | | |
 | 60 | Tap **Decide final review**, choose **Advance (release the offer)** and type a **Proposal issued** date in the future. | Before you tap **Record decision**, the field turns red and says "The proposal issue date can’t be in the future: enter the date it was actually sent." The picker does not offer later dates. | | |
 
+## FB-41: Final Review warnings, the Legal line and one Commercial-terms line (2026-12-04)
+
+From the Dec 4 sync (N1204-04 to N1204-10). The values are provisional: which warnings are hidden is the setting `final_review_hidden_warnings` (seed: "terms not checked", "capital is needed", "capital is pending"), and which tooling-commitment answer triggers Legal is `legal_review_tooling_commitment_answer` (seed: **Yes**, as before). FB-41 changes what steps 15, 23, 23a, 24, 48, 49, 50 and 58 expect: read them with this section. **Use a laptop or your phone.**
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 61 | Open `<CCQ-FR-6>` (terms not checked, tooling commitment, no Legal review). Read **Open warnings**. Then open a quote that needs capital, and `<CCQ-GD-2>` (capital pending). | `<CCQ-FR-6>` shows one warning, the Legal review not recorded; "the terms are not checked" is not listed (**Terms and Legal** still reads "Terms checked: Not checked"). No quote lists "Capital is needed" or "Capital is pending" here; the Quoting tab still shows "Capital is pending". When you release the offer, the decision does not record the hidden warnings. | | |
+| 62 | On `<CCQ-FR-CAP>` (capital terms not confirmed), read **The offer cannot be released yet. This blocks it:** and the line beside **Decide final review**. Tap **Open the Commercial terms tab**. | One line: "Answer the required questions on the Commercial terms tab (N left)", N counting each unanswered required question (here the funding model and the capital terms). The bar says the same. The link opens the **Commercial terms** tab at the first unanswered field, with the cursor in it. Other blockers (an extra sign-off, the approver tier) keep their own lines. | | |
+| 63 | On the **Commercial terms** tab and on **Terms and Legal**, read the key above the fields. | "Fields marked * are needed before Final Review can release the offer." Each field the release needs carries the red asterisk. | | |
+| 64 | Confirm the capital terms on `<CCQ-FR-CAP>` (step 27), then read **Terms and Legal** → **Capital terms**. | The capital terms are read-only. "Confirmed by <you> on <date>." with the link **Change them on the Commercial terms tab**. On the tab you can still change them; a change clears the confirmation (step 28). | | |
+| 65 | On a quote whose terms were checked, open the **Commercial terms** tab, change the **Tooling funding model** and **Save funding model**. | "Your change cleared “Terms checked”. Sales or Pricing ticks it again once the terms are right." Saving with nothing changed does not clear it. | | |
+| 66 | On `<CCQ-FR-6>`, read **Terms and Legal** → **Legal**. | "A Legal review applies: the customer has committed to fund tooling." (the same words as the Commercial terms tab). On a quote with no trigger: "No Legal review needed: no trigger applies (new customer, non-standard terms, tooling commitment)." | | |
+| 67 | Should "capital is needed" come back above some amount? Should a Yes or a No to the tooling commitment trigger Legal? Who may change terms after you confirm them, and should a change clear the confirmation? | Write the answers in Notes for Bailey. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |
