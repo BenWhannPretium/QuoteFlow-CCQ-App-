@@ -64,6 +64,26 @@ describe('navItemsFor (from the seeded permission matrix)', () => {
     expect(keys(...roles)).toEqual(expected);
   });
 
+  it('FB-44 (N1204-26): the hand-off list, labelled with the stage name from config', () => {
+    const LABEL = 'Stage six (as configured)';
+    const withLabel = (...roles: Role[]) =>
+      navItemsFor(meFor(...roles), { handoffLabel: LABEL }).map((i) => i.key);
+    expect(withLabel('KAM')).toEqual(['home', 'intake', 'proposals', 'handoffs', 'pipeline']);
+    // handoff.edit: the sales leader and Admin work every hand-off.
+    expect(withLabel('SalesLeader')).toContain('handoffs');
+    expect(withLabel('Admin')).toContain('handoffs');
+    for (const role of ROLES.filter((r) => !['KAM', 'SalesLeader', 'Admin'].includes(r))) {
+      expect(withLabel(role), role).not.toContain('handoffs');
+    }
+    const handoffs = navItemsFor(meFor('KAM'), { handoffLabel: LABEL }).find(
+      (i) => i.key === 'handoffs',
+    )!;
+    expect(handoffs).toMatchObject({ label: LABEL, shortLabel: LABEL, to: '/handoffs' });
+    expect(isNavItemActive(handoffs, '/handoffs')).toBe(true);
+    // Until the config has loaded the item is left out rather than given a fixed name.
+    expect(keys('KAM')).not.toContain('handoffs');
+  });
+
   it('FB-18 (W13-29): Home is the Command Center, for every role', () => {
     for (const role of ROLES) {
       const [home] = navItemsFor(meFor(role));

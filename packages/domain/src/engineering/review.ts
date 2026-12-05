@@ -5,6 +5,7 @@ import {
   type AllocationCheck,
   type CapacityBasis,
 } from './capacity';
+import { capacityEvidenceErrors, type ItemEvidenceCount } from './capacity-evidence-rule';
 import { DomainError } from '../errors';
 import { ENG_QUEUE_STAGE_KEY, type EngQueueSettings } from './queue';
 import { evaluateIntake, type IntakeConfig, type IntakeIssue } from '../intake/intake';
@@ -493,7 +494,7 @@ export const capacityBlockedNote = (note: string) => `${CAPACITY_BLOCKED_REASON}
  * Review. Needs `capacity.signoff`: the production scheduler assigned to the quote (the capacity owner is
  * D-07 / D-008, provisional; FB-39, N1203-12: the EngLead no longer signs it). Blocking needs a note saying
  * why; a block stops every G2 Advance until capacity is approved again, and (FB-16) returns the work to
- * the engineer at once.
+ * the engineer at once. FB-44 (N1204-27): approving needs capacity evidence on every item (`evidence`).
  */
 export function planCapacitySignoff(
   actor: Actor,
@@ -501,6 +502,11 @@ export function planCapacitySignoff(
   input: { status: string | null; note?: string | null | undefined },
   /** The status on file now (null: not signed), so a repeated block does not send the work back twice. */
   current: CapacitySignoffStatus | null = null,
+  /**
+   * FB-44 (N1204-27): each item's evidence row count and `capacity_signoff_min_evidence_per_item`.
+   * Approving needs at least that many rows on every item; a block never does. Absent: no check (0).
+   */
+  evidence?: { items: readonly ItemEvidenceCount[]; minPerItem: number },
 ): CapacitySignoffPlan {
   if (!can(actor, 'capacity.signoff', quote)) {
     return {
@@ -531,6 +537,9 @@ export function planCapacitySignoff(
   }
   if (note && note.length > 2000) {
     errors.push(new DomainError('INVALID_VALUE', 'Keep the note to 2000 characters', 'note'));
+  }
+  if (evidence && status !== undefined) {
+    errors.push(...capacityEvidenceErrors(status, evidence.items, evidence.minPerItem));
   }
   if (errors.length > 0 || status === undefined) return { ok: false, errors };
   return {

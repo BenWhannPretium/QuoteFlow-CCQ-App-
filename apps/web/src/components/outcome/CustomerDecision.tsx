@@ -172,7 +172,8 @@ export function CustomerDecisionHeader({ quote }: { quote: QuoteDetail }) {
 export function ClosureCard({ closure }: { closure: CustomerDecisionDetail['closure'] }) {
   if (!closure) return null;
   return (
-    <Card collapsible data-testid="closure-card">
+    // FB-44: `#closure` (claimed by `tabForHash` since FB-25) now lands here.
+    <Card collapsible id="closure" data-testid="closure-card">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">

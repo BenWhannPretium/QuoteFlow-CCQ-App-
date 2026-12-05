@@ -379,6 +379,16 @@ From the Dec 4 sync (N1204-05, N1204-06, N1204-09). Which tooling-commitment ans
 | 168 | On a two-item quote in Customer Decision whose costing workbook has a costing column chosen for each item, open **Overview** → **Offer letter**. | Each item's price is the price per 1,000 from the column Pricing chose for it on the **Quoting** tab. | | |
 | 169 | On a two-item quote in Customer Decision where Pricing has not chosen a column for an item, open the **Offer letter** card. | The card cannot make the letter yet and says, for each item without one: "The costing column for Item <n> is not chosen. Pricing chooses it on the Quoting tab." Ask the pricing lead; once they choose it, the letter can be made. | | |
 
+## FB-44: your awarded quotes, and notices that land on the task (2026-12-04)
+
+Added 2026-12-04 (Dec 4 QuoteFlow Sync, N1204-25 and N1204-26). Use a quote of yours the customer has awarded (G5), not yet committed.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 170 | In the menu, click **Commit & Hand Off** (the stage's name; an Admin can rename it). | A list of your quotes in that stage, the latest award first. Each row: the quote number and customer, when it was awarded, the NPI project engineer and the CSR (or "not yet"), the promise date (or "not yet") and the next step in a sentence. Quotes of other KAMs are not there. With none, the page says your quotes appear here once the customer has awarded them. | | |
+| 171 | Click a quote number in the list. | The quote opens on **Overview** at the **Hand-off** card, scrolled to it, with the keyboard focus on its first field. | | |
+| 172 | Open a notice about a commercial terms exception on one of your quotes. | It opens **Commercial terms** at the exception card. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

@@ -79,6 +79,7 @@ export function QuotingSteps({
           n={1}
           title="Costing"
           status={steps.costing.status}
+          anchor={compact ? undefined : 'costing'}
           testId="step-costing"
           body={
             <>
@@ -113,6 +114,7 @@ export function QuotingSteps({
                   quoteNumber={quoteNumber}
                   kind="cost_model"
                   label={steps.costing.model ? 'Upload a new version' : 'Upload the costing model'}
+                  taskFocus={steps.current === 'costing'}
                 />
               )}
             </>
@@ -122,6 +124,7 @@ export function QuotingSteps({
           n={2}
           title="Payback"
           status={steps.roi.status}
+          anchor={compact ? undefined : 'payback'}
           testId="step-roi"
           body={
             <>
@@ -151,6 +154,8 @@ export function QuotingSteps({
                   quoteNumber={quoteNumber}
                   kind="roi_model"
                   label={steps.roi.model ? 'Upload a new version' : 'Upload the payback model'}
+                  // FB-44 (N1204-25): a link to the payback step focuses the upload while it is the step.
+                  taskFocus={steps.current === 'roi'}
                 />
               )}
             </>
@@ -410,19 +415,23 @@ function Step({
   status,
   body,
   testId,
+  anchor,
 }: {
   n: number;
   title: string;
   status: QuotingStepStatus;
   body: ReactNode;
   testId: string;
+  /** FB-44 (N1204-25): the step's id, where a task link lands (`#costing`, `#payback`). */
+  anchor?: string | undefined;
 }) {
   const Icon =
     status === 'done' ? CheckCircle2Icon : status === 'waiting' ? CircleDotIcon : CircleDashedIcon;
   return (
     <li
+      id={anchor}
       className={cn(
-        'grid content-start gap-2 rounded-md border p-3',
+        'grid scroll-mt-4 content-start gap-2 rounded-md border p-3',
         status === 'waiting' && 'border-line-strong',
       )}
       data-testid={testId}
@@ -514,10 +523,13 @@ function ModelUpload({
   quoteNumber,
   kind,
   label,
+  taskFocus = false,
 }: {
   quoteNumber: string;
   kind: ModelFileView['kind'];
   label: string;
+  /** FB-44: the control a task link to this step focuses (`focusAnchor`'s `data-anchor-focus`). */
+  taskFocus?: boolean;
 }) {
   const id = useId();
   const hintId = useId();
@@ -578,6 +590,8 @@ function ModelUpload({
         variant="outline"
         disabled={progress !== null}
         aria-describedby={hintId}
+        data-anchor-focus={taskFocus || undefined}
+        data-testid={`upload-button-${kind}`}
         onClick={() => input.current?.click()}
       >
         <UploadIcon />

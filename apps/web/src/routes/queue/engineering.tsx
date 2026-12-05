@@ -37,6 +37,7 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { usePublicConfig } from '@/config/public-config';
 import { api, isApiError, type EngQueueParams } from '@/lib/api';
+import { taskLinkFor } from '@/lib/notification-target';
 import { calendarDate, relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from '@/lib/use-debounced-value';
@@ -395,11 +396,10 @@ function MyAssignments({
               data-testid="my-assignment"
               data-quote={q.quoteNumber}
             >
-              {/* FB-30 (N19-28): a capacity request opens the Capacity tab. */}
+              {/* FB-30 (N19-28): a capacity request opens the Capacity tab. FB-44 (N1204-25): at the
+                  evidence for the scheduler, at the solution for the engineer, as their notices do. */}
               <Link
-                to="/quotes/$quoteNumber"
-                params={{ quoteNumber: q.quoteNumber }}
-                search={{ tab: scheduler ? 'capacity' : 'engineering' }}
+                {...taskLinkFor(scheduler ? 'capacity' : 'engineering', q.quoteNumber)}
                 className="text-emphasis font-semibold underline-offset-4 hover:underline"
               >
                 {q.quoteNumber}

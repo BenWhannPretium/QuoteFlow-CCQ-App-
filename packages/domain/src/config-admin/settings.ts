@@ -17,6 +17,7 @@ import {
 } from '../commercial';
 import { parseAssignmentRules } from '../engineering/assignment-rules';
 import { parseCapacityBasis } from '../engineering/capacity';
+import { parseCapacitySignoffMinEvidence } from '../engineering/capacity-evidence-rule';
 import { parseCapitalNeededAboveUsd } from '../engineering/capital-needed';
 import { engCopyFromItemFieldsSchema } from '../engineering/copy-from-item';
 import {
@@ -1038,6 +1039,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'CSR teams: each CSR lead assigns only from their own team ([] = every CSR lead sees every CSR)',
     'json',
     parseCsrTeams,
+  ),
+  // FB-44 (N1204-27; provisional): capacity is never approved with no capacity evidence.
+  spec(
+    'capacity_signoff_min_evidence_per_item',
+    'engineering',
+    'Capacity evidence rows each item needs before capacity can be approved (0 = no check)',
+    'integer',
+    notNull('capacity_signoff_min_evidence_per_item', parseCapacitySignoffMinEvidence),
   ),
 ];
 

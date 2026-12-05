@@ -28,6 +28,7 @@ import {
   emailPreferenceEvents,
   emailPreferenceKey,
   isEmailPreferenceType,
+  notificationTaskTarget,
   type Actor,
   type PlannedNotification,
   type Role,
@@ -37,6 +38,14 @@ import type { FastifyBaseLogger } from 'fastify';
 import { decodeCursor, page } from './cursor';
 import { ServiceProblem } from './problem';
 import { recordAudit, type AuditMeta } from '../plugins/audit';
+
+/** The string facts of a notification's payload (FB-44: which part or work a lead-review notice is about). */
+const stringPayload = (value: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries((value ?? {}) as Record<string, unknown>).filter(
+      (e): e is [string, string] => typeof e[1] === 'string',
+    ),
+  );
 
 // ── Writing notifications (B-18) ────────────────────────────────────────────────────────────────
 //
@@ -280,6 +289,8 @@ export class NotificationService {
           quoteNumber: quoteNumber ?? null,
           createdAt: n.createdAt.toISOString(),
           readAt: iso(n.readAt),
+          // FB-44 (N1204-25): the section the notice opens, from the table its email link uses.
+          target: notificationTaskTarget(n.type, stringPayload(n.payload)),
         })),
         nextCursor,
       };

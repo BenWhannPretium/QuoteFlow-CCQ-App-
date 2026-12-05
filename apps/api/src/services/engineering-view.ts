@@ -23,6 +23,11 @@ import {
 import {
   ASSIGNABLE_ROLES,
   CAPACITY_BASIS_SEED,
+  CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED,
+  CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
+  capacityEvidenceShortText,
+  parseCapacitySignoffMinEvidence,
+  type ItemEvidenceCount,
   ENG_QUEUE_SETTINGS_SEED,
   ENG_QUEUE_STAGE_KEY,
   can,
@@ -97,6 +102,35 @@ export async function loadEngQueueSettings(db: DbOrTx): Promise<EngQueueSettings
 }
 
 /** `app_setting.capacity_basis` (provisional, D-021), falling back to the seed when unset or malformed. */
+/**
+ * FB-44 (N1204-27): `capacity_signoff_min_evidence_per_item` (seeded 1, provisional; 0 = no check). A
+ * malformed value falls back to the seed, so a typo never lets capacity be approved with no evidence.
+ */
+export async function loadCapacitySignoffMinEvidence(db: DbOrTx): Promise<number> {
+  try {
+    return parseCapacitySignoffMinEvidence(
+      await getSetting(db, CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING),
+    );
+  } catch {
+    return CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED;
+  }
+}
+
+/**
+ * FB-44: how many capacity evidence rows each item has. A quote with no item row yet (before FB-19) is
+ * one item holding every row.
+ */
+export function itemEvidenceCounts(
+  items: readonly { id: string; itemNo: number }[],
+  rows: readonly { quoteItemId: string | null }[],
+): ItemEvidenceCount[] {
+  if (items.length === 0) return [{ itemNo: 1, rows: rows.length }];
+  return items.map((item) => ({
+    itemNo: item.itemNo,
+    rows: rows.filter((r) => r.quoteItemId === item.id).length,
+  }));
+}
+
 export async function loadCapacityBasis(db: DbOrTx): Promise<CapacityBasis> {
   const value = await getSetting(db, 'capacity_basis');
   try {
@@ -589,18 +623,29 @@ export async function engineeringView(
   /** FB-01 (F-001): the workflow config the section lock reads. */
   workflow: LockConfig,
 ): Promise<EngineeringDetail> {
-  const [eng, items, reviews, capacity, basis, processMap, aboveUsd, costRows, costCtx] =
-    await Promise.all([
-      getEngReview(db, q.id),
-      listQuoteItems(db, q.id),
-      listEngReviews(db, q.id),
-      listCapacityEvidenceWithNames(db, q.id),
-      loadCapacityBasis(db),
-      loadMachineTypeProcessMap(db),
-      loadCapitalNeededAboveUsd(db),
-      listEngCostLines(db, q.id),
-      loadCostEstimateContext(db),
-    ]);
+  const [
+    eng,
+    items,
+    reviews,
+    capacity,
+    basis,
+    processMap,
+    aboveUsd,
+    costRows,
+    costCtx,
+    minEvidence,
+  ] = await Promise.all([
+    getEngReview(db, q.id),
+    listQuoteItems(db, q.id),
+    listEngReviews(db, q.id),
+    listCapacityEvidenceWithNames(db, q.id),
+    loadCapacityBasis(db),
+    loadMachineTypeProcessMap(db),
+    loadCapitalNeededAboveUsd(db),
+    listEngCostLines(db, q.id),
+    loadCostEstimateContext(db),
+    loadCapacitySignoffMinEvidence(db),
+  ]);
   const people = await listUsersByIds(
     db,
     [q.assignedEngineerId, q.assignedSchedulerId, eng?.acceptedBy, eng?.capacitySignoffBy].filter(
@@ -699,6 +744,14 @@ export async function engineeringView(
       inQueue &&
       can(actor, 'capacity.signoff', state) &&
       !sectionLock('engineering', workflow, state).locked,
+    // FB-44 (N1204-27): the same check the sign-off route runs (counts only: no figure is read).
+    capacityApproveBlockedReason: capacityEvidenceShortText(
+      itemEvidenceCounts(
+        items,
+        capacity.map(({ row }) => row),
+      ),
+      minEvidence,
+    ),
     // FB-16: the capacity rows have their own permission (capacity.edit); the solution keeps engReview.edit.
     canEditCapacity: canEditCapacity(actor, state, workflow),
     // FB-16 (W13-12): an old quote whose stored process does not fit what its machine type derives.

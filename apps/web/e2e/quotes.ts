@@ -262,10 +262,58 @@ export async function signOffCapacity(
     });
     expect(assigned.status(), await assigned.text()).toBe(200);
   }
+  // FB-44 (N1204-27): approving needs a capacity evidence row on every item (the seed, 1).
+  if (data.status === 'approved') await addCapacityEvidence(request, quoteNumber);
   const res = await request.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, {
     headers: headers('production-scheduler'),
     data,
   });
   expect(res.status(), await res.text()).toBe(200);
   return res;
+}
+
+/**
+ * FB-44 (N1204-27): one capacity evidence row on every item of the quote that has none, as the
+ * assigned production scheduler (who must already be assigned). Items with rows are left alone.
+ */
+export async function addCapacityEvidence(request: APIRequestContext, quoteNumber: string) {
+  const headers = { [DEV_USER_HEADER]: 'production-scheduler' };
+  const me = await request.get('/api/v1/me', { headers });
+  const analystId = ((await me.json()) as { user: { id: string } }).user.id;
+  const quote = await request.get(`/api/v1/quotes/${quoteNumber}`, { headers });
+  expect(quote.status(), await quote.text()).toBe(200);
+  const eng = (
+    (await quote.json()) as {
+      engineering: {
+        review: { plantCode: string | null };
+        capacityEvidence: unknown[];
+        items: { id: string; capacityEvidence: unknown[] }[];
+      };
+    }
+  ).engineering;
+  const items =
+    eng.items.length > 0
+      ? eng.items.map((i) => ({ itemId: i.id, rows: i.capacityEvidence.length }))
+      : [{ itemId: undefined, rows: eng.capacityEvidence.length }];
+  for (const { itemId, rows } of items) {
+    if (rows > 0) continue;
+    const res = await request.put(`/api/v1/quotes/${quoteNumber}/capacity-evidence`, {
+      headers,
+      data: {
+        ...(itemId ? { itemId } : {}),
+        rows: [
+          {
+            site: eng.review.plantCode ?? 'AURORA',
+            lineAsset: 'Line 1',
+            assumedEffectivenessPct: 70,
+            cycleTimeS: 14.5,
+            utilizationBeforePct: 50,
+            analysisDate: '2026-11-14',
+            analystId,
+          },
+        ],
+      },
+    });
+    expect(res.status(), await res.text()).toBe(200);
+  }
 }

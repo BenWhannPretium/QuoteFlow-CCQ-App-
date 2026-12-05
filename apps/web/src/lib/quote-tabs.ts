@@ -1,4 +1,4 @@
-import type { Permission } from '@ccq/domain';
+import { QUOTE_SECTION_ANCHORS, type Permission } from '@ccq/domain';
 import { useState } from 'react';
 
 /**
@@ -169,8 +169,9 @@ export function termsWorkWaiting(input: {
 /**
  * FB-25: the tab a link to a place on the page opens. `#commercial` (and its fields, `#terms-…`) is the
  * Commercial terms tab, so links made before the tab existed keep working; `#offer-letter` and the other
- * Overview cards are the Overview. FB-30: `#capacity` is the Capacity tab. A hash no tab claims (e.g.
- * FB-22's `#decision` on the Engineering tab) opens the tab the address names, or the reader's own.
+ * Overview cards are the Overview. FB-30: `#capacity` is the Capacity tab. FB-44: every task-link section
+ * (`QUOTE_SECTION_ANCHORS`: `#payback`, `#capacity-evidence`…). A hash no tab claims (FB-22's `#decision`,
+ * on the Engineering and the Quoting tab) opens the tab the address names, or the reader's own.
  */
 export function tabForHash(hash: string): QuoteTab | null {
   const h = hash.replace(/^#/, '');
@@ -188,6 +189,10 @@ export function tabForHash(hash: string): QuoteTab | null {
   if (h === 'capacity') return 'capacity';
   if (h === 'offer-letter' || h === 'handoff' || h === 'closure' || h === 'at-a-glance') {
     return 'overview';
+  }
+  // FB-44 (N1204-25): every section a task link lands on (the domain's one table), on its own tab.
+  if (Object.hasOwn(QUOTE_SECTION_ANCHORS, h)) {
+    return QUOTE_SECTION_ANCHORS[h as keyof typeof QUOTE_SECTION_ANCHORS];
   }
   return null;
 }
@@ -242,4 +247,30 @@ export function useOpenedTabs(quoteNumber: string, tab: QuoteTab): readonly Quot
   const next = withOpenedTab(opened, quoteNumber, tab);
   if (next !== opened) setOpened(next);
   return next.tabs;
+}
+
+// ── FB-44 (N1204-25): the one section a role acts in ─────────────────────────────────────────────
+
+/**
+ * The section a quote opens at, from a list (no address hash), for a reader whose only action on the
+ * quote is in that one section. Today one case: Finance with the payback step waiting on it (it may
+ * upload the payback model and does no other quoting work) lands on the payback upload. Kept to that
+ * rule: no per-role page layouts. Null for everyone else (the tab opens at its top, as before).
+ */
+export function ownSectionAnchor(
+  quote: {
+    quoting: {
+      inQuoting: boolean;
+      steps: { current: string | null; roi: { canUpload: boolean } };
+    };
+  },
+  permissions: readonly string[],
+): 'payback' | null {
+  const q = quote.quoting;
+  const otherQuotingWork = QUOTING_WORK_PERMISSIONS.some(
+    (p) => p !== 'roi.upload' && permissions.includes(p),
+  );
+  return q.inQuoting && q.steps.current === 'roi' && q.steps.roi.canUpload && !otherQuotingWork
+    ? 'payback'
+    : null;
 }

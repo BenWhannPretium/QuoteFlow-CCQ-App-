@@ -3,6 +3,7 @@ import {
   HandoffBody,
   HandoffPromiseDateBody,
   HandoffResponse,
+  MyHandoffsResponse,
   MyProposalsResponse,
   OutcomesReport,
   QuoteNumberParams,
@@ -50,6 +51,23 @@ export const outcomeRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (req) => service.myProposals(withTx(req), requireActor(req)),
+  );
+
+  // FB-44 (N1204-26): the KAM's "Commit & Hand Off" list. Floor: handoff.edit (KAM own, SalesLeader,
+  // Admin); each row is checked again through the policy (a KAM sees only their own quotes).
+  app.get(
+    '/quotes/mine/handoffs',
+    {
+      config: { permission: 'handoff.edit' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          "My Commit & Hand Off: the caller's open quotes in the stage after the award (its name from the workflow config), the latest award first, with when it was awarded, the NPI project engineer and CSR assigned (or null), the promise date and the next step. A KAM sees their own quotes; a sales leader and an Admin every one they may read",
+        security,
+        response: { 200: MyHandoffsResponse },
+      },
+    },
+    async (req) => service.myHandoffs(withTx(req), requireActor(req)),
   );
 
   app.put(

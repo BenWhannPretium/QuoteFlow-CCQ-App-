@@ -45,6 +45,7 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { usePublicConfig } from '@/config/public-config';
 import { api, type PricingQueueParams } from '@/lib/api';
 import { decisionLabel } from '@/lib/decision-label';
+import { taskLinkFor } from '@/lib/notification-target';
 import { absoluteTime, calendarDate } from '@/lib/time';
 import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
@@ -394,10 +395,16 @@ function QueueTable({ data }: { data: PricingQueueResponse }) {
           const q = row.original;
           return (
             <span className="grid gap-1">
+              {/* FB-44 (N1204-25): a quote the reader works opens at the costing upload, as the
+                  pricer's notice does; one they only read opens the Quoting tab. */}
               <Link
-                to="/quotes/$quoteNumber"
-                params={{ quoteNumber: q.quoteNumber }}
-                search={{ tab: 'quoting' }}
+                {...(q.canEdit
+                  ? taskLinkFor('quoting', q.quoteNumber)
+                  : {
+                      to: '/quotes/$quoteNumber' as const,
+                      params: { quoteNumber: q.quoteNumber },
+                      search: { tab: 'quoting' as const },
+                    })}
                 className="text-emphasis font-semibold whitespace-nowrap underline-offset-4 hover:underline"
                 onClick={(e) => e.stopPropagation()}
               >
@@ -547,11 +554,15 @@ function QueueTable({ data }: { data: PricingQueueResponse }) {
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onSelect={() =>
-                  void navigate({
-                    to: '/quotes/$quoteNumber',
-                    params: { quoteNumber: q.quoteNumber },
-                    search: { tab: 'quoting' },
-                  })
+                  void navigate(
+                    q.canEdit
+                      ? taskLinkFor('quoting', q.quoteNumber)
+                      : {
+                          to: '/quotes/$quoteNumber',
+                          params: { quoteNumber: q.quoteNumber },
+                          search: { tab: 'quoting' },
+                        },
+                  )
                 }
               >
                 {q.canEdit ? 'Record price approval' : 'Open Quoting'}
