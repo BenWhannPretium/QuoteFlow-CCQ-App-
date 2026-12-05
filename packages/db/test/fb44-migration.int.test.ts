@@ -54,7 +54,8 @@ const setting = async (tx: Tx) =>
 describe('FB-44 migration (capacity evidence before a capacity approval)', () => {
   it('has one settings insert to run, and touches no sign-off', () => {
     expect(statements).toHaveLength(1);
-    expect(MIGRATION).not.toMatch(/eng_review/i);
+    // The SQL, not its comments (which say that nothing here reads or writes eng_review).
+    expect(MIGRATION.replace(/--.*$/gm, '')).not.toMatch(/eng_review/i);
   });
 
   it('the seed holds the setting, 1, provisional (a fresh database)', async () => {
