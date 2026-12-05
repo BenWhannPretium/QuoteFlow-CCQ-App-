@@ -361,6 +361,13 @@ Added for the Dec 2 and Dec 3 feedback (N1203-13 to N1203-17, Bailey Schmitt). A
 | 162 | (Record types set.) Start a new intake and search for an opportunity of a record type that is not on the list, then for one that is. | Only opportunities of the listed record types are offered (and, from the stored list, any the sync has not typed yet). | | |
 | 163 | Is the promise date the right date, and should the KAM, the sales leader and the NPI hand-off lead be the ones to set it? Which record types should intake offer? Are SharePoint's changed names acceptable? | Write the answers in Notes for Bailey. | | |
 
+## FB-40: the offer letter reads the costing workbook (2026-12-04)
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 164 | On a two-item quote in Customer Decision whose costing workbook has a costing column chosen for each item, open **Overview** → **Offer letter**. | Each item's price is the price per 1,000 from the column Pricing chose for it on the **Quoting** tab. | | |
+| 165 | On a two-item quote in Customer Decision where Pricing has not chosen a column for an item, open the **Offer letter** card. | The card cannot make the letter yet and says, for each item without one: "The costing column for Item <n> is not chosen. Pricing chooses it on the Quoting tab." Ask the pricing lead; once they choose it, the letter can be made. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |
