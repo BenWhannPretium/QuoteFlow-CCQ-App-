@@ -31,7 +31,44 @@ export async function signOffCapacity(
     });
     expect(assigned.statusCode, assigned.body).toBe(200);
   }
+  // FB-44 (N1204-27): approving needs a capacity evidence row on every item (the seed, 1).
+  if (body.status === 'approved') await addCapacityEvidence(app, quoteNumber);
   const res = await scheduler.put(`/api/v1/quotes/${quoteNumber}/capacity-signoff`, body);
   expect(res.statusCode, res.body).toBe(200);
   return res;
+}
+
+/**
+ * FB-44 (N1204-27): give every item of the quote that has no capacity evidence one row, as the assigned
+ * production scheduler (who must already be assigned), so capacity can be approved under the seeded
+ * `capacity_signoff_min_evidence_per_item` (1). Items that have rows are left as they are.
+ */
+export async function addCapacityEvidence(app: FastifyInstance, quoteNumber: string) {
+  const scheduler = asRole(app, 'ProductionScheduler');
+  const analystId = MeResponse.parse((await scheduler.get('/api/v1/me')).json()).user.id;
+  const quote = await scheduler.get(`/api/v1/quotes/${quoteNumber}`);
+  expect(quote.statusCode, quote.body).toBe(200);
+  const eng = QuoteDetail.parse(quote.json()).engineering;
+  const items =
+    eng.items.length > 0
+      ? eng.items.map((i) => ({ itemId: i.id, rows: i.capacityEvidence }))
+      : [{ itemId: undefined, rows: eng.capacityEvidence }];
+  for (const { itemId, rows } of items) {
+    if (rows.length > 0) continue;
+    const res = await scheduler.put(`/api/v1/quotes/${quoteNumber}/capacity-evidence`, {
+      ...(itemId ? { itemId } : {}),
+      rows: [
+        {
+          site: eng.review.plantCode ?? 'AURORA',
+          lineAsset: 'Line 1',
+          assumedEffectivenessPct: 70,
+          cycleTimeS: 14.5,
+          utilizationBeforePct: 50,
+          analysisDate: '2026-11-14',
+          analystId,
+        },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
 }

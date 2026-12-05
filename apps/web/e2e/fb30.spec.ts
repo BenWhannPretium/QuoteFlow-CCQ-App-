@@ -77,7 +77,10 @@ test('the scheduler, the engineer and the lead each work their own tab; two bloc
     .filter({ hasText: quoteNumber })
     .getByRole('link', { name: quoteNumber })
     .click();
-  await expect(sched).toHaveURL(new RegExp(`/quotes/${quoteNumber}\\?tab=capacity$`));
+  // FB-44 (N1204-25): at the capacity evidence, as the scheduler's notice opens it.
+  await expect(sched).toHaveURL(
+    new RegExp(`/quotes/${quoteNumber}\\?tab=capacity#capacity-evidence$`),
+  );
   await expect(tabSelected(sched)).toHaveText('Capacity');
   await expect(sched.getByTestId('quote-tab-capacity').getByTestId('tab-work-dot')).toBeVisible();
   await expect(sched.getByTestId('quote-tab-engineering').getByTestId('tab-work-dot')).toHaveCount(
