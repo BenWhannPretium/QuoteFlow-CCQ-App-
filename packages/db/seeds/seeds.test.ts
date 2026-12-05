@@ -236,8 +236,9 @@ describe('synthetic generator', () => {
 
   it('has a persona per role plus the multi-role and scoped variants, all on example.com', () => {
     const personas = buildPersonas(createRng(), DEFAULT_ANCHOR);
-    // FB-16 added the production scheduler (15th); FB-35 the four hand-off personas (19 seeded).
-    expect(personas).toHaveLength(19);
+    // FB-16 added the production scheduler (15th); FB-35 the four hand-off personas (19 seeded); FB-42 the
+    // product engineer (20).
+    expect(personas).toHaveLength(20);
     expect(new Set(personas.flatMap((p) => p.roles))).toEqual(
       new Set([
         'KAM',
@@ -255,6 +256,7 @@ describe('synthetic generator', () => {
         'NpiLead',
         'CsrLead',
         'Csr',
+        'ProductEngineer',
       ]),
     );
     // Every role has a single-role persona (FB-35 gave PostAward its first).

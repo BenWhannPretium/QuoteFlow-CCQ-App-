@@ -147,9 +147,12 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
   // FB-20 (reviewed 2026-11-16): offer.read, the offer letters of a quote they read (read-only).
   const READS = ['offer.read', 'quote.read', 'quote.read.commercialFields'];
   const HELD = [...READS, ...own.map((o) => o.permission)].sort();
+  // FB-42 (N1204-11): roi.read, the payback model of a quote they read, checked in the service by file
+  // kind (no route declares it as its gate).
+  const SERVICE_READS = ['roi.read'];
 
   it('holds the read permissions and nothing else (FB-36: and its own assignment)', () => {
-    expect([...permissionsForRoles([role])].sort()).toEqual(HELD);
+    expect([...permissionsForRoles([role])].sort()).toEqual([...HELD, ...SERVICE_READS].sort());
   });
 
   it('passes only route gates that are quote reads', () => {

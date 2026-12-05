@@ -1,6 +1,6 @@
 # QuoteFlow quick-start: the hand-off roles (NPI hand-off lead, NPI project engineer, CSR lead, CSR)
 
-> New 2026-12-02 for FB-35 (Dec 1 feedback, N1201-13); FB-36 (N1201-11, N1201-12) adds the assignments, switched on when the roles are in place. The roles are provisional: tell Bailey what does not fit how you work.
+> New 2026-12-02 for FB-35 (Dec 1 feedback, N1201-13); FB-36 (N1201-11, N1201-12) adds the assignments, switched on when the roles are in place. FB-42 (Dec 4, N1204-14, N1204-15) adds the **product engineer (post-award)** and CSR teams. The roles are provisional: tell Bailey what does not fit how you work.
 
 **What QuoteFlow is for you.** The quotes a customer has awarded, from the moment the KAM records the award. Four roles share this page: the **NPI hand-off lead** reviews an award and assigns the **NPI project engineer (post-award)** who runs it; a **CSR lead** gets the first pass for customer success and assigns the **CSR**. You see a quote only once the award is recorded, never before (not while it is being quoted or reviewed).
 
@@ -20,6 +20,8 @@ An Admin switches each part on once IT has created the roles and people hold the
 - **CSR lead.** You are told at the award too ("CCQ-… was awarded: assign a CSR"). Choose the CSR in **Assign a CSR** and click **Assign**. It never holds up closing the quote.
 - **NPI project engineer (post-award) and CSR.** You are told "You were assigned to CCQ-…"; the card names you.
 - Only people who have signed in to QuoteFlow once are in the lists.
+- **Product engineer (post-award)** (FB-42). You read awarded quotes as the NPI project engineer does. The NPI hand-off lead can assign you once an Admin adds your role to **handoff_npi_assignee_roles** (Bailey decides).
+- **CSR teams** (FB-42). Once an Admin enters your team in **csr_teams**, a CSR lead's **Assign a CSR** list shows only the CSRs on their team, and QuoteFlow refuses anyone else ("Choose a CSR from your own team"). A lead with no team entered, and an Admin, still see every CSR. Every member, sales associates and representatives too, needs the CSR role from IT.
 
 ## What changed
 

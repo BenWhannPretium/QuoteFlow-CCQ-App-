@@ -1,4 +1,5 @@
 import type { UsageReportResponse } from '@ccq/contracts';
+import { ROLE_LABELS } from '@ccq/domain';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -13,24 +14,8 @@ import { useDocumentTitle } from '@/shell/useDocumentTitle';
 
 export const Route = createFileRoute('/admin/reports/usage')({ component: UsageReportPage });
 
-const ROLE_LABEL: Record<string, string> = {
-  KAM: 'KAM',
-  SalesLeader: 'Sales leader',
-  EngLead: 'Eng lead',
-  Engineer: 'Engineer',
-  ProductionScheduler: 'Production scheduler',
-  Pricing: 'Pricing',
-  PricingLead: 'Pricing lead',
-  Finance: 'Finance',
-  Approver: 'Approver',
-  Leadership: 'Leadership',
-  Admin: 'Admin',
-  // FB-35 (N1201-13): PostAward is the NPI project engineer (post-award), and the three hand-off roles.
-  PostAward: 'NPI project engineer (post-award)',
-  NpiLead: 'NPI hand-off lead',
-  CsrLead: 'CSR lead',
-  Csr: 'CSR',
-};
+/** FB-42 (N1204-13): the role names on screen come from one map (`ROLE_LABELS`), in its order. */
+const ROLE_LABEL: Record<string, string> = ROLE_LABELS;
 
 type Range = { from?: string | undefined; to?: string | undefined };
 

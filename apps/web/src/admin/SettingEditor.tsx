@@ -1,11 +1,12 @@
 import type { AdminSetting, AdminUser } from '@ccq/contracts';
-import { HANDOFF_ROLES, ROLES, type RequiredRule } from '@ccq/domain';
+import { HANDOFF_ROLES, ROLES, roleLabel, type RequiredRule } from '@ccq/domain';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 
+import { CsrTeamsCheck } from './CsrTeamsCheck';
 import { describeRules, RuleEditor, rulesProblem } from './RuleEditor';
 
 /**
@@ -165,7 +166,7 @@ function RoleChecks({
                 onChange(e.target.checked ? [...value, role] : value.filter((r) => r !== role))
               }
             />
-            {role}
+            {roleLabel(role)}
           </label>
         ))}
       </div>
@@ -383,7 +384,7 @@ export function SettingEditor({
             <option value="">Choose a user…</option>
             {candidates.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.displayName} ({u.roles.join(', ') || 'no role'})
+                {u.displayName} ({u.roles.map(roleLabel).join(', ') || 'no role'})
               </option>
             ))}
           </NativeSelect>
@@ -462,6 +463,8 @@ export function SettingEditor({
             Checked on save against the same rules the feature uses. Use null for “not set” where
             allowed.
           </span>
+          {/* FB-42 (N1204-15): who in the CSR teams has signed in and holds the role they need. */}
+          {s.key === 'csr_teams' && <CsrTeamsCheck draft={draft} users={ctx.users} />}
         </div>
       );
   }

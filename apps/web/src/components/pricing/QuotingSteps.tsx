@@ -10,6 +10,7 @@ import {
   CheckCircle2Icon,
   CircleDashedIcon,
   CircleDotIcon,
+  EyeOffIcon,
   SendIcon,
   UndoIcon,
   UploadIcon,
@@ -81,8 +82,15 @@ export function QuotingSteps({
           testId="step-costing"
           body={
             <>
-              <ModelLine model={steps.costing.model} label="Costing model" />
-              {steps.costing.model && (
+              {steps.costing.modelHidden ? (
+                <HiddenFile testId="costing-hidden">
+                  The costing model is on file. Your role does not open it.
+                </HiddenFile>
+              ) : (
+                <ModelLine model={steps.costing.model} label="Costing model" />
+              )}
+              {/* FB-42 (N1204-11): the costing figures only for roles that see them (not Finance). */}
+              {steps.costing.model && steps.costing.summaryVisible && (
                 <ModelSummaryPanel
                   quoteNumber={quoteNumber}
                   kind="cost_model"
@@ -160,7 +168,7 @@ export function QuotingSteps({
                   ? `Approved${steps.price.confirmedByName ? ` by ${steps.price.confirmedByName}` : ''}${steps.price.confirmedAt ? ` on ${absoluteTime(steps.price.confirmedAt)}` : ''}`
                   : 'The pricing lead approves the price once the costing model is uploaded and, if someone asked Finance for one, the payback model.'}
               </p>
-              {steps.price.priceTable ? (
+              {steps.price.priceTableHidden ? null : steps.price.priceTable ? (
                 <ModelLine model={steps.price.priceTable} label="Updated price table" />
               ) : (
                 <p className="text-muted-foreground text-xs">
@@ -432,6 +440,19 @@ function Step({
       </p>
       {body}
     </li>
+  );
+}
+
+/** FB-42 (N1204-11): a file the reader's role does not open (Finance), said once, plainly. */
+function HiddenFile({ testId, children }: { testId: string; children: string }) {
+  return (
+    <p
+      className="bg-secondary flex items-start gap-2 rounded-md px-2 py-1 text-sm"
+      data-testid={testId}
+    >
+      <EyeOffIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {children}
+    </p>
   );
 }
 

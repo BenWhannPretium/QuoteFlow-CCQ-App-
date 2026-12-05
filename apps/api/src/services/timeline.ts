@@ -29,12 +29,14 @@ import {
 import {
   asUserId,
   can,
+  canReadAttachmentKind,
   canSeePriorityScore,
   COMMENT_MAX_MENTIONS,
   overrideActions,
   parseCommentCollapseMinutes,
   planCommentRecipients,
   plainTextOf,
+  redactEventPayload,
   resolveMentions,
   sanitizeCommentBody,
   timelineCategory,
@@ -44,6 +46,7 @@ import {
 } from '@ccq/domain';
 import type { FastifyBaseLogger } from 'fastify';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { decodeCursor, page } from './cursor';
 import { deliverPlanned } from './handoff-notifications';
 import { persistNotifications } from './notificationService';
@@ -57,6 +60,8 @@ export type TimelineWithTx = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 
 /** Event types that reveal the priority score or tier (hidden by `kam_can_see_peer_scores`). */
 const PRIORITY_TYPES = new Set(['priority_tier_changed', 'priority_score_changed']);
+/** FB-42: the events that name a file by its kind (filtered by who may open that kind). */
+const FILE_EVENT_TYPES = new Set(['attachment_uploaded', 'attachment_removed']);
 const OVERRIDE_TYPES = new Set([
   'override_requested',
   'override_applied',
@@ -107,7 +112,7 @@ export class TimelineService {
       asUserId(quote.kamUserId),
       ctx.kamCanSeePeerScores,
     );
-    const visible = rows.filter(
+    const byPriority = rows.filter(
       (r) =>
         showPriority ||
         !(
@@ -115,6 +120,28 @@ export class TimelineService {
           (OVERRIDE_TYPES.has(r.type) && r.payload.field === 'priority_tier')
         ),
     );
+    // FB-42 (N1204-11): a file the reader may not open is not named to them either (as the attachment
+    // list and the Quoting steps): Finance does not see the price table's or the offer letter's upload,
+    // nor the costing workbook's while finance_reads_costing_workbook is off.
+    const fileKindOf = (r: TimelineRow): string | null =>
+      FILE_EVENT_TYPES.has(r.type) && typeof r.payload.kind === 'string'
+        ? r.payload.kind
+        : r.type === 'offer_letter_generated'
+          ? 'offer_letter'
+          : null;
+    let canOpen = (_kind: string) => true;
+    if (byPriority.some((r) => fileKindOf(r) !== null)) {
+      const [state, readSettings] = await Promise.all([
+        loadQuoteState(tx, quote.id),
+        loadAttachmentReadSettings(tx),
+      ]);
+      canOpen = (kind) =>
+        state !== undefined && canReadAttachmentKind(ctx.actor, kind, state, readSettings);
+    }
+    const visible = byPriority.filter((r) => {
+      const kind = fileKindOf(r);
+      return kind === null || canOpen(kind);
+    });
 
     const mentionIds = [
       ...new Set(
@@ -166,14 +193,19 @@ export class TimelineService {
         actorId: r.actorId,
         actorName: r.actorName,
         at: r.at.toISOString(),
+        // FB-42 (N1204-11): Finance reads no figure here either (capital_needed's preliminary capital,
+        // a commercial override's values), through the same redaction as the quote.
         payload:
           r.kind === 'comment'
             ? {}
-            : r.type === 'attachment_uploaded' &&
-                typeof r.payload.attachmentId === 'string' &&
-                removedFiles.has(r.payload.attachmentId)
-              ? { ...r.payload, fileRemoved: true }
-              : r.payload,
+            : redactEventPayload(
+                r.type === 'attachment_uploaded' &&
+                  typeof r.payload.attachmentId === 'string' &&
+                  removedFiles.has(r.payload.attachmentId)
+                  ? { ...r.payload, fileRemoved: true }
+                  : r.payload,
+                ctx.actor,
+              ),
         comment:
           r.kind === 'comment'
             ? { body: typeof r.payload.body === 'string' ? r.payload.body : '', mentions }

@@ -9,7 +9,7 @@ import { createRng, DEFAULT_SEED, type Rng } from './rng';
  * B-26 added the pricing lead (13th), FB-07 Finance (14th), FB-16 the production scheduler (15th). FB-22
  * added an engineering lead who is also an engineer (16th), not seeded. FB-35 added the four hand-off
  * personas (17th to 20th: the NPI project engineer (post-award), the NPI hand-off lead, a CSR lead and
- * a CSR).
+ * a CSR). FB-42 added the product engineer (post-award) (21st).
  * Personas after the first 12 draw their names and ids from their own seeded stream, so every row
  * generated before B-26 stays identical; the FB-35 ones from a third stream, so the B-26 to FB-16 rows
  * stay identical too.
@@ -59,6 +59,10 @@ export const PERSONA_DEFS = [
   { key: 'npi-lead', roles: ['NpiLead'], scope: { type: 'all' }, region: null },
   { key: 'csr-lead', roles: ['CsrLead'], scope: { type: 'all' }, region: null },
   { key: 'csr', roles: ['Csr'], scope: { type: 'all' }, region: null },
+  // FB-42 (N1204-14, provisional): the product engineer (post-award) reads quotes from the award on, as
+  // PostAward does, and edits nothing. Drawn after the FB-35 personas from the same stream, so every
+  // earlier row stays identical.
+  { key: 'product-engineer', roles: ['ProductEngineer'], scope: { type: 'all' }, region: null },
 ] as const satisfies readonly {
   key: string;
   roles: readonly Role[];

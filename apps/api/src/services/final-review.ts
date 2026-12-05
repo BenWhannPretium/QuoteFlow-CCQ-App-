@@ -29,6 +29,7 @@ import {
   asQuoteId,
   asUserId,
   can,
+  canReadAttachmentKind,
   canSeeCommercialFields,
   computeTimeInStage,
   filterFinalReviewQueue,
@@ -46,6 +47,7 @@ import {
   type WorkflowConfig,
 } from '@ccq/domain';
 
+import { loadAttachmentReadSettings } from './attachment-access';
 import { finalReviewChecks } from './commercial';
 import { engineeringView } from './engineering-view';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
@@ -274,13 +276,18 @@ export class FinalReviewService {
         );
       }
       const q = row.quote;
-      const [state, raw, attachments, pricing] = await Promise.all([
+      const [state, raw, allAttachments, pricing, read] = await Promise.all([
         loadQuoteState(tx, q.id),
         listGateDecisionsWithNames(tx, q.id),
         listAttachments(tx, q.id),
         getPricingRecord(tx, q.id),
+        loadAttachmentReadSettings(tx),
       ]);
       const quoteState = state!;
+      // FB-42 (N1204-11): only the files the caller may open (Finance: no price table or offer letter).
+      const attachments = allAttachments.filter((a) =>
+        canReadAttachmentKind(actor, a.kind, quoteState, read),
+      );
       const summary = summaryDto(row, ctx);
       const commercial = canSeeCommercialFields(actor);
       const [engineering, quoting] = await Promise.all([
@@ -309,7 +316,11 @@ export class FinalReviewService {
         g2Outcome: g2?.outcomeKey ?? null,
         g2Note: g2?.note ?? null,
         // FB-17 (W13-22): capital needed, from the figure, the flag or an old "capital required".
-        capital: capitalNeed(quoteState.fields, ctx.commercial.derived.capitalNeededAboveUsd),
+        // FB-42 (N1204-11): the figure stays out of the message for a reader without the figures (Finance).
+        capital: withoutCapitalFigure(
+          capitalNeed(quoteState.fields, ctx.commercial.derived.capitalNeededAboveUsd),
+          commercial,
+        ),
         priceApproved: priceApprovalStatus(record).approved,
         // FB-19: the capacity rows of every item.
         capacityEvidenceRows:
@@ -373,4 +384,12 @@ export class FinalReviewService {
       return result;
     });
   }
+}
+
+/** FB-42 (N1204-11): capital need as a reader without `quote.read.commercialFields` may be told it. */
+function withoutCapitalFigure<T extends { prelimCapitalUsd: number | null }>(
+  need: T,
+  commercial: boolean,
+): T {
+  return commercial ? need : { ...need, prelimCapitalUsd: null };
 }

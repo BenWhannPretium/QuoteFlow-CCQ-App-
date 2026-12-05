@@ -43,6 +43,11 @@ const handoffStages: Qualifier = { kind: 'stages', stageKeys: HANDOFF_READ_STAGE
  *   purpose until someone asks: queues, export.csv, analytics.read, attachment.upload, feedback.submit.
  *   FB-36: NpiLead assigns the NPI project engineer (`handoff.review`) and CsrLead the CSR
  *   (`handoff.assignCsr`), each behind its own app setting (seeded off).
+ * - FB-42 (N1204-14, provisional): ProductEngineer, a product engineer (post-award), is a hand-off role
+ *   with exactly PostAward's read rights and no write permission.
+ * - FB-42 (N1204-11; Ben, 2026-12-04, from Bailey Schmitt's ask): Finance uploads the payback model and
+ *   sees nothing commercial. It holds `quote.read`, `roi.upload` and `roi.read`, and not
+ *   `quote.read.commercialFields` or `offer.read` (CLAUDE.md rule 2's one exception).
  * - FB-16 (W13-15, D-008 open, provisional): the ProductionScheduler reads quotes and the engineering
  *   queue, and edits the capacity rows and signs capacity off on the quotes they are assigned to as
  *   scheduler (`assignedScheduler`). They cannot edit the engineer's solution, pack-out or two-step fields.
@@ -62,6 +67,7 @@ export const PERMISSION_MATRIX: Readonly<
     Leadership: true,
     Admin: true,
     // FB-07 (F-083): Finance reads quotes (to take the costing model's assumptions) and nothing else.
+    // FB-42 (N1204-11): with every figure redacted (no quote.read.commercialFields).
     Finance: true,
     // FB-16 (W13-15): the production scheduler reads quotes (RLS narrows an owner scope to their own).
     ProductionScheduler: true,
@@ -71,6 +77,8 @@ export const PERMISSION_MATRIX: Readonly<
     NpiLead: handoffStages,
     CsrLead: handoffStages,
     Csr: handoffStages,
+    // FB-42 (N1204-14, provisional): the product engineer (post-award), as PostAward.
+    ProductEngineer: handoffStages,
   },
   // 2026-10-30 (Ben): every role that reads a quote sees its pricing, margin and capital figures.
   // No role may enter data it then cannot see (an Engineer's preliminary capital and capacity
@@ -85,7 +93,8 @@ export const PERMISSION_MATRIX: Readonly<
     Approver: true,
     Leadership: true,
     Admin: true,
-    Finance: true,
+    // FB-42 (N1204-11; Ben, 2026-12-04): Finance no longer holds it. It uploads the payback model and
+    // reads the payback side (`roi.read`), nothing commercial: the redaction strips every figure for it.
     // FB-16: rule 2. The scheduler enters capacity figures, so reads every figure on the quote.
     ProductionScheduler: true,
     PostAward: true,
@@ -93,6 +102,8 @@ export const PERMISSION_MATRIX: Readonly<
     NpiLead: true,
     CsrLead: true,
     Csr: true,
+    // FB-42 (N1204-14): as PostAward.
+    ProductEngineer: true,
   },
   'gate.G1.decide': { SalesLeader: true },
   // B-10: the engineering queue page. EngLead owns it, an Engineer sees it read-only next to their
@@ -126,6 +137,28 @@ export const PERMISSION_MATRIX: Readonly<
   // FB-21 (N17-21; Ben, 2026-11-18): a payback model only when someone asks Finance for one. The pricing
   // lead may ask on any quote; a pricer only on a quote assigned to them. Provisional.
   'payback.request': { PricingLead: true, Pricing: assignedPricer },
+  // FB-42 (N1204-11; Ben, 2026-12-04): the payback side of Quoting: the payback request, the payback
+  // model files and the payback model's summary. Finance, so it reads back what it uploads (rule 2: never
+  // write what you cannot read), and every role that holds quote.read.commercialFields, so nobody loses
+  // anything. Scoped like every read: the quote must be readable (the hand-off roles from the award on).
+  'roi.read': {
+    KAM: true,
+    SalesLeader: true,
+    EngLead: true,
+    Engineer: true,
+    Pricing: true,
+    PricingLead: true,
+    Approver: true,
+    Leadership: true,
+    Admin: true,
+    Finance: true,
+    ProductionScheduler: true,
+    PostAward: true,
+    NpiLead: true,
+    CsrLead: true,
+    Csr: true,
+    ProductEngineer: true,
+  },
   // B-12: the Final Review queue (Approvals → Final Review). The Approver works it, Leadership reads
   // it, Admin reads it like the other queues. Everyone on it holds quote.read.commercialFields.
   'finalReview.read': { Approver: true, Leadership: true, Admin: true },
@@ -170,13 +203,16 @@ export const PERMISSION_MATRIX: Readonly<
     Approver: true,
     Leadership: true,
     Admin: true,
-    Finance: true,
+    // FB-42 (N1204-11): not Finance. It was granted only because every quote reader read the letters
+    // (rule 2); nothing Finance does needs a letter, and a letter prints the customer's piece prices.
     ProductionScheduler: true,
     // FB-35: the hand-off roles read the letters of the quotes they read (from the award on).
     PostAward: handoffStages,
     NpiLead: handoffStages,
     CsrLead: handoffStages,
     Csr: handoffStages,
+    // FB-42 (N1204-14): as PostAward.
+    ProductEngineer: handoffStages,
   },
   'offer.generate': { KAM: own, SalesLeader: true, Pricing: true, PricingLead: true, Admin: true },
   // B-26: G6 Commit & Hand Off (Stage 6). The KAM records it on their own quotes, a sales leader on any

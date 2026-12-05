@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { HANDOFF_ROLES, PERMISSION_MATRIX } from '@ccq/domain';
-import type { Role, Scope } from '@ccq/domain';
+import type { Scope } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -55,6 +55,8 @@ const NEW = { kind: 'stages', stageKeys: ['COMMIT_HANDOFF', 'AWARDED'] };
 /** The pre-FB-35 state: no rows for the new roles, PostAward reading Closed – Won only. */
 async function preFb35(tx: Tx) {
   await tx.execute(sql`DELETE FROM role_permission WHERE role IN ('NpiLead', 'CsrLead', 'Csr')`);
+  // FB-42's roi.read (0068) did not exist yet.
+  await tx.execute(sql`DELETE FROM role_permission WHERE permission = 'roi.read'`);
   await tx.execute(sql`
     UPDATE role_permission SET qualifier = ${JSON.stringify(OLD)}::jsonb, version = 1, approved_at = null
     WHERE role = 'PostAward' AND permission IN ('quote.read', 'offer.read')`);
@@ -71,10 +73,17 @@ async function handoffGrants(tx: Tx) {
 
 /**
  * Permissions a later migration adds for the hand-off roles: FB-36's assignments come from 0062
- * (fb36-migration.int.test.ts) and FB-39's promise date from 0064 (fb39-migration.int.test.ts), so
- * 0061 does not insert them.
+ * (fb36-migration.int.test.ts), FB-39's promise date from 0064 (fb39-migration.int.test.ts) and FB-42's
+ * roi.read from 0068 (fb42-migration.int.test.ts), so 0061 does not insert them.
  */
-const LATER_PERMISSIONS = new Set(['handoff.review', 'handoff.assignCsr', 'handoff.promiseDate']);
+const LATER_PERMISSIONS = new Set([
+  'handoff.review',
+  'handoff.assignCsr',
+  'handoff.promiseDate',
+  'roi.read',
+]);
+/** The hand-off roles 0061 knew; FB-42's ProductEngineer comes from 0068 (fb42-migration test). */
+const FB35_ROLES: readonly string[] = ['PostAward', 'NpiLead', 'CsrLead', 'Csr'];
 
 /**
  * What the policy matrix (the control) holds for the hand-off roles, as role_permission rows.
@@ -85,7 +94,7 @@ function matrixGrants(only0061 = false) {
     .filter(([permission]) => !only0061 || !LATER_PERMISSIONS.has(permission))
     .flatMap(([permission, byRole]) =>
       Object.entries(byRole)
-        .filter(([role]) => HANDOFF_ROLES.includes(role as Role))
+        .filter(([role]) => FB35_ROLES.includes(role))
         .map(([role, grant]) => [`${role}:${permission}`, grant === true ? null : grant] as const),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

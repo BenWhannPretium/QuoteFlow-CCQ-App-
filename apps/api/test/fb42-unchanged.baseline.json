@@ -1,0 +1,4762 @@
+{
+  "PricingLead GET /quotes/:qn": {
+    "status": 200,
+    "body": {
+      "id": "<uuid>",
+      "quoteNumber": "<quote>",
+      "itemCount": 1,
+      "itemsSummary": null,
+      "stageKey": "FINAL_REVIEW",
+      "status": "active",
+      "version": 1,
+      "sfOpportunityId": "006SYN1DufrWVJeF7O",
+      "sfOpportunityUrl": null,
+      "opportunityName": "Blanda Packaging Supply / Gripping Essence / 24oz PCR-HDPE Cylinder 38-400",
+      "customerName": "Stiedemann LLC (synthetic)",
+      "customerStatus": "existing",
+      "kamUserId": "<uuid>",
+      "kamName": "Patience Runolfsdottir",
+      "requestClass": "CCQ",
+      "productFamily": "BOTTLE",
+      "market": "FOOD",
+      "subMarket": "FOOD_SNACKS",
+      "resin": "HDPE",
+      "estAnnualVolume": 750000,
+      "estAnnualRevenue": 150000,
+      "expectedCloseDate": "2027-01-21",
+      "submittedAt": "<time>",
+      "reviewDate": null,
+      "priority": {
+        "visible": true,
+        "score": 60.5,
+        "tier": "HIGH",
+        "tierLabel": "High",
+        "computedTier": "HIGH",
+        "computedTierLabel": "High",
+        "tierOverridden": false,
+        "modelVersion": 2,
+        "breakdown": [
+          {
+            "key": "revenue",
+            "label": "Estimated annual revenue",
+            "weight": 0.2,
+            "raw": 150000,
+            "points": 70,
+            "contribution": 14,
+            "explanation": "150,000 is in the band 100,000 to under 250,000 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "volume",
+            "label": "Estimated annual volume",
+            "weight": 0.15,
+            "raw": 750000,
+            "points": 70,
+            "contribution": 10.5,
+            "explanation": "750,000 is in the band 500,000 to under 2,000,000 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "strategic_fit",
+            "label": "Strategic fit (where to play)",
+            "weight": 0.15,
+            "raw": "FOOD",
+            "points": 50,
+            "contribution": 7.5,
+            "explanation": "FOOD (not listed, default) → 50 points",
+            "unknown": false,
+            "sensitive": false,
+            "provisional": true
+          },
+          {
+            "key": "capital_exposure",
+            "label": "Capital exposure",
+            "weight": 0.15,
+            "raw": 250000,
+            "points": 40,
+            "contribution": 6,
+            "explanation": "250,000 is in the band 250,000 to under 1,000,000 → 40 points (inverse scale)",
+            "unknown": false,
+            "sensitive": true
+          },
+          {
+            "key": "customer_risk",
+            "label": "Customer risk",
+            "weight": 0.1,
+            "raw": "existing",
+            "points": 80,
+            "contribution": 8,
+            "explanation": "existing → 80 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "product_fit",
+            "label": "Product fit",
+            "weight": 0.15,
+            "raw": "BOTTLE+HDPE",
+            "points": 50,
+            "contribution": 7.5,
+            "explanation": "BOTTLE+HDPE (not listed, default) → 50 points",
+            "unknown": false,
+            "sensitive": false,
+            "provisional": true
+          },
+          {
+            "key": "timing",
+            "label": "Timing (days to quote needed by)",
+            "weight": 0.1,
+            "raw": 36,
+            "points": 70,
+            "contribution": 7,
+            "explanation": "36 is in the band 30 to under 90 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          }
+        ],
+        "unknowns": []
+      },
+      "warnings": [],
+      "items": [
+        {
+          "id": "<uuid>",
+          "itemNo": 1,
+          "label": null,
+          "name": "Item 1",
+          "productFamily": "BOTTLE",
+          "productFamilyLabel": "Bottle",
+          "resin": "HDPE",
+          "resinLabel": "HDPE",
+          "containerSize": "16 oz",
+          "standardDescription": "16 oz Bottle, HDPE",
+          "estAnnualVolume": 750000,
+          "productNeededBy": "2027-03-01",
+          "plantCode": "AURORA",
+          "plantLabel": "Aurora",
+          "machineType": "EBM",
+          "machineTypeLabel": "EBM",
+          "cavitation": 8,
+          "prelimCapitalUsd": 250000
+        }
+      ],
+      "description": null,
+      "standardDescription": "16 oz Bottle, HDPE",
+      "components": ["CONTAINER"],
+      "drawingStatus": "HAVE_DRAWING",
+      "neckFinish": null,
+      "packagingType": "BULK",
+      "packagingNotes": null,
+      "commentsForEngineering": null,
+      "shipTo": {
+        "line1": "1 Test St",
+        "city": "Testville",
+        "state": "MO",
+        "postal": "63101",
+        "country": "US"
+      },
+      "intakeFacts": {
+        "quoteNeededBy": "2026-12-15",
+        "productNeededBy": "2027-03-01",
+        "neckDiameter": "38",
+        "neckDiameterCustom": null,
+        "neckFinishType": "400",
+        "neckFinishTypeCustom": null,
+        "neckSpecialFeature": null,
+        "neckSpecialFeatureCustom": null,
+        "resinCustomerSpecified": false,
+        "resinGrade": null,
+        "pcrLevel": "0",
+        "pcrLevelOther": null,
+        "additive": null,
+        "colorType": "NATURAL",
+        "colorDescription": null,
+        "additives": null,
+        "quoteVariantsNote": null,
+        "endUserName": null,
+        "distributorOrFillerName": null,
+        "channelConflictChecks": [],
+        "linerSpec": null,
+        "labelsPurchasedBy": null,
+        "decorationTypes": [],
+        "decorationPrintColors": null,
+        "heightMm": 180,
+        "widthOrDiameterMm": 65,
+        "depthMm": 65,
+        "gramWeightG": 24,
+        "modifyExistingMold": false,
+        "existingMoldRef": null,
+        "moldChangeDescription": null,
+        "rfpLink": null,
+        "requestedPaymentTerms": null,
+        "requestedPaymentTermsOther": null,
+        "toolingFundingModel": "NOT_DISCUSSED",
+        "returnableDunnage": false,
+        "priceBasis": null,
+        "freightType": null,
+        "freightSpecialArrangements": null,
+        "bidReference": null,
+        "customerSharePct": null,
+        "conceptAssumptions": null,
+        "toolingCommitment": null,
+        "stockHoldRequested": null,
+        "stockHoldWeeks": null,
+        "stockHoldNote": null,
+        "productFamilyOther": null,
+        "componentOther": null,
+        "decorationTypeOther": null,
+        "guardrailWarning": null
+      },
+      "outcome": null,
+      "outcomeReasonCode": null,
+      "closedAt": null,
+      "proposalIssuedAt": null,
+      "validityUntil": null,
+      "decisions": [
+        {
+          "id": "<uuid>",
+          "gateKey": "G3",
+          "outcomeKey": "submit",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G2",
+          "outcomeKey": "proceed",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G1",
+          "outcomeKey": "advance",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Delphia Stoltenberg",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        }
+      ],
+      "availableActions": [],
+      "blockedDecisions": [],
+      "rework": null,
+      "overridableFields": [
+        {
+          "field": "priority_tier",
+          "label": "Priority tier",
+          "approval": "self",
+          "canRequest": false,
+          "currentValue": "HIGH",
+          "pending": null,
+          "applied": null
+        },
+        {
+          "field": "ship_to",
+          "label": "Ship-to",
+          "approval": "self",
+          "canRequest": false,
+          "currentValue": {
+            "city": "Testville",
+            "line1": "1 Test St",
+            "state": "MO",
+            "postal": "63101",
+            "country": "US"
+          },
+          "pending": null,
+          "applied": null
+        },
+        {
+          "field": "queue_position",
+          "label": "Engineering queue position",
+          "approval": "self",
+          "canRequest": false,
+          "currentValue": null,
+          "pending": null,
+          "applied": null
+        }
+      ],
+      "engineering": {
+        "inQueue": false,
+        "assignedEngineerId": "<uuid>",
+        "assignedEngineerName": "Emil Funk",
+        "assignedAt": "<time>",
+        "assignedSchedulerId": "<uuid>",
+        "assignedSchedulerName": "Connie Moore",
+        "assignedSchedulerAt": "<time>",
+        "acceptedAt": null,
+        "acceptedByName": null,
+        "review": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "AURORA",
+          "cavitation": 8,
+          "cycleTimeS": 14.5,
+          "toolingNotes": null,
+          "machinePlatform": null,
+          "downstreamEquipmentNotes": null,
+          "prelimCapitalUsd": 250000,
+          "technicalConceptNotes": null,
+          "equipmentBomNotes": null,
+          "supplyChainNotes": null,
+          "twoStep": false,
+          "preformPlantCode": null,
+          "blowPlantCode": null,
+          "preformNumber": null,
+          "twoStepFreightNote": null,
+          "unitsPerBag": null,
+          "unitsPerTray": null,
+          "unitsPerCase": null,
+          "unitsPerPallet": null,
+          "moldLeadTime": null,
+          "packersPerLine": null,
+          "operatorsPerLine": null,
+          "packMethod": null,
+          "packContainerItemNo": null,
+          "packContainerDescription": null,
+          "containersPerLayer": null,
+          "layersPerPallet": null,
+          "palletBuildHeight": null,
+          "palletType": null,
+          "palletsPerTrailer": null,
+          "specialPackagingNote": null,
+          "returnableDunnageDescription": null,
+          "returnableDunnageCostUsd": null,
+          "toolingMarkupPct": null,
+          "costLines": [],
+          "costTotals": null,
+          "packOut": {
+            "piecesPerContainer": null,
+            "containersPerPallet": null,
+            "piecesPerPallet": null,
+            "piecesPerPalletCalculated": false,
+            "piecesPerTrailer": null
+          },
+          "laborTotalPerLine": null,
+          "updatedAt": "<time>"
+        },
+        "capacityEvidence": [
+          {
+            "id": "<uuid>",
+            "site": "AURORA",
+            "lineAsset": null,
+            "assumedEffectivenessPct": 70,
+            "cycleTimeS": 14.5,
+            "utilizationBeforePct": 62,
+            "allocatedAnnualVolume": 750000,
+            "scheduledRunDaysPerYear": 350,
+            "utilizationAfterPct": 68.42,
+            "utilizationLevel": "ok",
+            "analysisDate": "2026-10-26",
+            "analystId": "<uuid>",
+            "analystName": "Emil Funk",
+            "notes": null
+          }
+        ],
+        "quoteAnnualVolume": 750000,
+        "capacityBasis": {
+          "scheduledRunDaysPerYear": 350,
+          "warnAbovePct": 85,
+          "basisLabel": "Trailing 12 months actual, trending OEE (provisional, D-021)"
+        },
+        "allocationWarning": null,
+        "selectedLabels": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "Aurora"
+        },
+        "productFacts": [
+          {
+            "key": "resin",
+            "label": "Resin",
+            "value": "HDPE"
+          },
+          {
+            "key": "market",
+            "label": "Market",
+            "value": "Food › Snacks & Confections"
+          },
+          {
+            "key": "neck",
+            "label": "Neck",
+            "value": "38 mm / 400"
+          },
+          {
+            "key": "pcr",
+            "label": "PCR",
+            "value": "0% / Virgin"
+          },
+          {
+            "key": "color",
+            "label": "Color",
+            "value": "Natural"
+          }
+        ],
+        "capacitySignoff": {
+          "status": "approved",
+          "byName": "Connie Moore",
+          "at": "<time>",
+          "note": null
+        },
+        "canSignOffCapacity": false,
+        "canEditCapacity": false,
+        "processPairLegacy": false,
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G2",
+          "gateLabel": "Feasible solution?",
+          "outcomeKey": "proceed",
+          "decidedById": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>"
+        },
+        "canAccept": false,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "returnTargets": [
+            {
+              "target": "assignee",
+              "name": "Emil Funk"
+            },
+            {
+              "target": "scheduler",
+              "name": "Connie Moore"
+            }
+          ],
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "requiredFields": [
+            "process_type",
+            "machine_type",
+            "plant_code",
+            "cavitation",
+            "cycle_time_s",
+            "prelim_capital_usd",
+            "eng_capital_needed",
+            "equipment_bom_on_file"
+          ],
+          "parts": {
+            "engineer": {
+              "ownerName": "Emil Funk",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            },
+            "scheduler": {
+              "ownerName": "Connie Moore",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            }
+          },
+          "canSubmitCapacity": false
+        },
+        "equipmentBom": {
+          "current": {
+            "id": "<uuid>",
+            "version": 1,
+            "current": true,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "uploadedById": "<uuid>",
+            "uploadedByName": "Viviane Carroll",
+            "uploadedAt": "<time>",
+            "note": null,
+            "available": true
+          },
+          "versions": [
+            {
+              "id": "<uuid>",
+              "version": 1,
+              "current": true,
+              "fileName": "CSR BOM one-pager.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Viviane Carroll",
+              "uploadedAt": "<time>",
+              "note": null,
+              "available": true
+            }
+          ],
+          "canUpload": false,
+          "requiredForCapital": true,
+          "requiredWhenText": "Required to advance when preliminary capital is above $0"
+        },
+        "suggestedEngineer": null,
+        "items": [
+          {
+            "id": "<uuid>",
+            "itemNo": 1,
+            "label": null,
+            "name": "Item 1",
+            "containerSize": "16 oz",
+            "review": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "AURORA",
+              "cavitation": 8,
+              "cycleTimeS": 14.5,
+              "toolingNotes": null,
+              "machinePlatform": null,
+              "downstreamEquipmentNotes": null,
+              "prelimCapitalUsd": 250000,
+              "technicalConceptNotes": null,
+              "equipmentBomNotes": null,
+              "supplyChainNotes": null,
+              "twoStep": false,
+              "preformPlantCode": null,
+              "blowPlantCode": null,
+              "preformNumber": null,
+              "twoStepFreightNote": null,
+              "unitsPerBag": null,
+              "unitsPerTray": null,
+              "unitsPerCase": null,
+              "unitsPerPallet": null,
+              "moldLeadTime": null,
+              "packersPerLine": null,
+              "operatorsPerLine": null,
+              "packMethod": null,
+              "packContainerItemNo": null,
+              "packContainerDescription": null,
+              "containersPerLayer": null,
+              "layersPerPallet": null,
+              "palletBuildHeight": null,
+              "palletType": null,
+              "palletsPerTrailer": null,
+              "specialPackagingNote": null,
+              "returnableDunnageDescription": null,
+              "returnableDunnageCostUsd": null,
+              "toolingMarkupPct": null,
+              "costLines": [],
+              "costTotals": null,
+              "packOut": {
+                "piecesPerContainer": null,
+                "containersPerPallet": null,
+                "piecesPerPallet": null,
+                "piecesPerPalletCalculated": false,
+                "piecesPerTrailer": null
+              },
+              "laborTotalPerLine": null,
+              "updatedAt": "<time>"
+            },
+            "capacityEvidence": [
+              {
+                "id": "<uuid>",
+                "site": "AURORA",
+                "lineAsset": null,
+                "assumedEffectivenessPct": 70,
+                "cycleTimeS": 14.5,
+                "utilizationBeforePct": 62,
+                "allocatedAnnualVolume": 750000,
+                "scheduledRunDaysPerYear": 350,
+                "utilizationAfterPct": 68.42,
+                "utilizationLevel": "ok",
+                "analysisDate": "2026-10-26",
+                "analystId": "<uuid>",
+                "analystName": "Emil Funk",
+                "notes": null
+              }
+            ],
+            "annualVolume": 750000,
+            "allocationWarning": null,
+            "selectedLabels": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "Aurora"
+            },
+            "productFacts": [
+              {
+                "key": "resin",
+                "label": "Resin",
+                "value": "HDPE"
+              },
+              {
+                "key": "market",
+                "label": "Market",
+                "value": "Food › Snacks & Confections"
+              },
+              {
+                "key": "neck",
+                "label": "Neck",
+                "value": "38 mm / 400"
+              },
+              {
+                "key": "pcr",
+                "label": "PCR",
+                "value": "0% / Virgin"
+              },
+              {
+                "key": "color",
+                "label": "Color",
+                "value": "Natural"
+              }
+            ],
+            "processPairLegacy": false,
+            "toDo": []
+          }
+        ],
+        "costTotals": null,
+        "returnableDunnage": false
+      },
+      "quoting": {
+        "inQuoting": false,
+        "approval": {
+          "approved": true,
+          "approvedAt": "<time>",
+          "approvedByName": "Lorenza McGlynn",
+          "quoteVersion": 1
+        },
+        "g2": {
+          "outcomeKey": "proceed",
+          "outcomeLabel": "Advance",
+          "decidedAt": "<time>",
+          "decidedByName": "Viviane Carroll",
+          "note": null
+        },
+        "capitalNeeded": true,
+        "pricingRecord": {
+          "quoteVersion": 1,
+          "priceApprovedBy": "<uuid>",
+          "priceApprovedByName": "Lorenza McGlynn",
+          "priceApprovedAt": "<time>",
+          "pricingBasisNote": null,
+          "approvedRangeNote": null,
+          "erfRefs": [],
+          "costingCompleted": true,
+          "costingAttestedByName": "Lorenza McGlynn",
+          "costingAttestedAt": "<time>",
+          "capitalReadiness": "pre_approved",
+          "cerReference": null,
+          "capitalNotes": null,
+          "capitalPendingJustification": null,
+          "warnings": [],
+          "updatedAt": "<time>"
+        },
+        "pricingRecords": [],
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G3",
+          "gateLabel": "Price approved",
+          "outcomeKey": "submit",
+          "decidedById": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>"
+        },
+        "assignedPricerId": null,
+        "assignedPricerName": null,
+        "pricerAssignedAt": null,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "requiredFields": [
+            "pricing_record.price_approved_by",
+            "pricing_record.price_approved_at",
+            "pass_through_eligible",
+            "pricing_record.costing_completed",
+            "pricing_record.capital_readiness",
+            "cost_model_on_file",
+            "pricing_record.cost_model_requirement"
+          ]
+        },
+        "pricingUsers": [],
+        "refFormats": {
+          "erf": {
+            "label": "Legacy ERF number",
+            "pattern": "^(ERF|EP)\\d{2}-\\d{2,5}$",
+            "example": "ERF25-123"
+          }
+        },
+        "steps": {
+          "current": "done",
+          "costing": {
+            "status": "done",
+            "model": {
+              "id": "<uuid>",
+              "kind": "cost_model",
+              "version": 1,
+              "fileName": "cost_model.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Lorenza McGlynn",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "attested": true,
+            "attestedByName": "Lorenza McGlynn",
+            "attestedAt": "<time>",
+            "noModelOnFile": false,
+            "canUpload": false
+          },
+          "roi": {
+            "status": "done",
+            "required": true,
+            "reasons": ["Capital is flagged likely"],
+            "hint": "Finance’s payback model may be useful here: Capital is flagged likely",
+            "notRequiredText": null,
+            "request": {
+              "status": "received",
+              "requestedByName": "Brandi Franey",
+              "requestedAt": "<time>",
+              "note": null,
+              "withdrawnByName": null,
+              "withdrawnAt": null,
+              "withdrawReason": null
+            },
+            "canRequest": false,
+            "canWithdraw": false,
+            "financeUsers": 1,
+            "model": {
+              "id": "<uuid>",
+              "kind": "roi_model",
+              "version": 1,
+              "fileName": "Payback (synthetic).xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Jordy Friesen",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "olderThanCostModel": false,
+            "canUpload": false
+          },
+          "price": {
+            "status": "done",
+            "confirmedByName": "Brandi Franey",
+            "confirmedAt": "<time>",
+            "priceTable": {
+              "id": "<uuid>",
+              "kind": "price_table",
+              "version": 1,
+              "fileName": "price_table.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Brandi Franey",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "canUploadPriceTable": false
+          }
+        }
+      },
+      "customerDecision": {
+        "proposalIssuedAt": null,
+        "validity": {
+          "validityUntil": null,
+          "daysLeft": null,
+          "state": "none",
+          "warningDays": 7
+        },
+        "validityExpiredFlaggedAt": null,
+        "sf": {
+          "sfStage": "PO(s) in hand",
+          "ccqStageHint": "COMMIT_HANDOFF",
+          "mismatch": false,
+          "reason": null,
+          "sfStatusFlag": null
+        },
+        "closure": null,
+        "handoff": null,
+        "canEditHandoff": false,
+        "canSetPromiseDate": false,
+        "handoffAssignment": {
+          "npi": {
+            "enabled": false,
+            "assigneeId": null,
+            "assigneeName": null,
+            "assignedByName": null,
+            "assignedAt": null,
+            "canAssign": false,
+            "candidates": [],
+            "help": null
+          },
+          "csr": {
+            "enabled": false,
+            "assigneeId": null,
+            "assigneeName": null,
+            "assignedByName": null,
+            "assignedAt": null,
+            "canAssign": false,
+            "candidates": [],
+            "help": null
+          }
+        },
+        "inNegotiation": false,
+        "canAssignClosureOwner": false,
+        "receivingRoles": [
+          {
+            "code": "commercial_activation",
+            "label": "Commercial Activation"
+          },
+          {
+            "code": "npi_post_award_pm",
+            "label": "NPI post-award technical PM"
+          },
+          {
+            "code": "other",
+            "label": "Other"
+          }
+        ],
+        "sfStageByOutcome": {
+          "lost": "Closed Lost",
+          "awarded": "Verbal Award",
+          "expired": "Closed Lost",
+          "requote": "Quoting",
+          "negotiating": "Negotiating"
+        },
+        "sfWriteback": {
+          "on": false,
+          "latest": null
+        },
+        "acceptanceEvidenceOptions": [
+          {
+            "code": "verbal",
+            "label": "Verbal award"
+          },
+          {
+            "code": "po",
+            "label": "Purchase order (PO)"
+          },
+          {
+            "code": "loi",
+            "label": "Letter of intent (LOI)"
+          },
+          {
+            "code": "contract",
+            "label": "Contract"
+          }
+        ],
+        "cer": {
+          "toolUrl": null,
+          "templateUrl": null,
+          "setLinksHint": false,
+          "proof": null,
+          "proofRequired": false,
+          "canUploadProof": false
+        }
+      },
+      "commercial": {
+        "capital": {
+          "likely": true,
+          "setByName": "Viviane Carroll",
+          "setAt": "<time>",
+          "noticeSentAt": null,
+          "canEdit": true,
+          "lock": {
+            "locked": false,
+            "gate": null,
+            "gateLabel": null,
+            "outcomeKey": null,
+            "decidedById": null,
+            "decidedByName": null,
+            "decidedAt": null
+          }
+        },
+        "terms": {
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "termsToolingCommitment": null,
+          "termsMoq": null,
+          "termsPaymentTermsCode": null,
+          "termsPaymentTerms": null,
+          "paymentTermsNonstandard": false,
+          "termsNonstandard": false,
+          "termsToolingPayment": null,
+          "termsMilestoneNote": null,
+          "termsNotes": null,
+          "checkedAt": null,
+          "checkedByName": null,
+          "canEdit": true,
+          "canEditEngineering": false,
+          "capital": {
+            "toolingFundingModel": "NOT_DISCUSSED",
+            "moldOwnership": null,
+            "amortized": null,
+            "amortizationMonths": null,
+            "minSupply": null,
+            "agreementInPlace": null,
+            "agreementMonths": null,
+            "finalizedAt": null,
+            "finalizedByName": null,
+            "required": [
+              "funding_model",
+              "mold_ownership",
+              "amortization",
+              "min_supply",
+              "agreement"
+            ],
+            "canFinalize": false,
+            "finalizeBlockedReason": null
+          },
+          "exception": null,
+          "lock": {
+            "locked": false,
+            "gate": null,
+            "gateLabel": null,
+            "outcomeKey": null,
+            "decidedById": null,
+            "decidedByName": null,
+            "decidedAt": null
+          },
+          "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
+        },
+        "legal": {
+          "required": false,
+          "reasons": [],
+          "rule": {
+            "newCustomer": true,
+            "nonstandardTerms": true,
+            "toolingCommitment": true,
+            "toolingCommitmentAnswer": "yes"
+          },
+          "reviewedOn": null,
+          "reviewerName": null,
+          "note": null,
+          "recordedByName": null
+        },
+        "additionalApprovals": [],
+        "passThroughEligible": false,
+        "hold": {
+          "ownerId": null,
+          "ownerName": null,
+          "reasonLabel": null
+        },
+        "escalation": {
+          "canEscalate": true,
+          "routes": [
+            {
+              "code": "queue_priority",
+              "label": "Queue or priority conflict",
+              "description": "The upfront Engineering lead, then the CCQ Process Owner (slide 11)."
+            },
+            {
+              "code": "capacity",
+              "label": "Capacity dispute or displacing existing business",
+              "description": "Operations / Supply Chain leadership (named in settings) (slide 11)."
+            },
+            {
+              "code": "strategic_exception",
+              "label": "Strategic exception",
+              "description": "Sales leadership and Market Development (slide 10)."
+            },
+            {
+              "code": "pricing_exception",
+              "label": "Below-floor or \"fill the machine\" pricing",
+              "description": "Pricing leadership (slide 12)."
+            },
+            {
+              "code": "payback",
+              "label": "Payback outside guardrails",
+              "description": "The tier approver (slide 12)."
+            },
+            {
+              "code": "process",
+              "label": "A problem with the process itself",
+              "description": "The CCQ Process Owner (slide 8)."
+            }
+          ],
+          "processOwner": {
+            "name": null,
+            "label": "CCQ Process Owner (interim)"
+          }
+        }
+      },
+      "nextStep": {
+        "waitingOn": "approver",
+        "personName": null,
+        "state": "at_gate",
+        "since": null,
+        "gateKey": "G4",
+        "place": "decision",
+        "yourMove": false,
+        "hold": null
+      },
+      "requote": {
+        "requoteOf": null,
+        "requotedAs": null,
+        "draft": null,
+        "canStart": false,
+        "startFrom": null
+      }
+    }
+  },
+  "PricingLead GET /quotes/:qn/attachments": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "<uuid>",
+          "kind": "equipment_bom",
+          "fileName": "CSR BOM one-pager.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Viviane Carroll",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "cost_model",
+          "fileName": "cost_model.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Lorenza McGlynn",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "roi_model",
+          "fileName": "Payback (synthetic).xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Jordy Friesen",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "price_table",
+          "fileName": "price_table.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Brandi Franey",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": true,
+          "removeBlockedReason": null,
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        }
+      ],
+      "canUpload": true
+    }
+  },
+  "PricingLead GET /quotes/:qn/model-summaries": {
+    "status": 200,
+    "body": {
+      "visible": true,
+      "hiddenText": null,
+      "summaries": [
+        {
+          "attachmentId": "<uuid>",
+          "kind": "cost_model",
+          "version": 1,
+          "fileName": "cost_model.xlsx",
+          "uploadedByName": "Lorenza McGlynn",
+          "uploadedAt": "<time>",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
+          "fields": [],
+          "warnings": []
+        },
+        {
+          "attachmentId": "<uuid>",
+          "kind": "roi_model",
+          "version": 1,
+          "fileName": "Payback (synthetic).xlsx",
+          "uploadedByName": "Jordy Friesen",
+          "uploadedAt": "<time>",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
+          "fields": [],
+          "warnings": []
+        },
+        {
+          "attachmentId": "<uuid>",
+          "kind": "price_table",
+          "version": 1,
+          "fileName": "price_table.xlsx",
+          "uploadedByName": "Brandi Franey",
+          "uploadedAt": "<time>",
+          "status": "not_configured",
+          "reason": null,
+          "reasonText": "No summary is set up for this kind of file yet.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": true,
+          "fields": [],
+          "warnings": []
+        }
+      ],
+      "costingColumns": null
+    }
+  },
+  "PricingLead GET /quotes/:qn/timeline": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "kind": "price_table",
+            "size": 260,
+            "version": 1,
+            "fileName": "price_table.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Jordy Friesen",
+          "at": "<time>",
+          "payload": {
+            "kind": "roi_model",
+            "size": 260,
+            "version": 1,
+            "fileName": "Payback (synthetic).xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "kind": "cost_model",
+            "size": 260,
+            "version": 1,
+            "fileName": "cost_model.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "kind": "equipment_bom",
+            "size": 260,
+            "version": 1,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capacity_evidence_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "rows": 1,
+            "added": 1,
+            "removed": 0,
+            "updated": 0
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capacity_signoff",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Connie Moore",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "byName": "Connie Moore",
+            "status": "approved"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capital_needed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "gateKey": "G2",
+            "capitalLikelySet": true,
+            "prelimCapitalUsd": 250000
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "eng_review_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "fields": [
+              "processType",
+              "machineType",
+              "plantCode",
+              "cavitation",
+              "cycleTimeS",
+              "prelimCapitalUsd"
+            ]
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "engineer_assigned",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "<uuid>",
+            "from": null,
+            "toName": "Emil Funk",
+            "fromName": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G3",
+            "outcomeKey": "submit",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Delphia Stoltenberg",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G1",
+            "outcomeKey": "advance",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G2",
+            "outcomeKey": "proceed",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "payback_requested",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "byName": "Brandi Franey",
+            "quoteVersion": 1
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "price_approval_recorded",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "approvedAt": "<time>",
+            "quoteVersion": 1,
+            "approvedByName": "Lorenza McGlynn"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "pricing_record_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "fields": ["capital readiness"],
+            "quoteVersion": 1
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "priority_score_changed",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": 60.5,
+            "from": 62,
+            "tierTo": "HIGH",
+            "trigger": "input_change",
+            "tierFrom": "HIGH",
+            "overridden": false,
+            "tierChanged": false,
+            "modelVersion": 2
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "quote_created",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Patience Runolfsdottir",
+          "at": "<time>",
+          "payload": {
+            "draftId": "<uuid>",
+            "warnings": [
+              "DRAWING_MISSING:drawing_status",
+              "ENRICH:requested_payment_terms",
+              "ENRICH:price_basis",
+              "ENRICH:packaging_notes"
+            ],
+            "sfOpportunityId": "006SYN1DufrWVJeF7O"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "scheduler_assigned",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "<uuid>",
+            "from": null,
+            "toName": "Connie Moore",
+            "fromName": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "to": "FINAL_REVIEW",
+            "from": "QUOTING"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Delphia Stoltenberg",
+          "at": "<time>",
+          "payload": {
+            "to": "ENG_REVIEW",
+            "from": "INTAKE"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "QUOTING",
+            "from": "ENG_REVIEW"
+          },
+          "comment": null,
+          "override": null
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "PricingLead GET /quotes/:qn/review-summary": {
+    "status": 200,
+    "body": {
+      "quote": {
+        "id": "<uuid>",
+        "quoteNumber": "<quote>",
+        "itemCount": 1,
+        "itemsSummary": null,
+        "stageKey": "FINAL_REVIEW",
+        "status": "active",
+        "version": 1,
+        "sfOpportunityId": "006SYN1DufrWVJeF7O",
+        "sfOpportunityUrl": null,
+        "opportunityName": "Blanda Packaging Supply / Gripping Essence / 24oz PCR-HDPE Cylinder 38-400",
+        "customerName": "Stiedemann LLC (synthetic)",
+        "customerStatus": "existing",
+        "kamUserId": "<uuid>",
+        "kamName": "Patience Runolfsdottir",
+        "requestClass": "CCQ",
+        "productFamily": "BOTTLE",
+        "market": "FOOD",
+        "subMarket": "FOOD_SNACKS",
+        "resin": "HDPE",
+        "estAnnualVolume": 750000,
+        "estAnnualRevenue": 150000,
+        "expectedCloseDate": "2027-01-21",
+        "submittedAt": "<time>",
+        "reviewDate": null,
+        "priority": {
+          "visible": true,
+          "score": 60.5,
+          "tier": "HIGH",
+          "tierLabel": "High",
+          "computedTier": "HIGH",
+          "computedTierLabel": "High",
+          "tierOverridden": false,
+          "modelVersion": 2,
+          "breakdown": [
+            {
+              "key": "revenue",
+              "label": "Estimated annual revenue",
+              "weight": 0.2,
+              "raw": 150000,
+              "points": 70,
+              "contribution": 14,
+              "explanation": "150,000 is in the band 100,000 to under 250,000 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "volume",
+              "label": "Estimated annual volume",
+              "weight": 0.15,
+              "raw": 750000,
+              "points": 70,
+              "contribution": 10.5,
+              "explanation": "750,000 is in the band 500,000 to under 2,000,000 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "strategic_fit",
+              "label": "Strategic fit (where to play)",
+              "weight": 0.15,
+              "raw": "FOOD",
+              "points": 50,
+              "contribution": 7.5,
+              "explanation": "FOOD (not listed, default) → 50 points",
+              "unknown": false,
+              "sensitive": false,
+              "provisional": true
+            },
+            {
+              "key": "capital_exposure",
+              "label": "Capital exposure",
+              "weight": 0.15,
+              "raw": 250000,
+              "points": 40,
+              "contribution": 6,
+              "explanation": "250,000 is in the band 250,000 to under 1,000,000 → 40 points (inverse scale)",
+              "unknown": false,
+              "sensitive": true
+            },
+            {
+              "key": "customer_risk",
+              "label": "Customer risk",
+              "weight": 0.1,
+              "raw": "existing",
+              "points": 80,
+              "contribution": 8,
+              "explanation": "existing → 80 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "product_fit",
+              "label": "Product fit",
+              "weight": 0.15,
+              "raw": "BOTTLE+HDPE",
+              "points": 50,
+              "contribution": 7.5,
+              "explanation": "BOTTLE+HDPE (not listed, default) → 50 points",
+              "unknown": false,
+              "sensitive": false,
+              "provisional": true
+            },
+            {
+              "key": "timing",
+              "label": "Timing (days to quote needed by)",
+              "weight": 0.1,
+              "raw": 36,
+              "points": 70,
+              "contribution": 7,
+              "explanation": "36 is in the band 30 to under 90 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            }
+          ],
+          "unknowns": []
+        },
+        "warnings": []
+      },
+      "intake": {
+        "description": null,
+        "standardDescription": "16 oz Bottle, HDPE",
+        "components": ["CONTAINER"],
+        "drawingStatus": "HAVE_DRAWING",
+        "neckFinish": null,
+        "packagingType": "BULK",
+        "packagingNotes": null,
+        "commentsForEngineering": null,
+        "shipTo": {
+          "line1": "1 Test St",
+          "city": "Testville",
+          "state": "MO",
+          "postal": "63101",
+          "country": "US"
+        },
+        "facts": {
+          "quoteNeededBy": "2026-12-15",
+          "productNeededBy": "2027-03-01",
+          "neckDiameter": "38",
+          "neckDiameterCustom": null,
+          "neckFinishType": "400",
+          "neckFinishTypeCustom": null,
+          "neckSpecialFeature": null,
+          "neckSpecialFeatureCustom": null,
+          "resinCustomerSpecified": false,
+          "resinGrade": null,
+          "pcrLevel": "0",
+          "pcrLevelOther": null,
+          "additive": null,
+          "colorType": "NATURAL",
+          "colorDescription": null,
+          "additives": null,
+          "quoteVariantsNote": null,
+          "endUserName": null,
+          "distributorOrFillerName": null,
+          "channelConflictChecks": [],
+          "linerSpec": null,
+          "labelsPurchasedBy": null,
+          "decorationTypes": [],
+          "decorationPrintColors": null,
+          "heightMm": 180,
+          "widthOrDiameterMm": 65,
+          "depthMm": 65,
+          "gramWeightG": 24,
+          "modifyExistingMold": false,
+          "existingMoldRef": null,
+          "moldChangeDescription": null,
+          "rfpLink": null,
+          "requestedPaymentTerms": null,
+          "requestedPaymentTermsOther": null,
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "returnableDunnage": false,
+          "priceBasis": null,
+          "freightType": null,
+          "freightSpecialArrangements": null,
+          "bidReference": null,
+          "customerSharePct": null,
+          "conceptAssumptions": null,
+          "toolingCommitment": null,
+          "stockHoldRequested": null,
+          "stockHoldWeeks": null,
+          "stockHoldNote": null,
+          "productFamilyOther": null,
+          "componentOther": null,
+          "decorationTypeOther": null,
+          "guardrailWarning": null
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid>",
+          "itemNo": 1,
+          "label": null,
+          "name": "Item 1",
+          "productFamily": "BOTTLE",
+          "productFamilyLabel": "Bottle",
+          "resin": "HDPE",
+          "resinLabel": "HDPE",
+          "containerSize": "16 oz",
+          "standardDescription": "16 oz Bottle, HDPE",
+          "estAnnualVolume": 750000,
+          "productNeededBy": "2027-03-01",
+          "plantCode": "AURORA",
+          "plantLabel": "Aurora",
+          "machineType": "EBM",
+          "machineTypeLabel": "EBM",
+          "cavitation": 8,
+          "prelimCapitalUsd": 250000
+        }
+      ],
+      "engineering": {
+        "inQueue": false,
+        "assignedEngineerId": "<uuid>",
+        "assignedEngineerName": "Emil Funk",
+        "assignedAt": "<time>",
+        "assignedSchedulerId": "<uuid>",
+        "assignedSchedulerName": "Connie Moore",
+        "assignedSchedulerAt": "<time>",
+        "acceptedAt": null,
+        "acceptedByName": null,
+        "review": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "AURORA",
+          "cavitation": 8,
+          "cycleTimeS": 14.5,
+          "toolingNotes": null,
+          "machinePlatform": null,
+          "downstreamEquipmentNotes": null,
+          "prelimCapitalUsd": 250000,
+          "technicalConceptNotes": null,
+          "equipmentBomNotes": null,
+          "supplyChainNotes": null,
+          "twoStep": false,
+          "preformPlantCode": null,
+          "blowPlantCode": null,
+          "preformNumber": null,
+          "twoStepFreightNote": null,
+          "unitsPerBag": null,
+          "unitsPerTray": null,
+          "unitsPerCase": null,
+          "unitsPerPallet": null,
+          "moldLeadTime": null,
+          "packersPerLine": null,
+          "operatorsPerLine": null,
+          "packMethod": null,
+          "packContainerItemNo": null,
+          "packContainerDescription": null,
+          "containersPerLayer": null,
+          "layersPerPallet": null,
+          "palletBuildHeight": null,
+          "palletType": null,
+          "palletsPerTrailer": null,
+          "specialPackagingNote": null,
+          "returnableDunnageDescription": null,
+          "returnableDunnageCostUsd": null,
+          "toolingMarkupPct": null,
+          "costLines": [],
+          "costTotals": null,
+          "packOut": {
+            "piecesPerContainer": null,
+            "containersPerPallet": null,
+            "piecesPerPallet": null,
+            "piecesPerPalletCalculated": false,
+            "piecesPerTrailer": null
+          },
+          "laborTotalPerLine": null,
+          "updatedAt": "<time>"
+        },
+        "capacityEvidence": [
+          {
+            "id": "<uuid>",
+            "site": "AURORA",
+            "lineAsset": null,
+            "assumedEffectivenessPct": 70,
+            "cycleTimeS": 14.5,
+            "utilizationBeforePct": 62,
+            "allocatedAnnualVolume": 750000,
+            "scheduledRunDaysPerYear": 350,
+            "utilizationAfterPct": 68.42,
+            "utilizationLevel": "ok",
+            "analysisDate": "2026-10-26",
+            "analystId": "<uuid>",
+            "analystName": "Emil Funk",
+            "notes": null
+          }
+        ],
+        "quoteAnnualVolume": 750000,
+        "capacityBasis": {
+          "scheduledRunDaysPerYear": 350,
+          "warnAbovePct": 85,
+          "basisLabel": "Trailing 12 months actual, trending OEE (provisional, D-021)"
+        },
+        "allocationWarning": null,
+        "selectedLabels": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "Aurora"
+        },
+        "productFacts": [
+          {
+            "key": "resin",
+            "label": "Resin",
+            "value": "HDPE"
+          },
+          {
+            "key": "market",
+            "label": "Market",
+            "value": "Food › Snacks & Confections"
+          },
+          {
+            "key": "neck",
+            "label": "Neck",
+            "value": "38 mm / 400"
+          },
+          {
+            "key": "pcr",
+            "label": "PCR",
+            "value": "0% / Virgin"
+          },
+          {
+            "key": "color",
+            "label": "Color",
+            "value": "Natural"
+          }
+        ],
+        "capacitySignoff": {
+          "status": "approved",
+          "byName": "Connie Moore",
+          "at": "<time>",
+          "note": null
+        },
+        "canSignOffCapacity": false,
+        "canEditCapacity": false,
+        "processPairLegacy": false,
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G2",
+          "gateLabel": "Feasible solution?",
+          "outcomeKey": "proceed",
+          "decidedById": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>"
+        },
+        "canAccept": false,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "returnTargets": [
+            {
+              "target": "assignee",
+              "name": "Emil Funk"
+            },
+            {
+              "target": "scheduler",
+              "name": "Connie Moore"
+            }
+          ],
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "parts": {
+            "engineer": {
+              "ownerName": "Emil Funk",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            },
+            "scheduler": {
+              "ownerName": "Connie Moore",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            }
+          },
+          "canSubmitCapacity": false
+        },
+        "equipmentBom": {
+          "current": {
+            "id": "<uuid>",
+            "version": 1,
+            "current": true,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "uploadedById": "<uuid>",
+            "uploadedByName": "Viviane Carroll",
+            "uploadedAt": "<time>",
+            "note": null,
+            "available": true
+          },
+          "versions": [
+            {
+              "id": "<uuid>",
+              "version": 1,
+              "current": true,
+              "fileName": "CSR BOM one-pager.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Viviane Carroll",
+              "uploadedAt": "<time>",
+              "note": null,
+              "available": true
+            }
+          ],
+          "canUpload": false,
+          "requiredForCapital": true,
+          "requiredWhenText": "Required to advance when preliminary capital is above $0"
+        },
+        "suggestedEngineer": null,
+        "items": [
+          {
+            "id": "<uuid>",
+            "itemNo": 1,
+            "label": null,
+            "name": "Item 1",
+            "containerSize": "16 oz",
+            "review": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "AURORA",
+              "cavitation": 8,
+              "cycleTimeS": 14.5,
+              "toolingNotes": null,
+              "machinePlatform": null,
+              "downstreamEquipmentNotes": null,
+              "prelimCapitalUsd": 250000,
+              "technicalConceptNotes": null,
+              "equipmentBomNotes": null,
+              "supplyChainNotes": null,
+              "twoStep": false,
+              "preformPlantCode": null,
+              "blowPlantCode": null,
+              "preformNumber": null,
+              "twoStepFreightNote": null,
+              "unitsPerBag": null,
+              "unitsPerTray": null,
+              "unitsPerCase": null,
+              "unitsPerPallet": null,
+              "moldLeadTime": null,
+              "packersPerLine": null,
+              "operatorsPerLine": null,
+              "packMethod": null,
+              "packContainerItemNo": null,
+              "packContainerDescription": null,
+              "containersPerLayer": null,
+              "layersPerPallet": null,
+              "palletBuildHeight": null,
+              "palletType": null,
+              "palletsPerTrailer": null,
+              "specialPackagingNote": null,
+              "returnableDunnageDescription": null,
+              "returnableDunnageCostUsd": null,
+              "toolingMarkupPct": null,
+              "costLines": [],
+              "costTotals": null,
+              "packOut": {
+                "piecesPerContainer": null,
+                "containersPerPallet": null,
+                "piecesPerPallet": null,
+                "piecesPerPalletCalculated": false,
+                "piecesPerTrailer": null
+              },
+              "laborTotalPerLine": null,
+              "updatedAt": "<time>"
+            },
+            "capacityEvidence": [
+              {
+                "id": "<uuid>",
+                "site": "AURORA",
+                "lineAsset": null,
+                "assumedEffectivenessPct": 70,
+                "cycleTimeS": 14.5,
+                "utilizationBeforePct": 62,
+                "allocatedAnnualVolume": 750000,
+                "scheduledRunDaysPerYear": 350,
+                "utilizationAfterPct": 68.42,
+                "utilizationLevel": "ok",
+                "analysisDate": "2026-10-26",
+                "analystId": "<uuid>",
+                "analystName": "Emil Funk",
+                "notes": null
+              }
+            ],
+            "annualVolume": 750000,
+            "allocationWarning": null,
+            "selectedLabels": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "Aurora"
+            },
+            "productFacts": [
+              {
+                "key": "resin",
+                "label": "Resin",
+                "value": "HDPE"
+              },
+              {
+                "key": "market",
+                "label": "Market",
+                "value": "Food › Snacks & Confections"
+              },
+              {
+                "key": "neck",
+                "label": "Neck",
+                "value": "38 mm / 400"
+              },
+              {
+                "key": "pcr",
+                "label": "PCR",
+                "value": "0% / Virgin"
+              },
+              {
+                "key": "color",
+                "label": "Color",
+                "value": "Natural"
+              }
+            ],
+            "processPairLegacy": false,
+            "toDo": []
+          }
+        ],
+        "costTotals": null,
+        "returnableDunnage": false
+      },
+      "quoting": {
+        "inQuoting": false,
+        "approval": {
+          "approved": true,
+          "approvedAt": "<time>",
+          "approvedByName": "Lorenza McGlynn",
+          "quoteVersion": 1
+        },
+        "g2": {
+          "outcomeKey": "proceed",
+          "outcomeLabel": "Advance",
+          "decidedAt": "<time>",
+          "decidedByName": "Viviane Carroll",
+          "note": null
+        },
+        "capitalNeeded": true,
+        "pricingRecord": {
+          "quoteVersion": 1,
+          "priceApprovedBy": "<uuid>",
+          "priceApprovedByName": "Lorenza McGlynn",
+          "priceApprovedAt": "<time>",
+          "pricingBasisNote": null,
+          "approvedRangeNote": null,
+          "erfRefs": [],
+          "costingCompleted": true,
+          "costingAttestedByName": "Lorenza McGlynn",
+          "costingAttestedAt": "<time>",
+          "capitalReadiness": "pre_approved",
+          "cerReference": null,
+          "capitalNotes": null,
+          "capitalPendingJustification": null,
+          "warnings": [],
+          "updatedAt": "<time>"
+        },
+        "pricingRecords": [],
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G3",
+          "gateLabel": "Price approved",
+          "outcomeKey": "submit",
+          "decidedById": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>"
+        },
+        "assignedPricerId": null,
+        "assignedPricerName": null,
+        "pricerAssignedAt": null,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null
+        },
+        "pricingUsers": [],
+        "refFormats": {
+          "erf": {
+            "label": "Legacy ERF number",
+            "pattern": "^(ERF|EP)\\d{2}-\\d{2,5}$",
+            "example": "ERF25-123"
+          }
+        },
+        "steps": {
+          "current": "done",
+          "costing": {
+            "status": "done",
+            "model": {
+              "id": "<uuid>",
+              "kind": "cost_model",
+              "version": 1,
+              "fileName": "cost_model.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Lorenza McGlynn",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "attested": true,
+            "attestedByName": "Lorenza McGlynn",
+            "attestedAt": "<time>",
+            "noModelOnFile": false,
+            "canUpload": false
+          },
+          "roi": {
+            "status": "done",
+            "required": true,
+            "reasons": ["Capital is flagged likely"],
+            "hint": "Finance’s payback model may be useful here: Capital is flagged likely",
+            "notRequiredText": null,
+            "request": {
+              "status": "received",
+              "requestedByName": "Brandi Franey",
+              "requestedAt": "<time>",
+              "note": null,
+              "withdrawnByName": null,
+              "withdrawnAt": null,
+              "withdrawReason": null
+            },
+            "canRequest": false,
+            "canWithdraw": false,
+            "financeUsers": 1,
+            "model": {
+              "id": "<uuid>",
+              "kind": "roi_model",
+              "version": 1,
+              "fileName": "Payback (synthetic).xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Jordy Friesen",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "olderThanCostModel": false,
+            "canUpload": false
+          },
+          "price": {
+            "status": "done",
+            "confirmedByName": "Brandi Franey",
+            "confirmedAt": "<time>",
+            "priceTable": {
+              "id": "<uuid>",
+              "kind": "price_table",
+              "version": 1,
+              "fileName": "price_table.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Brandi Franey",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "canUploadPriceTable": false
+          }
+        }
+      },
+      "attachments": [
+        {
+          "id": "<uuid>",
+          "kind": "equipment_bom",
+          "fileName": "CSR BOM one-pager.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Viviane Carroll",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "cost_model",
+          "fileName": "cost_model.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Lorenza McGlynn",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "roi_model",
+          "fileName": "Payback (synthetic).xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Jordy Friesen",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "price_table",
+          "fileName": "price_table.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Brandi Franey",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        }
+      ],
+      "termsAndLegal": {
+        "toolingFundingModel": "NOT_DISCUSSED",
+        "toolingFundingModelLabel": "To be determined",
+        "termsToolingCommitment": null,
+        "termsMoq": null,
+        "termsPaymentTermsCode": null,
+        "termsPaymentTermsLabel": null,
+        "termsPaymentTerms": null,
+        "termsNonstandard": false,
+        "termsToolingPayment": null,
+        "termsToolingPaymentLabel": null,
+        "termsMilestoneNote": null,
+        "termsNotes": null,
+        "checkedAt": null,
+        "checkedByName": null,
+        "capital": {
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "moldOwnership": null,
+          "amortized": null,
+          "amortizationMonths": null,
+          "minSupply": null,
+          "agreementInPlace": null,
+          "agreementMonths": null,
+          "finalizedAt": null,
+          "finalizedByName": null,
+          "required": [
+            "funding_model",
+            "mold_ownership",
+            "amortization",
+            "min_supply",
+            "agreement"
+          ],
+          "canFinalize": false,
+          "finalizeBlockedReason": null
+        },
+        "exception": null,
+        "additionalApprovals": [],
+        "legal": {
+          "required": false,
+          "reasons": [],
+          "reviewedOn": null,
+          "reviewerName": null,
+          "note": null
+        },
+        "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
+      },
+      "warnings": [],
+      "decisions": [
+        {
+          "id": "<uuid>",
+          "gateKey": "G3",
+          "outcomeKey": "submit",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G2",
+          "outcomeKey": "proceed",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G1",
+          "outcomeKey": "advance",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Delphia Stoltenberg",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        }
+      ],
+      "proposal": {
+        "issuedAt": null,
+        "validityUntil": null,
+        "validityDaysDefault": 30
+      },
+      "inFinalReview": true,
+      "availableActions": [],
+      "canDecide": false,
+      "blockedBy": [],
+      "requirement": null,
+      "commercialRedacted": false
+    }
+  },
+  "PricingLead GET /quotes/:qn/capacity-evidence.csv": {
+    "status": 200,
+    "body": "\"quote_number\",\"generated_at_utc\",\"basis\",\"item\",\"site\",\"line_asset\",\"assumed_effectiveness_pct\",\"cycle_time_s\",\"cavitation\",\"scheduled_run_days_per_year\",\"allocated_annual_volume\",\"annual_capacity_units\",\"utilization_before_pct\",\"utilization_after_pct\",\"status\",\"analysis_date\",\"analyst\",\"notes\"\r\n\"<quote>\",\"<time>\",\"Trailing 12 months actual, trending OEE (provisional, D-021)\",\"Item 1\",\"Aurora\",\"\",\"70\",\"14.5\",\"8\",\"350\",\"750000\",\"11678897\",\"62\",\"68.4\",\"within limit\",\"2026-10-26\",\"Emil Funk\",\"\"\r\n"
+  },
+  "KAM GET /quotes/:qn": {
+    "status": 200,
+    "body": {
+      "id": "<uuid>",
+      "quoteNumber": "<quote>",
+      "itemCount": 1,
+      "itemsSummary": null,
+      "stageKey": "FINAL_REVIEW",
+      "status": "active",
+      "version": 1,
+      "sfOpportunityId": "006SYN1DufrWVJeF7O",
+      "sfOpportunityUrl": null,
+      "opportunityName": "Blanda Packaging Supply / Gripping Essence / 24oz PCR-HDPE Cylinder 38-400",
+      "customerName": "Stiedemann LLC (synthetic)",
+      "customerStatus": "existing",
+      "kamUserId": "<uuid>",
+      "kamName": "Patience Runolfsdottir",
+      "requestClass": "CCQ",
+      "productFamily": "BOTTLE",
+      "market": "FOOD",
+      "subMarket": "FOOD_SNACKS",
+      "resin": "HDPE",
+      "estAnnualVolume": 750000,
+      "estAnnualRevenue": 150000,
+      "expectedCloseDate": "2027-01-21",
+      "submittedAt": "<time>",
+      "reviewDate": null,
+      "priority": {
+        "visible": true,
+        "score": 60.5,
+        "tier": "HIGH",
+        "tierLabel": "High",
+        "computedTier": "HIGH",
+        "computedTierLabel": "High",
+        "tierOverridden": false,
+        "modelVersion": 2,
+        "breakdown": [
+          {
+            "key": "revenue",
+            "label": "Estimated annual revenue",
+            "weight": 0.2,
+            "raw": 150000,
+            "points": 70,
+            "contribution": 14,
+            "explanation": "150,000 is in the band 100,000 to under 250,000 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "volume",
+            "label": "Estimated annual volume",
+            "weight": 0.15,
+            "raw": 750000,
+            "points": 70,
+            "contribution": 10.5,
+            "explanation": "750,000 is in the band 500,000 to under 2,000,000 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "strategic_fit",
+            "label": "Strategic fit (where to play)",
+            "weight": 0.15,
+            "raw": "FOOD",
+            "points": 50,
+            "contribution": 7.5,
+            "explanation": "FOOD (not listed, default) → 50 points",
+            "unknown": false,
+            "sensitive": false,
+            "provisional": true
+          },
+          {
+            "key": "capital_exposure",
+            "label": "Capital exposure",
+            "weight": 0.15,
+            "raw": 250000,
+            "points": 40,
+            "contribution": 6,
+            "explanation": "250,000 is in the band 250,000 to under 1,000,000 → 40 points (inverse scale)",
+            "unknown": false,
+            "sensitive": true
+          },
+          {
+            "key": "customer_risk",
+            "label": "Customer risk",
+            "weight": 0.1,
+            "raw": "existing",
+            "points": 80,
+            "contribution": 8,
+            "explanation": "existing → 80 points",
+            "unknown": false,
+            "sensitive": false
+          },
+          {
+            "key": "product_fit",
+            "label": "Product fit",
+            "weight": 0.15,
+            "raw": "BOTTLE+HDPE",
+            "points": 50,
+            "contribution": 7.5,
+            "explanation": "BOTTLE+HDPE (not listed, default) → 50 points",
+            "unknown": false,
+            "sensitive": false,
+            "provisional": true
+          },
+          {
+            "key": "timing",
+            "label": "Timing (days to quote needed by)",
+            "weight": 0.1,
+            "raw": 36,
+            "points": 70,
+            "contribution": 7,
+            "explanation": "36 is in the band 30 to under 90 → 70 points",
+            "unknown": false,
+            "sensitive": false
+          }
+        ],
+        "unknowns": []
+      },
+      "warnings": [],
+      "items": [
+        {
+          "id": "<uuid>",
+          "itemNo": 1,
+          "label": null,
+          "name": "Item 1",
+          "productFamily": "BOTTLE",
+          "productFamilyLabel": "Bottle",
+          "resin": "HDPE",
+          "resinLabel": "HDPE",
+          "containerSize": "16 oz",
+          "standardDescription": "16 oz Bottle, HDPE",
+          "estAnnualVolume": 750000,
+          "productNeededBy": "2027-03-01",
+          "plantCode": "AURORA",
+          "plantLabel": "Aurora",
+          "machineType": "EBM",
+          "machineTypeLabel": "EBM",
+          "cavitation": 8,
+          "prelimCapitalUsd": 250000
+        }
+      ],
+      "description": null,
+      "standardDescription": "16 oz Bottle, HDPE",
+      "components": ["CONTAINER"],
+      "drawingStatus": "HAVE_DRAWING",
+      "neckFinish": null,
+      "packagingType": "BULK",
+      "packagingNotes": null,
+      "commentsForEngineering": null,
+      "shipTo": {
+        "line1": "1 Test St",
+        "city": "Testville",
+        "state": "MO",
+        "postal": "63101",
+        "country": "US"
+      },
+      "intakeFacts": {
+        "quoteNeededBy": "2026-12-15",
+        "productNeededBy": "2027-03-01",
+        "neckDiameter": "38",
+        "neckDiameterCustom": null,
+        "neckFinishType": "400",
+        "neckFinishTypeCustom": null,
+        "neckSpecialFeature": null,
+        "neckSpecialFeatureCustom": null,
+        "resinCustomerSpecified": false,
+        "resinGrade": null,
+        "pcrLevel": "0",
+        "pcrLevelOther": null,
+        "additive": null,
+        "colorType": "NATURAL",
+        "colorDescription": null,
+        "additives": null,
+        "quoteVariantsNote": null,
+        "endUserName": null,
+        "distributorOrFillerName": null,
+        "channelConflictChecks": [],
+        "linerSpec": null,
+        "labelsPurchasedBy": null,
+        "decorationTypes": [],
+        "decorationPrintColors": null,
+        "heightMm": 180,
+        "widthOrDiameterMm": 65,
+        "depthMm": 65,
+        "gramWeightG": 24,
+        "modifyExistingMold": false,
+        "existingMoldRef": null,
+        "moldChangeDescription": null,
+        "rfpLink": null,
+        "requestedPaymentTerms": null,
+        "requestedPaymentTermsOther": null,
+        "toolingFundingModel": "NOT_DISCUSSED",
+        "returnableDunnage": false,
+        "priceBasis": null,
+        "freightType": null,
+        "freightSpecialArrangements": null,
+        "bidReference": null,
+        "customerSharePct": null,
+        "conceptAssumptions": null,
+        "toolingCommitment": null,
+        "stockHoldRequested": null,
+        "stockHoldWeeks": null,
+        "stockHoldNote": null,
+        "productFamilyOther": null,
+        "componentOther": null,
+        "decorationTypeOther": null,
+        "guardrailWarning": null
+      },
+      "outcome": null,
+      "outcomeReasonCode": null,
+      "closedAt": null,
+      "proposalIssuedAt": null,
+      "validityUntil": null,
+      "decisions": [
+        {
+          "id": "<uuid>",
+          "gateKey": "G3",
+          "outcomeKey": "submit",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G2",
+          "outcomeKey": "proceed",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G1",
+          "outcomeKey": "advance",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Delphia Stoltenberg",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        }
+      ],
+      "availableActions": [],
+      "blockedDecisions": [],
+      "rework": null,
+      "overridableFields": [
+        {
+          "field": "priority_tier",
+          "label": "Priority tier",
+          "approval": "self",
+          "canRequest": false,
+          "currentValue": "HIGH",
+          "pending": null,
+          "applied": null
+        },
+        {
+          "field": "ship_to",
+          "label": "Ship-to",
+          "approval": "self",
+          "canRequest": true,
+          "currentValue": {
+            "city": "Testville",
+            "line1": "1 Test St",
+            "state": "MO",
+            "postal": "63101",
+            "country": "US"
+          },
+          "pending": null,
+          "applied": null
+        },
+        {
+          "field": "queue_position",
+          "label": "Engineering queue position",
+          "approval": "self",
+          "canRequest": false,
+          "currentValue": null,
+          "pending": null,
+          "applied": null
+        }
+      ],
+      "engineering": {
+        "inQueue": false,
+        "assignedEngineerId": "<uuid>",
+        "assignedEngineerName": "Emil Funk",
+        "assignedAt": "<time>",
+        "assignedSchedulerId": "<uuid>",
+        "assignedSchedulerName": "Connie Moore",
+        "assignedSchedulerAt": "<time>",
+        "acceptedAt": null,
+        "acceptedByName": null,
+        "review": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "AURORA",
+          "cavitation": 8,
+          "cycleTimeS": 14.5,
+          "toolingNotes": null,
+          "machinePlatform": null,
+          "downstreamEquipmentNotes": null,
+          "prelimCapitalUsd": 250000,
+          "technicalConceptNotes": null,
+          "equipmentBomNotes": null,
+          "supplyChainNotes": null,
+          "twoStep": false,
+          "preformPlantCode": null,
+          "blowPlantCode": null,
+          "preformNumber": null,
+          "twoStepFreightNote": null,
+          "unitsPerBag": null,
+          "unitsPerTray": null,
+          "unitsPerCase": null,
+          "unitsPerPallet": null,
+          "moldLeadTime": null,
+          "packersPerLine": null,
+          "operatorsPerLine": null,
+          "packMethod": null,
+          "packContainerItemNo": null,
+          "packContainerDescription": null,
+          "containersPerLayer": null,
+          "layersPerPallet": null,
+          "palletBuildHeight": null,
+          "palletType": null,
+          "palletsPerTrailer": null,
+          "specialPackagingNote": null,
+          "returnableDunnageDescription": null,
+          "returnableDunnageCostUsd": null,
+          "toolingMarkupPct": null,
+          "costLines": [],
+          "costTotals": null,
+          "packOut": {
+            "piecesPerContainer": null,
+            "containersPerPallet": null,
+            "piecesPerPallet": null,
+            "piecesPerPalletCalculated": false,
+            "piecesPerTrailer": null
+          },
+          "laborTotalPerLine": null,
+          "updatedAt": "<time>"
+        },
+        "capacityEvidence": [
+          {
+            "id": "<uuid>",
+            "site": "AURORA",
+            "lineAsset": null,
+            "assumedEffectivenessPct": 70,
+            "cycleTimeS": 14.5,
+            "utilizationBeforePct": 62,
+            "allocatedAnnualVolume": 750000,
+            "scheduledRunDaysPerYear": 350,
+            "utilizationAfterPct": 68.42,
+            "utilizationLevel": "ok",
+            "analysisDate": "2026-10-26",
+            "analystId": "<uuid>",
+            "analystName": "Emil Funk",
+            "notes": null
+          }
+        ],
+        "quoteAnnualVolume": 750000,
+        "capacityBasis": {
+          "scheduledRunDaysPerYear": 350,
+          "warnAbovePct": 85,
+          "basisLabel": "Trailing 12 months actual, trending OEE (provisional, D-021)"
+        },
+        "allocationWarning": null,
+        "selectedLabels": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "Aurora"
+        },
+        "productFacts": [
+          {
+            "key": "resin",
+            "label": "Resin",
+            "value": "HDPE"
+          },
+          {
+            "key": "market",
+            "label": "Market",
+            "value": "Food › Snacks & Confections"
+          },
+          {
+            "key": "neck",
+            "label": "Neck",
+            "value": "38 mm / 400"
+          },
+          {
+            "key": "pcr",
+            "label": "PCR",
+            "value": "0% / Virgin"
+          },
+          {
+            "key": "color",
+            "label": "Color",
+            "value": "Natural"
+          }
+        ],
+        "capacitySignoff": {
+          "status": "approved",
+          "byName": "Connie Moore",
+          "at": "<time>",
+          "note": null
+        },
+        "canSignOffCapacity": false,
+        "canEditCapacity": false,
+        "processPairLegacy": false,
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G2",
+          "gateLabel": "Feasible solution?",
+          "outcomeKey": "proceed",
+          "decidedById": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>"
+        },
+        "canAccept": false,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "returnTargets": [
+            {
+              "target": "assignee",
+              "name": "Emil Funk"
+            },
+            {
+              "target": "scheduler",
+              "name": "Connie Moore"
+            }
+          ],
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "requiredFields": [
+            "process_type",
+            "machine_type",
+            "plant_code",
+            "cavitation",
+            "cycle_time_s",
+            "prelim_capital_usd",
+            "eng_capital_needed",
+            "equipment_bom_on_file"
+          ],
+          "parts": {
+            "engineer": {
+              "ownerName": "Emil Funk",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            },
+            "scheduler": {
+              "ownerName": "Connie Moore",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            }
+          },
+          "canSubmitCapacity": false
+        },
+        "equipmentBom": {
+          "current": {
+            "id": "<uuid>",
+            "version": 1,
+            "current": true,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "uploadedById": "<uuid>",
+            "uploadedByName": "Viviane Carroll",
+            "uploadedAt": "<time>",
+            "note": null,
+            "available": true
+          },
+          "versions": [
+            {
+              "id": "<uuid>",
+              "version": 1,
+              "current": true,
+              "fileName": "CSR BOM one-pager.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Viviane Carroll",
+              "uploadedAt": "<time>",
+              "note": null,
+              "available": true
+            }
+          ],
+          "canUpload": false,
+          "requiredForCapital": true,
+          "requiredWhenText": "Required to advance when preliminary capital is above $0"
+        },
+        "suggestedEngineer": null,
+        "items": [
+          {
+            "id": "<uuid>",
+            "itemNo": 1,
+            "label": null,
+            "name": "Item 1",
+            "containerSize": "16 oz",
+            "review": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "AURORA",
+              "cavitation": 8,
+              "cycleTimeS": 14.5,
+              "toolingNotes": null,
+              "machinePlatform": null,
+              "downstreamEquipmentNotes": null,
+              "prelimCapitalUsd": 250000,
+              "technicalConceptNotes": null,
+              "equipmentBomNotes": null,
+              "supplyChainNotes": null,
+              "twoStep": false,
+              "preformPlantCode": null,
+              "blowPlantCode": null,
+              "preformNumber": null,
+              "twoStepFreightNote": null,
+              "unitsPerBag": null,
+              "unitsPerTray": null,
+              "unitsPerCase": null,
+              "unitsPerPallet": null,
+              "moldLeadTime": null,
+              "packersPerLine": null,
+              "operatorsPerLine": null,
+              "packMethod": null,
+              "packContainerItemNo": null,
+              "packContainerDescription": null,
+              "containersPerLayer": null,
+              "layersPerPallet": null,
+              "palletBuildHeight": null,
+              "palletType": null,
+              "palletsPerTrailer": null,
+              "specialPackagingNote": null,
+              "returnableDunnageDescription": null,
+              "returnableDunnageCostUsd": null,
+              "toolingMarkupPct": null,
+              "costLines": [],
+              "costTotals": null,
+              "packOut": {
+                "piecesPerContainer": null,
+                "containersPerPallet": null,
+                "piecesPerPallet": null,
+                "piecesPerPalletCalculated": false,
+                "piecesPerTrailer": null
+              },
+              "laborTotalPerLine": null,
+              "updatedAt": "<time>"
+            },
+            "capacityEvidence": [
+              {
+                "id": "<uuid>",
+                "site": "AURORA",
+                "lineAsset": null,
+                "assumedEffectivenessPct": 70,
+                "cycleTimeS": 14.5,
+                "utilizationBeforePct": 62,
+                "allocatedAnnualVolume": 750000,
+                "scheduledRunDaysPerYear": 350,
+                "utilizationAfterPct": 68.42,
+                "utilizationLevel": "ok",
+                "analysisDate": "2026-10-26",
+                "analystId": "<uuid>",
+                "analystName": "Emil Funk",
+                "notes": null
+              }
+            ],
+            "annualVolume": 750000,
+            "allocationWarning": null,
+            "selectedLabels": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "Aurora"
+            },
+            "productFacts": [
+              {
+                "key": "resin",
+                "label": "Resin",
+                "value": "HDPE"
+              },
+              {
+                "key": "market",
+                "label": "Market",
+                "value": "Food › Snacks & Confections"
+              },
+              {
+                "key": "neck",
+                "label": "Neck",
+                "value": "38 mm / 400"
+              },
+              {
+                "key": "pcr",
+                "label": "PCR",
+                "value": "0% / Virgin"
+              },
+              {
+                "key": "color",
+                "label": "Color",
+                "value": "Natural"
+              }
+            ],
+            "processPairLegacy": false,
+            "toDo": []
+          }
+        ],
+        "costTotals": null,
+        "returnableDunnage": false
+      },
+      "quoting": {
+        "inQuoting": false,
+        "approval": {
+          "approved": true,
+          "approvedAt": "<time>",
+          "approvedByName": "Lorenza McGlynn",
+          "quoteVersion": 1
+        },
+        "g2": {
+          "outcomeKey": "proceed",
+          "outcomeLabel": "Advance",
+          "decidedAt": "<time>",
+          "decidedByName": "Viviane Carroll",
+          "note": null
+        },
+        "capitalNeeded": true,
+        "pricingRecord": {
+          "quoteVersion": 1,
+          "priceApprovedBy": "<uuid>",
+          "priceApprovedByName": "Lorenza McGlynn",
+          "priceApprovedAt": "<time>",
+          "pricingBasisNote": null,
+          "approvedRangeNote": null,
+          "erfRefs": [],
+          "costingCompleted": true,
+          "costingAttestedByName": "Lorenza McGlynn",
+          "costingAttestedAt": "<time>",
+          "capitalReadiness": "pre_approved",
+          "cerReference": null,
+          "capitalNotes": null,
+          "capitalPendingJustification": null,
+          "warnings": [],
+          "updatedAt": "<time>"
+        },
+        "pricingRecords": [],
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G3",
+          "gateLabel": "Price approved",
+          "outcomeKey": "submit",
+          "decidedById": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>"
+        },
+        "assignedPricerId": null,
+        "assignedPricerName": null,
+        "pricerAssignedAt": null,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "requiredFields": [
+            "pricing_record.price_approved_by",
+            "pricing_record.price_approved_at",
+            "pass_through_eligible",
+            "pricing_record.costing_completed",
+            "pricing_record.capital_readiness",
+            "cost_model_on_file",
+            "pricing_record.cost_model_requirement"
+          ]
+        },
+        "pricingUsers": [],
+        "refFormats": {
+          "erf": {
+            "label": "Legacy ERF number",
+            "pattern": "^(ERF|EP)\\d{2}-\\d{2,5}$",
+            "example": "ERF25-123"
+          }
+        },
+        "steps": {
+          "current": "done",
+          "costing": {
+            "status": "done",
+            "model": {
+              "id": "<uuid>",
+              "kind": "cost_model",
+              "version": 1,
+              "fileName": "cost_model.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Lorenza McGlynn",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "attested": true,
+            "attestedByName": "Lorenza McGlynn",
+            "attestedAt": "<time>",
+            "noModelOnFile": false,
+            "canUpload": false
+          },
+          "roi": {
+            "status": "done",
+            "required": true,
+            "reasons": ["Capital is flagged likely"],
+            "hint": "Finance’s payback model may be useful here: Capital is flagged likely",
+            "notRequiredText": null,
+            "request": {
+              "status": "received",
+              "requestedByName": "Brandi Franey",
+              "requestedAt": "<time>",
+              "note": null,
+              "withdrawnByName": null,
+              "withdrawnAt": null,
+              "withdrawReason": null
+            },
+            "canRequest": false,
+            "canWithdraw": false,
+            "financeUsers": 1,
+            "model": {
+              "id": "<uuid>",
+              "kind": "roi_model",
+              "version": 1,
+              "fileName": "Payback (synthetic).xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Jordy Friesen",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "olderThanCostModel": false,
+            "canUpload": false
+          },
+          "price": {
+            "status": "done",
+            "confirmedByName": "Brandi Franey",
+            "confirmedAt": "<time>",
+            "priceTable": {
+              "id": "<uuid>",
+              "kind": "price_table",
+              "version": 1,
+              "fileName": "price_table.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Brandi Franey",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "canUploadPriceTable": false
+          }
+        }
+      },
+      "customerDecision": {
+        "proposalIssuedAt": null,
+        "validity": {
+          "validityUntil": null,
+          "daysLeft": null,
+          "state": "none",
+          "warningDays": 7
+        },
+        "validityExpiredFlaggedAt": null,
+        "sf": {
+          "sfStage": "PO(s) in hand",
+          "ccqStageHint": "COMMIT_HANDOFF",
+          "mismatch": false,
+          "reason": null,
+          "sfStatusFlag": null
+        },
+        "closure": null,
+        "handoff": null,
+        "canEditHandoff": false,
+        "canSetPromiseDate": false,
+        "handoffAssignment": {
+          "npi": {
+            "enabled": false,
+            "assigneeId": null,
+            "assigneeName": null,
+            "assignedByName": null,
+            "assignedAt": null,
+            "canAssign": false,
+            "candidates": [],
+            "help": null
+          },
+          "csr": {
+            "enabled": false,
+            "assigneeId": null,
+            "assigneeName": null,
+            "assignedByName": null,
+            "assignedAt": null,
+            "canAssign": false,
+            "candidates": [],
+            "help": null
+          }
+        },
+        "inNegotiation": false,
+        "canAssignClosureOwner": false,
+        "receivingRoles": [
+          {
+            "code": "commercial_activation",
+            "label": "Commercial Activation"
+          },
+          {
+            "code": "npi_post_award_pm",
+            "label": "NPI post-award technical PM"
+          },
+          {
+            "code": "other",
+            "label": "Other"
+          }
+        ],
+        "sfStageByOutcome": {
+          "lost": "Closed Lost",
+          "awarded": "Verbal Award",
+          "expired": "Closed Lost",
+          "requote": "Quoting",
+          "negotiating": "Negotiating"
+        },
+        "sfWriteback": {
+          "on": false,
+          "latest": null
+        },
+        "acceptanceEvidenceOptions": [
+          {
+            "code": "verbal",
+            "label": "Verbal award"
+          },
+          {
+            "code": "po",
+            "label": "Purchase order (PO)"
+          },
+          {
+            "code": "loi",
+            "label": "Letter of intent (LOI)"
+          },
+          {
+            "code": "contract",
+            "label": "Contract"
+          }
+        ],
+        "cer": {
+          "toolUrl": null,
+          "templateUrl": null,
+          "setLinksHint": false,
+          "proof": null,
+          "proofRequired": false,
+          "canUploadProof": false
+        }
+      },
+      "commercial": {
+        "capital": {
+          "likely": true,
+          "setByName": "Viviane Carroll",
+          "setAt": "<time>",
+          "noticeSentAt": null,
+          "canEdit": true,
+          "lock": {
+            "locked": false,
+            "gate": null,
+            "gateLabel": null,
+            "outcomeKey": null,
+            "decidedById": null,
+            "decidedByName": null,
+            "decidedAt": null
+          }
+        },
+        "terms": {
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "termsToolingCommitment": null,
+          "termsMoq": null,
+          "termsPaymentTermsCode": null,
+          "termsPaymentTerms": null,
+          "paymentTermsNonstandard": false,
+          "termsNonstandard": false,
+          "termsToolingPayment": null,
+          "termsMilestoneNote": null,
+          "termsNotes": null,
+          "checkedAt": null,
+          "checkedByName": null,
+          "canEdit": true,
+          "canEditEngineering": false,
+          "capital": {
+            "toolingFundingModel": "NOT_DISCUSSED",
+            "moldOwnership": null,
+            "amortized": null,
+            "amortizationMonths": null,
+            "minSupply": null,
+            "agreementInPlace": null,
+            "agreementMonths": null,
+            "finalizedAt": null,
+            "finalizedByName": null,
+            "required": [
+              "funding_model",
+              "mold_ownership",
+              "amortization",
+              "min_supply",
+              "agreement"
+            ],
+            "canFinalize": false,
+            "finalizeBlockedReason": null
+          },
+          "exception": null,
+          "lock": {
+            "locked": false,
+            "gate": null,
+            "gateLabel": null,
+            "outcomeKey": null,
+            "decidedById": null,
+            "decidedByName": null,
+            "decidedAt": null
+          },
+          "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
+        },
+        "legal": {
+          "required": false,
+          "reasons": [],
+          "rule": {
+            "newCustomer": true,
+            "nonstandardTerms": true,
+            "toolingCommitment": true,
+            "toolingCommitmentAnswer": "yes"
+          },
+          "reviewedOn": null,
+          "reviewerName": null,
+          "note": null,
+          "recordedByName": null
+        },
+        "additionalApprovals": [],
+        "passThroughEligible": false,
+        "hold": {
+          "ownerId": null,
+          "ownerName": null,
+          "reasonLabel": null
+        },
+        "escalation": {
+          "canEscalate": true,
+          "routes": [
+            {
+              "code": "queue_priority",
+              "label": "Queue or priority conflict",
+              "description": "The upfront Engineering lead, then the CCQ Process Owner (slide 11)."
+            },
+            {
+              "code": "capacity",
+              "label": "Capacity dispute or displacing existing business",
+              "description": "Operations / Supply Chain leadership (named in settings) (slide 11)."
+            },
+            {
+              "code": "strategic_exception",
+              "label": "Strategic exception",
+              "description": "Sales leadership and Market Development (slide 10)."
+            },
+            {
+              "code": "pricing_exception",
+              "label": "Below-floor or \"fill the machine\" pricing",
+              "description": "Pricing leadership (slide 12)."
+            },
+            {
+              "code": "payback",
+              "label": "Payback outside guardrails",
+              "description": "The tier approver (slide 12)."
+            },
+            {
+              "code": "process",
+              "label": "A problem with the process itself",
+              "description": "The CCQ Process Owner (slide 8)."
+            }
+          ],
+          "processOwner": {
+            "name": null,
+            "label": "CCQ Process Owner (interim)"
+          }
+        }
+      },
+      "nextStep": {
+        "waitingOn": "approver",
+        "personName": null,
+        "state": "at_gate",
+        "since": null,
+        "gateKey": "G4",
+        "place": "decision",
+        "yourMove": false,
+        "hold": null
+      },
+      "requote": {
+        "requoteOf": null,
+        "requotedAs": null,
+        "draft": null,
+        "canStart": false,
+        "startFrom": null
+      }
+    }
+  },
+  "KAM GET /quotes/:qn/attachments": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "<uuid>",
+          "kind": "equipment_bom",
+          "fileName": "CSR BOM one-pager.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Viviane Carroll",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "cost_model",
+          "fileName": "cost_model.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Lorenza McGlynn",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "roi_model",
+          "fileName": "Payback (synthetic).xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Jordy Friesen",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "price_table",
+          "fileName": "price_table.xlsx",
+          "storedName": "<stored>",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "note": null,
+          "uploadedById": "<uuid>",
+          "uploadedByName": "Brandi Franey",
+          "quoteItemId": null,
+          "uploadedAt": "<time>",
+          "available": true,
+          "storage": "local",
+          "webUrl": null,
+          "canRemove": false,
+          "removeBlockedReason": "Only the person who uploaded it, or an Admin, can remove it",
+          "version": 1,
+          "current": true,
+          "supersededById": null,
+          "supersededAt": null
+        }
+      ],
+      "canUpload": true
+    }
+  },
+  "KAM GET /quotes/:qn/model-summaries": {
+    "status": 200,
+    "body": {
+      "visible": true,
+      "hiddenText": null,
+      "summaries": [
+        {
+          "attachmentId": "<uuid>",
+          "kind": "cost_model",
+          "version": 1,
+          "fileName": "cost_model.xlsx",
+          "uploadedByName": "Lorenza McGlynn",
+          "uploadedAt": "<time>",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
+          "fields": [],
+          "warnings": []
+        },
+        {
+          "attachmentId": "<uuid>",
+          "kind": "roi_model",
+          "version": 1,
+          "fileName": "Payback (synthetic).xlsx",
+          "uploadedByName": "Jordy Friesen",
+          "uploadedAt": "<time>",
+          "status": "unavailable",
+          "reason": "unreadable",
+          "reasonText": "QuoteFlow could not read the file as an Excel workbook. The file is stored.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
+          "fields": [],
+          "warnings": []
+        },
+        {
+          "attachmentId": "<uuid>",
+          "kind": "price_table",
+          "version": 1,
+          "fileName": "price_table.xlsx",
+          "uploadedByName": "Brandi Franey",
+          "uploadedAt": "<time>",
+          "status": "not_configured",
+          "reason": null,
+          "reasonText": "No summary is set up for this kind of file yet.",
+          "templateId": null,
+          "templateLabel": null,
+          "mapProvisional": null,
+          "extractedAt": "<time>",
+          "readNo": 1,
+          "canReadAgain": false,
+          "fields": [],
+          "warnings": []
+        }
+      ],
+      "costingColumns": null
+    }
+  },
+  "KAM GET /quotes/:qn/timeline": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "kind": "price_table",
+            "size": 260,
+            "version": 1,
+            "fileName": "price_table.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Jordy Friesen",
+          "at": "<time>",
+          "payload": {
+            "kind": "roi_model",
+            "size": 260,
+            "version": 1,
+            "fileName": "Payback (synthetic).xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "kind": "cost_model",
+            "size": 260,
+            "version": 1,
+            "fileName": "cost_model.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "attachment_uploaded",
+          "category": "file",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "kind": "equipment_bom",
+            "size": 260,
+            "version": 1,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "replaces": null,
+            "attachmentId": "<uuid>"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capacity_evidence_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "rows": 1,
+            "added": 1,
+            "removed": 0,
+            "updated": 0
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capacity_signoff",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Connie Moore",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "byName": "Connie Moore",
+            "status": "approved"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "capital_needed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "gateKey": "G2",
+            "capitalLikelySet": true,
+            "prelimCapitalUsd": 250000
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "eng_review_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "fields": [
+              "processType",
+              "machineType",
+              "plantCode",
+              "cavitation",
+              "cycleTimeS",
+              "prelimCapitalUsd"
+            ]
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "engineer_assigned",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "<uuid>",
+            "from": null,
+            "toName": "Emil Funk",
+            "fromName": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G3",
+            "outcomeKey": "submit",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Delphia Stoltenberg",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G1",
+            "outcomeKey": "advance",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "gate_decided",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "gateKey": "G2",
+            "outcomeKey": "proceed",
+            "reasonCode": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "payback_requested",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "note": null,
+            "byName": "Brandi Franey",
+            "quoteVersion": 1
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "price_approval_recorded",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "approvedAt": "<time>",
+            "quoteVersion": 1,
+            "approvedByName": "Lorenza McGlynn"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "pricing_record_updated",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Lorenza McGlynn",
+          "at": "<time>",
+          "payload": {
+            "fields": ["capital readiness"],
+            "quoteVersion": 1
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "priority_score_changed",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": 60.5,
+            "from": 62,
+            "tierTo": "HIGH",
+            "trigger": "input_change",
+            "tierFrom": "HIGH",
+            "overridden": false,
+            "tierChanged": false,
+            "modelVersion": 2
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "quote_created",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Patience Runolfsdottir",
+          "at": "<time>",
+          "payload": {
+            "draftId": "<uuid>",
+            "warnings": [
+              "DRAWING_MISSING:drawing_status",
+              "ENRICH:requested_payment_terms",
+              "ENRICH:price_basis",
+              "ENRICH:packaging_notes"
+            ],
+            "sfOpportunityId": "006SYN1DufrWVJeF7O"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "scheduler_assigned",
+          "category": "other",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "<uuid>",
+            "from": null,
+            "toName": "Connie Moore",
+            "fromName": null
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Brandi Franey",
+          "at": "<time>",
+          "payload": {
+            "to": "FINAL_REVIEW",
+            "from": "QUOTING"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Delphia Stoltenberg",
+          "at": "<time>",
+          "payload": {
+            "to": "ENG_REVIEW",
+            "from": "INTAKE"
+          },
+          "comment": null,
+          "override": null
+        },
+        {
+          "id": "<uuid>",
+          "kind": "activity",
+          "type": "stage_changed",
+          "category": "decision",
+          "actorId": "<uuid>",
+          "actorName": "Viviane Carroll",
+          "at": "<time>",
+          "payload": {
+            "to": "QUOTING",
+            "from": "ENG_REVIEW"
+          },
+          "comment": null,
+          "override": null
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "KAM GET /quotes/:qn/review-summary": {
+    "status": 200,
+    "body": {
+      "quote": {
+        "id": "<uuid>",
+        "quoteNumber": "<quote>",
+        "itemCount": 1,
+        "itemsSummary": null,
+        "stageKey": "FINAL_REVIEW",
+        "status": "active",
+        "version": 1,
+        "sfOpportunityId": "006SYN1DufrWVJeF7O",
+        "sfOpportunityUrl": null,
+        "opportunityName": "Blanda Packaging Supply / Gripping Essence / 24oz PCR-HDPE Cylinder 38-400",
+        "customerName": "Stiedemann LLC (synthetic)",
+        "customerStatus": "existing",
+        "kamUserId": "<uuid>",
+        "kamName": "Patience Runolfsdottir",
+        "requestClass": "CCQ",
+        "productFamily": "BOTTLE",
+        "market": "FOOD",
+        "subMarket": "FOOD_SNACKS",
+        "resin": "HDPE",
+        "estAnnualVolume": 750000,
+        "estAnnualRevenue": 150000,
+        "expectedCloseDate": "2027-01-21",
+        "submittedAt": "<time>",
+        "reviewDate": null,
+        "priority": {
+          "visible": true,
+          "score": 60.5,
+          "tier": "HIGH",
+          "tierLabel": "High",
+          "computedTier": "HIGH",
+          "computedTierLabel": "High",
+          "tierOverridden": false,
+          "modelVersion": 2,
+          "breakdown": [
+            {
+              "key": "revenue",
+              "label": "Estimated annual revenue",
+              "weight": 0.2,
+              "raw": 150000,
+              "points": 70,
+              "contribution": 14,
+              "explanation": "150,000 is in the band 100,000 to under 250,000 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "volume",
+              "label": "Estimated annual volume",
+              "weight": 0.15,
+              "raw": 750000,
+              "points": 70,
+              "contribution": 10.5,
+              "explanation": "750,000 is in the band 500,000 to under 2,000,000 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "strategic_fit",
+              "label": "Strategic fit (where to play)",
+              "weight": 0.15,
+              "raw": "FOOD",
+              "points": 50,
+              "contribution": 7.5,
+              "explanation": "FOOD (not listed, default) → 50 points",
+              "unknown": false,
+              "sensitive": false,
+              "provisional": true
+            },
+            {
+              "key": "capital_exposure",
+              "label": "Capital exposure",
+              "weight": 0.15,
+              "raw": 250000,
+              "points": 40,
+              "contribution": 6,
+              "explanation": "250,000 is in the band 250,000 to under 1,000,000 → 40 points (inverse scale)",
+              "unknown": false,
+              "sensitive": true
+            },
+            {
+              "key": "customer_risk",
+              "label": "Customer risk",
+              "weight": 0.1,
+              "raw": "existing",
+              "points": 80,
+              "contribution": 8,
+              "explanation": "existing → 80 points",
+              "unknown": false,
+              "sensitive": false
+            },
+            {
+              "key": "product_fit",
+              "label": "Product fit",
+              "weight": 0.15,
+              "raw": "BOTTLE+HDPE",
+              "points": 50,
+              "contribution": 7.5,
+              "explanation": "BOTTLE+HDPE (not listed, default) → 50 points",
+              "unknown": false,
+              "sensitive": false,
+              "provisional": true
+            },
+            {
+              "key": "timing",
+              "label": "Timing (days to quote needed by)",
+              "weight": 0.1,
+              "raw": 36,
+              "points": 70,
+              "contribution": 7,
+              "explanation": "36 is in the band 30 to under 90 → 70 points",
+              "unknown": false,
+              "sensitive": false
+            }
+          ],
+          "unknowns": []
+        },
+        "warnings": []
+      },
+      "intake": {
+        "description": null,
+        "standardDescription": "16 oz Bottle, HDPE",
+        "components": ["CONTAINER"],
+        "drawingStatus": "HAVE_DRAWING",
+        "neckFinish": null,
+        "packagingType": "BULK",
+        "packagingNotes": null,
+        "commentsForEngineering": null,
+        "shipTo": {
+          "line1": "1 Test St",
+          "city": "Testville",
+          "state": "MO",
+          "postal": "63101",
+          "country": "US"
+        },
+        "facts": {
+          "quoteNeededBy": "2026-12-15",
+          "productNeededBy": "2027-03-01",
+          "neckDiameter": "38",
+          "neckDiameterCustom": null,
+          "neckFinishType": "400",
+          "neckFinishTypeCustom": null,
+          "neckSpecialFeature": null,
+          "neckSpecialFeatureCustom": null,
+          "resinCustomerSpecified": false,
+          "resinGrade": null,
+          "pcrLevel": "0",
+          "pcrLevelOther": null,
+          "additive": null,
+          "colorType": "NATURAL",
+          "colorDescription": null,
+          "additives": null,
+          "quoteVariantsNote": null,
+          "endUserName": null,
+          "distributorOrFillerName": null,
+          "channelConflictChecks": [],
+          "linerSpec": null,
+          "labelsPurchasedBy": null,
+          "decorationTypes": [],
+          "decorationPrintColors": null,
+          "heightMm": 180,
+          "widthOrDiameterMm": 65,
+          "depthMm": 65,
+          "gramWeightG": 24,
+          "modifyExistingMold": false,
+          "existingMoldRef": null,
+          "moldChangeDescription": null,
+          "rfpLink": null,
+          "requestedPaymentTerms": null,
+          "requestedPaymentTermsOther": null,
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "returnableDunnage": false,
+          "priceBasis": null,
+          "freightType": null,
+          "freightSpecialArrangements": null,
+          "bidReference": null,
+          "customerSharePct": null,
+          "conceptAssumptions": null,
+          "toolingCommitment": null,
+          "stockHoldRequested": null,
+          "stockHoldWeeks": null,
+          "stockHoldNote": null,
+          "productFamilyOther": null,
+          "componentOther": null,
+          "decorationTypeOther": null,
+          "guardrailWarning": null
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid>",
+          "itemNo": 1,
+          "label": null,
+          "name": "Item 1",
+          "productFamily": "BOTTLE",
+          "productFamilyLabel": "Bottle",
+          "resin": "HDPE",
+          "resinLabel": "HDPE",
+          "containerSize": "16 oz",
+          "standardDescription": "16 oz Bottle, HDPE",
+          "estAnnualVolume": 750000,
+          "productNeededBy": "2027-03-01",
+          "plantCode": "AURORA",
+          "plantLabel": "Aurora",
+          "machineType": "EBM",
+          "machineTypeLabel": "EBM",
+          "cavitation": 8,
+          "prelimCapitalUsd": 250000
+        }
+      ],
+      "engineering": {
+        "inQueue": false,
+        "assignedEngineerId": "<uuid>",
+        "assignedEngineerName": "Emil Funk",
+        "assignedAt": "<time>",
+        "assignedSchedulerId": "<uuid>",
+        "assignedSchedulerName": "Connie Moore",
+        "assignedSchedulerAt": "<time>",
+        "acceptedAt": null,
+        "acceptedByName": null,
+        "review": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "AURORA",
+          "cavitation": 8,
+          "cycleTimeS": 14.5,
+          "toolingNotes": null,
+          "machinePlatform": null,
+          "downstreamEquipmentNotes": null,
+          "prelimCapitalUsd": 250000,
+          "technicalConceptNotes": null,
+          "equipmentBomNotes": null,
+          "supplyChainNotes": null,
+          "twoStep": false,
+          "preformPlantCode": null,
+          "blowPlantCode": null,
+          "preformNumber": null,
+          "twoStepFreightNote": null,
+          "unitsPerBag": null,
+          "unitsPerTray": null,
+          "unitsPerCase": null,
+          "unitsPerPallet": null,
+          "moldLeadTime": null,
+          "packersPerLine": null,
+          "operatorsPerLine": null,
+          "packMethod": null,
+          "packContainerItemNo": null,
+          "packContainerDescription": null,
+          "containersPerLayer": null,
+          "layersPerPallet": null,
+          "palletBuildHeight": null,
+          "palletType": null,
+          "palletsPerTrailer": null,
+          "specialPackagingNote": null,
+          "returnableDunnageDescription": null,
+          "returnableDunnageCostUsd": null,
+          "toolingMarkupPct": null,
+          "costLines": [],
+          "costTotals": null,
+          "packOut": {
+            "piecesPerContainer": null,
+            "containersPerPallet": null,
+            "piecesPerPallet": null,
+            "piecesPerPalletCalculated": false,
+            "piecesPerTrailer": null
+          },
+          "laborTotalPerLine": null,
+          "updatedAt": "<time>"
+        },
+        "capacityEvidence": [
+          {
+            "id": "<uuid>",
+            "site": "AURORA",
+            "lineAsset": null,
+            "assumedEffectivenessPct": 70,
+            "cycleTimeS": 14.5,
+            "utilizationBeforePct": 62,
+            "allocatedAnnualVolume": 750000,
+            "scheduledRunDaysPerYear": 350,
+            "utilizationAfterPct": 68.42,
+            "utilizationLevel": "ok",
+            "analysisDate": "2026-10-26",
+            "analystId": "<uuid>",
+            "analystName": "Emil Funk",
+            "notes": null
+          }
+        ],
+        "quoteAnnualVolume": 750000,
+        "capacityBasis": {
+          "scheduledRunDaysPerYear": 350,
+          "warnAbovePct": 85,
+          "basisLabel": "Trailing 12 months actual, trending OEE (provisional, D-021)"
+        },
+        "allocationWarning": null,
+        "selectedLabels": {
+          "processType": "EBM",
+          "machineType": "EBM",
+          "plantCode": "Aurora"
+        },
+        "productFacts": [
+          {
+            "key": "resin",
+            "label": "Resin",
+            "value": "HDPE"
+          },
+          {
+            "key": "market",
+            "label": "Market",
+            "value": "Food › Snacks & Confections"
+          },
+          {
+            "key": "neck",
+            "label": "Neck",
+            "value": "38 mm / 400"
+          },
+          {
+            "key": "pcr",
+            "label": "PCR",
+            "value": "0% / Virgin"
+          },
+          {
+            "key": "color",
+            "label": "Color",
+            "value": "Natural"
+          }
+        ],
+        "capacitySignoff": {
+          "status": "approved",
+          "byName": "Connie Moore",
+          "at": "<time>",
+          "note": null
+        },
+        "canSignOffCapacity": false,
+        "canEditCapacity": false,
+        "processPairLegacy": false,
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G2",
+          "gateLabel": "Feasible solution?",
+          "outcomeKey": "proceed",
+          "decidedById": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>"
+        },
+        "canAccept": false,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "returnTargets": [
+            {
+              "target": "assignee",
+              "name": "Emil Funk"
+            },
+            {
+              "target": "scheduler",
+              "name": "Connie Moore"
+            }
+          ],
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null,
+          "parts": {
+            "engineer": {
+              "ownerName": "Emil Funk",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            },
+            "scheduler": {
+              "ownerName": "Connie Moore",
+              "submittedAt": null,
+              "submittedByName": null,
+              "ownerIsLead": false,
+              "in": false
+            }
+          },
+          "canSubmitCapacity": false
+        },
+        "equipmentBom": {
+          "current": {
+            "id": "<uuid>",
+            "version": 1,
+            "current": true,
+            "fileName": "CSR BOM one-pager.xlsx",
+            "uploadedById": "<uuid>",
+            "uploadedByName": "Viviane Carroll",
+            "uploadedAt": "<time>",
+            "note": null,
+            "available": true
+          },
+          "versions": [
+            {
+              "id": "<uuid>",
+              "version": 1,
+              "current": true,
+              "fileName": "CSR BOM one-pager.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Viviane Carroll",
+              "uploadedAt": "<time>",
+              "note": null,
+              "available": true
+            }
+          ],
+          "canUpload": false,
+          "requiredForCapital": true,
+          "requiredWhenText": "Required to advance when preliminary capital is above $0"
+        },
+        "suggestedEngineer": null,
+        "items": [
+          {
+            "id": "<uuid>",
+            "itemNo": 1,
+            "label": null,
+            "name": "Item 1",
+            "containerSize": "16 oz",
+            "review": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "AURORA",
+              "cavitation": 8,
+              "cycleTimeS": 14.5,
+              "toolingNotes": null,
+              "machinePlatform": null,
+              "downstreamEquipmentNotes": null,
+              "prelimCapitalUsd": 250000,
+              "technicalConceptNotes": null,
+              "equipmentBomNotes": null,
+              "supplyChainNotes": null,
+              "twoStep": false,
+              "preformPlantCode": null,
+              "blowPlantCode": null,
+              "preformNumber": null,
+              "twoStepFreightNote": null,
+              "unitsPerBag": null,
+              "unitsPerTray": null,
+              "unitsPerCase": null,
+              "unitsPerPallet": null,
+              "moldLeadTime": null,
+              "packersPerLine": null,
+              "operatorsPerLine": null,
+              "packMethod": null,
+              "packContainerItemNo": null,
+              "packContainerDescription": null,
+              "containersPerLayer": null,
+              "layersPerPallet": null,
+              "palletBuildHeight": null,
+              "palletType": null,
+              "palletsPerTrailer": null,
+              "specialPackagingNote": null,
+              "returnableDunnageDescription": null,
+              "returnableDunnageCostUsd": null,
+              "toolingMarkupPct": null,
+              "costLines": [],
+              "costTotals": null,
+              "packOut": {
+                "piecesPerContainer": null,
+                "containersPerPallet": null,
+                "piecesPerPallet": null,
+                "piecesPerPalletCalculated": false,
+                "piecesPerTrailer": null
+              },
+              "laborTotalPerLine": null,
+              "updatedAt": "<time>"
+            },
+            "capacityEvidence": [
+              {
+                "id": "<uuid>",
+                "site": "AURORA",
+                "lineAsset": null,
+                "assumedEffectivenessPct": 70,
+                "cycleTimeS": 14.5,
+                "utilizationBeforePct": 62,
+                "allocatedAnnualVolume": 750000,
+                "scheduledRunDaysPerYear": 350,
+                "utilizationAfterPct": 68.42,
+                "utilizationLevel": "ok",
+                "analysisDate": "2026-10-26",
+                "analystId": "<uuid>",
+                "analystName": "Emil Funk",
+                "notes": null
+              }
+            ],
+            "annualVolume": 750000,
+            "allocationWarning": null,
+            "selectedLabels": {
+              "processType": "EBM",
+              "machineType": "EBM",
+              "plantCode": "Aurora"
+            },
+            "productFacts": [
+              {
+                "key": "resin",
+                "label": "Resin",
+                "value": "HDPE"
+              },
+              {
+                "key": "market",
+                "label": "Market",
+                "value": "Food › Snacks & Confections"
+              },
+              {
+                "key": "neck",
+                "label": "Neck",
+                "value": "38 mm / 400"
+              },
+              {
+                "key": "pcr",
+                "label": "PCR",
+                "value": "0% / Virgin"
+              },
+              {
+                "key": "color",
+                "label": "Color",
+                "value": "Natural"
+              }
+            ],
+            "processPairLegacy": false,
+            "toDo": []
+          }
+        ],
+        "costTotals": null,
+        "returnableDunnage": false
+      },
+      "quoting": {
+        "inQuoting": false,
+        "approval": {
+          "approved": true,
+          "approvedAt": "<time>",
+          "approvedByName": "Lorenza McGlynn",
+          "quoteVersion": 1
+        },
+        "g2": {
+          "outcomeKey": "proceed",
+          "outcomeLabel": "Advance",
+          "decidedAt": "<time>",
+          "decidedByName": "Viviane Carroll",
+          "note": null
+        },
+        "capitalNeeded": true,
+        "pricingRecord": {
+          "quoteVersion": 1,
+          "priceApprovedBy": "<uuid>",
+          "priceApprovedByName": "Lorenza McGlynn",
+          "priceApprovedAt": "<time>",
+          "pricingBasisNote": null,
+          "approvedRangeNote": null,
+          "erfRefs": [],
+          "costingCompleted": true,
+          "costingAttestedByName": "Lorenza McGlynn",
+          "costingAttestedAt": "<time>",
+          "capitalReadiness": "pre_approved",
+          "cerReference": null,
+          "capitalNotes": null,
+          "capitalPendingJustification": null,
+          "warnings": [],
+          "updatedAt": "<time>"
+        },
+        "pricingRecords": [],
+        "commercialRedacted": false,
+        "canEdit": false,
+        "lock": {
+          "locked": true,
+          "gate": "G3",
+          "gateLabel": "Price approved",
+          "outcomeKey": "submit",
+          "decidedById": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>"
+        },
+        "assignedPricerId": null,
+        "assignedPricerName": null,
+        "pricerAssignedAt": null,
+        "canAssign": false,
+        "leadReview": {
+          "status": "none",
+          "submittedAt": null,
+          "submittedByName": null,
+          "returnedAt": null,
+          "returnedByName": null,
+          "returnNote": null,
+          "returnedToName": null,
+          "canSubmit": false,
+          "canSendBack": false,
+          "submitBlockedReason": null
+        },
+        "pricingUsers": [],
+        "refFormats": {
+          "erf": {
+            "label": "Legacy ERF number",
+            "pattern": "^(ERF|EP)\\d{2}-\\d{2,5}$",
+            "example": "ERF25-123"
+          }
+        },
+        "steps": {
+          "current": "done",
+          "costing": {
+            "status": "done",
+            "model": {
+              "id": "<uuid>",
+              "kind": "cost_model",
+              "version": 1,
+              "fileName": "cost_model.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Lorenza McGlynn",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "attested": true,
+            "attestedByName": "Lorenza McGlynn",
+            "attestedAt": "<time>",
+            "noModelOnFile": false,
+            "canUpload": false
+          },
+          "roi": {
+            "status": "done",
+            "required": true,
+            "reasons": ["Capital is flagged likely"],
+            "hint": "Finance’s payback model may be useful here: Capital is flagged likely",
+            "notRequiredText": null,
+            "request": {
+              "status": "received",
+              "requestedByName": "Brandi Franey",
+              "requestedAt": "<time>",
+              "note": null,
+              "withdrawnByName": null,
+              "withdrawnAt": null,
+              "withdrawReason": null
+            },
+            "canRequest": false,
+            "canWithdraw": false,
+            "financeUsers": 1,
+            "model": {
+              "id": "<uuid>",
+              "kind": "roi_model",
+              "version": 1,
+              "fileName": "Payback (synthetic).xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Jordy Friesen",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "olderThanCostModel": false,
+            "canUpload": false
+          },
+          "price": {
+            "status": "done",
+            "confirmedByName": "Brandi Franey",
+            "confirmedAt": "<time>",
+            "priceTable": {
+              "id": "<uuid>",
+              "kind": "price_table",
+              "version": 1,
+              "fileName": "price_table.xlsx",
+              "uploadedById": "<uuid>",
+              "uploadedByName": "Brandi Franey",
+              "uploadedAt": "<time>",
+              "available": true,
+              "versions": 1
+            },
+            "canUploadPriceTable": false
+          }
+        }
+      },
+      "attachments": [
+        {
+          "id": "<uuid>",
+          "kind": "equipment_bom",
+          "fileName": "CSR BOM one-pager.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Viviane Carroll",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "cost_model",
+          "fileName": "cost_model.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Lorenza McGlynn",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "roi_model",
+          "fileName": "Payback (synthetic).xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Jordy Friesen",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        },
+        {
+          "id": "<uuid>",
+          "kind": "price_table",
+          "fileName": "price_table.xlsx",
+          "size": 260,
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "uploadedByName": "Brandi Franey",
+          "uploadedAt": "<time>",
+          "webUrl": null,
+          "available": true
+        }
+      ],
+      "termsAndLegal": {
+        "toolingFundingModel": "NOT_DISCUSSED",
+        "toolingFundingModelLabel": "To be determined",
+        "termsToolingCommitment": null,
+        "termsMoq": null,
+        "termsPaymentTermsCode": null,
+        "termsPaymentTermsLabel": null,
+        "termsPaymentTerms": null,
+        "termsNonstandard": false,
+        "termsToolingPayment": null,
+        "termsToolingPaymentLabel": null,
+        "termsMilestoneNote": null,
+        "termsNotes": null,
+        "checkedAt": null,
+        "checkedByName": null,
+        "capital": {
+          "toolingFundingModel": "NOT_DISCUSSED",
+          "moldOwnership": null,
+          "amortized": null,
+          "amortizationMonths": null,
+          "minSupply": null,
+          "agreementInPlace": null,
+          "agreementMonths": null,
+          "finalizedAt": null,
+          "finalizedByName": null,
+          "required": [
+            "funding_model",
+            "mold_ownership",
+            "amortization",
+            "min_supply",
+            "agreement"
+          ],
+          "canFinalize": false,
+          "finalizeBlockedReason": null
+        },
+        "exception": null,
+        "additionalApprovals": [],
+        "legal": {
+          "required": false,
+          "reasons": [],
+          "reviewedOn": null,
+          "reviewerName": null,
+          "note": null
+        },
+        "requiredChecks": ["terms_exception", "terms_finalized", "tooling_commitment_answered"]
+      },
+      "warnings": [],
+      "decisions": [
+        {
+          "id": "<uuid>",
+          "gateKey": "G3",
+          "outcomeKey": "submit",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Brandi Franey",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G2",
+          "outcomeKey": "proceed",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Viviane Carroll",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        },
+        {
+          "id": "<uuid>",
+          "gateKey": "G1",
+          "outcomeKey": "advance",
+          "decidedBy": "<uuid>",
+          "decidedByName": "Delphia Stoltenberg",
+          "decidedAt": "<time>",
+          "note": null,
+          "reasonCode": null,
+          "reasonLabel": null,
+          "quoteVersion": 1,
+          "superseded": false
+        }
+      ],
+      "proposal": {
+        "issuedAt": null,
+        "validityUntil": null,
+        "validityDaysDefault": 30
+      },
+      "inFinalReview": true,
+      "availableActions": [],
+      "canDecide": false,
+      "blockedBy": [],
+      "requirement": null,
+      "commercialRedacted": false
+    }
+  },
+  "KAM GET /quotes/:qn/capacity-evidence.csv": {
+    "status": 200,
+    "body": "\"quote_number\",\"generated_at_utc\",\"basis\",\"item\",\"site\",\"line_asset\",\"assumed_effectiveness_pct\",\"cycle_time_s\",\"cavitation\",\"scheduled_run_days_per_year\",\"allocated_annual_volume\",\"annual_capacity_units\",\"utilization_before_pct\",\"utilization_after_pct\",\"status\",\"analysis_date\",\"analyst\",\"notes\"\r\n\"<quote>\",\"<time>\",\"Trailing 12 months actual, trending OEE (provisional, D-021)\",\"Item 1\",\"Aurora\",\"\",\"70\",\"14.5\",\"8\",\"350\",\"750000\",\"11678897\",\"62\",\"68.4\",\"within limit\",\"2026-10-26\",\"Emil Funk\",\"\"\r\n"
+  }
+}

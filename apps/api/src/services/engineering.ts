@@ -58,6 +58,8 @@ import {
   agingBucketLabels,
   asUserId,
   businessDaysBetween,
+  canSeeCommercialFields,
+  isCommercialKey,
   can,
   canAssignEngQueue,
   annualCapacityUnits,
@@ -1493,6 +1495,17 @@ export class EngineeringService {
         'analyst',
         'notes',
       ];
+      // FB-42 (N1204-11): the columns the Engineering tab strips for a reader without the figures
+      // (Finance), and the two calculated from them, go out blank, as on the tab.
+      const blank = new Set(
+        canSeeCommercialFields(actor)
+          ? []
+          : [
+              ...header.filter((h) => isCommercialKey(h, ['capacity_evidence'])),
+              'annual_capacity_units',
+              'status',
+            ],
+      );
       const lines = [
         header.map(csvCell).join(','),
         ...rows.map(({ row, analystName }) => {
@@ -1536,7 +1549,7 @@ export class EngineeringService {
             analystName,
             row.notes,
           ]
-            .map(csvCell)
+            .map((cell, i) => csvCell(blank.has(header[i]!) ? null : cell))
             .join(',');
         }),
       ];

@@ -1,4 +1,5 @@
 import { SCOPE_TYPE_VALUES, type AdminUser } from '@ccq/contracts';
+import { roleLabel } from '@ccq/domain';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ExternalLinkIcon, PencilIcon, UsersIcon } from 'lucide-react';
@@ -52,7 +53,9 @@ function UsersPage() {
     const items = users.data?.items ?? [];
     return needle
       ? items.filter((u) =>
-          [u.displayName, u.upn, u.roles.join(' ')].some((s) => s.toLowerCase().includes(needle)),
+          [u.displayName, u.upn, u.roles.join(' '), u.roles.map(roleLabel).join(' ')].some((s) =>
+            s.toLowerCase().includes(needle),
+          ),
         )
       : items;
   }, [users.data, q]);
@@ -143,7 +146,7 @@ function UsersPage() {
                 )}
                 {u.roles.map((r) => (
                   <span key={r} className="bg-muted rounded-full px-2 py-0.5 text-xs font-medium">
-                    {r}
+                    {roleLabel(r)}
                   </span>
                 ))}
               </span>

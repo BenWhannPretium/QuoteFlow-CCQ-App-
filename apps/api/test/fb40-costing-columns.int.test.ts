@@ -403,6 +403,11 @@ describe('FB-40: the real-shaped costing workbook is read with its variant colum
     // Read-only for a role that cannot choose.
     const kam = (await summaries(qn, 'KAM')).costingColumns!;
     expect(kam.items.every((i) => !i.canChoose && i.cannotChooseReason === null)).toBe(true);
+    // FB-42 (N1204-11): the columns are the costing summary's figures per column (the piece price
+    // first), so Finance, which reads no costing summary, gets neither the summary nor its columns.
+    const fin = await summaries(qn, 'Finance');
+    expect(fin.costingColumns).toBeNull();
+    expect(fin.summaries.map((s) => s.kind)).not.toContain('cost_model');
   });
 
   it('in Quoting: Pricing, the pricing lead and Admin choose; every other role is refused', async () => {
