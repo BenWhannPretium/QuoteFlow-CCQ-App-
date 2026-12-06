@@ -10,6 +10,7 @@ import {
   SubmitIntakeResponse,
 } from '@ccq/contracts';
 import { type DbClient } from '@ccq/db';
+import { listOpenInHandoffStage } from '@ccq/db/repos';
 import { ROLES, permissionsForRoles, proposalCalendarDate, type Role } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -116,11 +117,47 @@ async function prefill(sfOpportunityId: string) {
   };
 }
 
+/** The product fields of `prefill`, which a quote with several items carries per item instead. */
+const ITEM_FIELDS = [
+  'productFamily',
+  'components',
+  'resin',
+  'neckDiameter',
+  'neckFinishType',
+  'pcrLevel',
+  'colorType',
+  'heightMm',
+  'widthOrDiameterMm',
+  'depthMm',
+  'gramWeightG',
+  'packagingType',
+  'estAnnualVolume',
+  'productNeededBy',
+  'containerSize',
+  'standardDescription',
+  'drawingStatus',
+] as const;
+const ITEM_KEY = (n: number) => `0193f2a0-0000-4000-8000-${String(4400 + n).padStart(12, '0')}`;
+
+/** The intake for one opportunity: one product, or `items` products (FB-19) labelled 1..n. */
+async function intake(sfOpportunityId: string, items = 1) {
+  const data: Record<string, unknown> = await prefill(sfOpportunityId);
+  if (items === 1) return data;
+  const product = Object.fromEntries(ITEM_FIELDS.map((f) => [f, data[f]]));
+  for (const f of ITEM_FIELDS) delete data[f];
+  data.items = Array.from({ length: items }, (_, i) => ({
+    ...product,
+    key: ITEM_KEY(i + 1),
+    label: `Bottle ${i + 1}`,
+  }));
+  return data;
+}
+
 /** Past G1, in Engineering & Capacity, with the engineer and the production scheduler assigned. */
-async function inEngineering(kam = 'kam') {
+async function inEngineering(kam = 'kam', items = 1) {
   const id = free.shift();
   if (!id) throw new Error('test ran out of free opportunities');
-  const res = await persona(kam).post('/api/v1/quotes/drafts', { data: await prefill(id) });
+  const res = await persona(kam).post('/api/v1/quotes/drafts', { data: await intake(id, items) });
   ok(res);
   const sub = await persona(kam).post(
     `/api/v1/quotes/drafts/${IntakeDraft.parse(res.json()).id}/submit`,
@@ -224,7 +261,7 @@ beforeAll(async () => {
       and not exists (select 1 from quote q where q.sf_opportunity_id = s.sf_opportunity_id and q.status <> 'closed')
     order by s.sf_opportunity_id`);
   free = rows.map((r) => r.id);
-  expect(free.length).toBeGreaterThanOrEqual(8);
+  expect(free.length).toBeGreaterThanOrEqual(9);
 }, 120_000);
 afterAll(async () => {
   await app.close();
@@ -254,6 +291,17 @@ describe('FB-44 B: the Commit & Hand Off list (N1204-26)', () => {
     // No persona header: refused before the policy.
     const anon = await app.inject({ method: 'GET', url: '/api/v1/quotes/mine/handoffs' });
     expect(anon.statusCode).toBe(401);
+  });
+
+  it('narrows a KAM’s list in SQL, before the list’s cap; unnarrowed for the others', async () => {
+    const kamId = await userId('kam');
+    const narrowed = await listOpenInHandoffStage(db.db, 'COMMIT_HANDOFF', kamId);
+    expect(narrowed.map((r) => r.quote.quoteNumber)).toContain(mine);
+    expect(narrowed.every((r) => r.quote.kamUserId === kamId)).toBe(true);
+    const all = (await listOpenInHandoffStage(db.db, 'COMMIT_HANDOFF')).map(
+      (r) => r.quote.quoteNumber,
+    );
+    expect(all).toEqual(expect.arrayContaining([mine, other]));
   });
 
   it('a KAM sees only their own quotes; the sales leader and Admin see every one', async () => {
@@ -331,6 +379,43 @@ describe('FB-44 C: capacity is approved only with evidence (N1204-27)', () => {
     ]);
     expect((await engineering(qn)).capacitySignoff.status).toBeNull();
 
+    await addCapacityEvidence(app, qn);
+    expect((await engineering(qn)).capacityApproveBlockedReason).toBeNull();
+    ok(await signOff(qn, { status: 'approved' }), 200);
+    expect((await engineering(qn)).capacitySignoff.status).toBe('approved');
+  });
+
+  it('on two items, refuses until each has evidence and names the item still without', async () => {
+    const qn = await inEngineering('kam', 2);
+    const eng = await engineering(qn);
+    expect(eng.items).toHaveLength(2);
+    // Evidence on the first item only.
+    ok(
+      await persona('production-scheduler').put(`/api/v1/quotes/${qn}/capacity-evidence`, {
+        itemId: eng.items[0]!.id,
+        rows: [
+          {
+            site: 'AURORA',
+            lineAsset: 'Line 1',
+            assumedEffectivenessPct: 70,
+            cycleTimeS: 14.5,
+            utilizationBeforePct: 50,
+            analysisDate: '2026-11-14',
+            analystId: await userId('production-scheduler'),
+          },
+        ],
+      }),
+      200,
+    );
+    const reason = 'Add capacity evidence for Item 2 before signing off.';
+    expect((await engineering(qn)).capacityApproveBlockedReason).toBe(reason);
+    const refused = await signOff(qn, { status: 'approved' });
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(errors(refused)).toEqual([
+      expect.objectContaining({ code: 'CAPACITY_EVIDENCE_REQUIRED', message: reason }),
+    ]);
+
+    // The second item's evidence (the helper fills only items with none), then approve.
     await addCapacityEvidence(app, qn);
     expect((await engineering(qn)).capacityApproveBlockedReason).toBeNull();
     ok(await signOff(qn, { status: 'approved' }), 200);

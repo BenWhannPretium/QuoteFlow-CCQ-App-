@@ -103,10 +103,11 @@ export function listOpenProposals(db: DbOrTx, kamUserId: string, stageKey: strin
 /**
  * FB-44 (N1204-26): open quotes in Commit & Hand Off (`stageKey`, from the workflow config), with the
  * hand-off record's assignments, the promise date and when the award moved the quote into the stage,
- * the latest award first. Every quote the caller may read (RLS); the service keeps the ones the caller
- * works (`handoff.edit`: a KAM's own).
+ * the latest award first. Every quote the caller may read (RLS), or only one KAM's (`kamUserId`, when the
+ * caller's `handoff.edit` is own-scoped, so the cap never drops their own quotes); the service keeps the
+ * ones the caller works.
  */
-export function listOpenInHandoffStage(db: DbOrTx, stageKey: string) {
+export function listOpenInHandoffStage(db: DbOrTx, stageKey: string, kamUserId?: string) {
   const awardedAt = sql<Date | null>`(
     select max(${gateDecision.decidedAt}) from ${gateDecision}
     where ${gateDecision.quoteId} = ${quote.id} and ${gateDecision.targetStageKey} = ${stageKey}
@@ -130,7 +131,13 @@ export function listOpenInHandoffStage(db: DbOrTx, stageKey: string) {
     .leftJoin(appUser, eq(appUser.id, quote.kamUserId))
     .leftJoin(engReview, primaryEngReviewOn(quote.id))
     .leftJoin(handoffRecord, eq(handoffRecord.quoteId, quote.id))
-    .where(and(eq(quote.stageKey, stageKey), ne(quote.status, 'closed')))
+    .where(
+      and(
+        eq(quote.stageKey, stageKey),
+        ne(quote.status, 'closed'),
+        kamUserId ? eq(quote.kamUserId, kamUserId) : undefined,
+      ),
+    )
     .orderBy(sql`${awardedAt} desc nulls last`, asc(quote.quoteNumber))
     .limit(500);
 }

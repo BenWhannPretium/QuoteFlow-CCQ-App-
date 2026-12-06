@@ -43,6 +43,7 @@ import {
   describeNextStep,
   handoffAcceptanceLockErrors,
   handoffFromAward,
+  hasPermission,
   parseWorkflowConfig,
   planCsrAssigned,
   planHandoff,
@@ -214,7 +215,15 @@ export class OutcomeService {
       ]);
       const stage = workflow.stages.find((s) => s.key === COMMIT_STAGE_KEY);
       const gate = workflow.gates.find((g) => g.enabled && g.stageKey === COMMIT_STAGE_KEY) ?? null;
-      const rows = (await listOpenInHandoffStage(tx, COMMIT_STAGE_KEY)).filter((row) =>
+      // A grant held only on the KAM's own quotes is narrowed in SQL, before the list's cap; a sales
+      // leader's or an Admin's (unqualified) is not. `can` below still decides each row.
+      const ownOnly = !hasPermission(actor, 'handoff.edit');
+      const listed = await listOpenInHandoffStage(
+        tx,
+        COMMIT_STAGE_KEY,
+        ownOnly ? actor.userId : undefined,
+      );
+      const rows = listed.filter((row) =>
         can(actor, 'handoff.edit', {
           kamUserId: asUserId(row.quote.kamUserId),
           stageKey: row.quote.stageKey,
