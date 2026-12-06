@@ -81,6 +81,7 @@ This folder is what testers use in UAT week (Mon Nov 9 to Fri Nov 13). Bailey Sc
 | `scripts/*.md` | One UAT script per role. Numbered steps with the expected result, a Pass/Fail column and a sign-off table. |
 | `quickstart/*.md` | One printed page per role: what QuoteFlow is for you, your Command Center (the home screen), what you'll do, what changed from the ERF, who to ask. |
 | `quickstart/print.html` | All quick-starts in one file, one role per printed page. Open it in a browser and print. |
+| `fb37-44-uat-tests.md` / `.tsv` | New UAT tests for FB-37 to FB-44 (17 must pass, 11 nice to confirm, 8 parked), the existing tracker tests they change, and a run order. The `.tsv` is ready to paste into the tracker's UAT Test Cases tab. |
 | `defect-log.md` | The defect log. **Generated** from the in-app reports by `pnpm uat:defects`. Do not edit it by hand. It is git-ignored: report text can name customers, so it is shared on the QuoteFlow SharePoint, not committed. |
 
 ## Test environment
