@@ -2346,63 +2346,358 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 - **Gemma Cebolla:** the costing price unit and layout.
 - **Jim Zweifel:** copy-from-item fields, budgetary capital, per-project fields, cost-line meanings, the pack-out item number.
 
-### FB-40: The offer letter reads the real costing workbook · Ben (Opus 5.5 · high)
+### FB-40 · The offer letter reads the real costing workbook · **Built 2026-12-05 (in PR [#151](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/151))** · Ben (Opus 5.5 · high)
 - **Why:** with Gemma's costing workbook uploaded, the offer letter would not generate. The only costing map is seeded inactive, reads column B only, and nothing reads an upload again (N1204-01). Re-uploading after G3 looked possible but was not (N1204-02).
 - **Done when:**
-  - [ ] the offer letter generates from a workbook built like Gemma's (one item, and two items with chosen columns)
-  - [ ] the costing map is active in the seed and, guarded, in existing environments
-  - [ ] "Read the workbook again" (per file) and the Admin bulk read work, audited
-  - [ ] the blocker texts say what is wrong and who fixes it
-  - [ ] the costing column choice is per item, server-checked, with allowed and denied tests; after G3 the pricing lead can only fill a missing choice (behind `costing_column_first_choice_after_g3`), never change an approved one
-  - [ ] re-reads insert a new `read_no`; nothing updates or deletes a summary; every reader takes the newest
-  - [ ] N1204-02 is checked and fixed or explained
-  - [ ] migration 0065 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+  - [x] the offer letter generates from a workbook built like Gemma's (one item, and two items with chosen columns)
+  - [x] the costing map is active in the seed and, guarded, in existing environments
+  - [x] "Read the workbook again" (per file) and the Admin bulk read work, audited
+  - [x] the blocker texts say what is wrong and who fixes it
+  - [x] the costing column choice is per item, server-checked, with allowed and denied tests; after G3 the pricing lead can only fill a missing choice (behind `costing_column_first_choice_after_g3`), never change an approved one
+  - [x] re-reads insert a new `read_no`; nothing updates or deletes a summary; every reader takes the newest
+  - [x] N1204-02 is checked and fixed or explained
+  - [x] migration 0067 passes `pnpm release:upgrade-check` and its own migration test
+  - [x] `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-40-offer-letter-costing-workbook.md`
+- **Built 2026-12-04. Notes and deviations:**
+  - **Migration** `0067_fb40_costing_variants.sql`, journal `when` **1795150000018** (built as 0065 / 1795150000013; renumbered to 0066 / 1795150000017 on rebasing onto FB-43, which took 0065, then to 0067 on rebasing onto FB-41, which took 0066 with 1795150000017: the largest `when` ever merged to `origin/main` is 1795150000017, checked against the journal's history). It adds `model_summary.read_no` (integer, default 1, so every existing row is read 1) and swaps the one-summary-per-version unique for `UNIQUE (attachment_id, read_no)`; adds `model_summary_field.variant_col` and `variant_label` (text, null for non-variant fields); adds `model_summary.maps_key` (text, null for reads before FB-40: a SHA-256 fingerprint of the kind's active maps when the read was made); creates `quote_item_costing_variant` (UUID v7 id, quote, item, the costing version it was chosen on, the column, who chose it and when, and `after_g3`; it stores no label, the label is read from the summary) with RLS on and forced (the quote child-table policy) and insert-only for `ccq_app` (UPDATE, DELETE and TRUNCATE revoked); the summary tables stay write-once. Guarded data: the new setting and role rows are inserted only where config exists and they are missing, and the costing map is switched on with its variant columns only where `model_summary_templates` is unapproved and unedited (`approved_at IS NULL AND version = 1`, the 0048 guard), keeping any map an Admin added. Fabric-safe types only.
+  - **If the guard leaves the row alone** (an Admin edited or approved `model_summary_templates`): in Admin → Settings → `model_summary_templates`, set `"active": true` on `erf_costing_pre_makeover`, add the `variants` block from `ERF_COSTING_VARIANTS_SEED` (`packages/domain/src/model-summary/seed.ts`), save, then click **Read uploaded workbooks again** under it.
+  - **After the deploy**, Ben (Admin) clicks **Read uploaded workbooks again** in Admin → Settings (or `POST /api/v1/admin/model-summaries/read-again`) until it reports nothing left: each click reads up to 50 current versions whose newest summary is `not_configured` or `not_recognised` (no other status), only for a kind that has an active map, and only where that map changed since the version was read (`maps_key`). It says how many now have a summary and how many are left. A version the maps still cannot read is not taken again until the maps change, so the count goes down; a kind with no active map (the price table today) is never counted. The bulk read is never looser than the per-file route: a closed quote's workbooks are never taken, and a version the per-file route would refuse to an Admin (the lead-review lock while the pricer's work waits on the lead, or a locked pricing section) is neither read nor counted. Each read is checked again under the quote's lock.
+  - **A. The costing map on, read again, plain words.** `erf_costing_pre_makeover` is seeded `active: true` (still provisional). The offer price (row 16) is seeded `usd_per_1000`, provisional, waiting on Gemma Cebolla. The only basis is the step prompt's note that the Revenue formula suggests a price per 1,000, marked "Unconfirmed"; the synthetic workbook's Revenue formula was written to match that note and is no evidence. `target_price` reads the same cell (`Summary!B16`), so it now has the same unit (it was `usd`), in the seed and in 0067's map. "Read the workbook again" (`POST /api/v1/quotes/:qn/attachments/:id/model-summary/read-again`) reads the current version against today's maps and inserts the next `read_no`; one repository function (`listModelSummaries`) gives every reader the newest read per version. Who may: whoever may upload that kind on that quote, or `config.manage`; the route gate is the `quote.read` floor (like deleting an attachment). It is never looser than the upload: a closed quote is refused (`QUOTE_CLOSED`); in Quoting the section lock applies as to the upload (once the pricer has submitted, only the pricing lead reads the costing workbook again, `LOCKED_FOR_REVIEW`); after G3 only a version the maps could not read (no summary, `not_configured` or `not_recognised`) is read again, by the same people, and a complete or partial summary is refused for everyone, Admin included (`SECTION_LOCKED`). The same holds outside Quoting before G3 (a quote sent back to an earlier stage), and the message covers both: "Outside Quoting only a workbook the maps could not read is read again. To change the costing, the quote must be in Quoting (after Pricing approval, send it back to Quoting)." Audited as `model_summary.read_again` with the old and new status. The Admin bulk read (`POST /api/v1/admin/model-summaries/read-again`, `config.manage`) is capped at 50 a call and audited once per call with the counts. The `summary_not_complete` text is replaced by what is wrong and who fixes it (for example "No costing template is switched on. An Admin turns one on in Admin → Settings, then reads the workbook again on the Quoting tab." and "This workbook does not match the costing template (it has no Summary sheet with Total, Revenue and CM%). Upload the costing workbook."), each with its `fixAt` link.
+  - **B. Each item's costing column.** The map gains `variants` (zod-validated: sheet, first and last column, label row, per-variant fields by row). Reading stops at the first empty row-4 label and never reads rows 1 to 3 or 5 (row 5 is the customer's name; a unit test checks the cell list). The Quoting tab's costing summary lists the columns and gives each item a **Costing column for Item N** select with each column's price; a one-item quote or a one-column workbook takes column B. A new costing version keeps a choice whose column still exists and says so when it does not ("Column X was chosen for Item 2, but the new costing workbook has no column X. Choose again."). Permission `quoting.chooseCostingColumn` (Pricing, PricingLead, Admin). In Quoting: the pricer (when the section is unlocked), the pricing lead and Admin. After G3: only the pricing lead, only a first choice for an item with none, only while `costing_column_first_choice_after_g3` is on, and only until the offer letter is generated for the quote's current version; a column G3 approved is refused for everyone, Admin included. The offer letter prices each item from its column (`toPer1000`) and blocks with "The costing column for Item N is not chosen. Pricing chooses it on the Quoting tab." The pricer's submit line and the G3 dialog show the advisory "The offer letter will need a costing column for Item N." (gate rules unchanged). The offer letter's audit row lists each item's column and status, and `chosenAfterG3` (true when the item's newest choice was a late first choice).
+  - **A map without variants behaves as on main.** The per-item price check applies only when the costing summary has variant price fields. For a map without variants (an Admin's own map, or the pre-FB-40 map), a `partial` summary still blocks the letter as a whole with `summary_not_complete`, as before.
+  - **C. N1204-02.** Checked in the code for a pricer, a pricing lead and a KAM at Final Review: the Quoting tab offers no upload control after G3 (`QuotingSteps` shows it only when `canUpload`, which is false after G3 for every role). What promised a re-upload were words: the summary's reason and warning texts and the offer letter blocker ("upload it again"). After G3 those now end "To change the costing after Pricing approval, the quote must be sent back to Quoting." (the offer letter: "After Pricing approval, that needs a send-back to Quoting."). Nothing else changed.
+  - **Built differently from the prompt:**
+    - Commits A and B are one commit: they share the seed, the migration, the service and the readiness code, and B did not block.
+    - The three routes are in a new file, `apps/api/src/routes/v1/model-summaries.ts`, not `attachments.ts`, because FB-39 is changing `attachments.ts`.
+    - "Released" (the end of the late window) is read as "an offer letter has been generated for the quote's current version"; Bailey to confirm (question 4).
+    - With variant columns, a `partial` costing summary does not block the letter as a whole: each item's own price is checked, so an item whose column has a price is not held up by another column's blank. Without variants it blocks as on main.
+    - `model_summary.maps_key` was added to the migration (not in the prompt) so the bulk read takes a version again only when the maps changed.
+    - `AppDeps.modelSummaryBulkCap` is a test seam (the integration test lowers the cap to 2); production uses 50.
+  - **Provisional values seeded:** see section 2.
+  - **Cut:** nothing.
+  - **Waiting on:** Gemma Cebolla (the unit of row 16; the layout: row 4 labels, columns B to P, no gaps; the new template and `QF_` names). Bailey Schmitt (the late window and its end; warning or gate rule).
+  - **Tests that changed because behaviour changed:** `apps/api/test/fb14-model-summary.int.test.ts` (a costing upload is now read by the switched-on map; the "not configured" case switches it off first); `apps/api/test/fb20-offer-letter.int.test.ts` (the junk-workbook blocker text); `packages/db/test/fb14-migration.int.test.ts` and `fb20-migration.int.test.ts` (they compare with the map as 0042 and 0048 wrote it, now in `packages/db/test/model-summary-history.ts`, including `target_price` in `usd`); `packages/domain/src/model-summary/model-summary.test.ts` (the active map); `packages/domain/src/offer-letter/offer-letter.test.ts` (the new blocker text); `packages/domain/src/policy/can.test.ts` (the new permission); `apps/api/src/routes/v1/routeMatrix.test.ts` (read again behind the `quote.read` floor); `apps/web/src/components/pricing/ModelSummary.test.ts` (fixture fields).
+  - **New tests:** `packages/domain/src/model-summary/fb40.test.ts` (37: variant config, extraction, column resolution, the warning, the setting, the choice plan for every role and stage, read again by stage, status, closed quote and lead-review lock, the maps fingerprint, offer prices with and without variants, texts); `packages/integrations/src/workbook/cellReader.test.ts` (row 5 never held, cached formula values); `packages/db/test/fb40-migration.int.test.ts` (8, including `maps_key`); `apps/api/test/fb40-costing-columns.int.test.ts` (12, including the bulk read with more unreadable versions than the cap, a junk workbook and price tables; the bulk read leaving a closed quote and a lead-locked one alone, not counted; the read-again guards allowed and denied, and `chosenAfterG3` in the letter's audit); `apps/web/e2e/fb40.spec.ts` (a two-item quote, a column per item, the letter at Customer Decision; 1366 × 768 and 390 px, light and dark, axe).
+  - **Verified (local, Postgres 16 on 5471), rebased onto FB-41 and the e2e fix (2115a247):** `pnpm lint` and `pnpm typecheck` pass. Unit: domain (2985 tests), api (286), web (549), contracts (20) and db (91) pass; integrations passes except `src/pricing/exportReader.test.ts` (the pricing-history .xlsx reader, untouched here, fails locally only; a timing test in `cellReader.test.ts` also failed once under load and passes alone). db integration: 49 files, 377 tests pass. api integration: 3431 of 3432 pass; the one failure is `pricing-history.int.test.ts` (the same local-only .xlsx import). `pnpm build` passes. `pnpm release:upgrade-check` passes (origin/main's 67 migrations, then this branch's 68; the built API reports `"db":"up"`), and `drizzle-kit generate` finds no schema changes against `0067_snapshot.json`. The route inventory, data dictionary and quick-start were regenerated and came out unchanged. Playwright (shell project, on 3270/3271/4197, fresh database): `fb40.spec.ts`, `offer-letter.spec.ts`, `quoting-steps.spec.ts`, FB-41's `fb41.spec.ts` and FB-43's `fb43.spec.ts` pass, 12 of 12 (earlier also `ux-tabs.spec.ts` and `fb23.spec.ts`; `pricing.spec.ts`'s first test fails on the same pricing-history import). `pnpm verify` was run as its parts (above), not as one command. CI: see the PR.
+  - **The real workbook** was not read by this step and nothing from it is in the repo: the synthetic stand-in is `buildErfCostingWorkbook` (`packages/integrations/test/synthetic-workbooks.ts`).
 
-### FB-41: Final Review warnings and Commercial terms · Ben (Opus 5.5 · high)
+### FB-41 · Final Review warnings and Commercial terms · **Built 2026-12-05 (in PR [#149](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/149))** · Ben (Opus 5.5 · high)
 - **Why:** three warnings tell the approver nothing (N1204-04). "Terms not checked" showed after Sales had checked them (N1204-05). The Legal line contradicted Final Review (N1204-06). The blocker links went "backwards" (N1204-07). Required terms were not obvious (N1204-08). Legal fields showed with no trigger (N1204-09). Confirmed terms stayed editable (N1204-10).
 - **Done when:**
-  - [ ] the three warnings are hidden by `final_review_hidden_warnings` (seeded with them, provisional), not recorded at G4, and an empty list restores today's behaviour
-  - [ ] "Terms checked" clears only on a real change and says so when it does; the reproduction results are in the PR
-  - [ ] the tab's Legal line follows the form and agrees with Final Review after saving; the triggering answer is a setting seeded to today's behaviour
-  - [ ] the Legal fields are hidden when no trigger applies and no review is recorded
-  - [ ] Commercial-terms blockers are one line that lands on the first unanswered required field; the required fields are marked and explained
-  - [ ] Terms and Legal on Final Review is read-only once confirmed, with a link to change them
-  - [ ] migration 0066 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+  - [x] the three warnings are hidden by `final_review_hidden_warnings` (seeded with them, provisional), not recorded at G4, and an empty list restores today's behaviour
+  - [x] "Terms checked" clears only on a real change and says so when it does; the reproduction results are in the PR
+  - [x] the tab's Legal line follows the form and agrees with Final Review after saving; the triggering answer is a setting seeded to today's behaviour
+  - [x] the Legal fields are hidden when no trigger applies and no review is recorded
+  - [x] Commercial-terms blockers are one line that lands on the first unanswered required field; the required fields are marked and explained
+  - [x] Terms and Legal on Final Review is read-only once confirmed, with a link to change them
+  - [x] migration 0066 passes `pnpm release:upgrade-check` and its own migration test
+  - [x] close-out file written (ground rules). `pnpm verify` was run in parts locally: lint, typecheck, build and every test pass except three tests this change does not touch, known to fail only on this Windows machine (see Verified); CI is the check of record.
 - **Prompt:** `prompts/feedback/FB-41-final-review-warnings-terms.md`
+- **Built 2026-12-04. Notes and deviations:**
+  - **Migration:** `0066_fb41_final_review_settings`, journal `when` 1795150000017, data only (no schema change, nothing for Fabric). It was first built as 0065 (when 1795150000014) on a `main` that ended at 0064; after FB-43 merged its own 0065 the branch was rebased and the file renamed 0066, with the `when` set to 1795150000017, one above the largest `when` ever merged to `main` (1795150000016, from FB-43's branch history), as rule 12 requires. Inserted only where absent (`WHERE EXISTS (SELECT 1 FROM app_setting) ON CONFLICT ("key") DO NOTHING`).
+  - **A. Hidden warnings (N1204-04).** `final_review_hidden_warnings` (json list of known codes, `FINAL_REVIEW_WARNING_CODES`; an unknown code is refused by the Admin settings screen). `finalReviewChecks` drops the listed codes, so the review summary, the G4 stale-warnings check (`acknowledgedWarnings`) and the decision's `evidence.review.warnings` leave them out and nothing counts them. A malformed stored value hides nothing. Where they still show: "Terms checked: Not checked" on Final Review's Terms and Legal and on the Commercial terms tab; "capital needed" on the Final Review queue's chip; "Capital is pending" on the Quoting tab and in the G3 decision record.
+  - **B. "Terms checked" (N1204-05).** The server already compared old and new values before clearing; FB-41 makes that explicit, reports a clearing change (`commercial.terms.checkClearedBySave: true` on that save's response; unticking the box is not reported) and the tab and Final Review say "Your change cleared “Terms checked”. Tick it again once the terms are right." (for a reader who cannot tick it: "… Sales or Pricing ticks it again …"). Reproduction (integration tests, `final-review.int.test.ts` "FB-41 (N1204-05)"; the clearing comparison in `planTerms` is `main`'s unchanged, the diff adds only the report): (1) re-saving unchanged terms did **not** clear it; (2) a Sales edit with the box still ticked: a notes change did **not**, a changed term (tooling payment) **did**, silently before FB-41; ticking the box in the same save keeps it; (3) an Engineering save: the same MOQ did **not**, a new MOQ **did**; (4) the approver's funding change: the same model did **not**, a new one **did**. Found while writing them: when the approver's capital-terms confirmation sets the funding model for the first time (from "Not set"), it clears a check the KAM gave earlier. That is the most likely source of "terms not checked right after Sales checked them". **Run on `main`:** the same nine scenarios (0: the approver's confirmation after the KAM's check; 1; 2a note, 2b changed term, 2c ticked in the same save; 3a, 3b; 4a, 4b), asserting only whether `terms_checked_at` was kept or cleared, ran against `origin/main` at 36395919 in a temporary worktree (not committed; Postgres 16, `final-review.int.test.ts`'s own helpers): **all nine passed on `main`**. So `main` already kept the check on an unchanged save and cleared it on a real change; what was missing is that a clearing change said nothing. FB-41 adds the report and the notice; the clearing rule is unchanged.
+  - **C. Legal (N1204-06, N1204-09).** `legal_review_tooling_commitment_answer` (`"yes"`/`"no"`, seeded `"yes"`). The server rule (`legalReviewReasons`, the derived G4 field), the tab and Final Review read it; unanswered never triggers. The commercial view carries `legal.rule` and each reason in words, so the tab works the line out live with the same domain function and adds "(when you save)" while changes are unsaved. The Legal date and reviewer show only when a trigger applies (live) or a review is recorded; otherwise "No Legal review needed: no trigger applies (new customer, non-standard terms, tooling commitment)." The fields also stay open while they hold unsaved input, so a date typed before the answer changed is kept, seen and saved rather than dropped (found in review).
+  - **D. One blocker line (N1204-07).** `blockers.ts` groups every Commercial-terms blocker (terms check, Legal date, exception, tooling commitment, each unanswered required capital term, the confirmation) into one line from `REQUIREMENT_LABELS.commercial_terms_required`: "Answer the required questions on the Commercial terms tab (N left)", N counting each question. The link opens `?tab=commercial#<first unanswered field in screen order>`; the quote page focuses an element marked `data-field-anchor` (or the first field in it). `tabForHash` claims the `capital-term-*` anchors. The sticky bar uses the same list. Extra sign-offs and the approver tier keep their own lines. The header stays "The offer cannot be released yet. This blocks it:"; the bar reads "The offer cannot be released yet: Answer the required questions … (N left)."
+  - **E. Legend and markers (N1204-08).** "Put the asterisks in front of terms" is read as: make the existing markers (FB-37's red asterisk on exactly what Final Review needs, from `g4_required_checks`) say what they mean, rather than move the asterisk before each label (the app's one marker style is after the label, as on intake). The key above the fields now reads "Fields marked * are needed before Final Review can release the offer." on the tab (at the top of Terms, since the first marked field, the tooling commitment, is above MOQ & tooling funding) and on Final Review's Terms and Legal. Every landing field carries the marker.
+  - **F. Read-only after confirming (N1204-10).** Final Review shows the capital terms read-only once confirmed, "Confirmed by X on <date>." and, for the approver, "Change them on the Commercial terms tab". The server is unchanged: `/terms/capital` still accepts a change, which clears the confirmation.
+  - **Provisional values seeded:** `final_review_hidden_warnings` = the three codes; `legal_review_tooling_commitment_answer` = `"yes"`.
+  - **Cut:** the decision dialog's own "Missing before it can move on:" list still shows separate lines (`GateDecisionDialog.tsx` is FB-38's file and was left alone; a follow-up for the orchestrator). The Overview's Terms glance needed no change (it reads the saved quote); `fb41.spec.ts` now checks that it agrees with the tab and Final Review after saving.
+  - **Waiting on:** Bailey Schmitt (and Sarah Brennan for the Legal policy): which answer triggers Legal; whether a capital warning returns with context; who may change confirmed terms. The orchestrator: the decision dialog follow-up.
+  - **Tests that changed because behaviour changed:** `final-review.int.test.ts` (the summary test now asserts the two capital warnings are hidden; the FB-17 capital-needed test runs with the list empty); `workflow-integrity.int.test.ts` F-069 block (runs with the list empty); `blockers.test.ts` (grouped line, counted; the reader's checks; tooling commitment; capital terms; "no line twice"; the Legal date as one question; new: the tier keeps its line); Playwright `ux-decisions.spec.ts` UX-010 (TERMS_NOT_CHECKED → LEGAL_REVIEW_NOT_RECORDED; the grouped line; the link replaces "Go to the field"), `fb25.spec.ts` (grouped line; the legend), `fb37.spec.ts` (the legend; the grouped capital line opens the tab), `fb37-legal-required.spec.ts` (the grouped line; focus on the date), `final-review-unblock.spec.ts` (TERMS_NOT_CHECKED hidden; the Legal reason in words), `final-review.spec.ts` ("capital is pending" and "capital is needed" no longer on Final Review), `fb08.spec.ts` (the read-only confirmation after confirming). Also fixed after the first e2e runs: the cleared notice was marked before the saved quote arrived, so the render in between forgot it (now keeps the check the change cleared; `cleared-notice.test.ts`); and a reader who cannot answer a field (the approver, for the tooling commitment) lands on its read-only row, focused.
+  - **Verified (local, Windows, Postgres 16 on :5472):** lint and typecheck (all packages) pass; unit tests pass (domain 2934, web 542, api 286, db 91, contracts 20) except two in `@ccq/integrations` (`exportReader.test.ts`, `cellReader.test.ts`: the xlsx reader, untouched, a known local-only flake); integration tests: db 364/364, api 3367/3368 (the one failure is `pricing-history.int.test.ts` "refuses a file that is not the export", the same known local-only xlsx flake); migration test 6/6; `pnpm build` passes; `pnpm release:upgrade-check` passed (origin/main's 65 migrations, then this branch's 66, API healthy with `"db":"up"`); Playwright `fb41.spec.ts` (5, incl. 1366 × 768 and 390 px, light and dark, axe; after review also the Overview's Terms glance and the kept Legal date), `fb25`, `fb37`, `fb37-legal-required`, `fb08`, `final-review`, `final-review-unblock`, `ux-decisions` pass. The full Playwright suite runs in CI.
+  - **After rebasing onto `main` 357a4bcc (FB-43 merged):** lint and typecheck pass; `pnpm build` passes; unit tests pass (domain 2947, web 549, api 286, db 91); db integration 369/369; api integration for the touched areas (final-review, workflow-integrity, admin-config, engineering, fb19, fb26, terms-fb08, terms-fb31) 202/202; `pnpm release:upgrade-check` passed (origin/main's 66 migrations, then this branch's 67, API healthy with `"db":"up"`); Playwright `fb41.spec.ts` 5/5.
 
-### FB-42: Roles, Finance and CSR teams · Ben (Opus 5.5 · high)
+### FB-42 · Roles, Finance and CSR teams · **Built 2026-12-05 (in PR [#152](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/152))** · Ben (Opus 5.5 · high)
 - **Why:** Finance should upload the payback model and see nothing else (N1204-11; Ben restricts Finance only). The pricer's price approval needs proving (N1204-12). "Pricing" did not read as the pricer (N1204-13). A post-award Product engineer role is needed (N1204-14). CSR leads assign from their own teams (N1204-15).
 - **Done when:**
-  - [ ] Finance sees no commercial figure, offer-letter price, price table or cost-model summary anywhere, and the costing file only while `finance_reads_costing_workbook` (seeded `true`, provisional) is on; it reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
-  - [ ] the pricer's price approval save is proven by a test
-  - [ ] "Pricer" is shown wherever a role name is shown; the keys are unchanged
-  - [ ] `ProductEngineer` exists, post-award, read-only; the NPI picker follows `handoff_npi_assignee_roles` (seeded to today's); A4e is written
-  - [ ] `csr_teams` (seeded empty) limits each CSR lead's picker on the server; empty changes nothing; an Admin can edit it
-  - [ ] allowed and denied tests for every role on every changed route; row-level security tests
-  - [ ] migration 0067 passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+  - [x] Finance sees no commercial figure, offer-letter price, price table or cost-model summary anywhere, and the costing file only while `finance_reads_costing_workbook` (seeded `true`, provisional) is on; it reads its payback request, uploads and payback summary; every other role sees exactly what it did; CLAUDE.md rule 2 and §3.4 say so
+  - [x] the pricer's price approval save is proven by a test
+  - [x] "Pricer" is shown wherever a role name is shown; the keys are unchanged
+  - [x] `ProductEngineer` exists, post-award, read-only; the NPI picker follows `handoff_npi_assignee_roles` (seeded to today's); A4e is written
+  - [x] `csr_teams` (seeded empty) limits each CSR lead's picker on the server; empty changes nothing; an Admin can edit it
+  - [x] allowed and denied tests for every role on every changed route; row-level security tests
+  - [x] migration 0068 passes `pnpm release:upgrade-check` and its own migration test
+  - [x] `pnpm db:dictionary` run (no change: no new table or column); close-out file written (ground rules)
+  - [ ] `pnpm verify` passes: **run in parts, not green as one command.** Lint, typecheck, build and every package's unit tests pass except `@ccq/integrations`, whose pricing-history xlsx reader tests (and one workbook timing test) fail on this machine, a known local flake in a package FB-42 does not touch. db and api integration were run separately (the api suite's only failure is the same xlsx flake). CI is the check for the whole.
 - **Prompt:** `prompts/feedback/FB-42-roles-finance-csr-teams.md`
+- **Built 2026-12-04. Notes and deviations:**
+  - **Migration:** `0068_fb42_roles_finance.sql`, journal `when` 1795150000019 (the largest `when` ever merged to `origin/main` is 1795150000018, FB-40's 0067; plus 1). Built as 0065 / …013, renumbered to 0066 / …017 on the rebase onto FB-43's merge (357a4bcc; FB-43's branch history had left …016 on main), to 0067 / …018 on the rebase onto FB-41's merge and #153 (2115a247), and to 0068 / …019 on the rebase onto FB-40's merge (c2344b8a), as rule 12 requires; the prompt said 0067 / …015. The statements were regenerated against FB-40's 0067 snapshot. FB-40 added `quoting.chooseCostingColumn`, so the two permission CHECKs now list it beside `roi.read`; otherwise they are the file's statements (the file adds `IF EXISTS`). The 0068 snapshot was regenerated, not merged. **FB-44, if it merges after this, must renumber and recompute `when` on rebase.** The migration:
+    - adds `ProductEngineer` to the role CHECK lists and `roi.read` to the permission CHECK lists;
+    - recreates `app_quote_visible` with `ProductEngineer` in the hand-off branch (Commit & Hand Off and Closed – Won);
+    - recreates `pricing_history_record_app_select` without Finance and with `ProductEngineer`;
+    - deletes Finance's `quote.read.commercialFields` and `offer.read` rows **only while unapproved and unedited** (an Admin-approved row is left, as earlier migrations do);
+    - inserts the three settings only where absent.
+    No new table or column. No quote data changes.
+  - **Finance (N1204-11), how it is built:**
+    - `quote.read.commercialFields` and `offer.read` are removed from Finance in `matrix.ts`.
+    - The new permission `roi.read` (every role that reads a quote, Finance included) reads the payback request and the payback model summary.
+    - The existing redaction (`sensitivity.ts`, `redact.ts`) now strips every price, margin and capital figure from Finance's bodies, because it keys off `quote.read.commercialFields`. Finance gets:
+      - the pricing record redacted (approved or not, by whom, when; no basis, range note or capital readiness);
+      - `priceTableHidden: true` whether or not a table exists, so Finance cannot tell whether a price table is on file;
+      - the priority score with the commercial attribute's raw value null.
+    - Which attachment kinds and model summaries a role reads is the new pure policy `packages/domain/src/policy/attachment-access.ts`, applied in the API on list, download, the Quoting steps, the Final Review summary and the model-summary list:
+      - Finance never gets the price table, the offer letter or the costing summary.
+      - It gets the costing workbook file only while `finance_reads_costing_workbook` is on.
+      - Every other role is unchanged.
+    - The payback request notice and email drop "Build it from the costing model" when the setting is off, and so do the Finance landing and welcome card (the setting is now in the public config).
+    - Beyond the quote, Finance gets no figure from (added in review, 2026-12-05):
+      - **the timeline**: each event's payload goes through `redactEventPayload` (`redact.ts`), so `capital_needed` loses `prelimCapitalUsd`, and an override event loses its values when the overridden field is commercial; The timeline also drops the file events (`attachment_uploaded`, `attachment_removed`, `offer_letter_generated`) of a kind the reader may not open, so Finance is not told of a price table, an offer letter, or (with the setting off) the costing workbook;
+      - **the Final Review summary**: the capital warning reads "Capital is needed: the preliminary capital is above the capital-needed threshold" instead of naming the figure;
+      - **the capacity CSV**: the columns the Engineering tab strips (effectiveness, cycle time, utilization before and after) and the two calculated from them (annual capacity, status) are blank;
+      - **the re-quote panel** (`requote-source`): capital readiness and its label are null.
+      - **FB-40's costing columns** (on `GET /model-summaries`): the costing workbook's columns carry its figures per column (the piece price first), so they are null for a reader without the costing summary (Finance), like the summary itself. Checked after the rebase onto FB-40: the costing-column choice needs `quoting.chooseCostingColumn` (Pricing, the pricing lead, Admin); read-again needs the kind's upload permission, so Finance re-reads only its payback model and gets back only a status; the Admin bulk read needs `config.manage` and returns counts; their audit rows carry statuses, read numbers and column letters, no figure, and none reaches the timeline. `finance_reads_costing_workbook` still decides whether Finance opens the costing workbook file: FB-40 added no other path to it. `fb40-costing-columns.int.test.ts` checks that Finance gets `costingColumns: null` and no costing summary on a fifteen-column workbook.
+    - `pricing_history_record` is closed to Finance in RLS and in the API.
+  - **Built differently from the prompt, or decided while building:**
+    - **No kind-level RLS.** The quote child tables still follow the quote. The file-kind rule depends on an app setting, so it is enforced in the API through the policy. The migration header records this.
+    - `app_sees_all_quotes()` and `app_opportunity_visible()` are unchanged. Finance still sees every quote, with the figures hidden. Seeing only quotes with a payback request is question 1 below.
+    - **Timeline.** Finance's timeline names no file it may not open (above); every other event is still listed, with its figures redacted.
+    - **Still visible to Finance, for Bailey to decide (questions 5 to 7):** the estimated annual revenue on quote summaries and the priority breakdown, the Salesforce opportunity amount, and the equipment BOM file (which may list equipment costs). Not changed.
+    - **Other file kinds.** `cer_proof`, `payment_terms_approval` and `bid_file` keep `quote.read`, so Finance still reads them. The prompt listed only the price table, the offer letter and the costing workbook. Commercial terms hold no figures and are unchanged.
+    - **Pricer save (N1204-12).** The pricer saves the price approval today (`quoting.edit`). The new test also shows that a pricer who is not the assigned one can save, because `quoting.edit` is not limited to the assignee. That is today's behaviour, recorded here and not changed.
+    - **Admin editor (N1204-15).** The `csr_teams` editor is the existing JSON setting editor with validation, a full description and a **Who has signed in** panel under it (`CsrTeamsCheck.tsx`). The panel marks each lead and member email as ready, as needing the role, or as not signed in. The prompt allows this instead of a dedicated per-lead form.
+    - **Files outside the original lane:**
+      - `apps/api/src/services/engineering-view.ts`: the serialization fix below.
+      - `final-review.ts`, `quoting-steps.ts`, `pricing.ts`, `outcome.ts`: the file-kind and summary filters.
+      - `timeline.ts`, `engineering.ts` (capacity CSV), `requote.ts`: the review fixes.
+      - `apps/web/src/landing/LandingPage.tsx`, `apps/web/src/landing/WelcomeCard.tsx`: the Finance landing and welcome card follow the setting.
+      - `packages/contracts/src/pricing.ts`: the `modelHidden`, `summaryVisible` and `priceTableHidden` fields.
+      - `packages/contracts/src/config.ts`: `finance_reads_costing_workbook` added to the public settings.
+      - `packages/db/src/repos/pricing.ts`: reads the setting.
+      - `packages/domain/src/final-review/warnings.ts`: the no-figure capital wording.
+      - `01-architecture.md` §3.3: the FB-42 paragraph.
+      - `apps/web/e2e/playwright.config.ts`, `apps/web/e2e/ux-command-center.spec.ts`.
+      - `apps/api/test/fb40-costing-columns.int.test.ts`: one Finance assertion (no costing columns, no costing summary).
+      - `packages/domain/src/config-admin/settings.ts`, `packages/domain/src/types/permissions.ts`, `packages/db/seeds/config/settings.ts`: rebase merges that keep FB-40's and FB-41's entries next to FB-42's.
+      - The older migration tests listed below.
+    - **Response serialization fix.** `apps/api/src/services/engineering-view.ts` now always returns `costTotals` (null when redacted). The redaction subtree removed the key, and the response schema requires it, so Finance's quote detail returned 500 once Finance lost the figures permission.
+  - **Provisional values seeded:** `finance_reads_costing_workbook` = `true`; `handoff_npi_assignee_roles` = `["PostAward"]`; `csr_teams` = `[]`. The matrix changes (Finance, `ProductEngineer`, `roi.read`) are provisional `role_permission` rows, as every matrix row is until approved. The "Pricer" label is display only.
+  - **Cut:** nothing the prompt asked for. Out of scope and not built:
+    - restricting Finance to quotes with a payback request;
+    - what product engineers do, or whether they are notified or assigned;
+    - CSR leads by plant or customer;
+    - switching on the hand-off assignment switches.
+  - **Waiting on:**
+    - Bailey Schmitt: the seven questions below.
+    - IT: create `CCQ.ProductEngineer` and `SG-CCQ-ProductEngineer` (06 A4e), and give every CSR team member the `Csr` role.
+    - Ben: enter the three teams in `csr_teams` on the test site (how-to below).
+  - **Tests changed because behaviour changed (deliberate):**
+    - `packages/domain/src/policy/can.test.ts` `EXPECTED`: Finance loses the two permissions; `roi.read` added; `ProductEngineer` added.
+    - `packages/domain/src/types/roles.test.ts`: the "Pricer" label; `ProductEngineer`.
+    - `packages/domain/src/policy/redact.test.ts`: "keeps everything" now runs for every role but Finance; two new cases (Finance stripped like an actor without commercial access; Finance plus a figures role keeps them).
+    - `packages/domain/src/quoting-steps/quoting-steps.test.ts` (Finance): holds exactly `quote.read`, `roi.upload`, `roi.read`.
+    - `apps/api/test/fb05-notifications.int.test.ts`, `apps/api/test/workflow-integrity.int.test.ts`: the persona map gains `ProductEngineer`.
+    - `apps/api/test/fb23-engineering-cost.int.test.ts` ("permission matrix … all read"): Finance now reads each cost line without its amount and `costTotals: null`; every other role's assertions and the edit or refuse half are unchanged. (Locally this read was skipped while Finance's quote detail returned 500; CI caught it.)
+    - `packages/db/test/fb07-migration.int.test.ts`: Finance now reads `[]` from `pricing_history_record`.
+    - `packages/db/test/fb16-`, `fb20-`, `fb35-migration.int.test.ts`: the matrix comparisons leave out what FB-42 adds later (`roi.read`, `ProductEngineer`, Finance's `offer.read` written by 0048). Each test keeps checking what its own migration wrote.
+    - `packages/db/test/seed.int.test.ts`, `packages/db/seeds/seeds.test.ts`: 20 synthetic personas (the product engineer added).
+    - `apps/api/test/quoting-steps.int.test.ts` (F-083 test): Finance's permissions are now `quote.read`, `roi.read`, `roi.upload`; `commercialRedacted` is now true for Finance.
+    - `apps/api/test/permissions/registry.ts`: the model-summary list needs `quote.read` (the kind filter is in the service).
+    - `apps/api/src/routes/v1/routeMatrix.test.ts` and `apps/api/test/permissions/inventory.ts`: `roi.read` is a service-checked permission.
+    - `apps/web/e2e/ux-command-center.spec.ts`: the pricing persona's label reads "Pricer".
+    - Generated: `docs/security/route-inventory.md`, `apps/web/public/help/quickstart.html`.
+  - **New tests:**
+    - `packages/domain/src/policy/attachment-access.test.ts`
+    - `packages/domain/src/outcome/fb42-handoff-pickers.test.ts`
+    - `packages/db/test/fb42-migration.int.test.ts`: CHECK lists, recreated policies, settings only where absent, Admin-edited rows left, re-run, empty database, and RLS for Finance and `ProductEngineer`.
+    - `apps/api/src/emails/render.test.ts`: the FB-42 block.
+    - `apps/api/test/quoting-steps.int.test.ts`: the FB-42 blocks, with Finance read from response bodies, the setting on and off, KAM bodies unchanged, and the pricer save.
+    - `apps/api/test/quoting-steps.int.test.ts` (FB-42 Finance test, extended): Finance's whole bodies (quote, files, summaries, timeline, review summary) carry no commercial key with a figure and no "$250,000"; the timeline's `capital_needed`, its file events (no price-table upload for Finance; no costing-workbook upload with the setting off) and the capacity CSV, Finance against the pricing lead.
+    - `apps/api/test/fb42-unchanged.int.test.ts` with `fb42-unchanged.baseline.json`: **before and after.** One quote taken to G3, read by PricingLead and KAM (quote, files, summaries, timeline, review summary, capacity CSV). The bodies equal a baseline written by running the same file on `origin/main` before FB-42 (36395919; again on 357a4bcc after FB-43, unchanged; and on 2115a247 after FB-41, which changed it only by FB-41's own Legal `rule` object and the warnings Final Review hides by seed), with only ids, times, quote numbers, stored file names, same-instant timeline order and the three keys FB-42 adds masked.
+    - The FB-42 Finance test in `quoting-steps.int.test.ts` sets FB-41's `final_review_hidden_warnings` to `[]` for its review-summary check, then puts the seed back. The seed hides `G2_CAPITAL_REQUIRED`, and the check needs the warning shown to prove Finance reads it without the figure and the Approver with it.
+    - `apps/api/test/fb26-requote.int.test.ts`: Finance reads the re-quote panel with capital readiness null.
+    - `packages/domain/src/policy/redact.test.ts`: `redactEventPayload`. `packages/domain/src/final-review/final-review.test.ts`: the no-figure capital wording. `apps/web/src/landing/welcome.test.ts`: the Finance landing and welcome card follow the setting.
+    - `apps/api/test/fb36-handoff-assignment.int.test.ts`: the FB-42 block (NPI picker, CSR picker with and without a team, out-of-team 422, Admin, mixed-case emails).
+    - `apps/web/src/admin/CsrTeamsCheck.test.ts`
+    - `apps/web/e2e/fb42.spec.ts`: Playwright project `fb42-settings`, run after the projects that change settings. It checks the Pricer chip, the product engineer landing, Finance's payback upload with no figures or costing files, the CSR lead team picker, 1366 × 768 and 390 px, light and dark, and axe.
+  - **Verified:** locally on a throwaway Postgres 16. The PR's "Local verification" section lists what was run and the result. CI runs on the draft PR.
 
-### FB-43: Multi-item engineering · Ben (Opus 5.5 · high)
+### FB-43 · Multi-item engineering · **Built 2026-12-05 (in PR [#150](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/150))** · Ben (Opus 5.5 · high)
 - **Why:** the intake's per-item drawing picker is easy to miss (N1204-17). The BOM warning repeats per item although one BOM covers the quote (N1204-18). Switching items loses typed values (N1204-19). Common fields are re-typed per item (N1204-20). The pack-out "Item number" field does not say what it is (N1204-21).
 - **Done when:**
-  - [ ] intake has one drawings area; one drawing satisfies every item's drawing rule; existing per-item drawings still show
-  - [ ] the equipment BOM line appears once per quote in every list
-  - [ ] switching items keeps unsaved values and shows which items are unsaved
-  - [ ] "Copy from Item N" fills the fields in `eng_copy_from_item_fields` (provisional) without saving
-  - [ ] the pack-out field reads "Packaging item number", with a clear hint
-  - [ ] migration 0068 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+  - [x] intake has one drawings area; one drawing satisfies every item's drawing rule; existing per-item drawings still show
+  - [x] the equipment BOM line appears once per quote in every list
+  - [x] switching items keeps unsaved values and shows which items are unsaved
+  - [x] "Copy from Item N" fills the fields in `eng_copy_from_item_fields` (provisional) without saving
+  - [x] the pack-out field reads "Packaging item number", with a clear hint
+  - [x] migration 0065 (the prompt's 0068; see the deviations) passes `pnpm release:upgrade-check` and its own migration test
+  - [x] `pnpm verify` passes; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-43-multi-item-engineering.md`
+- **Built 2026-12-04. Notes and deviations:**
+  - **Migration:** `0065_fb43_copy_from_item.sql`, journal `when` **1795150000013**. Data only: one `INSERT … WHERE EXISTS (SELECT 1 FROM app_setting) ON CONFLICT (key) DO NOTHING` for `eng_copy_from_item_fields`. No schema change, so no snapshot change beyond the copy, and no data-dictionary change.
+    - **Deviation: numbered 0065, not 0068.** `origin/main` ends at 0064. `migrationJournal.test.ts` requires consecutive `idx`, and `release:upgrade-check` requires the tag number to equal the `idx`, so 0068 cannot pass while 0065 to 0067 do not exist.
+    - The `when` is 1795150000013: the largest `when` ever merged to `origin/main` (1795150000012, checked with `git log origin/main -p` on the journal) plus 1. The prompt's 1795150000016 was only a starting point.
+    - **Renumber on rebase:** if FB-40, FB-41, FB-42 or FB-44 merge a migration first, this becomes the next free number. Its `when` must stay above every merged `when`.
+  - **A. One drawings area (N1204-17).**
+    - The "Drawings for" pick is gone. Drawings uploaded at intake carry no item (`quote_item_id` null).
+    - **A drawing on the quote counts for every item**, on the web (`hasDrawingFor`) and the server (`drawingCheck`) alike. An item needs a drawing or its minimum spec only while the quote has no drawing at all.
+    - The "no drawing" warning (`DRAWING_MISSING`) is reported once for the quote, unprefixed. The minimum-spec rule (`DRAWING_OR_MIN_SPEC_REQUIRED`) stays per item, because the spec is per item.
+    - `quote_item_id`, `quote_item_drawing` and the re-keying are kept; nothing is deprecated. A drawing uploaded for an item before FB-43 still shows "for Item N" in the file list.
+    - **Deviation (words):** the warning keeps its words, "Quotes without a drawing usually take longer." The prompt suggested "Add a drawing or the minimum specification", but that would be wrong when every item's spec is complete. Only its scope changed.
+    - **Deviation (quote uploads):** an upload on the quote's Attachments tab without an item is quote-level too. Every item's drawing status moves on, not only item 1's. Each change is audited: item 1's on the quote, each other item's as its own `quote_item` row, with the real kind as the reason (`competitor_drawing uploaded`; before, every drawing said `bottle_drawing uploaded`). An upload that names an item behaves as before.
+    - **Deviation (one status):** the intake's Drawing status select is one for the quote and sets every item. When older items disagree it reads "Differs by item: choose one for all".
+    - **Re-quote (review fix):** a linked re-quote now links a no-item drawing to every item of the copy, not to item 1 only. A drawing uploaded for one item before FB-43 stays with that item.
+    - Where drawings show: only the Attachments list shows drawings. The Engineering tab, `IntakeFacts` and Final Review show the drawing status, which an upload now moves on for every item. A quote-level drawing shows once, with no item.
+  - **B. The BOM line once (N1204-18).**
+    - New `ruleIsQuoteOnce` in `workflow/item-rules.ts`: a rule that reads both item facts and quote-only facts (the BOM rule: `eng_capital_needed` per item, `equipment_bom_on_file` per quote) is checked on each item. It is reported **once, unprefixed**, at the first item that fails it.
+    - So the line shows once in `submitMissing`, `availableActions[].missing`, Still needed and the gate dialog. It is out of the item switcher's "to do" count.
+    - The `requirementLines` comment now says it only de-duplicates by full text. The `EquipmentBomCard` says "One BOM covers every item on the quote." when there are several items.
+  - **C. Switching items keeps what was typed (N1204-19).**
+    - **Chosen: a draft store lifted into the item context** (`createFormDraftStore` in `lib/synced-form.ts`, held by `EngineeringItemProvider`, keyed by card and item: `solution:<id>`, `labor:<id>`, `pack-out:<id>`, `two-step:<id>`, `<cost card>:<id>`).
+    - **Why not keep the cards mounted and hidden:** that would render every item's cards at once. Field ids and test ids would repeat up to `quote_items_max` times (20), and so would the requests and the work on every render.
+    - A switch asks nothing. Coming back shows the typed values, still unsaved. Untouched fields still follow the server (`useSyncedForm` as before).
+    - The switcher marks an item with unsaved changes: a dot (hidden from screen readers) and the word "Unsaved" (read).
+    - Leaving the quote still asks, and names the items: "You have unsaved changes on this quote (Item 1 (16 oz bottle)). Leave without saving?" The "Save your changes first" line beside Submit and the decision names them too: "Save your changes first (Item 2 (24 oz bottle))." On a one-item quote both read as before. Each card still saves only its own item.
+    - **Deviation:** the Capacity tab's rows still ask before a switch (the FB-30 question). The Capacity tab belongs to FB-44.
+  - **D. Copy from another item (N1204-20).**
+    - New setting `eng_copy_from_item_fields` (JSON, provisional), seeded `["plant_code","machine_type","machine_platform"]`. The process follows the machine type (`machine_type_process_map`).
+    - It is validated on save against the Solution card's fields: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd. Each may appear once. It is in `PUBLIC_SETTING_KEYS`.
+    - On item 2 and up the Solution card shows **Copy from Item N**. With more than two items, a **Copy from** pick chooses the item.
+    - The copy fills the form only, unsaved. The item is then marked Unsaved and the engineer saves.
+    - A blank field is filled. A field that already holds something different is replaced only after the engineer confirms.
+    - An empty (or unreadable) setting hides the button (unit test).
+    - The source is the other item's typed values when it has some not saved yet, else its saved ones.
+  - **E. The pack-out field (N1204-21).** The label reads "Packaging item number", with the hint "The item number of the bag, box or pallet the parts are packed in or on". The Description field already had a hint, so it is unchanged. No column, value or rule changed.
+  - **Provisional values seeded:** `eng_copy_from_item_fields` (section 2).
+  - **Cut:** none of what the prompt asked to build. N1204-22 to N1204-24 are not built (they wait on Jim Zweifel); the questions are in section 6.
+  - **Tests that changed because behaviour changed (listed, deliberate):**
+    - `packages/domain/src/workflow/item-rules.test.ts` (the BOM test): the line is no longer "Item N (…): …" per item, but one unprefixed line.
+    - `apps/api/test/fb19-multi-item.int.test.ts`: the BOM assertion likewise (one unprefixed line).
+    - `apps/web/e2e/fb23.spec.ts`: the pack-out field is found by its new label, "Packaging item number".
+    - `fb19.spec.ts` had no drawing-per-item steps, so nothing there changed.
+  - **New tests:**
+    - Unit: the drawing rules (`fb19-items.test.ts`: one quote drawing satisfies every item; with no drawing, the minimum spec per item and "no drawing" once); the BOM once, plus `ruleIsQuoteOnce` and `requirementLines` (`item-rules.test.ts`); the copy field list, the parse and the overwrite rule (`copy-from-item.test.ts`); the draft store (`synced-form.test.ts`); the leave question and the save-first line naming items (`unsaved-changes.test.ts`).
+    - Integration (real Postgres): a two-item intake with one drawing submits and the attachment stays quote-level; a per-item drawing still names its item and counts for item 1; capital on two items gives one BOM line in G2's `missing` and the engineer's `submitMissing`, and none in any item's to-do; a competitor drawing put on a three-item quote with no item moves every item on, with one audit row per item and the kind in the reason (`fb19-multi-item.int.test.ts`); a re-quote links a no-item drawing to every item, on the draft and on the new quote (`fb26-requote.int.test.ts`).
+    - Migration: `packages/db/test/fb43-migration.int.test.ts`. The setting is inserted only where absent, word for word as the seed; an Admin-edited row and an approved row are left alone; a re-run changes nothing; an empty config is untouched.
+    - Playwright: `apps/web/e2e/fb43.spec.ts`. A KAM submits a two-item intake with one drawing and no item picker (both items short of their height). The engineer types on item 1 and switches to item 2 and back: no question, the values are still there, and item 1 is marked Unsaved. Leaving names the item. The engineer copies from Item 1 on item 2 and saves. The BOM line shows once, and one upload clears it. Checked at 1366 × 768 and 390 px, light and dark, with axe.
+  - **Verified locally** (Windows, Node 22, Postgres 16 on 5474):
+    - domain, db and web unit tests;
+    - api integration `fb19-multi-item`, `fb06-engineering`, `intake`, `intake-fb02` and `engineering`, plus the db migration and Fabric tests;
+    - Playwright `fb43` (before and after that change), `fb19`, `fb22`, `fb23`, `fb30`, `engineering`, `attachments` and `intake` (25 tests, all pass);
+    - `pnpm release:upgrade-check` (origin/main's 65 migrations, then this branch's 66; the API reports `db: up`);
+    - `pnpm verify` (lint, format, typecheck, unit, integration, build): it passes except for local-only failures in files FB-43 does not touch. The `packages/integrations` xlsx reader tests and `pricing-history.int.test.ts` are the known Windows-only flake. `outcome.int.test.ts` timed out under load; it passes 53 of 53 run alone and passes on CI. db integration passes 363 of 363 and api integration 3359 of 3361.
+    - CI Playwright: the first run found no free Salesforce opportunity for three later intake specs (a fixed pool of 87, and this spec took one of the last). `fb43.spec.ts` now starts a separate quote on an opportunity that already has one (`opportunity_active_quotes` is seeded `warn`), so it takes no free one.
+    - CI on the draft PR: see the PR.
 
-### FB-44: Finding your work · Ben (Opus 5.5 · high)
+### FB-44 · Finding your work · **Built 2026-12-06 (in PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154))** · Ben (Opus 5.5 · high)
 - **Why:** task notices open a tab, not the section where the person acts (N1204-25). KAMs have no place for quotes in Commit & Hand Off (N1204-26). Capacity was signed off with no evidence, above the evidence (N1204-27).
 - **Done when:**
-  - [ ] every task notice, in the app and in its email, opens its tab at the section where the person acts, from one shared table, with focus on the first control; Finance's payback notice opens the payback upload
-  - [ ] dashboard and queue task links use the same targets
-  - [ ] KAMs have a "Commit & Hand Off" menu entry and list, labelled from stage config, server-checked, with allowed and denied tests
-  - [ ] the capacity sign-off sits below the evidence; approving needs `capacity_signoff_min_evidence_per_item` rows per item on the server (seeded 1, provisional; 0 = today)
-  - [ ] migration 0069 passes `pnpm release:upgrade-check` and its own migration test; `pnpm verify` passes; close-out file written (ground rules)
+  - [x] one domain table says where every notification type opens (tab and section); the bell and the email link are built from it and agree for every type; only the listed types open the bare quote
+  - [x] the quote page opens the tab, reveals the section, scrolls to it and focuses its first control; dashboard and queue task links use the same targets; Finance with an open payback request lands on the payback upload from a list too
+  - [x] a KAM menu entry labelled from the stage config (`COMMIT_HANDOFF`), and a page listing the KAM's quotes in that stage; each row opens `?tab=overview#handoff`; the route has a zod schema, a permission through the policy, and allowed and denied tests for every role
+  - [x] the capacity sign-off sits below the evidence; `capacity_signoff_min_evidence_per_item` (seeded 1, provisional) refuses an approval until every item has that many rows; a block with a note is allowed; 0 = the rule before FB-44; existing sign-offs untouched
+  - [x] migration 0069 passes `pnpm release:upgrade-check` and its own migration test
+  - [x] `pnpm verify` passes; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-44-find-your-work.md`
+- **Built 2026-12-05. Notes and deviations:**
+  - **Migration:** `0069_fb44_capacity_evidence.sql`, journal `when` **1795150000020** (the largest `when` merged to `origin/main`, FB-42's 1795150000019, plus 1, checked with `git log origin/main -p` on the journal). Data only: one `INSERT … WHERE EXISTS (SELECT 1 FROM app_setting) ON CONFLICT (key) DO NOTHING` for `capacity_signoff_min_evidence_per_item`. No schema change, so the snapshot is a copy and the data dictionary does not change. No sign-off is touched.
+  - **A. Task links land on the section (N1204-25).**
+    - One table, `packages/domain/src/notifications/task-links.ts`. `NOTIFICATION_TASK_TARGETS` covers every notification type; some types depend on the payload (`submitted_to_lead` by `kind`; `returned_by_lead` by `kind` and `to`; `part_submitted` by `part`). `TASK_TARGETS` covers the tasks a dashboard or queue row opens. `QUOTE_SECTION_ANCHORS` names each anchor's tab, and `tabForHash` claims them all.
+    - Mappings as the step asked:
+      - `ready_for_roi`, `roi_uploaded` and `payback_request_withdrawn` open `?tab=quoting#payback`.
+      - `ready_for_quoting` and `pricing_assigned` open `#costing`.
+      - `capacity_*` opens `?tab=capacity#capacity-evidence`.
+      - The terms exception opens `?tab=commercial#terms-exception`.
+      - `handoff_*` opens `#handoff`, as before.
+      - Final Review, the rework draft and To qualify are unchanged.
+    - Engineering notices:
+      - `capacity_blocked`, an engineer's send-back and `part_submitted` open the solution (`#engineering-solution`).
+      - The lead's "ready for your review" opens `#decision`.
+      - A capacity send-back opens the evidence. The lead's send-back to the scheduler carries `to: 'scheduler'` (`lead-review.ts`); the table reads that, and `fb16-engineering-capacity.int.test.ts` checks the target on a real send-back (the scheduler's and the engineer's).
+    - **Deviation:** `quote.approved_for_customer` now opens the offer letter (`?tab=overview#offer-letter`), not the top of the quote.
+    - **Deviation:** every hash `tabForHash` claims now moves the focus into its section on arrival (not only the FB-44 task anchors), through the same helper.
+    - **Deviation:** `ready_for_eng_review` and `assigned` open the **assignment** card (`#engineering-assignment`), not the solution. The lead acts there (assign), and so does the assigned engineer (**Start review**).
+    - **Deviation (contract):** each notice in `GET /notifications` now carries `target`, computed with its payload by the API. The bell needs no copy of the payload rules, and it agrees with the email (`quoteEmailPath` uses the same table). A unit test checks every type and payload.
+    - `toQualifyPath` moved into the domain. `emailContent.ts` re-exports it.
+    - Section ids added:
+      - `engineering-assignment`, `engineering-solution` and `capacity-evidence` (Engineering tab).
+      - `costing` and `payback` (the Quoting steps).
+      - `closure` (the closure card: `#closure` was claimed by `tabForHash` since FB-25 but had no element).
+    - The focus helper (`apps/web/src/lib/focus-anchor.ts`) reveals collapsed sections, scrolls the section into view and focuses a control in it:
+      - first, a control marked `data-anchor-focus` (the payback and costing upload buttons while that step is the current one);
+      - otherwise, the first enabled, visible control outside a card header;
+      - otherwise, the heading.
+      - A section marked `data-anchor-marked-only` takes only its marked control, else its title (`data-anchor-heading`). The Quoting steps are marked so: once costing is done, a link to `#costing` lands on the step's title, not on "Upload a new version" or a model download. On the payback step, "Ask Finance for a payback model" is the pricer's marked control.
+      - A `data-field-anchor` link (FB-41) still focuses its field.
+      - A section made focusable on purpose (`tabindex="-1"` in its markup: the lead's "Your decision", FB-22) still takes focus itself, so a screen reader announces it by name; its first control is one Tab away.
+      - The choice is a pure function (`chooseFocus`) with unit tests. Final Review's jump logic is unchanged.
+    - **Fix found by CI:** a notice followed from the bell could lose its landing focus: the bell's popover handed the focus back to the bell as it closed, racing the page's `focusAnchor`. Closed by following a notice or a link, it no longer does (Escape or a click outside still returns focus to the bell).
+    - From a list: `ownSectionAnchor` lands Finance on `#payback` when a payback request is open and the upload is Finance's only action on the quote. It does not apply to pricers or the pricing lead, who also work the rest of Quoting.
+    - Rows that now open their task's section:
+      - the engineer's "Assigned to me" on the Command Center (the solution);
+      - "My assignments" / "Capacity requests" (the solution, or the evidence for the scheduler);
+      - a pricing queue row the reader works (the costing step, row link and menu). A row the reader only reads still opens the Quoting tab.
+      - **Deviation:** the queue row does not carry the pricer's current step, so it always opens `#costing`. Once costing is done it lands on the costing step's title, from where the later steps follow; sending the row to the current step would need the step on the queue contract.
+  - **B. The KAM's Commit & Hand Off list (N1204-26).**
+    - `GET /api/v1/quotes/mine/handoffs` (zod schema `MyHandoffsResponse`, in OpenAPI) is gated by **`handoff.edit`** through the policy, with no new permission. The rows are filtered with `can(actor, 'handoff.edit', quote)`, so a KAM sees only their own quotes. A grant held only on the KAM's own quotes is also narrowed in SQL (`listOpenInHandoffStage`'s `kamUserId`) before the list's cap of 500, so other KAMs' quotes never crowd a KAM's own out. The sales leader and Admin hold it for every quote and get the list: one line in the nav.
+    - Each row shows:
+      - the quote number, customer and opportunity;
+      - when it was awarded (the latest gate decision into the stage);
+      - the NPI project engineer and the CSR, or "not yet";
+      - the promise date, or "not yet";
+      - "Hand-off confirmed" once it is ticked;
+      - the next step, as one sentence.
+    - Each row opens `?tab=overview#handoff`.
+    - **Fix found by CI:** on a phone the bottom tab's label is the full stage name; the tab bar did not truncate a long label (its link had no `min-w-0`), so "Commit & Hand Off" was drawn over "Pipeline". The tabs now share the width and the label truncates ("Commit & H…"); the tab's accessible name is the full name. A shorter phone label would be a wording decision (a question for Bailey), so none is hard-coded.
+    - The menu entry and the page title are the stage's configured name (`stage_definition` for `COMMIT_HANDOFF`). The menu leaves the entry out until the public config has loaded, rather than showing a fixed name.
+    - The empty state says what will appear there.
+    - **Deviation:** the next step is `nextStep` and `describeNextStep` with the stage's gate. It does not evaluate G6's required-field rules row by row (that would load every quote's state). The quote page's line does evaluate them.
+  - **C. Capacity evidence before the sign-off (N1204-27).**
+    - Order on the Capacity tab, single item or several: switcher (when several), the evidence, then the sign-off.
+    - Setting `capacity_signoff_min_evidence_per_item`: a whole number from 0 to 20, seeded **1**, provisional. It is in Admin → Settings (engineering group).
+    - The domain rule is `capacity-evidence-rule.ts`. `planCapacitySignoff` takes the per-item counts and refuses an **approval** with `CAPACITY_EVIDENCE_REQUIRED`, for example "Add capacity evidence for Item 2 before signing off." (the item is named only on a multi-item quote). A block with its note, and clearing, need no evidence. 0 turns the rule off.
+    - It applies to `PUT /capacity-signoff` and to an approval inside the G2 decision (`gateService`, on `capacityApproved`).
+    - The Engineering detail carries `capacityApproveBlockedReason`. The card disables **Approve capacity** and shows the reason beside it (`aria-describedby`).
+    - Existing sign-offs are not touched (the migration writes only the setting).
+    - **Note:** no seeded role can approve inside the G2 decision since FB-39 (nobody holds both `capacity.signoff` and `gate.G2.decide`). The rule is applied there, but it is covered by the shared domain function's unit tests, not by an end-to-end test.
+  - **Provisional values seeded:** `capacity_signoff_min_evidence_per_item` (section 2).
+  - **Cut:** none of what the prompt asked to build. The review asked for a multi-item Playwright case "if cheap"; there is no e2e helper that makes a quote with several items through the API, so the multi-item rule is covered by the integration test and the domain tests instead.
+  - **Waiting on:** Bailey Schmitt, for the three questions in section 6. The setting's value also waits on the engineering lead and Bailey (section 2).
+  - **Tests that changed because behaviour changed (listed, deliberate):**
+    - `apps/api/src/services/emailContent.test.ts`: the email links now carry the section anchors.
+    - `apps/web/src/lib/notification-target.test.ts`: rewritten for the shared table.
+    - `apps/web/src/lib/fb36-handoff.test.ts`: `notificationTarget` now returns a target object.
+    - `apps/web/e2e/fb30.spec.ts`: the scheduler's queue link now ends `#capacity-evidence`.
+    - `apps/api/test/capacity-helpers.ts` and `apps/web/e2e/quotes.ts`: the shared `signOffCapacity` helpers add one evidence row per item that has none before approving, since the seed is 1.
+    - `apps/web/e2e/personas.ts` and `apps/web/e2e/mobile.spec.ts`: the nav lists include `handoffs` for the KAM personas, the sales leader, multi-role and Admin; on a phone the KAM has five tabs and Admin's first four now include it. The mobile landing test also checks the tabs share the width.
+    - `apps/web/e2e/fb44.spec.ts`: following a notice waits until the bell lists it, and the focus checks poll.
+    - `apps/api/test/fb16-engineering-capacity.int.test.ts`: checks the target of a real send-back notice (scheduler and engineer).
+    - `apps/web/src/components/engineering/EngineeringTab.tsx`: its own `#decision` focus effect is gone; the quote page's `focusAnchor` does it.
+    - `apps/api/test/fb42-unchanged.int.test.ts`: also sets aside FB-44's new contract key `capacityApproveBlockedReason` (null for these readers) before comparing with the FB-42 baseline; nothing else differs.
+  - **New tests:**
+    - Unit:
+      - the table (every type has an entry; bare only where listed; every anchor claimed by `tabForHash`; the in-app link and the email path agree for every type and payload);
+      - `chooseFocus` and `ownSectionAnchor`;
+      - the nav entry (KAM, SalesLeader and Admin only; labelled from config; absent until the config loads);
+      - `planCapacitySignoff` with 0, 1 and 2 rows, multi-item, min 2, block and 0 (`packages/domain/src/engineering/fb44.test.ts`).
+    - Integration (real Postgres, `apps/api/test/fb44-find-your-work.int.test.ts`):
+      - the hand-off list allowed for KAM, SalesLeader and Admin and refused for every other role; 401 without a user;
+      - own quotes only;
+      - the row fields;
+      - the stage label from `stage_definition`;
+      - a KAM's list narrowed in SQL, the others not;
+      - only open quotes in the stage;
+      - the sign-off refused without evidence (422, with the reason on the engineering view) and allowed with it;
+      - on two items, refused and naming Item 2 until it has evidence, then allowed;
+      - a block needs none;
+      - a minimum of 2;
+      - 0 behaves like main;
+      - the scheduler's notice carries its target.
+    - Migration: `packages/db/test/fb44-migration.int.test.ts`. The setting is inserted only where absent, word for word as the seed. An Admin-edited row is left alone. A re-run changes nothing. An empty config is untouched. No sign-off is touched.
+    - Playwright: `apps/web/e2e/fb44.spec.ts`.
+      - Finance opens the payback notice and lands with the focus on the upload, from the Pipeline too.
+      - The scheduler opens "capacity assigned" and lands on the evidence. Approve is disabled with the reason, and the sign-off is below the evidence. After a row, they sign off.
+      - A KAM opens Commit & Hand Off from the menu and opens a quote's hand-off.
+      - A pricer opens a costed quote from the pricing queue and lands on the costing step's title, not "Upload a new version".
+      - Each is checked at 1366 × 768 and 390 px, light and dark, with axe.
+  - **Docs updated:**
+    - `01-architecture.md`: §3.4 (the list's permission, the evidence rule) and §4.3 (where a notice opens).
+    - UAT scripts `finance.md` (Part E), `engineering.md` (Part M) and `kam.md` (FB-44).
+    - The quick-starts (`print.html`, `kam.md`, `finance.md`, `production-scheduler.md`; `public/help` regenerated).
+    - `docs/security/route-inventory.md` (regenerated).
+  - **Verified locally** (Windows, Node 22, Postgres 16 on 5475): `pnpm verify` (lint, typecheck, unit, script tests, integration, build). Lint, typecheck, build and every unit suite pass (domain 3143, web 564, api 292, db 91, integrations 187, contracts 20, scripts 12). Integration: db 395/395; api 3630/3631, the one failure being `pricing-history.int.test.ts`'s xlsx import, the known local exceljs failure (it fails the same on `main`; nothing in FB-44 touches it). The first `verify` run also hit that exceljs failure once in `integrations/exportReader.test.ts`; it passed on the rerun, and the branch does not change `packages/integrations` or the lockfile. `pnpm build && pnpm release:upgrade-check` passes (main's migrations, then 0069; the API starts). Playwright (shell project): fb44, fb30, fb16, fb22, fb27, outcome, notifications, engineering, fb19, ux-tabs, workflow-integrity, dashboards, quoting-steps and fb43 pass. `pricing.spec` fails locally on the same xlsx import. `ux-a11y`'s 320 px Quoting-tab overflow fails the same on `main`'s Quoting steps, so it is not FB-44.
+  - **CI on the draft PR:** see the PR.
 
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 

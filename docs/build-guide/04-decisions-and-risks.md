@@ -261,6 +261,47 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | 3 | One letter per quote, a pricing row per item (FB-19) | FB-20: one table row per item; each generation is a new letter number |
 | 4 | The wording is not approved: it is provisional config, and every letter carries "DRAFT: wording not yet approved by Legal" in its header until an Admin records Legal's approval | FB-20: `offer_letter_template`, `offer_letter_wording_approved` (false) |
 
+**Provisional values FB-44 seeded (built 2026-12-06; PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `app_setting.capacity_signoff_min_evidence_per_item` (N1204-27): capacity evidence rows each item needs before capacity can be approved; 0 = no check | `1` | Bailey Schmitt and the engineering lead: is one row per item enough, or one per plant or line (question 3 in section 6) | Engineering lead, with Bailey Schmitt |
+
+**Provisional values FB-43 seeded (built 2026-12-05; PR [#150](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/150)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `app_setting.eng_copy_from_item_fields` (N1204-20): the Solution card fields "Copy from Item N" fills | `["plant_code","machine_type","machine_platform"]` (the process follows the machine type); an empty list hides the button | Jim Zweifel: which fields Engineering wants copied (question 1 in section 6) | Jim Zweifel (Engineering), with Bailey Schmitt |
+
+**Provisional values FB-42 seeded (built 2026-12-05; PR [#152](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/152)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `finance_reads_costing_workbook` (Finance opens the costing workbook file it builds the payback from) | `true` (today's access) | Question 2 | Bailey Schmitt |
+| `handoff_npi_assignee_roles` (who the NPI hand-off lead may assign) | `["PostAward"]` (today's picker) | Question 3: add `ProductEngineer`? | Bailey Schmitt |
+| `csr_teams` (each CSR lead's team) | `[]` (every lead offered every CSR, as today) | The three team lists, entered by an Admin | Bailey Schmitt (lists); Ben enters them |
+| Finance's permissions: no `quote.read.commercialFields`, no `offer.read`; `roi.read` added | `role_permission`, unapproved | Questions 1 and 2 | Ben Whann (decided 2026-12-04), Bailey Schmitt |
+| The `ProductEngineer` role (post-award, read-only, scope by stage like the other hand-off roles) | `role_permission`, unapproved | Question 3; IT creates the Entra role (06 A4e) | Bailey Schmitt; IT |
+
+**Provisional values FB-41 seeded (built 2026-12-05; PR [#149](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/149)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `final_review_hidden_warnings` (N1204-04) | `["TERMS_NOT_CHECKED", "G2_CAPITAL_REQUIRED", "CAPITAL_PENDING"]` | Whether a capital warning returns with context (an amount) | Bailey Schmitt |
+| `legal_review_tooling_commitment_answer` (N1204-06) | `"yes"` (the customer has committed to fund tooling triggers Legal, the rule before FB-41) | Bailey read the question the other way on Dec 4 | Bailey Schmitt with Sarah Brennan |
+
+**Provisional values FB-40 seeded (built 2026-12-05; PR [#151](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/151)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| The ERF costing map switched on | `model_summary_templates` → `erf_costing_pre_makeover.active: true` | Confirmation that this is the layout Pricing uses until the makeover | Gemma Cebolla |
+| The offer price unit | `offer_piece_price` (row 16 of each column) and `target_price` (`Summary!B16`), `usd_per_1000`; basis: only the step prompt's "Unconfirmed" note | Per piece or per 1,000 (question 1) | Gemma Cebolla |
+| The variant columns | `variants`: `Summary` columns B to P, label row 4, rows 16, 13, 18, 22, stop at the first empty label | The layout (question 2) | Gemma Cebolla |
+| The late first choice | `costing_column_first_choice_after_g3`: `true` | Allow it, and until when (questions 3 and 4) | Bailey Schmitt |
+| Who chooses a costing column | `quoting.chooseCostingColumn`: Pricing, PricingLead, Admin | Matrix sign-off | Gemma Cebolla |
+
+The bulk read's cap (50 a call) is an operational limit in code, from the prompt, not a business rule.
+
 **Provisional values FB-39 seeded (built 2026-12-04; PR [#146](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/146)).**
 
 | Value | Seed | Waits on | Who signs off |
