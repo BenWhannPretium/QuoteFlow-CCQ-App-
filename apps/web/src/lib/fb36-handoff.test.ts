@@ -58,6 +58,7 @@ describe('the words moved to the domain read the same (FB-36 D.2)', () => {
 });
 
 describe('notificationTarget: who receives an award (FB-36)', () => {
+  const hand = { kind: 'quote', tab: 'overview', anchor: 'handoff' };
   it('opens the hand-off card for the four new notices', () => {
     for (const type of [
       'quote.handoff_npi_review',
@@ -65,12 +66,13 @@ describe('notificationTarget: who receives an award (FB-36)', () => {
       'quote.handoff_assigned',
       'quote.handoff_accepted',
     ]) {
-      expect(notificationTarget(type), type).toBe('handoff');
+      expect(notificationTarget(type), type).toEqual(hand);
     }
   });
 
   it('leaves the other notices where they were', () => {
-    expect(notificationTarget('quote.progress')).toBe('quote');
-    expect(notificationTarget('quote.closed')).toBe('quote');
+    const bare = { kind: 'quote', tab: null, anchor: null };
+    expect(notificationTarget('quote.progress')).toEqual(bare);
+    expect(notificationTarget('quote.closed')).toEqual(bare);
   });
 });

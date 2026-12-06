@@ -58,6 +58,7 @@ import {
   OfferLetterResponse,
   type GenerateOfferLetterBody,
   MyProposalsResponse,
+  MyHandoffsResponse,
   OutcomesReport,
   type HandoffAssignBody,
   type HandoffPromiseDateBody,
@@ -473,6 +474,8 @@ export const api = {
 
   // B-13 customer decision (G5 decisions: decideGate), the hand-off record and the outcomes report
   myProposals: () => getJson('/api/v1/quotes/mine/proposals', MyProposalsResponse),
+  /** FB-44 (N1204-26): the caller's quotes in Commit & Hand Off. */
+  myHandoffs: () => getJson('/api/v1/quotes/mine/handoffs', MyHandoffsResponse),
   updateHandoff: (quoteNumber: string, body: HandoffBody) =>
     getJson(`${quotePath(quoteNumber)}/handoff`, HandoffResponse, { method: 'PUT', body }),
   // FB-36 (N1201-11, N1201-12): the NPI hand-off lead assigns the NPI project engineer, a CSR lead the CSR.

@@ -1,57 +1,65 @@
-/**
- * Where a notification opens: the Engineering, Capacity (FB-30) or Quoting tab, the Final Review screen,
- * the Commercial terms tab (FB-25), the To qualify queue with the quote's card open (FB-25), or the quote
- * itself (which opens on the reader's own work: UX-012).
- */
-export type NotificationTarget =
-  | 'engineering'
-  | 'capacity'
-  | 'quoting'
-  | 'review'
-  | 'commercial'
-  | 'qualify'
-  | 'quote'
-  | 'rework'
-  | 'handoff';
+import type { NotificationTarget } from '@ccq/contracts';
+import { notificationTaskTarget, taskTarget, type TaskKey, type TaskTarget } from '@ccq/domain';
 
-export function notificationTarget(type: string): NotificationTarget {
-  // FB-15 (W13-05): a send-back opens the KAM's rework at the review step, at the field to fix.
-  if (type === 'quote.reworked') return 'rework';
-  if (type === 'quote.ready_for_eng_review' || type === 'quote.assigned') return 'engineering';
-  // FB-30 (N19-28): the production scheduler's notices (they go to the assigned scheduler only) open the
-  // Capacity tab, where capacity is worked.
-  if (type === 'quote.capacity_assigned' || type === 'quote.capacity_ready') return 'capacity';
-  // FB-16 (W13-17): a capacity block goes to the engineer, the engineering lead and the KAM: the solution
-  // is reworked on the Engineering tab. FB-22: the other part of an engineering review was submitted (the
-  // in-app notice does not say which part, so it opens Engineering).
-  if (type === 'quote.capacity_blocked' || type === 'quote.part_submitted') return 'engineering';
-  // FB-05: "ready for pricing" and a pricing assignment open the Quoting tab.
-  // FB-07: the costing / ROI hand-offs open the Quoting tab too.
-  if (
-    type === 'quote.ready_for_quoting' ||
-    type === 'quote.pricing_assigned' ||
-    type === 'quote.ready_for_roi' ||
-    type === 'quote.roi_uploaded'
-  ) {
-    return 'quoting';
+import type { QuoteTab } from './quote-tabs';
+
+/**
+ * FB-44 (N1204-25): where a notice or a task link opens. The target comes from the domain's one table
+ * (`notificationTaskTarget`: the API sends it with each notice, and the email link is built from the same
+ * table), so the bell, the email and a dashboard or queue row for the same task land in the same place:
+ * the tab and the section where the reader acts. On arrival the quote page opens the tab, reveals the
+ * section, scrolls to it and moves focus to its first control (`focusAnchor`).
+ */
+export type TaskLink =
+  | { to: '/quotes/$quoteNumber/review'; params: { quoteNumber: string } }
+  | { to: '/intake/new'; search: { rework: string } }
+  | { to: '/approvals'; search: { tab: 'to-qualify'; quote: string } }
+  | {
+      to: '/quotes/$quoteNumber';
+      params: { quoteNumber: string };
+      search: { tab?: QuoteTab };
+      hash?: string;
+    };
+
+/** The link props for `target` on one quote (spread into a router `<Link>`). */
+export function taskLink(target: TaskTarget | NotificationTarget, quoteNumber: string): TaskLink {
+  const params = { quoteNumber };
+  switch (target.kind) {
+    case 'final_review':
+      return { to: '/quotes/$quoteNumber/review', params };
+    case 'rework':
+      return { to: '/intake/new', search: { rework: quoteNumber } };
+    case 'qualify':
+      return { to: '/approvals', search: { tab: 'to-qualify', quote: quoteNumber } };
+    case 'quote':
+      return {
+        to: '/quotes/$quoteNumber',
+        params,
+        search: target.tab ? { tab: target.tab } : {},
+        ...(target.anchor ? { hash: target.anchor } : {}),
+      };
   }
-  if (type === 'quote.ready_for_final_review') return 'review';
-  // FB-25 (N18-17; Ben Whann, Bailey Schmitt): the sales leader decides advance or stop on To qualify,
-  // where the card opens with what the KAM entered; the quote's Overview was a page of empty fields.
-  if (type === 'quote.to_qualify') return 'qualify';
-  // UX-012: a payment-terms exception is asked for and decided on the Commercial terms tab (FB-25). The
-  // bare quote would open a pricer on the Quoting tab, away from what the notice is about.
-  if (type === 'quote.terms_exception_requested' || type === 'quote.terms_exception_decided') {
-    return 'commercial';
-  }
-  // FB-36 (N1201-11, N1201-12): who receives an award: the hand-off card (Overview, `#handoff`).
-  if (
-    type === 'quote.handoff_npi_review' ||
-    type === 'quote.handoff_csr_review' ||
-    type === 'quote.handoff_assigned' ||
-    type === 'quote.handoff_accepted'
-  ) {
-    return 'handoff';
-  }
-  return 'quote';
 }
+
+/** The address a `taskLink` goes to: the same string the email link is (a test checks every type). */
+export function taskLinkHref(link: TaskLink): string {
+  const path =
+    'params' in link
+      ? link.to.replace('$quoteNumber', encodeURIComponent(link.params.quoteNumber))
+      : link.to;
+  const search = new URLSearchParams(
+    Object.entries('search' in link ? link.search : {}).filter(
+      (e): e is [string, string] => typeof e[1] === 'string',
+    ),
+  ).toString();
+  const hash = 'hash' in link && link.hash ? `#${link.hash}` : '';
+  return `${path}${search ? `?${search}` : ''}${hash}`;
+}
+
+/** Where a notice of `type` opens (for a notice the API did not send a target with). */
+export const notificationTarget = (type: string, payload: Record<string, string> = {}) =>
+  notificationTaskTarget(type, payload);
+
+/** A dashboard or queue row opening a quote for a known task (an assignment, a capacity request…). */
+export const taskLinkFor = (task: TaskKey, quoteNumber: string): TaskLink =>
+  taskLink(taskTarget(task), quoteNumber);

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { BellIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { EmptyState } from '@/components/EmptyState';
 import { NotificationRow } from '@/components/notifications/NotificationRow';
@@ -25,6 +25,14 @@ const BELL_ITEMS = 10;
  */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  // FB-44 (N1204-25): closed by following a notice or a link, the popover does not hand the focus back
+  // to the bell: the page it opened puts it on the section (`focusAnchor`), and the bell's return would
+  // race it. Escape or a click outside still returns it to the bell.
+  const followed = useRef(false);
+  const follow = () => {
+    followed.current = true;
+    setOpen(false);
+  };
   const feed = useQuery({
     queryKey: [...notificationsQueryKey, 'bell'],
     queryFn: () => api.notifications({ limit: BELL_ITEMS }),
@@ -59,6 +67,10 @@ export function NotificationBell() {
         className="w-[min(24rem,calc(100vw-2rem))]"
         align="end"
         aria-label="Notifications"
+        onCloseAutoFocus={(e) => {
+          if (followed.current) e.preventDefault();
+          followed.current = false;
+        }}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Notifications</h2>
@@ -89,7 +101,7 @@ export function NotificationBell() {
                   now={now}
                   onOpen={(item) => {
                     mark.open(item);
-                    setOpen(false);
+                    follow();
                   }}
                 />
               </li>
@@ -99,7 +111,7 @@ export function NotificationBell() {
         <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
           <Link
             to="/notifications"
-            onClick={() => setOpen(false)}
+            onClick={follow}
             className="text-emphasis font-medium underline-offset-4 hover:underline"
             data-testid="notifications-view-all"
           >
@@ -107,7 +119,7 @@ export function NotificationBell() {
           </Link>
           <Link
             to="/me/preferences"
-            onClick={() => setOpen(false)}
+            onClick={follow}
             className="text-muted-foreground underline-offset-4 hover:underline"
           >
             Email preferences

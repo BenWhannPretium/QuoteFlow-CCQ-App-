@@ -4,6 +4,8 @@ import {
   type HandoffBody,
   type HandoffPromiseDateBody,
   type HandoffResponse,
+  type HandoffListItem,
+  type MyHandoffsResponse,
   type MyProposalsResponse,
   type OpenProposal,
   type OutcomesReport,
@@ -18,8 +20,10 @@ import {
   getUserWithRoles,
   insertActivityEvent,
   listGateDecisionsWithNames,
+  listOpenInHandoffStage,
   listOpenProposals,
   listOutcomeReportRows,
+  listUsersByIds,
   loadQuoteState,
   loadWorkflowConfigInput,
   updateHandoffPromiseDate,
@@ -34,8 +38,12 @@ import {
   NO_HANDOFF_ASSIGNMENTS,
   asUserId,
   assertCan,
+  awaitingNpiAssignment,
+  can,
+  describeNextStep,
   handoffAcceptanceLockErrors,
   handoffFromAward,
+  hasPermission,
   parseWorkflowConfig,
   planCsrAssigned,
   planHandoff,
@@ -43,6 +51,7 @@ import {
   planHandoffReviewRequested,
   planNpiEngineerAssigned,
   planPromiseDate,
+  nextStep,
   sortOpenProposals,
   summarizeOutcomes,
   type Actor,
@@ -72,6 +81,16 @@ import { summaryDto, type QuoteReadService } from './quotes';
 import { recordAudit, type AuditMeta } from '../plugins/audit';
 
 export type OutcomeWithTx = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+
+/** FB-44: the lead-review work facts of a stage that has none (Commit & Hand Off). */
+const NO_WORK = {
+  assigneeId: null,
+  assigneeName: null,
+  submittedAt: null,
+  canAssign: false,
+  canWork: false,
+  canReview: false,
+} as const;
 
 export class OutcomeError extends ServiceProblem {
   override name = 'OutcomeError';
@@ -178,6 +197,91 @@ export class OutcomeService {
           sfMismatch: items.filter((i) => i.sf.mismatch).length,
         },
       };
+    });
+  }
+
+  /**
+   * FB-44 (N1204-26; Ben Whann, Dec 4): GET /quotes/mine/handoffs, the caller's quotes in Commit & Hand
+   * Off. The stage is the workflow config's (its key and its name). A row is listed when the caller may
+   * work its hand-off (`handoff.edit`, through the policy: the KAM on their own quotes, a sales leader and
+   * an Admin on any they read; RLS has already limited the rows to what they may read).
+   */
+  async myHandoffs(withTx: OutcomeWithTx, actor: Actor): Promise<MyHandoffsResponse> {
+    const now = this.now();
+    return withTx(async (tx) => {
+      const [ctx, workflow] = await Promise.all([
+        this.opts.quotes.context(tx, actor, now),
+        OutcomeService.workflow(tx),
+      ]);
+      const stage = workflow.stages.find((s) => s.key === COMMIT_STAGE_KEY);
+      const gate = workflow.gates.find((g) => g.enabled && g.stageKey === COMMIT_STAGE_KEY) ?? null;
+      // A grant held only on the KAM's own quotes is narrowed in SQL, before the list's cap; a sales
+      // leader's or an Admin's (unqualified) is not. `can` below still decides each row.
+      const ownOnly = !hasPermission(actor, 'handoff.edit');
+      const listed = await listOpenInHandoffStage(
+        tx,
+        COMMIT_STAGE_KEY,
+        ownOnly ? actor.userId : undefined,
+      );
+      const rows = listed.filter((row) =>
+        can(actor, 'handoff.edit', {
+          kamUserId: asUserId(row.quote.kamUserId),
+          stageKey: row.quote.stageKey,
+          ...(row.quote.region ? { region: row.quote.region } : {}),
+        }),
+      );
+      const people = await listUsersByIds(
+        tx,
+        [...new Set(rows.flatMap((r) => [r.npiEngineerId, r.csrUserId]))].filter(
+          (id): id is string => !!id,
+        ),
+      );
+      const name = (id: string | null) =>
+        (id && people.find((p) => p.id === id)?.displayName) ?? null;
+      const items: HandoffListItem[] = rows.map((row) => {
+        const q = row.quote;
+        const resource = { kamUserId: asUserId(q.kamUserId), stageKey: q.stageKey };
+        const step = nextStep(workflow, {
+          stageKey: q.stageKey,
+          status: q.status === 'on_hold' ? 'on_hold' : 'active',
+          readerId: actor.userId,
+          readerRoles: actor.roles,
+          kam: { id: asUserId(q.kamUserId), name: row.kamName ?? null },
+          reworkSince: null,
+          hold:
+            q.status === 'on_hold'
+              ? { reviewDate: q.reviewDate, ownerName: null, reasonLabel: null }
+              : null,
+          work: {
+            engineering: NO_WORK,
+            pricing: NO_WORK,
+          },
+          payback: { waiting: false, canUpload: false },
+          handoff: {
+            awaitingNpi: awaitingNpiAssignment({
+              enabled: ctx.outcome.npiAssignmentEnabled,
+              stageKey: q.stageKey,
+              completedAt: row.handoffCompletedAt,
+              hasRecord: row.hasHandoffRecord,
+            }),
+            canAssignNpi:
+              ctx.outcome.npiAssignmentEnabled && can(actor, 'handoff.review', resource),
+          },
+          // The list does not run G6's rules: the decision is offered as the decider's move, and the
+          // quote's page says what it still needs.
+          decidableGateKeys: gate && can(actor, gate.deciderPermission, resource) ? [gate.key] : [],
+        });
+        return {
+          ...summaryDto(row, ctx),
+          awardedAt: row.awardedAt ? new Date(row.awardedAt).toISOString() : null,
+          npiEngineerName: name(row.npiEngineerId),
+          csrName: name(row.csrUserId),
+          promiseDate: row.promiseDate,
+          handoffCompletedAt: row.handoffCompletedAt ? row.handoffCompletedAt.toISOString() : null,
+          nextStep: describeNextStep(step, gate?.label),
+        };
+      });
+      return { stageLabel: stage?.label ?? COMMIT_STAGE_KEY, items };
     });
   }
 

@@ -10,7 +10,7 @@
 
 ## What you'll do
 
-1. **Get told.** When the pricer or the pricing lead asks for a payback model, you get a bell notice and an email: "… needs a payback model", with their note if they wrote one. It opens the quote's **Quoting** tab. A costing model upload on its own does not tell you.
+1. **Get told.** When the pricer or the pricing lead asks for a payback model, you get a bell notice and an email: "… needs a payback model", with their note if they wrote one. It opens the quote's **Quoting** tab at **2. Payback**, with the keyboard focus on **Upload the payback model** (FB-44). Opened from the **Pipeline** while it waits on you, the quote lands there too. A costing model upload on its own does not tell you.
 2. **Take the assumptions.** **Costing, payback and price approval** → **1. Costing**: download the current costing model (the latest version is flagged **current**). Its summary is not shown to you (FB-42).
 3. **Upload the payback model.** **2. Payback** says who asked and when. Click **Upload the payback model** (an Excel workbook (.xlsx), up to 100 MB). Whoever asked and the pricing leads are told.
 4. **Check the summary.** After the upload, QuoteFlow shows a short summary of the headline figures it read from your workbook. It is read-only: you cannot edit it in QuoteFlow. An Excel error, a negative or zero payback, or a blank headline figure shows as a warning. A warning never blocks anything.

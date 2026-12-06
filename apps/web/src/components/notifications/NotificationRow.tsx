@@ -2,7 +2,7 @@ import type { NotificationItem } from '@ccq/contracts';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { notificationTarget } from '@/lib/notification-target';
+import { taskLink } from '@/lib/notification-target';
 import { relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -50,81 +50,13 @@ export function NotificationRow({
   if (!item.quoteNumber) {
     link = <div className="px-2 py-2">{content}</div>;
   } else {
-    const params = { quoteNumber: item.quoteNumber };
-    const kind = notificationTarget(item.type);
-    link =
-      kind === 'review' ? (
-        <Link to="/quotes/$quoteNumber/review" params={params} onClick={open} className={rowClass}>
-          {content}
-        </Link>
-      ) : kind === 'rework' ? (
-        <Link
-          to="/intake/new"
-          search={{ rework: item.quoteNumber }}
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : kind === 'engineering' || kind === 'capacity' ? (
-        // FB-30: the Capacity tab for the production scheduler's notices.
-        <Link
-          to="/quotes/$quoteNumber"
-          params={params}
-          search={{ tab: kind }}
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : kind === 'quoting' ? (
-        <Link
-          to="/quotes/$quoteNumber"
-          params={params}
-          search={{ tab: 'quoting' }}
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : kind === 'commercial' ? (
-        <Link
-          to="/quotes/$quoteNumber"
-          params={params}
-          search={{ tab: 'commercial' }}
-          hash="commercial"
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : kind === 'qualify' ? (
-        // FB-25 (N18-17): To qualify, with this quote's card expanded and scrolled into view.
-        <Link
-          to="/approvals"
-          search={{ tab: 'to-qualify', quote: item.quoteNumber }}
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : kind === 'handoff' ? (
-        // FB-36: the hand-off card on the Overview, where the NPI project engineer and the CSR are assigned.
-        <Link
-          to="/quotes/$quoteNumber"
-          params={params}
-          search={{ tab: 'overview' }}
-          hash="handoff"
-          onClick={open}
-          className={rowClass}
-        >
-          {content}
-        </Link>
-      ) : (
-        <Link to="/quotes/$quoteNumber" params={params} onClick={open} className={rowClass}>
-          {content}
-        </Link>
-      );
+    // FB-44 (N1204-25): the section where the reader acts, from the same table as the email link (the
+    // payback upload for Finance, the capacity evidence for the production scheduler…).
+    link = (
+      <Link {...taskLink(item.target, item.quoteNumber)} onClick={open} className={rowClass}>
+        {content}
+      </Link>
+    );
   }
   return actions ? (
     <div className="flex items-start gap-2">

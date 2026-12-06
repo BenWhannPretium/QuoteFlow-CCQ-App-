@@ -10,12 +10,19 @@ test.describe('390 × 844', () => {
     await page.goto('/');
     await expect(page.getByTestId('landing')).toHaveAttribute('data-role', 'KAM');
 
-    // Bottom tabs replace the rail.
+    // Bottom tabs replace the rail (FB-44: Commit & Hand Off is the KAM's fifth).
     await expect
       .poll(() => visibleNavKeys(page))
-      .toEqual(['home', 'intake', 'proposals', 'pipeline']);
+      .toEqual(['home', 'intake', 'proposals', 'handoffs', 'pipeline']);
     const tabs = page.getByRole('navigation', { name: 'Primary' });
     await expect(tabs).toHaveCSS('position', 'fixed');
+    // The tabs share the width: a long label (Commit & Hand Off) is truncated in its own tab, not
+    // drawn over the next one.
+    const widths = await tabs
+      .locator('[data-nav]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    await expect(tabs.locator('[data-nav="handoffs"]')).toHaveAccessibleName('Commit & Hand Off');
 
     // No horizontal scroll.
     const overflow = await page.evaluate(
@@ -76,11 +83,12 @@ test.describe('390 × 844', () => {
   test('admin gets four tabs and More; every tab fits', async ({ page }) => {
     await signInAs(page, 'admin');
     await page.goto('/');
-    // Seven items (B-09 added Approvals, B-10 the engineering queue, B-11 the pricing queue; FB-18
-    // made Analytics a view of the Command Center): the fifth slot becomes "More".
+    // Eight items (B-09 added Approvals, B-10 the engineering queue, B-11 the pricing queue; FB-18
+    // made Analytics a view of the Command Center; FB-44 Commit & Hand Off): the fifth slot becomes
+    // "More".
     await expect
       .poll(() => visibleNavKeys(page))
-      .toEqual(['home', 'intake', 'queue-engineering', 'queue-pricing']);
+      .toEqual(['home', 'intake', 'handoffs', 'queue-engineering']);
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'More' }),
     ).toBeVisible();

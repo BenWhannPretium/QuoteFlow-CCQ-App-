@@ -5,6 +5,7 @@ import {
   GateDecisionResponse,
   IntakeDraft,
   MeResponse,
+  NotificationListResponse,
   PublicConfigResponse,
   QuoteDetail,
   SfOpportunityDetail,
@@ -171,6 +172,14 @@ async function told(qn: string, type: string, to: string, channel: 'in_app' | 'e
       ),
     );
   return rows.length;
+}
+/** FB-44 (N1204-25): where a role's latest in-app notice of one type on a quote opens. */
+async function noticeTarget(qn: string, type: string, role: Role) {
+  const res = await as(role).get('/api/v1/notifications');
+  ok(res, 200);
+  return NotificationListResponse.parse(res.json()).items.find(
+    (n) => n.quoteNumber === qn && n.type === type,
+  )?.target;
 }
 const eventTypes = async (qn: string) =>
   (
@@ -568,6 +577,12 @@ describe('FB-16 D: the lead sends back to either person (W13-19)', () => {
     expect(back.returnedToName).toBe((await detail(qn)).engineering.assignedSchedulerName);
     expect(await told(qn, 'quote.returned_by_lead', scheduler)).toBe(1);
     expect(await told(qn, 'quote.returned_by_lead', engineer)).toBe(0);
+    // FB-44 (N1204-25): the scheduler's send-back opens the capacity evidence.
+    expect(await noticeTarget(qn, 'quote.returned_by_lead', 'ProductionScheduler')).toEqual({
+      kind: 'quote',
+      tab: 'capacity',
+      anchor: 'capacity-evidence',
+    });
     // The scheduler works the rows and (FB-22) submits capacity again; the engineer's part stayed in.
     ok(await putRows(qn, [await row({ assumedEffectivenessPct: 65 })]));
     ok(await as('ProductionScheduler').post(`/api/v1/quotes/${qn}/eng-review/submit-capacity`));
@@ -576,6 +591,12 @@ describe('FB-16 D: the lead sends back to either person (W13-19)', () => {
     ok(await sendBack(qn, { note: 'Check the cavitation' }));
     expect(await told(qn, 'quote.returned_by_lead', engineer)).toBe(1);
     expect(await told(qn, 'quote.returned_by_lead', scheduler)).toBe(1);
+    // The engineer's send-back opens the solution.
+    expect(await noticeTarget(qn, 'quote.returned_by_lead', 'Engineer')).toEqual({
+      kind: 'quote',
+      tab: 'engineering',
+      anchor: 'engineering-solution',
+    });
 
     // With no scheduler on the quote there is one target, and "scheduler" is refused.
     const solo = await inEngineering();

@@ -8,15 +8,25 @@ const THEME_KEY = 'ccq.theme';
  * What each synthetic persona (packages/db/seeds/synthetic/personas.ts) should see, given the
  * seeded permission matrix. A matrix change that moves a nav item fails here on purpose.
  * FB-18 (W13-29): `home` is the Command Center, and Analytics is one of its views, not a nav item.
+ * FB-44 (N1204-26): `handoffs` (Commit & Hand Off) for the roles holding `handoff.edit`: the KAM, the
+ * sales leader and Admin.
  */
 export const PERSONA_EXPECTATIONS: { persona: string; landing: string; nav: string[] }[] = [
-  { persona: 'kam', landing: 'KAM', nav: ['home', 'intake', 'proposals', 'pipeline'] },
-  { persona: 'kam-owner', landing: 'KAM', nav: ['home', 'intake', 'proposals', 'pipeline'] },
-  { persona: 'kam-region', landing: 'KAM', nav: ['home', 'intake', 'proposals', 'pipeline'] },
+  { persona: 'kam', landing: 'KAM', nav: ['home', 'intake', 'proposals', 'handoffs', 'pipeline'] },
+  {
+    persona: 'kam-owner',
+    landing: 'KAM',
+    nav: ['home', 'intake', 'proposals', 'handoffs', 'pipeline'],
+  },
+  {
+    persona: 'kam-region',
+    landing: 'KAM',
+    nav: ['home', 'intake', 'proposals', 'handoffs', 'pipeline'],
+  },
   {
     persona: 'sales-leader',
     landing: 'SalesLeader',
-    nav: ['home', 'intake', 'proposals', 'qualify', 'pipeline', 'approvals'],
+    nav: ['home', 'intake', 'proposals', 'handoffs', 'qualify', 'pipeline', 'approvals'],
   },
   {
     persona: 'eng-lead',
@@ -57,12 +67,21 @@ export const PERSONA_EXPECTATIONS: { persona: string; landing: string; nav: stri
   {
     persona: 'admin',
     landing: 'Admin',
-    nav: ['home', 'intake', 'queue-engineering', 'queue-pricing', 'pipeline', 'approvals', 'admin'],
+    nav: [
+      'home',
+      'intake',
+      'handoffs',
+      'queue-engineering',
+      'queue-pricing',
+      'pipeline',
+      'approvals',
+      'admin',
+    ],
   },
   {
     persona: 'multi-role',
     landing: 'Approver',
-    nav: ['home', 'intake', 'proposals', 'qualify', 'pipeline', 'approvals'],
+    nav: ['home', 'intake', 'proposals', 'handoffs', 'qualify', 'pipeline', 'approvals'],
   },
   // FB-35 (N1201-13): the hand-off roles read quotes from the award on, nothing else.
   { persona: 'post-award', landing: 'PostAward', nav: ['home', 'pipeline'] },

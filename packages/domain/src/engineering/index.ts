@@ -8,3 +8,4 @@ export * from './pack-out';
 export * from './capital-needed';
 export * from './cost-estimate';
 export * from './copy-from-item';
+export * from './capacity-evidence-rule';

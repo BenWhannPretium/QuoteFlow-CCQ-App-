@@ -121,8 +121,10 @@ import type { FastifyBaseLogger } from 'fastify';
 import { csvCell } from './auditAdmin';
 import { returnForCapacityBlock, reviewColumns, writeCapacitySignoff } from './capacity-signoff';
 import {
+  itemEvidenceCounts,
   loadAssignmentRules,
   loadCapacityBasis,
+  loadCapacitySignoffMinEvidence,
   loadEngQueueSettings,
   loadMachineTypeProcessMap,
   loadPackOutRule,
@@ -762,6 +764,8 @@ export class EngineeringService {
    * stay in the queue (G2 Advance needs it approved). Recorded on the timeline and audited.
    * FB-16: the production scheduler assigned to the quote, or the EngLead. A new block (W13-17) returns
    * the work to the engineer in the same transaction and tells the engineer, the lead and the KAM.
+   * FB-44 (N1204-27): approving is refused (422) until every item has
+   * `capacity_signoff_min_evidence_per_item` evidence rows; a block and a clear need none.
    */
   async signOffCapacity(
     withTx: EngWithTx,
@@ -775,12 +779,25 @@ export class EngineeringService {
       const { q, state } = await this.loadQuote(tx, quoteNumber);
       // FB-01 (F-001): the capacity sign-off is part of the engineering section, locked after G2.
       await assertSectionUnlocked(tx, 'engineering', state);
-      const eng = await getEngReview(tx, q.id);
+      const [eng, items, rows, minPerItem] = await Promise.all([
+        getEngReview(tx, q.id),
+        listQuoteItems(tx, q.id),
+        listCapacityEvidenceWithNames(tx, q.id),
+        loadCapacitySignoffMinEvidence(tx),
+      ]);
       const plan = planCapacitySignoff(
         actor,
         state,
         { status: body.status, note: body.note },
         (eng?.capacitySignoffStatus as CapacitySignoffStatus | null | undefined) ?? null,
+        // FB-44 (N1204-27): approving needs capacity evidence on every item (a block never does).
+        {
+          items: itemEvidenceCounts(
+            items,
+            rows.map(({ row }) => row),
+          ),
+          minPerItem,
+        },
       );
       if (!plan.ok) fail(plan.errors);
       await writeCapacitySignoff(tx, actor, meta, q.id, plan, now);

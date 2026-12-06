@@ -19,13 +19,19 @@ import { testConfig } from '../src/test-utils';
  * by the KAM: the quote, its files, its model summaries, its timeline, the Final Review summary and the
  * capacity CSV. The bodies, with ids, times and the quote number masked, must equal the baseline in
  * `fb42-unchanged.baseline.json`, which was written by running this same file on `origin/main` before
- * FB-42 (`UPDATE_FB42_BASELINE=1`). The only keys FB-42 adds to these bodies (`ADDED_BY_FB42`, new
+ * FB-42 (`UPDATE_FB42_BASELINE=1`). The only keys FB-42 and FB-44 add to these bodies (`ADDED_BY_FB42`, new
  * contract fields) are taken out before comparing; nothing else may differ.
  *
  * Uses only helpers that exist on `main`, so the file runs unchanged on both.
  */
 const BASELINE = new URL('./fb42-unchanged.baseline.json', import.meta.url);
-const ADDED_BY_FB42 = new Set(['modelHidden', 'summaryVisible', 'priceTableHidden']);
+const ADDED_BY_FB42 = new Set([
+  'modelHidden',
+  'summaryVisible',
+  'priceTableHidden',
+  // FB-44 (N1204-27): a new contract key (why approving capacity is disabled), set aside on purpose.
+  'capacityApproveBlockedReason',
+]);
 const ROLES_READ: Role[] = ['PricingLead', 'KAM'];
 
 let db: DbClient;

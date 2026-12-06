@@ -313,6 +313,19 @@ Data: `<CCQ-MI-2 staged by Ben>`, a quote with three items in Engineering & Capa
 | 162 | Engineer | Save a **Budgetary capital estimate (USD)** above 0 on items 2 and 3, with no equipment BOM. Read **Fill these in and save** at the end of your part, and the **Equipment BOM** card. Upload one BOM. | The equipment BOM line shows once, with no item name in front of it (not once per item). The card says "One BOM covers every item on the quote." After one upload the line is gone for every item. | | |
 | 163 | Lead, Engineer | **Questions for Notes (for Jim Zweifel):** (1) Which fields should **Copy from Item N** copy (today: plant, machine type, machine platform)? Cavitation, cycle time, tooling notes, capital? (2) Should it also copy the cost lines, labor, two-step or pack-out? (3) Should a copy from item 1 be offered to every item at once? (4) Does one BOM per quote fit, or should a BOM name the items it covers? (5) Is "Packaging item number" the right name? | Write the answers in Notes. | | |
 
+## Part M: FB-44 checks (land on the task; capacity evidence before the sign-off; 2026-12-04)
+
+Added 2026-12-04 (Dec 4 QuoteFlow Sync, N1204-25 and N1204-27). **Provisional:** `capacity_signoff_min_evidence_per_item`, seeded 1 (`04` §2a). Data: `<CCQ-FB44-1>`, a quote in Engineering & Capacity with an engineer and a production scheduler assigned, the solution saved, no capacity rows; `<CCQ-FB44-2>`, the same with two items.
+
+| # | Role | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 164 | Scheduler | Click the bell and open the notice that the capacity on `<CCQ-FB44-1>` is assigned to you. Then open it from **Capacity requests**. | Both open the **Capacity** tab at **Capacity evidence**, scrolled to it, with the keyboard focus on its first control. | | |
+| 165 | Scheduler | Read the **Capacity** tab from the top. | The capacity evidence comes first and **Capacity sign-off** is below it. **Approve capacity** is greyed out, with "Add capacity evidence before signing off." beside it. **Block capacity** still works with a note. | | |
+| 166 | Scheduler | Add a capacity row and save. Then **Approve capacity**. | The reason goes and **Approve capacity** can be clicked. "Capacity approved". | | |
+| 167 | Scheduler | On `<CCQ-FB44-2>`, add a row on item 1 only and save. Open item 2. | The sign-off is below item 2's evidence. "Add capacity evidence for Item 2 before signing off." beside a greyed-out **Approve capacity**. Add a row on item 2: the button can be clicked. | | |
+| 168 | Engineer, Lead | Open a notice about the solution (capacity blocked, a send-back from the lead) and "<quote> is in the engineering queue". | Each opens the **Engineering** tab at the card you act on: the solution, or the assignment. The lead's "ready for your review" opens the decision. | | |
+| 169 | Lead | **Question for Notes:** Is one capacity row per item the right minimum, or should it be one per plant or line? | Write the answer in Notes. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

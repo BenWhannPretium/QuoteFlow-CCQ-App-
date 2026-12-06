@@ -12,8 +12,10 @@ import { cn } from '@/lib/utils';
 import { isNavItemActive, splitTabs, type NavItem } from './nav';
 import { NAV_ICONS } from './NavIcon';
 
+// `min-w-0`: a long label (the configured stage name, FB-44) is truncated inside its tab instead of
+// widening the tab over its neighbour; the tab's accessible name is the full label.
 const tabClass =
-  'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[0.6875rem] font-medium';
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[0.6875rem] font-medium';
 
 /** Mobile bottom tab bar (≤ 640 px). More than five items: the last tab becomes "More". */
 export function BottomNav({

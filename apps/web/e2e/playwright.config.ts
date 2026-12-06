@@ -96,6 +96,8 @@ export default defineConfig({
         'fb41.spec.ts',
         // FB-40 (Dec 4 feedback): the offer letter reads the costing workbook, a column per item.
         'fb40.spec.ts',
+        // FB-44 (Dec 4 feedback): task links land on the section; the hand-off list; evidence first.
+        'fb44.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',

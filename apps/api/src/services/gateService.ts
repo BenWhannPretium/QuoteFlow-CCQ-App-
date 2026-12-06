@@ -12,8 +12,10 @@ import {
   getQuoteSummaryByNumber,
   getSetting,
   insertActivityEvent,
+  listCapacityEvidenceWithNames,
   listG4Signoffs,
   listGateQueue,
+  listQuoteItems,
   listUsersByIds,
   hasGateDecision,
   loadQuoteState,
@@ -27,6 +29,7 @@ import {
 import {
   CUSTOMER_DECISION_STAGE_KEY,
   additionalApprovalErrors,
+  capacityEvidenceErrors,
   DomainError as DomainErrorClass,
   ENG_QUEUE_STAGE_KEY,
   HISTORICAL_CAPITAL_OUTCOME,
@@ -68,6 +71,7 @@ import {
 import { writeCapacitySignoff } from './capacity-signoff';
 import { finalReviewChecks, sendCapitalNotice } from './commercial';
 import { onEngQueueArrival } from './engineering-arrival';
+import { itemEvidenceCounts, loadCapacitySignoffMinEvidence } from './engineering-view';
 import { applyFieldFlagsOnDecision } from './field-flags';
 import { deliverDecisionNotifications } from './handoff-notifications';
 import type { AuditMeta } from './intake';
@@ -390,6 +394,24 @@ export class GateService {
       );
       const approvesCapacity =
         body.capacityApproved === true && canApproveCapacityInDecision(actor, state, decisionRules);
+      // FB-44 (N1204-27): an approval inside the decision needs the same evidence as the sign-off route.
+      if (approvesCapacity) {
+        const [items, rows, minPerItem] = await Promise.all([
+          listQuoteItems(tx, row.quote.id),
+          listCapacityEvidenceWithNames(tx, row.quote.id),
+          loadCapacitySignoffMinEvidence(tx),
+        ]);
+        extraErrors.push(
+          ...capacityEvidenceErrors(
+            'approved',
+            itemEvidenceCounts(
+              items,
+              rows.map(({ row: r }) => r),
+            ),
+            minPerItem,
+          ).map((e) => new DomainErrorClass(e.code, e.message, 'capacityApproved')),
+        );
+      }
       const decisionState = approvesCapacity
         ? { ...state, fields: withCapacityApproved(state.fields) }
         : state;

@@ -6,6 +6,7 @@ export type NavKey =
   | 'home'
   | 'intake'
   | 'proposals'
+  | 'handoffs'
   | 'queue-engineering'
   | 'queue-pricing'
   | 'pipeline'
@@ -51,9 +52,18 @@ const item = (
 export interface NavOptions {
   /** `g1_enabled` (from the G1 gate row in public config). When false the "To qualify" queue is hidden. */
   g1Enabled?: boolean;
+  /**
+   * FB-44 (N1204-26): the name of the Commit & Hand Off stage, from the stage config
+   * (`stage_definition` for `COMMIT_HANDOFF`). The hand-off list is labelled with it, never with a
+   * fixed name; until the config has loaded the item is left out.
+   */
+  handoffLabel?: string | undefined;
 }
 
-export function navItemsFor(me: MeResponse, { g1Enabled = true }: NavOptions = {}): NavItem[] {
+export function navItemsFor(
+  me: MeResponse,
+  { g1Enabled = true, handoffLabel }: NavOptions = {},
+): NavItem[] {
   const can = (permission: string) => canFromMe(me, permission);
   // FB-18 (W13-29): Home is the Command Center. Analytics is one of its views (for analytics.read), so
   // it has no item of its own; `/analytics` redirects there.
@@ -63,6 +73,10 @@ export function navItemsFor(me: MeResponse, { g1Enabled = true }: NavOptions = {
   // B-13: a KAM's open proposals (the customer decision; outcome.record, own quotes).
   if (can('outcome.record'))
     items.push(item('proposals', 'My proposals', 'Proposals', '/proposals'));
+  // FB-44 (N1204-26): the KAM's quotes in Commit & Hand Off (handoff.edit: own for a KAM; the sales
+  // leader and Admin hold it for every quote).
+  if (can('handoff.edit') && handoffLabel)
+    items.push(item('handoffs', handoffLabel, handoffLabel, '/handoffs'));
   if (can('gate.G1.decide') && g1Enabled) {
     items.push({
       ...item('qualify', 'To qualify', 'Qualify', '/approvals'),
