@@ -123,15 +123,21 @@ async function paybackRequested(request: APIRequestContext) {
   return qn;
 }
 
-/** Opens the bell and follows the newest notice about `qn`. */
+/**
+ * Opens the bell and follows the newest notice about `qn`. The notice is written by the request that
+ * set the quote up, and the bell's list may have loaded just before it: reload until it is listed.
+ */
 async function openNotice(page: Page, qn: string) {
-  await page.goto('/');
-  await page.getByTestId('notification-bell').click();
-  await page
+  const link = page
     .getByTestId('notification-list')
     .getByRole('link', { name: new RegExp(qn) })
-    .first()
-    .click();
+    .first();
+  await expect(async () => {
+    await page.goto('/');
+    await page.getByTestId('notification-bell').click();
+    await expect(link).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+  await link.click();
 }
 
 test('Finance opens the payback notice and lands with focus on the payback upload', async ({
@@ -193,7 +199,8 @@ test('the scheduler opens "capacity assigned" on the evidence; approve waits for
   await openNotice(sched, qn);
   await expect(sched).toHaveURL(new RegExp(`/quotes/${qn}\\?tab=capacity#capacity-evidence$`));
   await expect(sched.getByRole('tab', { selected: true })).toHaveText('Capacity');
-  expect(await focusIsIn(sched, 'capacity-evidence')).toBe(true);
+  // The focus moves once the tab has rendered (an effect), so wait for it rather than read it once.
+  await expect.poll(() => focusIsIn(sched, 'capacity-evidence')).toBe(true);
   await expect(sched.locator('#capacity-evidence')).toBeInViewport();
 
   // The sign-off sits below the evidence, and approving waits for a row, with the reason beside it.
@@ -272,7 +279,7 @@ test('a KAM opens Commit & Hand Off from the menu, then a quote’s hand-off', a
   await row.getByTestId('handoff-row-link').click();
   await expect(kam).toHaveURL(new RegExp(`/quotes/${qn}\\?tab=overview#handoff$`));
   await expect(kam.getByTestId('handoff-card')).toBeInViewport();
-  expect(await focusIsIn(kam, 'handoff')).toBe(true);
+  await expect.poll(() => focusIsIn(kam, 'handoff')).toBe(true);
   expect(await focusedTestId(kam)).not.toBeNull();
   await kam.context().close();
 
