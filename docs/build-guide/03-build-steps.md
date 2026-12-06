@@ -2578,7 +2578,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - `pnpm release:upgrade-check` (origin/main's 65 migrations, then this branch's 66; the API reports `db: up`);
     - `pnpm verify` (lint, format, typecheck, unit, integration, build): it passes except for local-only failures in files FB-43 does not touch. The `packages/integrations` xlsx reader tests and `pricing-history.int.test.ts` are the known Windows-only flake. `outcome.int.test.ts` timed out under load; it passes 53 of 53 run alone and passes on CI. db integration passes 363 of 363 and api integration 3359 of 3361.
     - CI Playwright: the first run found no free Salesforce opportunity for three later intake specs (a fixed pool of 87, and this spec took one of the last). `fb43.spec.ts` now starts a separate quote on an opportunity that already has one (`opportunity_active_quotes` is seeded `warn`), so it takes no free one.
-    - CI on the draft PR: see the PR.
+    - CI passed; merged in PR [#150](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/150).
 
 ### FB-44 · Finding your work · **Built 2026-12-06 (in PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154))** · Ben (Opus 5.5 · high)
 - **Why:** task notices open a tab, not the section where the person acts (N1204-25). KAMs have no place for quotes in Commit & Hand Off (N1204-26). Capacity was signed off with no evidence, above the evidence (N1204-27).
@@ -2697,7 +2697,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - The quick-starts (`print.html`, `kam.md`, `finance.md`, `production-scheduler.md`; `public/help` regenerated).
     - `docs/security/route-inventory.md` (regenerated).
   - **Verified locally** (Windows, Node 22, Postgres 16 on 5475): `pnpm verify` (lint, typecheck, unit, script tests, integration, build). Lint, typecheck, build and every unit suite pass (domain 3143, web 564, api 292, db 91, integrations 187, contracts 20, scripts 12). Integration: db 395/395; api 3630/3631, the one failure being `pricing-history.int.test.ts`'s xlsx import, the known local exceljs failure (it fails the same on `main`; nothing in FB-44 touches it). The first `verify` run also hit that exceljs failure once in `integrations/exportReader.test.ts`; it passed on the rerun, and the branch does not change `packages/integrations` or the lockfile. `pnpm build && pnpm release:upgrade-check` passes (main's migrations, then 0069; the API starts). Playwright (shell project): fb44, fb30, fb16, fb22, fb27, outcome, notifications, engineering, fb19, ux-tabs, workflow-integrity, dashboards, quoting-steps and fb43 pass. `pricing.spec` fails locally on the same xlsx import. `ux-a11y`'s 320 px Quoting-tab overflow fails the same on `main`'s Quoting steps, so it is not FB-44.
-  - **CI on the draft PR:** see the PR.
+  - CI passed; merged in PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154).
 
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
