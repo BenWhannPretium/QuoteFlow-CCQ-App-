@@ -29,7 +29,8 @@ const PAYLOADS: Record<string, string>[] = [
   {},
   { kind: 'engineering', part: 'engineer' },
   { kind: 'engineering', part: 'scheduler' },
-  { kind: 'engineering', part: 'capacity' },
+  { kind: 'engineering', to: 'scheduler' },
+  { kind: 'engineering', actor: 'A Lead', to: 'scheduler' },
   { kind: 'pricing' },
 ];
 
@@ -125,8 +126,15 @@ describe('where the notices open', () => {
     expect(href('quote.submitted_to_lead', { kind: 'pricing' })).toBe(
       `/quotes/${QN}?tab=quoting#decision`,
     );
-    expect(href('quote.returned_by_lead', { kind: 'engineering', part: 'capacity' })).toBe(
+    // The payload a lead's send-back is written with (`lead-review.ts`): `to: 'scheduler'` for capacity.
+    expect(href('quote.returned_by_lead', { kind: 'engineering', to: 'scheduler' })).toBe(
       `/quotes/${QN}?tab=capacity#capacity-evidence`,
+    );
+    expect(href('quote.returned_by_lead', { kind: 'engineering' })).toBe(
+      `/quotes/${QN}?tab=engineering#engineering-solution`,
+    );
+    expect(href('quote.returned_by_lead', { kind: 'pricing' })).toBe(
+      `/quotes/${QN}?tab=quoting#costing`,
     );
   });
 
@@ -182,6 +190,20 @@ describe('chooseFocus', () => {
   it('is null when nothing can be acted on (the heading takes focus)', () => {
     expect(
       chooseFocus([c('chevron', { inHeader: true }), c('x', { actionable: false })]),
+    ).toBeNull();
+  });
+
+  // A Quoting step (`data-anchor-marked-only`): once costing is done, "Upload a new version" comes first
+  // but is not the task, so the step's title takes the focus.
+  it('takes only the marked control in a marked-only section, else the heading', () => {
+    const done = [c('download', {}), c('upload-new-version', {})];
+    expect(chooseFocus(done, { markedOnly: true })).toBeNull();
+    expect(chooseFocus(done)).toBe('download');
+    expect(
+      chooseFocus([c('download', {}), c('upload', { marked: true })], { markedOnly: true }),
+    ).toBe('upload');
+    expect(
+      chooseFocus([c('upload', { marked: true, actionable: false })], { markedOnly: true }),
     ).toBeNull();
   });
 });

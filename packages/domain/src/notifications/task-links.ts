@@ -81,8 +81,9 @@ type Payload = Readonly<Record<string, string | undefined>>;
 type TargetRule = TaskTarget | ((payload: Payload) => TaskTarget);
 
 /**
- * The lead review notices carry which work they are about (`kind`: engineering or pricing; `part`: the
- * engineer's or the production scheduler's part).
+ * The lead review notices carry which work they are about (`kind`: engineering or pricing). A lead's
+ * send-back to the production scheduler says so with `to: 'scheduler'` (`lead-review.ts`); one to the
+ * engineer or the pricer has no `to`.
  */
 const submittedToLead = (p: Payload): TaskTarget => ({
   kind: 'quote',
@@ -92,7 +93,7 @@ const submittedToLead = (p: Payload): TaskTarget => ({
 const returnedByLead = (p: Payload): TaskTarget =>
   p.kind === 'pricing'
     ? at('costing')
-    : p.part === 'capacity' || p.part === 'scheduler'
+    : p.to === 'scheduler'
       ? at('capacity-evidence')
       : at('engineering-solution');
 
