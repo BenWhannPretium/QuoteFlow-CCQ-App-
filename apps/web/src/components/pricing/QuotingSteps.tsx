@@ -302,6 +302,8 @@ function PaybackRequestPanel({
           variant="outline"
           className="justify-self-start"
           onClick={() => setAsking(true)}
+          // FB-44: the pricer's task on the payback step, where a link to it lands.
+          data-anchor-focus
           data-testid="payback-ask"
         >
           <SendIcon aria-hidden="true" />
@@ -430,6 +432,9 @@ function Step({
   return (
     <li
       id={anchor}
+      // FB-44 (N1204-25): a task link lands on the step's marked control, else on its title (never on
+      // a re-upload or a download that happens to come first once the step is done).
+      data-anchor-marked-only={anchor ? '' : undefined}
       className={cn(
         'grid scroll-mt-4 content-start gap-2 rounded-md border p-3',
         status === 'waiting' && 'border-line-strong',
@@ -437,7 +442,7 @@ function Step({
       data-testid={testId}
       data-status={status}
     >
-      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" data-anchor-heading="">
         <Icon
           className={cn('size-4', status === 'done' ? 'text-emphasis' : 'text-muted-foreground')}
           aria-hidden="true"

@@ -166,6 +166,22 @@ test('Finance opens the payback notice and lands with focus on the payback uploa
   }
 });
 
+test('a pricer opens a costed quote from the queue: the costing step’s title, not a re-upload', async ({
+  browser,
+  request,
+}) => {
+  const qn = await paybackRequested(request);
+  const pricer = await open(browser, 'pricing');
+  await pricer.goto('/queue/pricing');
+  await pricer.getByLabel('Search the pricing queue').fill(qn);
+  await pricer.getByRole('link', { name: qn }).first().click();
+  await expect(pricer).toHaveURL(new RegExp(`/quotes/${qn}\\?tab=quoting#costing$`));
+  // Costing is done: "Upload a new version" comes first in the step but is not the task.
+  await expect(pricer.getByTestId('step-costing').locator('[data-anchor-heading]')).toBeFocused();
+  await expect(pricer.getByTestId('upload-button-cost_model')).toBeVisible();
+  await expect(pricer.getByTestId('upload-button-cost_model')).not.toBeFocused();
+});
+
 test('the scheduler opens "capacity assigned" on the evidence; approve waits for evidence, below it', async ({
   browser,
   request,
