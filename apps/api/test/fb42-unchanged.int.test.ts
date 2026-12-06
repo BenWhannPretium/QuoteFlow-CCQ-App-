@@ -29,7 +29,7 @@ const ADDED_BY_FB42 = new Set([
   'modelHidden',
   'summaryVisible',
   'priceTableHidden',
-  // FB-44 (N1204-27): why the capacity approve button is disabled; null for these readers.
+  // FB-44 (N1204-27): a new contract key (why approving capacity is disabled), set aside on purpose.
   'capacityApproveBlockedReason',
 ]);
 const ROLES_READ: Role[] = ['PricingLead', 'KAM'];

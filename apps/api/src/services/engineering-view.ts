@@ -101,7 +101,6 @@ export async function loadEngQueueSettings(db: DbOrTx): Promise<EngQueueSettings
   });
 }
 
-/** `app_setting.capacity_basis` (provisional, D-021), falling back to the seed when unset or malformed. */
 /**
  * FB-44 (N1204-27): `capacity_signoff_min_evidence_per_item` (seeded 1, provisional; 0 = no check). A
  * malformed value falls back to the seed, so a typo never lets capacity be approved with no evidence.
@@ -131,6 +130,7 @@ export function itemEvidenceCounts(
   }));
 }
 
+/** `app_setting.capacity_basis` (provisional, D-021), falling back to the seed when unset or malformed. */
 export async function loadCapacityBasis(db: DbOrTx): Promise<CapacityBasis> {
   const value = await getSetting(db, 'capacity_basis');
   try {

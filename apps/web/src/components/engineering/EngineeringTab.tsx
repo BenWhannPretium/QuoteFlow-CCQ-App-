@@ -91,7 +91,6 @@ import {
   LeadReviewActions,
   LeadReviewStatus,
   PartSubmit,
-  focusDecision,
 } from '../LeadReviewPanel';
 import { FieldOverride, timelineQueryKey } from '../Overrides';
 import { SectionLockLine } from '../SectionLockLine';
@@ -162,10 +161,7 @@ export function EngineeringTab({
   const selfReview = !!g2 && !!eng.assignedEngineerId && eng.assignedEngineerId === me;
   // FB-22 (N17-11): the decision waits on this reader: every part is in, or it is their own work.
   const waitingOnMe = !!g2 && (eng.leadReview.status === 'submitted' || selfReview);
-  // `?tab=engineering#decision` lands on the decision once (a link with no hash never scrolls).
-  useEffect(() => {
-    if (window.location.hash === '#decision') focusDecision();
-  }, []);
+  // `?tab=engineering#decision` lands on the decision through the quote page (`focusAnchor`, FB-44).
   // The tab reads top to bottom in the order the work is done: what is recommended, who has it, where
   // it stands, the work itself, then the one next step (submit to the lead, or the lead's decision).
   return (
@@ -279,10 +275,9 @@ export function EngineeringTab({
 /**
  * FB-30 (N19-28; Sarah Brennan, 2026-11-19): the quote's "Capacity" tab. Engineering and capacity are
  * interdependent but "very different in what they're doing", so the capacity part has its own tab: the
- * capacity recommendation (the sign-off) at the top, who works it, the capacity evidence with "Capacity
- * at a glance", the CSV and analysis actions, the sign-off (FB-44: always below the evidence) and the
- * production scheduler's Submit. The
- * lead's decision stays on the Engineering tab (one G2 decision): this tab links to it.
+ * capacity recommendation at the top, who works it, the capacity evidence with "Capacity at a glance",
+ * the CSV and analysis actions, then the sign-off (FB-44: below the evidence, no longer at the top) and
+ * the production scheduler's Submit. The lead's decision stays on the Engineering tab (one G2 decision): this tab links to it.
  *
  * It reads the same quote as the Engineering tab (one query on the page), so a save on either tab shows
  * on both, and it shows the same item (`useEngineeringItem`).
