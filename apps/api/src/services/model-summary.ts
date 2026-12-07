@@ -38,6 +38,7 @@ import {
   parseCostingColumnFirstChoiceAfterG3,
   planCostingColumnChoice,
   planReadAgain,
+  readOnlyAdds,
   resolveCostingColumns,
   type Actor,
   type QuoteState,
@@ -318,12 +319,15 @@ export async function modelSummariesView(
     const s = byAttachment.get(a.id) ?? null;
     const view = summaryView(a, s, names, settings.templates, afterG3);
     const status = view.status;
+    // A complete summary is offered a new read only when the maps have changed since it was read.
+    const mapsChanged = !!s && s.mapsKey !== mapsKeyFor(settings.templates, a.kind as ModelSummaryKind);
     const canReadAgain =
       !!viewer &&
-      status !== 'complete' &&
+      (status !== 'complete' || mapsChanged) &&
       planReadAgain(viewer.actor, a.kind as ModelSummaryKind, viewer.state, {
         status,
         reason: (s?.reason ?? null) as ModelSummaryReason | null,
+        mapsChanged,
       }).ok;
     return { ...view, canReadAgain };
   });
@@ -769,10 +773,14 @@ export class ModelSummaryService {
       );
     }
     const kind = a.kind;
-    const [previous] = await listModelSummaries(tx, [a.id]);
+    const [[previous], settings] = await Promise.all([
+      listModelSummaries(tx, [a.id]),
+      loadModelSummarySettings(tx),
+    ]);
     const plan = planReadAgain(actor, kind, state, {
       status: (previous?.status as ModelSummaryView['status'] | undefined) ?? 'none',
       reason: (previous?.reason ?? null) as ModelSummaryReason | null,
+      mapsChanged: !!previous && previous.mapsKey !== mapsKeyFor(settings.templates, kind),
     });
     if (!plan.ok) {
       if (plan.error.code === 'NOT_PERMITTED') {
@@ -783,7 +791,13 @@ export class ModelSummaryService {
     // As the upload: in Quoting, a pricing section locked by a decision is not changed.
     if (state.stageKey === PRICING_QUEUE_STAGE_KEY)
       await assertSectionUnlocked(tx, 'pricing', state);
-    return { quote, a: { ...a, quoteId: quote.id }, kind, previous: previous ?? null };
+    return {
+      quote,
+      a: { ...a, quoteId: quote.id },
+      kind,
+      previous: previous ?? null,
+      addsOnly: plan.addsOnly === true,
+    };
   }
 
   /**
@@ -816,6 +830,28 @@ export class ModelSummaryService {
         reason: again.previous?.reason ?? null,
         readNo: again.previous?.readNo ?? null,
       };
+      // Outside Quoting, a workbook the maps did read is read again only to add figures: a read that
+      // would drop or change one the approvers saw is refused, and nothing is inserted.
+      if (
+        again.addsOnly &&
+        !readOnlyAdds(
+          (again.previous?.fields ?? []).map((f) => ({
+            key: f.fieldKey,
+            itemNo: f.itemNo,
+            variantCol: f.variantCol,
+            state: f.state,
+            number: f.valueNumber,
+            text: f.valueText,
+          })),
+          run.extraction.fields,
+        )
+      ) {
+        throw new ServiceProblem(
+          409,
+          'would_change_figures',
+          'Reading the workbook again would change figures already approved. To change the costing, send the quote back to Quoting.',
+        );
+      }
       const readNo = await this.insertRead(
         tx,
         actor,

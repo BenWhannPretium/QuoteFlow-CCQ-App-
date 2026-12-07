@@ -8,6 +8,7 @@ import { raw, testDb } from './helpers';
 import {
   FB40_DESCRIPTION_PHRASE,
   MODEL_SUMMARY_TEMPLATES_0048,
+  MODEL_SUMMARY_TEMPLATES_0067,
   PRE_FB40_DESCRIPTION_PHRASE,
 } from './model-summary-history';
 import { COSTING_COLUMN_FIRST_CHOICE_AFTER_G3_DESCRIPTION } from '../seeds/config/settings';
@@ -215,7 +216,9 @@ describe('FB-40 migration (costing variants, read again, costing column per item
         await runMigration(tx);
         expect(await setting(tx)).toEqual(seeded.setting);
         expect((await roleRows(tx)).map((r) => r.role)).toEqual(seeded.rows);
-        expect(await templates(tx)).toEqual(seeded.templates);
+        // 0070 later adds the offer letter Molds cells: 0067 alone brings the map to its own state.
+        expect((await templates(tx)).value).toEqual(MODEL_SUMMARY_TEMPLATES_0067);
+        expect((await templates(tx)).description).toEqual(seeded.templates.description);
       }
     });
   });

@@ -298,6 +298,7 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design â€º Quote Flow â€
 | The offer price unit | `offer_piece_price` (row 16 of each column) and `target_price` (`Summary!B16`), `usd_per_1000`; basis: only the step prompt's "Unconfirmed" note | Per piece or per 1,000 (question 1) | Gemma Cebolla |
 | The variant columns | `variants`: `Summary` columns B to P, label row 4, rows 16, 13, 18, 22, stop at the first empty label | The layout (question 2) | Gemma Cebolla |
 | The late first choice | `costing_column_first_choice_after_g3`: `true` | Allow it, and until when (questions 3 and 4) | Bailey Schmitt |
+| The offer letter Molds cells (2026-12-07) | `offer_mold_charge` = Customer Funded, `Summary!V23` (item 1), `W23` (item 2), `X23` (item 3), `usd`, proposed; migration 0070 | That Customer Funded is the figure the letter prints as Molds (the old PTF form marked it up about 15 %; D5 says no markup unless noted), and that item n is the n-th size column | Gemma Cebolla |
 | Who chooses a costing column | `quoting.chooseCostingColumn`: Pricing, PricingLead, Admin | Matrix sign-off | Gemma Cebolla |
 
 The bulk read's cap (50 a call) is an operational limit in code, from the prompt, not a business rule.

@@ -292,7 +292,7 @@ const ERF_COLUMNS = Array.from({ length: 15 }, (_, i) => String.fromCharCode(66 
  *     row 5 a made-up customer name in every used column, A13 "Total", A15 "Revenue", A16 "Target
  *     Price", A18 "CM%", A22 "Volume"; row 15 is a formula `=B16*B22/1000` with its cached value (the
  *     price per 1,000 times the volume), row 18 `=(B16-B13)/B16` and row 27 (CM$ on volume), cached;
- *     a made-up capital block in U22:V24.
+ *     a made-up capital block in U22:V24 (V23 "Customer Funded", the offer letter's Molds for item 1).
  *   - `ECE SUMMARY` with "ECE SUMMARY" in C2.
  *
  * Default: all fifteen columns, with made-up prices.
@@ -320,6 +320,9 @@ export async function buildErfCostingWorkbook(
   // The capital block the map reads (first size): made-up round numbers.
   s.getCell('U22').value = 'Project Total:';
   put(s, 'V22', 300_000);
+  // Customer Funded (the offer letter's Molds for item 1): Project Total less Net Cost.
+  s.getCell('U23').value = 'Customer Funded:';
+  put(s, 'V23', 50_000, 'V22-V24');
   s.getCell('U24').value = 'Net Cost to Pretium:';
   put(s, 'V24', 250_000);
   variants.forEach((v, i) => {

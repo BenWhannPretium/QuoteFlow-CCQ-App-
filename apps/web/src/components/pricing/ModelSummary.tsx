@@ -195,7 +195,8 @@ export function ModelSummaryPanel({
 
 /**
  * FB-40 (N1204-01): "Read the workbook again" while a summary is not complete (a template switched on
- * after the upload, a map corrected). It reads the uploaded file again; nothing is uploaded. The server
+ * after the upload, a map corrected), or when a map has gained figures since the read (the offer letter's
+ * Molds cell). It reads the uploaded file again; nothing is uploaded. The server
  * decides who may (`canReadAgain`) and checks again.
  */
 function ReadAgainButton({
@@ -229,7 +230,8 @@ function ReadAgainButton({
         description: problemErrors(err)[0]?.message ?? 'Please try again.',
       }),
   });
-  if (summary.status === 'complete' || !summary.canReadAgain) return null;
+  // A complete summary is offered a new read only when a map has gained figures since (the server says).
+  if (!summary.canReadAgain) return null;
   return (
     <div>
       <Button

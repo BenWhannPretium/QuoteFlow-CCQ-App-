@@ -22,8 +22,13 @@ import type { QuoteState } from '../types/quote';
  *   only the pricing lead reads the costing workbook again); the service adds the section lock;
  * - outside Quoting (after Pricing approval, or sent back to an earlier stage) only a version the maps
  *   could not read is read again
- *   (no summary, not configured, or not recognised): it holds no figure the approvers saw. A complete or
- *   partial summary, or a file problem, needs a send-back to Quoting, as a new upload would.
+ *   (no summary, not configured, or not recognised): it holds no figure the approvers saw. A file
+ *   problem needs a send-back to Quoting, as a new upload would;
+ * - outside Quoting, a costing workbook the maps did read (complete or partial) is read again only when
+ *   the maps have changed since it was read (`mapsChanged`), and only to **add** figures: the plan says
+ *   `addsOnly`, and the service refuses the new read unless every figure the earlier read held is still
+ *   there with the same value (`readOnlyAdds`). So a cell the map gained (the offer letter's Molds) reaches
+ *   a quote in Customer Decision, and no figure the approvers saw can change without a send-back.
  */
 
 export type ReadAgainQuote = Pick<
@@ -38,7 +43,8 @@ export type ReadAgainQuote = Pick<
   | 'accountId'
 >;
 
-export type ReadAgainPlan = { ok: true } | { ok: false; error: DomainError };
+/** `addsOnly`: the new read is kept only if it changes no figure the earlier read held (`readOnlyAdds`). */
+export type ReadAgainPlan = { ok: true; addsOnly?: boolean } | { ok: false; error: DomainError };
 
 /** The summary statuses the Admin's bulk read picks up: never readable because of the map, not the file. */
 export function isBulkReadAgainCandidate(
@@ -66,7 +72,12 @@ export function planReadAgain(
   actor: Actor,
   kind: ModelSummaryKind,
   quote: ReadAgainQuote,
-  current: { status: ModelSummaryStatus | 'none'; reason?: ModelSummaryReason | null },
+  current: {
+    status: ModelSummaryStatus | 'none';
+    reason?: ModelSummaryReason | null;
+    /** The active maps differ from those the current read was made with (`maps_key`). */
+    mapsChanged?: boolean;
+  },
 ): ReadAgainPlan {
   if (!can(actor, MODEL_UPLOAD_PERMISSION[kind], quote) && !can(actor, 'config.manage')) {
     return {
@@ -94,14 +105,53 @@ export function planReadAgain(
   }
   const unreadable =
     current.status === 'none' || isBulkReadAgainCandidate(current.status, current.reason ?? null);
-  if (!unreadable) {
-    return {
-      ok: false,
-      error: new DomainError(
-        'SECTION_LOCKED',
-        'Outside Quoting only a workbook the maps could not read is read again. To change the costing, the quote must be in Quoting (after Pricing approval, send it back to Quoting).',
-      ),
-    };
+  if (unreadable) return { ok: true };
+  if (
+    kind === 'cost_model' &&
+    current.mapsChanged === true &&
+    (current.status === 'complete' || current.status === 'partial')
+  ) {
+    return { ok: true, addsOnly: true };
   }
-  return { ok: true };
+  return {
+    ok: false,
+    error: new DomainError(
+      'SECTION_LOCKED',
+      'Outside Quoting a workbook is read again only when the maps could not read it, or a map has gained figures since. To change the costing, the quote must be in Quoting (after Pricing approval, send it back to Quoting).',
+    ),
+  };
+}
+
+/** A figure as a read holds it: where it belongs and what it held. */
+export interface ReadFigure {
+  key: string;
+  itemNo: number | null;
+  variantCol: string | null;
+  state: string;
+  number: number | null;
+  text: string | null;
+}
+
+const figureSlot = (f: ReadFigure) => `${f.key}#${f.itemNo ?? ''}#${f.variantCol ?? ''}`;
+
+/** Equal as stored: `model_summary_field.value_number` keeps 10 decimals (numeric(24,10)). */
+const sameNumber = (a: number | null, b: number | null) =>
+  a === null || b === null ? a === b : Math.abs(a - b) <= 5e-10 + Math.abs(a) * 1e-15;
+
+/**
+ * Whether `next` only adds to `previous`: every figure the earlier read held is in the new read, in the
+ * same slot (key, item, variant column), with the same state and value. A read that drops, moves or
+ * changes any figure is not "only adds" (an `addsOnly` read is then refused).
+ */
+export function readOnlyAdds(previous: readonly ReadFigure[], next: readonly ReadFigure[]): boolean {
+  const bySlot = new Map(next.map((f) => [figureSlot(f), f]));
+  return previous.every((p) => {
+    const n = bySlot.get(figureSlot(p));
+    return (
+      !!n &&
+      n.state === p.state &&
+      sameNumber(n.number ?? null, p.number ?? null) &&
+      (n.text ?? null) === (p.text ?? null)
+    );
+  });
 }

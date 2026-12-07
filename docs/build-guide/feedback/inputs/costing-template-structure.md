@@ -74,3 +74,12 @@ Per the step file (N1204-01), the `Summary` sheet prices one variant per column:
 
 - Is row 16 the price **per 1,000 pieces** (seeded `usd_per_1000`, provisional), or per piece? The only basis for per 1,000 is the FB-40 step file's note, marked "Unconfirmed"; `target_price` (`Summary!B16`) takes the same unit.
 - Is row 4 always the variant label, and does every variant always sit in its own column from B, with no gap?
+
+## 2026-12-07: the offer letter Molds from Customer Funded
+
+The map reads `offer_mold_charge` from the capital block's **Customer Funded** row (U23 label), one column per size: `V23` for item 1, `W23` for item 2, `X23` for item 3 (unit `usd`, proposed). The old PTF offer form built its mold cost from this figure; under D5 the letter applies no markup unless one is noted. A blank or zero cell is no charge, and the letter falls back to Engineering's customer tooling price (`offer_mold_charge_source`). Migration 0070 adds the cells where the setting is unapproved and unedited. A workbook already read is read again from the Quoting card; after Pricing approval that read is accepted only if every figure the earlier read held is unchanged (`readOnlyAdds`).
+
+### Still to confirm with Gemma
+
+- Is Customer Funded the figure the letter should print as Molds (it includes freight and start-up when those are customer funded)?
+- Does item n always match the n-th size column (V, W, X)? A quote with more than three items gets no workbook Molds for item 4 and up.
