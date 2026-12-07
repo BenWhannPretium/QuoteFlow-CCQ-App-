@@ -8,6 +8,7 @@ import {
   fillTokens,
   formatUsd,
   longDate,
+  offerItemPrices,
   offerWarnings,
   parseOfferLetterBlockIfCostingChanged,
   parseOfferLetterTemplate,
@@ -525,6 +526,17 @@ describe('FB-23 (N18-03, N18-14, D5): the Molds row from Engineering and the lea
       price(1, 'offer_mold_charge', null, { state: 'error' }),
     ];
     expect(codes(f)).toEqual(['invalid_price']);
+  });
+
+  it('an unusable Molds cell on a quote that does not need Molds is not printed and does not block', () => {
+    const f = customerFunded({ engineeringMoldCharge: '100.00' });
+    f.toolingFundingModel = 'COMPANY_FUNDED';
+    f.costing!.fields = [
+      ...f.costing!.fields,
+      price(1, 'offer_mold_charge', null, { state: 'error' }),
+    ];
+    expect(codes(f)).toEqual([]);
+    expect(offerItemPrices(f, settings())[0]!.moldCharge).toBeNull();
   });
 
   it('workbook_only (FB-20’s rule) ignores Engineering; zero is no charge', () => {

@@ -130,6 +130,9 @@ export interface ReadFigure {
   state: string;
   number: number | null;
   text: string | null;
+  /** The unit the map gave it (`usd_per_1000`, ...): the same number in another unit is another figure. */
+  unit: string;
+  date: Date | null;
 }
 
 const figureSlot = (f: ReadFigure) => `${f.key}#${f.itemNo ?? ''}#${f.variantCol ?? ''}`;
@@ -140,16 +143,23 @@ const sameNumber = (a: number | null, b: number | null) =>
 
 /**
  * Whether `next` only adds to `previous`: every figure the earlier read held is in the new read, in the
- * same slot (key, item, variant column), with the same state and value. A read that drops, moves or
- * changes any figure is not "only adds" (an `addsOnly` read is then refused).
+ * same slot (key, item, variant column), with the same state, unit and value. A slot the earlier read did
+ * not find (`not_found`) held no figure, so the new read may fill it. A read that drops, moves or changes
+ * any figure is not "only adds" (an `addsOnly` read is then refused).
  */
-export function readOnlyAdds(previous: readonly ReadFigure[], next: readonly ReadFigure[]): boolean {
+export function readOnlyAdds(
+  previous: readonly ReadFigure[],
+  next: readonly ReadFigure[],
+): boolean {
   const bySlot = new Map(next.map((f) => [figureSlot(f), f]));
   return previous.every((p) => {
+    if (p.state === 'not_found') return true;
     const n = bySlot.get(figureSlot(p));
     return (
       !!n &&
       n.state === p.state &&
+      n.unit === p.unit &&
+      (n.date?.getTime() ?? null) === (p.date?.getTime() ?? null) &&
       sameNumber(n.number ?? null, p.number ?? null) &&
       (n.text ?? null) === (p.text ?? null)
     );

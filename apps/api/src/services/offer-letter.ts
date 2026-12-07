@@ -48,6 +48,7 @@ import {
   parseOfferLetterWordingApproved,
   parseOfferMoldChargeSource,
   proposalCalendarDate,
+  readKeepsOfferLetter,
   renderFolderTemplate,
   sanitizeFileName,
   type Actor,
@@ -147,6 +148,35 @@ export function costingTemplateFacts(
  * attachment and records the letter, its audit row (no prices, no customer text) and a timeline event.
  * Downloads go through the attachment download route (authorized and audited there).
  */
+/** A costing read as the offer letter would take it: its status and figures. */
+export interface OfferCostingRead {
+  attachmentId: string;
+  status: OfferCostingFacts['status'];
+  reason: ModelSummaryReason | null;
+  fields: OfferCostingFacts['fields'];
+}
+
+/**
+ * Whether a new read of the quote's current costing workbook leaves its offer letter as the approvers
+ * left it (`readKeepsOfferLetter`): the "Read the workbook again" guard after Pricing approval. The caller
+ * holds the quote's lock. A read of another file than the letter's costing changes nothing: true.
+ */
+export async function costingReadKeepsOfferLetter(
+  tx: Tx,
+  actor: Actor,
+  quoteNumber: string,
+  read: OfferCostingRead,
+): Promise<boolean> {
+  const ctx = await OfferLetterService.context(tx, actor, quoteNumber, false);
+  const before = ctx.facts;
+  if (!before.costing || before.costing.attachmentId !== read.attachmentId) return true;
+  const after: OfferFacts = {
+    ...before,
+    costing: { ...before.costing, status: read.status, reason: read.reason, fields: read.fields },
+  };
+  return readKeepsOfferLetter(before, after, ctx.settings);
+}
+
 export class OfferLetterService {
   private readonly now: () => Date;
 
@@ -155,7 +185,7 @@ export class OfferLetterService {
   }
 
   /** The quote's facts, as the letter needs them. 404 when the caller may not read its letters. */
-  private async context(
+  static async context(
     tx: Tx,
     actor: Actor,
     quoteNumber: string,
@@ -452,7 +482,7 @@ export class OfferLetterService {
     quoteNumber: string,
   ): Promise<OfferLetterResponse> {
     return withTx(async (tx) => {
-      const ctx = await this.context(tx, actor, quoteNumber, false);
+      const ctx = await OfferLetterService.context(tx, actor, quoteNumber, false);
       const { facts, settings, row, state } = ctx;
       const available = facts.stageKey === CUSTOMER_DECISION_STAGE_KEY;
       const readiness = OfferLetterService.readiness(ctx, null);
@@ -526,7 +556,7 @@ export class OfferLetterService {
         const now = this.now();
         // The quote row is locked for the rest of the transaction: two requests run one after the
         // other, each on what the other committed (letters 1 and 2, never a stale check).
-        const ctx = await this.context(tx, actor, quoteNumber, true);
+        const ctx = await OfferLetterService.context(tx, actor, quoteNumber, true);
         const { facts, settings, row, state } = ctx;
         const q = row.quote;
         if (!can(actor, 'offer.generate', state)) {

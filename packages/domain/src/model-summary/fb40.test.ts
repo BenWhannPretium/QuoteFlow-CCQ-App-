@@ -29,6 +29,7 @@ import {
   OFFER_LETTER_TEMPLATE_SEED,
   evaluateOfferReadiness,
   offerItemPrices,
+  readKeepsOfferLetter,
   summaryProblem,
   type OfferCostingField,
   type OfferFacts,
@@ -472,13 +473,19 @@ describe('FB-40 read the workbook again', () => {
   });
 
   it('readOnlyAdds: every earlier figure kept with its value; additions allowed', () => {
-    const fig = (key: string, number: number | null, extra: Partial<ReadFigure> = {}) => ({
+    const fig = (
+      key: string,
+      number: number | null,
+      extra: Partial<ReadFigure> = {},
+    ): ReadFigure => ({
       key,
       itemNo: null,
       variantCol: null,
       state: 'ok',
       number,
       text: null,
+      unit: 'usd',
+      date: null,
       ...extra,
     });
     const before = [
@@ -495,16 +502,22 @@ describe('FB-40 read the workbook again', () => {
     // Dropped, changed, moved to another column, or a changed state: not only additions.
     expect(readOnlyAdds(before, [before[0]!, before[2]!, mold])).toBe(false);
     expect(readOnlyAdds(before, [fig('unit_cost', 0.2), before[1]!, before[2]!])).toBe(false);
+    expect(readOnlyAdds(before, [before[0]!, { ...before[1]!, variantCol: 'C' }, before[2]!])).toBe(
+      false,
+    );
+    expect(readOnlyAdds(before, [before[0]!, before[1]!, fig('capital_net_cost', 5)])).toBe(false);
+    // The same number in another unit, or another date, is another figure.
     expect(
-      readOnlyAdds(before, [
-        before[0]!,
-        { ...before[1]!, variantCol: 'C' },
-        before[2]!,
-      ]),
+      readOnlyAdds(before, [before[0]!, { ...before[1]!, unit: 'usd_per_unit' }, before[2]!]),
     ).toBe(false);
-    expect(
-      readOnlyAdds(before, [before[0]!, before[1]!, fig('capital_net_cost', 5)]),
-    ).toBe(false);
+    const dated = fig('quote_date', null, { date: new Date('2026-12-01T00:00:00Z') });
+    expect(readOnlyAdds([dated], [dated])).toBe(true);
+    expect(readOnlyAdds([dated], [{ ...dated, date: new Date('2026-12-02T00:00:00Z') }])).toBe(
+      false,
+    );
+    // A slot the earlier read did not find held no figure: a map fix may fill it.
+    const missing = fig('revenue', null, { state: 'not_found' });
+    expect(readOnlyAdds([missing], [fig('revenue', 900)])).toBe(true);
   });
 
   it('the bulk read picks up not configured and not recognised, nothing else', () => {
@@ -667,6 +680,43 @@ describe('FB-40 offer letter prices from the chosen column', () => {
     expect(r.blockers.some((b) => b.itemNo === 1)).toBe(false);
   });
 
+  it('readKeepsOfferLetter: a read after approval may fill an empty Molds, never change the letter', () => {
+    const mold = (
+      n: number | null,
+      state: OfferCostingField['state'] = 'ok',
+    ): OfferCostingField => ({
+      key: 'offer_mold_charge',
+      itemNo: 1,
+      unit: 'usd',
+      state,
+      number: n,
+      variantCol: null,
+      variantLabel: null,
+    });
+    const at = (fields: OfferCostingField[], engineering: string | null = null) => {
+      const f = offerFacts({ toolingFundingModel: 'CUSTOMER_FUNDED' });
+      f.items = [{ ...f.items[0]!, engineeringMoldCharge: engineering }];
+      f.costing = { ...f.costing!, fields };
+      return f;
+    };
+    const s = offerSettings();
+    const base = [variantPrice('B', 80.5)];
+    // Filled where there was none: kept (the blocker it clears was there before).
+    expect(readKeepsOfferLetter(at(base), at([...base, mold(43_000)]), s)).toBe(true);
+    // Engineering's figure already printed: the workbook may not replace it.
+    expect(
+      readKeepsOfferLetter(at(base, '1500.00'), at([...base, mold(43_000)], '1500.00'), s),
+    ).toBe(false);
+    // A zero in the workbook leaves Engineering's figure printed: unchanged, kept.
+    expect(readKeepsOfferLetter(at(base, '1500.00'), at([...base, mold(0)], '1500.00'), s)).toBe(
+      true,
+    );
+    // An unusable cell adds a blocker: refused.
+    expect(readKeepsOfferLetter(at(base), at([...base, mold(null, 'error')]), s)).toBe(false);
+    // A changed piece price: refused.
+    expect(readKeepsOfferLetter(at(base), at([variantPrice('B', 81)]), s)).toBe(false);
+  });
+
   it('Molds from the workbook: Customer Funded V23/W23 per item, so a customer-funded letter is not blocked', () => {
     // A synthetic workbook read through the seed map: item 1's size has customer-funded tooling, item 2's not.
     const cells = { ...erfSummary(['Alpha 8 oz', 'Beta 12 oz']), V23: n(43_000), W23: n(0) };
@@ -697,14 +747,14 @@ describe('FB-40 offer letter prices from the chosen column', () => {
     ]);
     // Item 1 is priced; item 2 (zero in the workbook, no Engineering lines) still names its gap.
     const r = evaluateOfferReadiness(f, offerSettings());
-    expect(r.blockers.filter((b) => b.code === 'missing_required_row').map((b) => b.itemNo)).toEqual(
-      [2],
-    );
+    expect(
+      r.blockers.filter((b) => b.code === 'missing_required_row').map((b) => b.itemNo),
+    ).toEqual([2]);
     // With Engineering's customer tooling price on item 2, nothing is missing.
     f.items = [f.items[0]!, { ...f.items[1]!, engineeringMoldCharge: '1500.00' }];
-    expect(
-      evaluateOfferReadiness(f, offerSettings()).blockers.map((b) => b.code),
-    ).not.toContain('missing_required_row');
+    expect(evaluateOfferReadiness(f, offerSettings()).blockers.map((b) => b.code)).not.toContain(
+      'missing_required_row',
+    );
   });
 
   it('a one-item quote takes column B with no choice', () => {

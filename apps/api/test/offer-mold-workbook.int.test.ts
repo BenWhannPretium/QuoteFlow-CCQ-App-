@@ -399,8 +399,46 @@ describe('Offer letter Molds from the costing workbook (Customer Funded)', () =>
       expect(res.statusCode, res.body).toBe(409);
       expect(code(res)).toBe('would_change_figures');
       expect(await reads(costId)).toHaveLength(1);
+      // Audited, and not offered again under these maps (to the one refused, or to Admin).
+      const [refusal] = await auditAfter('attachment', quoteId);
+      expect(refusal!.after).toMatchObject({
+        event: 'model_summary.read_again_refused',
+        why: 'figures',
+      });
+      expect((await summaries(qn, 'PricingLead')).summaries[0]!.canReadAgain).toBe(false);
+      expect((await summaries(qn, 'Admin')).summaries[0]!.canReadAgain).toBe(false);
     } finally {
       await setSetting('model_summary_templates', maps);
     }
+  });
+
+  it("refuses a read that would replace Engineering's Molds on the approved letter", async () => {
+    const { qn, quoteId, items } = await inQuoting(1);
+    const costId = await withoutMoldCells(() => uploadCosting(qn));
+    await g3(qn);
+    await released(qn);
+    await customerFunded(quoteId);
+    // Engineering's customer-funded tooling, entered before G2 (written directly: the section is locked).
+    await db.db
+      .insert(schema.engCostLine)
+      .values({ quoteId, quoteItemId: items[0]!, lineKey: 'molds', amountUsd: 1_500 });
+    const before = await offerView(qn);
+    expect(before.blockers.map((b) => b.code)).not.toContain('missing_required_row');
+    const approvedMolds = before.preview!.items[0]!.moldCharge;
+    expect(approvedMolds).not.toBe('$50,000.00');
+
+    // Reading the workbook's 50,000 would replace the figure the approvers saw: refused.
+    expect((await summaries(qn, 'Pricing')).summaries[0]!.canReadAgain).toBe(true);
+    const res = await readAgain(qn, costId, 'Pricing');
+    expect(res.statusCode, res.body).toBe(409);
+    expect(code(res)).toBe('would_change_figures');
+    expect(await reads(costId)).toHaveLength(1);
+    expect((await offerView(qn)).preview!.items[0]!.moldCharge).toBe(approvedMolds);
+    const [refusal] = await auditAfter('attachment', quoteId);
+    expect(refusal!.after).toMatchObject({
+      event: 'model_summary.read_again_refused',
+      why: 'offer_letter',
+    });
+    expect((await summaries(qn, 'Pricing')).summaries[0]!.canReadAgain).toBe(false);
   });
 });
