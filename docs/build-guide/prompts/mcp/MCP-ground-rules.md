@@ -15,7 +15,9 @@ Read [`../feedback/FB-40-to-44-ground-rules.md`](../feedback/FB-40-to-44-ground-
 **Ignore** its "Who does what", "Before you start", "Close-out" and "Your final reply" sections: this file replaces them. Its facts about which FB steps are in flight are out of date; the repo facts below are current.
 
 ## Who does what
-- **You build one step and open one draft PR** on the branch your prompt names. You do not merge it and do not mark it ready. Ben (or an orchestrator session he starts) reads your report, waits for CI and merges.
+- **You build one step and open one draft PR** on the branch your prompt names. You do not merge it and do not mark it ready.
+- **The orchestrator** ([`ORCHESTRATOR-MCP.md`](ORCHESTRATOR-MCP.md)) usually starts you, reviews your PR, and may send you review findings or a request to rebase. Do what it asks on your own branch.
+- **Ben merges, and CI is between you and Ben.** When he messages you about a failing check, fix it on your branch and reply with the new head sha. The orchestrator does not relay CI failures unless Ben asks it to.
 - **MCP-02 and MCP-03 run at the same time**, in separate worktrees. Never touch another session's branch, worktree, database or ports. Never use bare `git stash`. Force-push only your own branch, only after a rebase (`--force-with-lease`).
 - Other sessions of Ben's merge small fixes to `main` while you work. Commits you did not expect are normal: rebase onto them; never edit, close, merge or push to a pull request that is not yours.
 
