@@ -31,7 +31,7 @@ Two defects would have hurt in the first week and are fixed: ten simultaneous in
 
 | Area | Status | Evidence |
 |---|---|---|
-| JWT validation | Checked-OK | `jose` with the tenant JWKS, issuer `…/{tenant}/v2.0`, audience (App ID URI and client id), `RS256` only, 60 s tolerance, `exp` and `oid` required, the `access_as_user` scope required (so app-only tokens are refused). Tested with a local key set in `auth/entra.test.ts` |
+| JWT validation | Checked-OK | `jose` with the tenant JWKS, issuer `…/{tenant}/v2.0`, audience (App ID URI and client id), `RS256` only, 60 s tolerance, `exp` and `oid` required, the `access_as_user` scope required (so app-only tokens are refused), and (MCP-01, 2026-12-07) the client app: `azp` must be the web app (`ENTRA_SPA_CLIENT_ID`) or a listed AI assistant (`ENTRA_MCP_CLIENT_IDS`, empty by default), otherwise 401 `unknown_client`, so a token issued to the Azure CLI or any other consented client is refused; an assistant's token reaches only the assistant routes and gets no figures. Tested with a local key set in `auth/entra.test.ts` |
 | Roles claim, group overage | Checked-OK | Roles come from the `roles` claim (app roles), which is not subject to the groups-overage limit. Unknown roles and roles without the environment's prefix are dropped; no role is a 403 with a clear message. ProductionScheduler, PricingLead and Finance are ordinary roles: absent from the token, the user simply does not hold them |
 | JWKS outage | Needs Ben (minor) | A JWKS fetch failure is reported as 401 "Token is invalid" and not logged. Rare; a 503 would be more honest. Not changed |
 | Shared role prefix between test and prod | Needs Ben N-02 | Both parameter files use `CCQ.` |

@@ -1,7 +1,8 @@
-import { DEV_USER_HEADER } from '@ccq/contracts';
+import { DEV_CLIENT_HEADER, DEV_USER_HEADER } from '@ccq/contracts';
 import {
   asUserId,
   assertHoldsPermission,
+  isAgent,
   PERMISSIONS,
   type Actor,
   type Permission,
@@ -31,6 +32,13 @@ declare module 'fastify' {
     permission?: RoutePermission;
     /** No authentication at all (health, auth config). */
     public?: boolean;
+    /**
+     * MCP-01 (plan P0-3): an AI assistant's request (`actor.channel === 'agent'`) may reach this route.
+     * Default deny: every other non-public route answers an assistant 403 `agent_not_allowed`, so a
+     * route added later is closed to assistants until someone opens it on purpose. Only narrows: the
+     * route's permission still applies. Never on a route that submits, discards or decides (rule 9).
+     */
+    agentAllowed?: true;
   }
   interface FastifyInstance {
     /** Every /api route and its declaration (for the permission-matrix coverage test). */
@@ -47,19 +55,32 @@ export interface ApiRouteDeclaration {
   method: string;
   url: string;
   permission: RoutePermission | 'public';
+  /** MCP-01: the route is open to AI assistants' requests. */
+  agentAllowed?: true;
 }
+
+/** MCP-01: the 403 an assistant's request gets on a route not open to assistants. */
+export const AGENT_NOT_ALLOWED = {
+  code: 'agent_not_allowed',
+  detail: "An assistant can't do this; open QuoteFlow to do it yourself",
+} as const;
 
 const isApiRoute = (url: string) => url === '/api' || url.startsWith('/api/');
 
 /** Why a route's declaration is invalid, or null if it is fine. Exported for tests. */
 export function routeDeclarationProblem(
   url: string,
-  config: { permission?: unknown; public?: unknown } | undefined,
+  config: { permission?: unknown; public?: unknown; agentAllowed?: unknown } | undefined,
 ): string | null {
   if (!isApiRoute(url)) return null; // swagger UI and the SPA: no data, served by plugins
   const permission = config?.permission;
   const isPublic = config?.public === true;
+  const agentAllowed = config?.agentAllowed;
+  if (agentAllowed !== undefined && agentAllowed !== true)
+    return 'declares agentAllowed other than true';
   if (isPublic && permission !== undefined) return 'declares both public and a permission';
+  // A public route needs no identity, so it answers an assistant as it answers anyone.
+  if (isPublic && agentAllowed) return 'declares agentAllowed on a public route';
   if (isPublic) return null;
   if (permission === undefined) return 'declares neither a permission nor public: true';
   if (permission !== 'authenticated' && !(PERMISSIONS as readonly unknown[]).includes(permission)) {
@@ -92,10 +113,17 @@ export const authPlugin = fp(
 
     let authenticate: (req: FastifyRequest) => Promise<Identity>;
     if (config.AUTH_MODE === 'dev') {
-      authenticate = (req) => {
-        const raw = req.headers[DEV_USER_HEADER];
-        return Promise.resolve(assertHasRole(devIdentity(Array.isArray(raw) ? raw[0] : raw)));
+      const header = (req: FastifyRequest, name: string) => {
+        const raw = req.headers[name];
+        return Array.isArray(raw) ? raw[0] : raw;
       };
+      authenticate = (req) =>
+        Promise.resolve(
+          assertHasRole(
+            // MCP-01: x-dev-client names the client app (dev only; Entra reads the token's azp).
+            devIdentity(header(req, DEV_USER_HEADER), header(req, DEV_CLIENT_HEADER)),
+          ),
+        );
     } else {
       const verify = opts.verifyToken;
       if (!verify) throw new Error('authPlugin: verifyToken is required when AUTH_MODE=entra');
@@ -125,6 +153,7 @@ export const authPlugin = fp(
             method,
             url: route.url,
             permission: route.config?.public ? 'public' : route.config!.permission!,
+            ...(route.config?.agentAllowed ? { agentAllowed: true as const } : {}),
           });
         }
       }
@@ -139,14 +168,17 @@ export const authPlugin = fp(
 
     app.addHook('onRequest', async (req, reply) => {
       const routeConfig = req.routeOptions.config;
-      // 404s (no matched route), public routes and non-API plugin routes need no identity.
+      // 404s (no matched route), public routes and non-API plugin routes need no identity. MCP-01: so
+      // they answer an assistant exactly as they answer anyone; keep the agent check below this return.
       if (!req.routeOptions.url || routeConfig.public || !routeConfig.permission) return;
 
       let user: ProvisionedUser;
       let personaKey: string | undefined;
+      let client: Identity['client'];
       try {
         const who = await authenticate(req);
         personaKey = who.dev?.personaKey;
+        client = who.client;
         user = await identity.resolve(who, {
           ip: clientIp(req),
           userAgent: req.headers['user-agent'],
@@ -178,8 +210,28 @@ export const authPlugin = fp(
         );
       }
 
-      req.actor = { userId: asUserId(user.userId), roles: user.roles, scope: user.scope };
+      req.actor = {
+        userId: asUserId(user.userId),
+        roles: user.roles,
+        scope: user.scope,
+        channel: client.channel,
+        clientApp: client.clientApp,
+      };
       req.currentUser = personaKey ? { ...user, devPersona: personaKey } : user;
+
+      // MCP-01 (plan P0-3, rule 9): an AI assistant reaches only the routes open to assistants. Before the
+      // permission check, so the answer is the same whatever the user's roles. Decided by the identity
+      // (actor.channel), never by the route the request came in on.
+      if (isAgent(req.actor) && routeConfig.agentAllowed !== true) {
+        return sendProblem(
+          reply,
+          problem(403, req, {
+            title: 'Forbidden',
+            detail: AGENT_NOT_ALLOWED.detail,
+            code: AGENT_NOT_ALLOWED.code,
+          }),
+        );
+      }
 
       // Route-level: does any role hold the permission? Resource checks (own / assigned / scope)
       // happen in services with assertCan(actor, permission, resource).

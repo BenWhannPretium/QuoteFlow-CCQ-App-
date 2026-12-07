@@ -14,6 +14,8 @@ export function makeActor(roles: Role | Role[], overrides: Partial<Actor> = {}):
     userId: OTHER_ID,
     roles: Array.isArray(roles) ? roles : [roles],
     scope: { type: 'all' } satisfies Scope,
+    channel: 'web',
+    clientApp: 'web',
     ...overrides,
   };
 }

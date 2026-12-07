@@ -213,6 +213,18 @@ Fields tagged `sensitivity: 'commercial'` (the registry is kept for a future res
 
 > The G1 decider (D-06), the override approver (blueprint gap) and the Final Review approver (D-10) are **open decisions**. The matrix is seeded into the `role_permission` table, but **route checks read `matrix.ts`**, so changing who approves is a one-line `matrix.ts` change plus a re-seed (B-04 and B-19 notes in `03`). Making the table the control is a security change that needs a decision first (B-19).
 
+### 3.5 AI assistants: the agent channel (MCP-01, 2026-12-07)
+
+An AI assistant (the local MCP server in Phase 0, `11-mcp-agents-plan.md`) acts **as the signed-in user**, with that user's roles and data scope, but the API treats its requests more strictly (rule 9: AI never decides).
+
+- **Who sent it, from the identity alone.** Every `Actor` carries `channel` (`web` | `agent`) and `clientApp` (`packages/domain/src/types/actor.ts`), set at sign-in from the identity, never from the route the request came in on. Code that asks "is this an assistant?" reads `actor.channel` (`isAgent`) and nothing else.
+  - **Entra** (`apps/api/src/auth/entra.ts`): the token's `azp` (the client app it was issued to). `azp` = `ENTRA_SPA_CLIENT_ID`: `web` / `web`. `azp` in `ENTRA_MCP_CLIENT_IDS` (comma-separated, **empty by default** and not in `infra/`): `agent` / the `azp`. Anything else, or no `azp`: **401 `unknown_client`** ("This app is not allowed to call QuoteFlow"). So since MCP-01 the API accepts only the web app's tokens on test and prod: an Azure CLI token, or one from any other consented client, is refused (the k6 load test takes tokens copied from the browser, `tests/load/README.md`).
+  - **Dev** (`apps/api/src/auth/dev.ts`, `AUTH_MODE=dev` only): the `x-dev-client` header. Absent: `web` / `web`. `mcp-local` (`DEV_AGENT_CLIENTS`, `packages/contracts/src/auth.ts`): `agent` / `mcp-local`. Any other value: 401 `unknown_client`. Ignored under Entra.
+  - Actors the API builds for its own work (an email recipient, a person named in a comment, the synthetic seed) are `web` / `system`.
+- **Default-deny route allow-list.** A route opens to assistants with `config.agentAllowed: true`; on every other route that needs sign-in, the auth hook answers an agent request **403 `agent_not_allowed`** ("An assistant can't do this; open QuoteFlow to do it yourself") right after sign-in, before the route's permission check. The allow-list only narrows: the route's permission still applies. Public routes (`/health`, `/auth/config`, `/files/local`) answer an assistant as they answer anyone. The ten open routes are pinned in `routeMatrix.test.ts` and shown in the **Assistants** column of `docs/security/route-inventory.md`: `GET /me`, `GET /config/public`, `GET /salesforce/opportunities`, `GET /salesforce/opportunities/:id`, `POST /quotes/drafts`, `GET` and `PATCH /quotes/drafts/:id`, `POST` and `GET /quotes/drafts/:id/attachments`, `GET /quotes/:quoteNumber`. **Not** the draft list, discarding or submitting a draft, gate decisions, outcomes, overrides, config or exports. A route allow-list, not a permission list, because submitting a draft needs the same permission as creating one (`quote.create`). `test/mcp01-agent.int.test.ts` walks every route through both sign-in paths.
+- **No figures.** `canSeeCommercialFields` is false for an agent whatever its roles, and the resource checks (`hasPermission`, `can`) never grant an agent `quote.read.commercialFields`, `roi.read` or `offer.read` (`AGENT_WITHHELD_PERMISSIONS`, `packages/domain/src/policy/can.ts`); the costing-workbook exception (FB-42) is Finance's in the app only. So every service that hides figures from Finance hides them from an assistant the same way (`redact`, the Quoting view, file kinds, the priority's raw inputs, the capital warning's wording). The route gate (`holdsPermission`) and `GET /me`'s permission list are unchanged. **Intake drafts are not redacted**: the assistant reads back what it wrote (the draft's `priceBasis` matches the `price` prefix; rule 2).
+- **`sfMode` on `GET /auth/config`** (dev only): `SF_MODE`, so the local MCP server can refuse to run on anything but the synthetic Salesforce fixture.
+
 ---
 
 ## 4. Workflow model (configurable stage and gate engine)
@@ -538,7 +550,7 @@ Why mirroring and not the alternatives:
 
 **Identity**
 - Entra SSO only, with MFA and Conditional Access inherited.
-- Tokens are validated on every request: issuer, audience, signature and expiry.
+- Tokens are validated on every request: issuer, audience, signature, expiry, the `access_as_user` scope and (MCP-01) the client app (`azp`: the web app, or a listed AI assistant whose requests are limited, §3.5).
 - Roles come from the `roles` claim. Groups are mapped to app roles by IT.
 
 **Exposure** (open item for IT, see D-H2)

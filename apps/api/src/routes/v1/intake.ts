@@ -52,7 +52,7 @@ export const intakeRoutes: FastifyPluginAsyncZod<{ service: IntakeService }> = a
   app.post(
     '/quotes/drafts',
     {
-      config: { permission: 'quote.create' },
+      config: { permission: 'quote.create', agentAllowed: true },
       schema: {
         tags,
         summary:
@@ -87,7 +87,7 @@ export const intakeRoutes: FastifyPluginAsyncZod<{ service: IntakeService }> = a
   app.get(
     '/quotes/drafts/:id',
     {
-      config: { permission: 'quote.create' },
+      config: { permission: 'quote.create', agentAllowed: true },
       schema: {
         tags,
         summary: 'One draft with its blocking / warning evaluation (to resume the wizard)',
@@ -102,7 +102,7 @@ export const intakeRoutes: FastifyPluginAsyncZod<{ service: IntakeService }> = a
   app.patch(
     '/quotes/drafts/:id',
     {
-      config: { permission: 'quote.create' },
+      config: { permission: 'quote.create', agentAllowed: true },
       schema: {
         tags,
         summary:

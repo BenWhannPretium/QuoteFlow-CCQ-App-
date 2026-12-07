@@ -1,7 +1,7 @@
 import { ForbiddenError } from '../errors';
 import { PERMISSION_MATRIX } from './matrix';
 import type { Grant } from './matrix';
-import type { Actor } from '../types/actor';
+import { isAgent, type Actor } from '../types/actor';
 import type { UserId } from '../types/ids';
 import { PERMISSIONS } from '../types/permissions';
 import type { Permission } from '../types/permissions';
@@ -99,12 +99,33 @@ export function inScope(actor: Actor, resource: PolicyResource): boolean {
   }
 }
 
-/** True if any of the actor's roles grants the permission (union of roles), ignoring data scope. */
+/**
+ * MCP-01 (plan P0-3): the permissions that read figures (price, margin, capital, payback, the offer
+ * letter's piece prices). An AI assistant's request never holds them, whatever the user's roles, so every
+ * service that hides figures from a role without them (Finance, FB-42) hides them from an assistant the
+ * same way. Resource checks only (`hasPermission`, `can`): the route gate (`holdsPermission`) is
+ * unchanged, and an assistant cannot reach the routes behind these permissions anyway (the agent
+ * allow-list in the API's auth hook).
+ */
+export const AGENT_WITHHELD_PERMISSIONS: readonly Permission[] = [
+  'quote.read.commercialFields',
+  'roi.read',
+  'offer.read',
+];
+
+const withheldFromAgent = (actor: Actor, permission: Permission): boolean =>
+  isAgent(actor) && AGENT_WITHHELD_PERMISSIONS.includes(permission);
+
+/**
+ * True if any of the actor's roles grants the permission (union of roles), ignoring data scope. MCP-01:
+ * never one of `AGENT_WITHHELD_PERMISSIONS` for an assistant's request.
+ */
 export function hasPermission(
   actor: Actor,
   permission: Permission,
   resource?: PolicyResource,
 ): boolean {
+  if (withheldFromAgent(actor, permission)) return false;
   const grants = PERMISSION_MATRIX[permission];
   return actor.roles.some((role) => {
     const grant = grants[role];
@@ -134,6 +155,7 @@ function roleInScope(actor: Actor, role: Role, resource: PolicyResource): boolea
  */
 export function can(actor: Actor, permission: Permission, resource?: PolicyResource): boolean {
   if (resource === undefined) return hasPermission(actor, permission);
+  if (withheldFromAgent(actor, permission)) return false;
   const grants = PERMISSION_MATRIX[permission];
   return actor.roles.some((role) => {
     const grant = grants[role];
@@ -153,8 +175,12 @@ export function canSeeOverrideLog(actor: Actor): boolean {
   return hasPermission(actor, 'overrideLog.read');
 }
 
+/**
+ * Price, margin and capital figures. FB-42: every role but Finance. MCP-01: never an AI assistant's
+ * request, whatever its roles (the plan's P0-3: the assistant's vendor never receives a figure).
+ */
 export function canSeeCommercialFields(actor: Actor): boolean {
-  return hasPermission(actor, 'quote.read.commercialFields');
+  return !isAgent(actor) && hasPermission(actor, 'quote.read.commercialFields');
 }
 
 /**

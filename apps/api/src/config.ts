@@ -37,6 +37,22 @@ const EnvSchema = z
         'must look like CCQ. or CCQ.Test.',
       )
       .default('CCQ.'),
+    /**
+     * MCP-01: Entra client ids of the AI assistants (MCP clients) allowed to call the API, comma-separated.
+     * A token whose `azp` is one of them is an agent request on every route: only the routes open to
+     * assistants, and no figures. **Empty by default**, so only the web app's tokens
+     * (ENTRA_SPA_CLIENT_ID) are accepted. Set on an environment only after D-MCP
+     * (`04-decisions-and-risks.md`); not in `infra/`.
+     */
+    ENTRA_MCP_CLIENT_IDS: z
+      .string()
+      .transform((s) =>
+        s
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .default([]),
 
     /**
      * Which deployment this is. Drives the environment banner and the test mail guard. Unset reads as
@@ -373,6 +389,14 @@ const EnvSchema = z
           });
         }
       }
+    }
+    // MCP-01: the web app's id must never be read as an assistant's.
+    if (env.ENTRA_SPA_CLIENT_ID && env.ENTRA_MCP_CLIENT_IDS.includes(env.ENTRA_SPA_CLIENT_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ENTRA_MCP_CLIENT_IDS'],
+        message: 'ENTRA_MCP_CLIENT_IDS must not list the web app (ENTRA_SPA_CLIENT_ID)',
+      });
     }
   });
 

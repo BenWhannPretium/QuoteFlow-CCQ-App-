@@ -44,6 +44,11 @@ export const AuthConfigResponse = z.discriminatedUnion('authMode', [
     authMode: z.literal('dev'),
     environment: AppEnvironment,
     personas: z.array(DevPersona),
+    /**
+     * MCP-01: `SF_MODE`. `fake` = the synthetic Salesforce fixture. The local MCP server refuses to start
+     * unless it is `fake` (dev sign-in alone says nothing about the data).
+     */
+    sfMode: z.enum(['fake', 'live']),
   }),
 ]);
 export type AuthConfigResponse = z.infer<typeof AuthConfigResponse>;
@@ -71,3 +76,14 @@ export type MeResponse = z.infer<typeof MeResponse>;
 
 /** Request header carrying the dev persona key (AUTH_MODE=dev only). */
 export const DEV_USER_HEADER = 'x-dev-user';
+
+/**
+ * MCP-01: request header naming the client app in AUTH_MODE=dev (ignored under Entra, where the token's
+ * `azp` says it). Absent: the web app. One of `DEV_AGENT_CLIENTS`: an AI assistant's request, limited to
+ * the routes open to assistants and shown no figures. Any other value is refused (401 `unknown_client`).
+ */
+export const DEV_CLIENT_HEADER = 'x-dev-client';
+
+/** MCP-01: the `x-dev-client` values the API accepts, each an AI assistant (the local MCP server). */
+export const DEV_AGENT_CLIENTS = ['mcp-local'] as const;
+export type DevAgentClient = (typeof DEV_AGENT_CLIENTS)[number];

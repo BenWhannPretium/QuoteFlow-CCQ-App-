@@ -1,6 +1,6 @@
 import { can, type PolicyResource } from './can';
 import { COMMERCIAL_ATTACHMENT_KINDS, PAYBACK_ATTACHMENT_KINDS } from './sensitivity';
-import type { Actor } from '../types/actor';
+import { isAgent, type Actor } from '../types/actor';
 
 /**
  * FB-42 (N1204-11; Ben, 2026-12-04, from Bailey Schmitt's ask): who may read which file of a quote.
@@ -40,9 +40,11 @@ export function canReadAttachmentKind(
   if (PAYBACK_ATTACHMENT_KINDS.includes(kind)) return can(actor, 'roi.read', resource);
   if (!COMMERCIAL_ATTACHMENT_KINDS.includes(kind)) return true;
   if (can(actor, 'quote.read.commercialFields', resource)) return true;
+  // MCP-01: never for an assistant's request (the exception is Finance's own work in the app).
   return (
     kind === 'cost_model' &&
     settings.financeReadsCostingWorkbook &&
+    !isAgent(actor) &&
     can(actor, 'roi.upload', resource)
   );
 }

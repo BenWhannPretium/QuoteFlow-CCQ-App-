@@ -55,6 +55,30 @@ describe('loadConfig', () => {
     expect(c.AUTH_MODE).toBe('entra');
     expect(c.ENTRA_API_SCOPE).toBe('access_as_user');
     expect(c.ENTRA_ROLE_PREFIX).toBe('CCQ.');
+    // MCP-01: no AI assistant's client is accepted unless an environment lists one.
+    expect(c.ENTRA_MCP_CLIENT_IDS).toEqual([]);
+  });
+
+  it('reads ENTRA_MCP_CLIENT_IDS as a comma-separated list, empty by default (MCP-01)', () => {
+    const entra = {
+      ...base,
+      AUTH_MODE: 'entra',
+      ENTRA_TENANT_ID: '00000000-0000-0000-0000-000000000000',
+      ENTRA_API_AUDIENCE: 'api://quoteflow',
+      ENTRA_SPA_CLIENT_ID: '11111111-1111-1111-1111-111111111111',
+    };
+    expect(loadConfig({ ...entra, ENTRA_MCP_CLIENT_IDS: '' }).ENTRA_MCP_CLIENT_IDS).toEqual([]);
+    expect(loadConfig({ ...entra, ENTRA_MCP_CLIENT_IDS: ' , ' }).ENTRA_MCP_CLIENT_IDS).toEqual([]);
+    expect(
+      loadConfig({ ...entra, ENTRA_MCP_CLIENT_IDS: ' aaa-1 ,bbb-2,' }).ENTRA_MCP_CLIENT_IDS,
+    ).toEqual(['aaa-1', 'bbb-2']);
+    // The web app's id is never read as an assistant's.
+    expect(() =>
+      loadConfig({
+        ...entra,
+        ENTRA_MCP_CLIENT_IDS: 'aaa-1,11111111-1111-1111-1111-111111111111',
+      }),
+    ).toThrow(/ENTRA_MCP_CLIENT_IDS must not list the web app/);
   });
 
   it('takes the test role prefix and rejects a malformed one', () => {

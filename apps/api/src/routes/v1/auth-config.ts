@@ -22,7 +22,13 @@ export const authConfigRoutes: FastifyPluginAsyncZod<{ config: AppConfig }> = as
     async () => {
       const environment = appEnvironment(config);
       if (config.AUTH_MODE === 'dev') {
-        return { authMode: 'dev' as const, environment, personas: devPersonas() };
+        return {
+          authMode: 'dev' as const,
+          environment,
+          personas: devPersonas(),
+          // MCP-01: the local MCP server's synthetic-data guard reads it.
+          sfMode: config.SF_MODE,
+        };
       }
       // config.ts guarantees these are set when AUTH_MODE=entra.
       const audience = config.ENTRA_API_AUDIENCE!;

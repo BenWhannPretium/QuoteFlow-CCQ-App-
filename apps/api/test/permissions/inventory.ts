@@ -61,6 +61,10 @@ export function gateHolders(r: RegisteredRoute): string {
 
 const cell = (s: string) => s.replace(/\|/g, '\\|');
 
+/** MCP-01: the inventory's Assistants column. */
+const assistants = (r: RegisteredRoute) =>
+  r.permission === 'public' ? 'public' : r.agentAllowed ? '✔' : '';
+
 /** `docs/security/route-inventory.md`, generated from the registry and the permission matrix. */
 export function renderRouteInventory(routes: readonly RegisteredRoute[]): string {
   const sorted = [...routes].sort(
@@ -85,13 +89,17 @@ export function renderRouteInventory(routes: readonly RegisteredRoute[]): string
     'Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the',
     'quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.',
     '',
-    '| Method | Route | Permission | Passes the gate | Notes |',
-    '| --- | --- | --- | --- | --- |',
+    "MCP-01: **Assistants** marks the routes an AI assistant's request may reach (✔). Every other route",
+    'that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it as they answer anyone.',
+    '`test/mcp01-agent.int.test.ts` sends every route below as an assistant, through both sign-in paths.',
+    '',
+    '| Method | Route | Permission | Passes the gate | Assistants | Notes |',
+    '| --- | --- | --- | --- | --- | --- |',
     ...sorted.map((r) => {
       const notes = [r.requires ? `also requires \`${r.requires}\`` : '', r.reason ?? '']
         .filter(Boolean)
         .join('; ');
-      return `| ${r.method} | \`${r.route}\` | \`${r.permission}\` | ${cell(gateHolders(r))} | ${cell(notes)} |`;
+      return `| ${r.method} | \`${r.route}\` | \`${r.permission}\` | ${cell(gateHolders(r))} | ${assistants(r)} | ${cell(notes)} |`;
     }),
     '',
     '## Permissions checked in services',

@@ -369,6 +369,9 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
             ),
             requiredScope: config.ENTRA_API_SCOPE,
             rolePrefix: config.ENTRA_ROLE_PREFIX,
+            // MCP-01: only the web app's tokens, and any listed assistant's (empty by default).
+            spaClientId: config.ENTRA_SPA_CLIENT_ID!,
+            mcpClientIds: config.ENTRA_MCP_CLIENT_IDS,
             ...(deps.entraKeySet ? { keySet: deps.entraKeySet } : {}),
           }),
         }

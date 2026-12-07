@@ -52,6 +52,37 @@ describe('route registry (static)', () => {
     expect(listed).toEqual(registered);
   });
 
+  it('marks the routes open to AI assistants exactly as the routes do (MCP-01)', () => {
+    const open = (method: string, route: string, agentAllowed: true | undefined) =>
+      `${method} ${route} ${agentAllowed === true ? 'agent' : '-'}`;
+    expect(ROUTE_REGISTRY.map((r) => open(r.method, r.route, r.agentAllowed)).sort()).toEqual(
+      app.apiRoutes.map((r) => open(r.method, r.url, r.agentAllowed)).sort(),
+    );
+  });
+
+  it('opens exactly the reviewed routes to AI assistants (MCP-01, rule 9)', () => {
+    // The plan's tools plus GET /me. Opening a route to assistants is a security decision: change this
+    // list in the same PR, and never for a route that submits, discards or decides.
+    expect(
+      ROUTE_REGISTRY.filter((r) => r.agentAllowed)
+        .map((r) => `${r.method} ${r.route}`)
+        .sort(),
+    ).toEqual(
+      [
+        'GET /api/v1/me',
+        'GET /api/v1/config/public',
+        'GET /api/v1/salesforce/opportunities',
+        'GET /api/v1/salesforce/opportunities/:id',
+        'POST /api/v1/quotes/drafts',
+        'GET /api/v1/quotes/drafts/:id',
+        'PATCH /api/v1/quotes/drafts/:id',
+        'POST /api/v1/quotes/drafts/:id/attachments',
+        'GET /api/v1/quotes/drafts/:id/attachments',
+        'GET /api/v1/quotes/:quoteNumber',
+      ].sort(),
+    );
+  });
+
   it('lists each route once', () => {
     const keys = ROUTE_REGISTRY.map((r) => `${r.method} ${r.route}`);
     expect(keys.length).toBe(new Set(keys).size);

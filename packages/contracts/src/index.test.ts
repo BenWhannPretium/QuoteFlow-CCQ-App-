@@ -46,11 +46,28 @@ describe('auth contracts', () => {
         authMode: 'dev',
         environment: 'local',
         personas: [{ key: 'kam', roles: ['KAM'], scope: { type: 'all' } }],
+        sfMode: 'fake',
       }).authMode,
     ).toBe('dev');
     expect(
-      AuthConfigResponse.safeParse({ authMode: 'dev', environment: 'staging', personas: [] })
-        .success,
+      AuthConfigResponse.safeParse({
+        authMode: 'dev',
+        environment: 'staging',
+        personas: [],
+        sfMode: 'fake',
+      }).success,
+    ).toBe(false);
+    // MCP-01: dev reports SF_MODE (the local MCP server's synthetic-data guard reads it).
+    expect(
+      AuthConfigResponse.safeParse({ authMode: 'dev', environment: 'local', personas: [] }).success,
+    ).toBe(false);
+    expect(
+      AuthConfigResponse.safeParse({
+        authMode: 'dev',
+        environment: 'local',
+        personas: [],
+        sfMode: 'cloud',
+      }).success,
     ).toBe(false);
   });
 
