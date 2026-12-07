@@ -14,7 +14,7 @@ Every statement is marked **[verified]** (checked in this repository) or **[unve
 
 ## 0. Before anything: the API's client check is live (Ben)
 
-**Do none of steps 1 to 3 until this is done.** An Entra registration can get tokens for `QuoteFlow-API` as soon as it is created and consented, and today the API accepts a token from any client app **[verified: `apps/api/src/auth/entra.ts` does not read `azp`]**. Test and prod share `QuoteFlow-API` **[verified]**. So Ben first deploys the client check from `11-mcp-agents-plan.md` ("How it fits together") to **test and prod**: a token from an MCP client is treated as an agent request on every route, and a token from any client that is neither the web app nor listed is refused. Ben confirms it by `/api/v1/health` on both sites reporting a commit that contains it.
+**Do none of steps 1 to 3 until this is done.** An Entra registration can get tokens for `QuoteFlow-API` as soon as it is created and consented, and before MCP-01 the API accepted a token from any client app **[verified: `apps/api/src/auth/entra.ts` did not read `azp`]**. MCP-01 builds the check (`01-architecture.md` §3.5); this step is deploying it. Test and prod share `QuoteFlow-API` **[verified]**. So Ben first deploys the client check from `11-mcp-agents-plan.md` ("How it fits together") to **test and prod**: a token from an MCP client is treated as an agent request on every route, and a token from any client that is neither the web app nor listed is refused. Ben confirms it by `/api/v1/health` on both sites reporting a commit that contains it.
 
 ## 0a. Ben checks next: can he do it himself?
 
@@ -84,7 +84,7 @@ Users are then not asked to consent to QuoteFlow, as with the web app (A7 step 1
 
 ## 4. What Ben sends back to the repo (not IT)
 
-- The new client ids go into an app setting on test (proposed `ENTRA_MCP_CLIENT_IDS`, **[unverified]** name until built). The API then treats a token from these clients as an **agent** request on every route, whether it comes through `/mcp` or straight to `/api/v1`, and records which client in `audit_event.client_app`.
+- The new client ids go into an app setting on test (`ENTRA_MCP_CLIENT_IDS`, comma-separated, empty by default; built in MCP-01 **[verified]**). The API then treats a token from these clients as an **agent** request on every route, whether it comes through `/mcp` or straight to `/api/v1`, and records which client in `audit_event.client_app`.
 - Test and prod share `QuoteFlow-API` (decided 2026-11-02) **[verified]**, so these registrations will serve prod too, and prod needs **no further Entra change**. Prod stays off until D-MCP is decided (`04-decisions-and-risks.md`): its app setting stays empty, so prod refuses every MCP client's token on every route (§0). Opening prod later is setting that value on the prod App Service.
 
 ## Why this is safe (for IT's review)
