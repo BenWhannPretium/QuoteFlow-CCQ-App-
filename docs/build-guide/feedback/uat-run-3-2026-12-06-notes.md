@@ -8,10 +8,9 @@ Results for the tracker are in `docs/uat/fb37-44-uat-results.tsv`.
 **Status:**
 - **First pass (Dec 6):** on the test site.
 - **Second pass (Dec 7):** in local dev with the dev personas. It covers every test the first pass left
-  Blocked or Not Run, except the offer-letter generation steps, because generating a letter starts a
-  download.
+  Blocked or Not Run. The offer letters were generated in dev on Ben's word ("Yes, generate them"); the
+  files stay in the local dev file store.
 - **Still open:**
-  - Ben's word on the offer-letter download in dev.
   - Confirming the dev-only results on the test site, if Ben wants that before sign-off (see "Left for a
     human pair").
 
@@ -68,13 +67,13 @@ Must pass first, then Nice to confirm.
 | KAM-54 | Pass (steps 1–6; step 7 partly in dev) | 00017; dev 00007 | Ben (all roles). Steps 1–3: the first promise date (2027-03-15) saved with "Promise date saved" and no reason asked. The helper reads "The launch date first committed to the customer after the award. It stays as first set; the Salesforce close date can move." Step 4: on a change, "Why does the promise date change?" appears, and Save stays greyed out until it is filled. Step 5: changed to 2027-04-01 with a synthetic reason; the Timeline shows "Promise date changed from Mar 15, 2027 to Apr 1, 2027" with Ben and the reason. Step 6: 00016 (not awarded) has no promise date. **Step 7 (dev)** on dev 00007 (Commit & Hand Off): the pricer and the engineer each see "Promise date: Not set" as text, with no control. No dev persona is the KAM of a hand-off quote, so a date could not be set first. The server refusing a change with no reason can only be checked through the API; only the UI was checked. |
 | KAM-55 | Pass (dev) | dev 00057 | **(dev)** as the KAM, on an open quote past its validity (Nov 10). Step 3: "Start a linked re-quote", reason "No customer response", then start. Toast: "CCQ-2026-00057 closed as expired; re-quote draft started / Check every value, then submit it. Update the Salesforce opportunity to match: Closed Lost." Step 4: the old quote shows "Update the Salesforce opportunity to match: Closed Lost." with Dismiss. The first two tries (dev 00069, 00099) also started re-quotes. Their toasts closed before they were read. Both drafts are left unsubmitted. |
 | AD-05 | Pass (step 10 in dev) | 00016, 00003, 00011; dev 00057 | Ben (all roles). Step 3: 00016's card reads "The costing workbook was uploaded before the costing template was switched on. Read the workbook again on the Quoting tab." Step 4: "Read the workbook again" on 00016 then shows "(read again on Dec 6, 2026, 5:39 PM CST)"; the first reading is not shown in the UI, and the re-read has no Timeline entry (note). Step 5: the card no longer gives that reason; it now gives step 7's (00016's file is not the costing layout, so 00016 also served as the "other .xlsx" quote). Step 6: 00003 (complete summary after step 9) has no "Read the workbook again". Step 7: "This workbook does not match the costing template (it has no Summary sheet with Total, Revenue and CM%). Upload the costing workbook. After Pricing approval, that needs a send-back to Quoting." Step 8: closed 00011 has no button ("No summary is set up…"), unchanged after step 9. Step 9: Admin › Settings "Read uploaded workbooks again": "Workbooks read again — Read 7 of 7: 2 now have a summary, 5 still do not." **Step 10 (dev)** on dev 00057 (Customer Decision): template switched off and the workbook read again ("No summary is set up for this kind of file yet."). The card then reads "No costing template is switched on. An Admin turns one on in Admin → Settings, then reads the workbook again on the Quoting tab." With the template switched back on, the card returns to step 3's wording. Not shown: a letter that *can* be made after a re-read (no Customer Decision quote on the test site has a costing-layout workbook). |
-| KAM-56 | Blocked (letter download; steps 3, 8, 9 pass in dev) | dev 00075 (C), dev 00152 (B) | **(dev)** Step 3 (C = dev 00075, one item): the KAM's Quoting tab reads "Costing column for the item: B: … (the first column, as the quote has one item)"; the letter preview prices Item 1 at $80.00 per 1,000 (column B). Step 8 (B = dev 00152, two items, Item 2's column dropped by a new costing version): "The offer letter cannot be generated yet:" with "The costing column chosen for Item 2 (column E) is not in the current costing workbook. Pricing chooses it again on the Quoting tab." It names the item and who fixes it; the wording differs from the test. Step 9: the pricing lead chose Item 2's column in Customer Decision ("Costing column saved for Item 2"). Step 10: the column line is gone. The letter is still blocked by "Item N has no mold charge…", because Claude set this quote's funding model to customer funded (lump sum) and the synthetic workbook has no mold charge. That is set-up, not a defect, and the model locks once the approver confirms the capital terms. **Steps 4, 6 and 7 (generate and open the letter) are not run:** generating starts a download, and Ben's word is needed first. No quote A (both columns chosen) was staged. |
+| KAM-56 | Pass (dev; step 10 see note) | dev 00075 (C), dev 00151 (A), dev 00152 (B) | **(dev)** Step 3 (C = dev 00075, one item): the KAM's Quoting tab reads "Costing column for the item: B: … (the first column, as the quote has one item)"; the letter preview prices Item 1 at $80.00 per 1,000 (column B). Step 4: with the three confirmations ticked, "Generate Word document" gives "Offer letter 1 generated"; the .docx prices Item 1 at $80.00 per 1,000 (column B) and its header reads "DRAFT: wording not yet approved by Legal". It was generated as the sales leader, because 00075's KAM is not a dev persona. Steps 5–7 (A = dev 00151, three items, not two: the only multi-item quote Claude could stage without the mold-charge block): the pricer chose B, D and F for Items 1–3. The KAM's preview and the generated letter price them at $80.00, $90.00 and $100.00 per 1,000, matching each item's column on the Quoting tab. Step 8 (B = dev 00152, two items, Item 2's column dropped by a new costing version): "The offer letter cannot be generated yet:" with "The costing column chosen for Item 2 (column E) is not in the current costing workbook. Pricing chooses it again on the Quoting tab." It names the item and who fixes it; the wording differs from the test. Step 9: the pricing lead chose Item 2's column in Customer Decision ("Costing column saved for Item 2"). **Step 10:** the column line is gone, but 00152's letter stays blocked by "Item N has no mold charge…". Claude set 00152's funding model to customer funded (lump sum) and the synthetic workbook has no mold charge; the model locks once the approver confirms the capital terms. That is set-up, not a defect, and quote A shows the letter generating once every item has a column. Ben may want step 10 rerun on a clean quote B. |
 | PL-13 | Pass (dev) | dev 00152 | **(dev)** Two items, Item 1 on column B, Item 2 cleared by costing v3 (no column E). The price approval was recorded first by the pricer, as the submit check asks. Step 3 (pricing lead): the "Decide price approval" dialog shows "The offer letter will need a costing column for Item 2." above the decision, and it does not block. Step 4: "Advance – price approved" moves the quote to Final Review. Step 5 (pricer): no column choice for either item; "After Pricing approval only the pricing lead may fill a missing costing column…". Step 6 (lead): Item 1's column shows as text, and "Costing column for Item 2" can be chosen. Step 7: chosen after Final Review, in Customer Decision, for KAM-56: "Costing column saved for Item 2", "Chosen by <pricing lead> on Dec 7, 2026, 7:47 AM CST, after Pricing approval.", with no choice afterwards. Step 8: no upload control in "1. Costing". Step 9: no "Read the workbook again". Final Review was decided by the dev approver (Advance) after the KAM and approver answered the required commercial terms. Observation O-12. |
 | PR-12 | Pass (dev) | dev 00152 | **(dev)** as the pricer. Step 3: costing v1 (columns B–F) uploaded; "Costing completed" ticked itself. Step 4: "Costing columns in v1 of the workbook" lists B–F, each with variant label, price per 1,000, total cost, contribution margin % and annual volume. The summary shows no customer name. Step 5: both items show "Choose a column", with "The offer letter will need a costing column for Item 1 and Item 2." Step 6: B for Item 1 and F for Item 2, "Costing column saved for Item 2" and "Chosen by <pricer> on Dec 7, 2026, 7:44 AM CST."; the note goes. Step 7: both kept after a reload. Step 8: v2 (B–E) uploaded: Item 2 is back to "Choose a column" with "Column F was chosen for Item 2, but the new costing workbook has no column F. Choose again."; Item 1 keeps B. Step 9: E chosen. Step 10 (KAM): "Costing column for Item 1: B: …" as text, with no select. |
 | FR-16 | Pass | 00007, 00018 | Ben (all roles). A on 00007: "Open warnings (1)" lists only the Legal review warning; "terms not checked" is not listed while Terms checked reads "Not checked". B on 00018 (capital pending): no capital warning (no "Open warnings" at all), and the Quoting tab still reads "Capital is pending (normal before award…)". |
 | KAM-57 | Pass | 00007 | Ben (all roles). Deviation: Ben holds the KAM role but is not 00007's KAM (he priced it). Set-up: terms saved with Net 30 and tooling commitment "Not answered". Step 3: "No Legal review needed: no trigger applies (new customer, non-standard terms, tooling commitment)." with no Legal fields. Step 4: picking Yes shows "A Legal review applies: the customer has committed to fund tooling (when you save)." and the fields "Legal reviewed on", "Reviewed by (Legal)" and "Legal note". Step 5: back to Not answered removes them. Step 6: Yes and save; "(when you save)" goes. Step 7: Final Review reads "A Legal review applies: the customer has committed to fund tooling." Observation O-2. |
 | PR-13 | Pass | 00003 | Ben (all roles; Ben is 00003's pricer). Step 3: "Checked by Ben Whann on Dec 6, 2026, 5:44 PM CST." Step 4: "Save terms" is greyed out when nothing has changed, so it cannot be saved again; the check stays (test correction). Step 5: changing only "Terms notes" and saving keeps it. Step 6: Tooling payment Upfront → 50/50 and save: the box is unticked with "Your change cleared “Terms checked”. Tick it again once the terms are right." Tooling payment was then set back to Upfront and saved. Step 7: ticked and saved: the message goes, "Checked by Ben Whann on Dec 6, 2026, 5:46 PM CST." |
-| FIN-04 | **Fail (dev; D-03)** | dev 00075 (A), dev 00151, dev 00004 | **(dev)** as the Finance persona. Steps 3, 4, 6 and 8 pass on dev 00075. "1. Costing" offers the file and no summary. "2. Payback" shows Finance's model and its summary. "3. Price approved" gives only whether, who and when. Overview and Attachments show no price, margin, capital figure, price table or offer letter. "Why this priority?" reads "Based on a restricted commercial figure → 40 points" (dev 00004). The Timeline has no price table, offer letter or capital figure. The pricer still sees the summary, basis and capital readiness. **Step 5 fails (D-03):** on dev 00151 (a $12,000 customer-funded Molds line), Finance's Engineering tab reads "No cost lines entered." instead of showing the line with no amount. The capital figure is hidden, so nothing restricted leaks. Step 7 (dev 00075, now in Customer Decision): Attachments and Timeline show no price table, and Finance has no offer letter card. The offer letter file itself was not checked, because no letter was generated (download). |
+| FIN-04 | **Fail (dev; D-03)** | dev 00075 (A), dev 00151, dev 00004 | **(dev)** as the Finance persona. Steps 3, 4, 6 and 8 pass on dev 00075. "1. Costing" offers the file and no summary. "2. Payback" shows Finance's model and its summary. "3. Price approved" gives only whether, who and when. Overview and Attachments show no price, margin, capital figure, price table or offer letter. "Why this priority?" reads "Based on a restricted commercial figure → 40 points" (dev 00004). The Timeline has no price table, offer letter or capital figure. The pricer still sees the summary, basis and capital readiness. **Step 5 fails (D-03):** on dev 00151 (a $12,000 customer-funded Molds line), Finance's Engineering tab reads "No cost lines entered." instead of showing the line with no amount. The capital figure is hidden, so nothing restricted leaks. Step 7 (dev 00075, now in Customer Decision): after the letter was generated, Finance's Attachments lists only the two drawings, the costing model and the payback model; there is no price table, no Offer letter card and no letter line in the Timeline. The sales leader's Timeline does show "Offer letter 1 generated … 1 item, draft wording (not yet approved by Legal)". Step 7 passes. |
 | EN-20 | Pass (dev) | dev 00151 | **(dev)** as the engineer, three items. Step 3: plant, machine type and machine platform typed on item 1, not saved. Step 4: items 2, 3, then 1: nothing asked; item 1 shows a dot and "Unsaved"; everything typed is still there. Step 5: "Pipeline" asks "You have unsaved changes on this quote (Item 1 (Synthetic 16 oz bottle)). Leave without saving?". Step 6: Cancel keeps the quote and what was typed. Step 7: "Save solution": "Solution saved" and the mark goes. |
 | KAM-58 | Pass (dev) | dev 00152, dev 00151 | **(dev)** as the KAM, on a synthetic opportunity, with two items and a drawing (dev 00152). There is no "Drawings for" pick, just one "Drawing and other files" area. The no-drawing line shows once in that area and once in the Review list, never per item. The dropped drawing names no item, and Drawing status reads "Have drawing". With the drawing on file, item 2 is not asked for its cleared height. Attachments shows one drawing naming no item. Step 7 ran on dev 00151 (three items, not two): Attachments has no item pick; after the upload every item has the drawing, and Overview › At a glance shows "Drawing: Have drawing" with a Timeline "File uploaded" entry. |
 | KAM-59 | Pass (steps 2–6; 7–8 in dev) | 00017; dev | Ben (all roles). Step 2: "Commit & Hand Off" is in the menu after "My proposals". Step 3: one row for 00017 with the quote number and customer, the awarded date, "NPI project engineer: not yet", "CSR: not yet", the promise date and a next-step sentence. Step 4: the link lands on the hand-off card with the focus on "Promise date". Step 5: receiving role Commercial Activation, contact "UAT run 3 contact (synthetic)", accepted 2026-12-06, "Hand-off accepted" ticked and saved; the "Hand-off accepted" chip shows. Step 6: the row shows "Hand-off confirmed" and the promise date Apr 1, 2027. **(dev)** Step 7: the sales leader's list has dev 00067, 00007 and 00018, from two KAMs. Step 8: the engineer and the pricer have no "Commit & Hand Off" in the menu. The dev KAM persona owns no hand-off quote, so "another KAM's quote is not there" was not seen with one there. Observations O-1 and O-13. |
@@ -96,10 +95,9 @@ Must pass first, then Nice to confirm.
 | FIN-06 | Pass (dev) | dev 00075 | **(dev)** as Finance. The bell notice opens the Quoting tab at "2. Payback" with the focus on "Upload the payback model". Opening from Pipeline lands there too. After Finance uploads the payback model, opening from Pipeline lands at the top of the page. |
 
 **Tally.**
-- **Must pass:** 16 passed, 2 failed (KAM-53 with D-04, FIN-04 with D-03), 1 blocked (KAM-56, waiting on
-  the letter download).
-  - 12 of the passes ran wholly or partly in dev: FR-14, KAM-52, EL-19, KAM-54 step 7, KAM-55, AD-05
-    step 10, PL-13, PR-12, EN-20, KAM-58, KAM-59 steps 7–8 and PS-06.
+- **Must pass:** 17 passed, 2 failed (KAM-53 with D-04, FIN-04 with D-03).
+  - 13 of the passes ran wholly or partly in dev: FR-14, KAM-52, EL-19, KAM-54 step 7, KAM-55, AD-05
+    step 10, PL-13, PR-12, EN-20, KAM-58, KAM-59 steps 7–8, PS-06 and KAM-56.
 - **Nice to confirm:** 9 passed, 1 failed (ALL-09, D-01).
   - 7 of the passes ran in dev: FR-15, EL-18, KAM-60, FIN-05, EN-21, EN-22 and FIN-06.
 
@@ -147,6 +145,8 @@ Severity per `docs/uat/README.md`.
   - The size was set by script, which may have skipped the event that updates it.
   - Ben or Bailey should check by hand: duplicate an item, change its size, and read the standard
     description.
+  - It matters: dev 00151's offer letter prints item 3 as "Synthetic 32 oz bottle · 16 oz Bottle, HDPE
+    with Container".
 - **O-11 (D-02, dev):** the "Approved by" pre-fill also applies when the pricing lead opens the form.
 - **O-12 (PL-13, Sev-4, dev):** right after "Record decision" at G3, the lead's Quoting tab still showed
   both column selects as changeable. After a reload it showed Item 1 as text, as it should. The decision
@@ -155,6 +155,11 @@ Severity per `docs/uat/README.md`.
   still opens with "Your awarded quotes on their way to production…".
 - **O-14 (KAM-53, Sev-4, dev):** after resubmitting with "No, same scope", which goes straight back to
   Quoting, the confirmation still says "Engineering may ask about 7 items you left open."
+- **O-15 (KAM-56, Sev-3?, dev):** dev 00151's funding model is "Pretium funded", but its offer letter
+  prints a Molds charge of $12,000.00 on Item 1. That figure is the engineer's Molds cost line, marked
+  customer funded with a $12,000 customer tooling price. Nothing flagged the clash, while 00152 (customer
+  funded, no mold charge) was blocked. Ben to decide whether a Pretium-funded quote should print a mold
+  charge, or whether the letter or Final Review should flag the mismatch.
 
 ## What this run changed on the test site
 
@@ -194,10 +199,12 @@ Severity per `docs/uat/README.md`.
 - **Dev 00117, 00119, 00086:** capacity work (as above).
 - **Dev 00020:** capital terms, Pretium-funded commercial terms, funding model changed to lump sum.
 - **Dev 00075:** priced through to Customer Decision (pricer, costing, payback, price table, G3, terms,
-  Final Review).
+  Final Review). Offer letter 1 generated (sales leader).
 - **Dev 00078:** costing v1 uploaded and a payback request sent.
 - **Dev 00151:** new, three items. Engineering solution, a cost line and a BOM; sent back to the KAM with
-  flags; resubmitted to G1. A Color flag is still stored on it.
+  flags; resubmitted to G1. A Color flag is still stored on it. Then G1, capacity (one row per item),
+  G2, Quoting (costing v1, columns B, D and F), G3, terms (Pretium funded), Final Review, into Customer
+  Decision. Offer letter 1 generated (KAM).
 - **Dev 00152:** new, two items. Through Engineering, capacity, Quoting (costing v1 to v3), G3 and Final
   Review, into Customer Decision.
 - **Dev 00081:** sent back at G3 and resubmitted to Quoting.
@@ -206,8 +213,8 @@ Severity per `docs/uat/README.md`.
 
 ## Not covered
 
-- **Offer letter generation** (it downloads a file; Ben's word first): KAM-56 steps 4, 6 and 7, quote A,
-  and the offer-letter part of FIN-04 step 7.
+- **KAM-56 step 10 on a clean quote B:** dev 00152 stays blocked by a mold-charge line from Claude's own
+  set-up (see the KAM-56 row).
 - **Test-site confirmation of the dev-only results.** Dev shares the code but not the test site's data,
   Entra groups or Salesforce read. Every (dev) result above is from the synthetic seed.
 - **Approver decisions on the test site** (separation of duties blocks Ben on every quote).
@@ -223,9 +230,8 @@ Severity per `docs/uat/README.md`.
 
 ## Left for a human pair (Ben and Bailey)
 
-1. **Ben's word on the offer-letter download in dev,** then KAM-56 steps 4, 6 and 7 (one-item C, two-item
-   A with both columns) and FIN-04 step 7's offer letter part. Or Ben generates them himself on the test
-   site.
+1. **KAM-56 step 10 on a clean quote B** (no mold-charge line), and a look at O-15 (a mold charge on a
+   Pretium-funded letter).
 2. **If the tracker needs test-site evidence for the (dev) results,** run them there with Bailey as
    approver and narrow accounts:
    - Finance only: FIN-04, FIN-05, FIN-06.
