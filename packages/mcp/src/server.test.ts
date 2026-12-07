@@ -342,7 +342,7 @@ describe('attach_to_draft', () => {
       kind: 'bid_file',
     });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toMatch(/outside the files folder|No file/);
+    expect(textOf(result)).toMatch(/refused|outside the files folder|No file/);
     expect(fake.calls.some((c) => c.method === 'uploadDraftAttachment')).toBe(false);
   });
 

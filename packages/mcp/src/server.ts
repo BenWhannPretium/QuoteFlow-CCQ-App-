@@ -247,7 +247,9 @@ export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
         path: z
           .string()
           .min(1)
-          .describe('The file, relative to the files folder (or absolute inside it)'),
+          .describe(
+            'The file, by a path relative to the files folder (an absolute, network or drive-letter path, or one with "..", is refused)',
+          ),
         kind: AttachmentKindSchema,
         note: z.string().max(500).optional(),
         itemKey: z.string().optional().describe("For a drawing: the item's key (default: item 1)"),

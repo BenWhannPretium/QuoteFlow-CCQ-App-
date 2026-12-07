@@ -14,7 +14,7 @@ import { z } from 'zod';
  * The draft fields that pick from a value list (camelCase draft key → value-list key), so the assistant
  * is given each one's ACTIVE codes from `GET /config/public` and never invents one. The same fields as
  * `INTAKE_LIST_FIELDS` in `packages/domain/src/intake/intake.ts` (which this package may not import),
- * plus `subMarket` and `requestClass`, which the domain checks on their own. `listFields.test.ts` fails
+ * plus `subMarket` and `requestClass`, which the domain checks on their own. `intake-schema.test.ts` fails
  * when the two drift apart. Which field uses which list is code; the codes themselves are config (rule 4)
  * and are always read live.
  */

@@ -1,3 +1,6 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { QuoteFlowApiError, type QuoteFlowClient } from './client';
@@ -137,6 +140,14 @@ const CASES: {
     path: `/api/v1/quotes/drafts/${DRAFT_ID}/attachments`,
     answer: { items: [attachment], canUpload: true },
   },
+  {
+    name: 'getQuote',
+    // The answer is a 404 problem: only the request matters here (the error path is tested below).
+    run: (c) => c.getQuote('CCQ-2026-00001').catch(() => undefined),
+    method: 'GET',
+    path: '/api/v1/quotes/CCQ-2026-00001',
+    answer: { title: 'Not Found', status: 404, code: 'not_found' },
+  },
 ];
 
 describe('createLocalQuoteFlowClient', () => {
@@ -149,6 +160,40 @@ describe('createLocalQuoteFlowClient', () => {
     expect(url).toBe(`http://localhost:3000${c.path}`);
     expect(header(init, 'x-dev-user')).toBe('kam');
     expect(header(init, 'x-dev-client')).toBe('mcp-local');
+    expect(init.redirect).toBe('error');
+  });
+
+  it('covers every method of the client', () => {
+    const methods = Object.keys(make(recorder(null).fetch)).sort();
+    expect(CASES.map((c) => c.name).sort()).toEqual(methods);
+  });
+
+  it('follows no redirect: the persona headers never reach another host', async () => {
+    const elsewhere: string[] = [];
+    const target = createServer((req, res) => {
+      elsewhere.push(req.url ?? '');
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
+    });
+    const api = createServer((_req, res) => {
+      const { port } = target.address() as AddressInfo;
+      res.writeHead(302, { location: `http://127.0.0.1:${port}/api/v1/me` }).end();
+    });
+    await new Promise<void>((done) => target.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', done));
+    try {
+      const { port } = api.address() as AddressInfo;
+      const err = await createLocalQuoteFlowClient({
+        baseUrl: `http://127.0.0.1:${port}`,
+        persona: 'kam',
+      })
+        .me()
+        .catch((e: unknown) => e);
+      expect(err).toMatchObject({ status: 0, code: 'unreachable' });
+      expect(elsewhere).toEqual([]);
+    } finally {
+      await new Promise((done) => api.close(done));
+      await new Promise((done) => target.close(done));
+    }
   });
 
   it('marks every request with the one client value the API treats as an assistant', () => {

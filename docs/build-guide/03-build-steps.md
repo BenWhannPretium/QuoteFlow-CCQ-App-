@@ -2829,15 +2829,45 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - **CI:** see PR #164.
   - **Waits on Ben:** whether the timeline or audit export should show the client, and whether the usage report should count an assistant's views apart (the PR's questions).
 
-### MCP-03 · The local MCP server · **Not started** · Ben (Opus 5.5 · high)
+### MCP-03 · The local MCP server · **Built 2026-12-07 (in PR [#165](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/165))** · Ben (Opus 5.5 · high)
 - **Why:** the thing Ben connects Claude Desktop or Claude Code to: the intake tools, the instructions and the synthetic-data guard.
 - **Done when:**
-  - [ ] `packages/mcp` builds, lints, typechecks and tests in `pnpm verify`; no dependency on db, domain or api
-  - [ ] `pnpm mcp:local` starts only against a local, dev, fake-Salesforce API, and refuses each other case with a clear message
-  - [ ] the nine tools work end to end against a real local API as an agent; submit from the same identity is refused
-  - [ ] `get_instructions` and the `fill_intake_from_rfq` prompt serve the same text
-  - [ ] the README lets Ben connect Claude Desktop and Claude Code; close-out done
+  - [x] `packages/mcp` builds, lints, typechecks and tests in `pnpm verify`; no dependency on db, domain or api
+  - [x] `pnpm mcp:local` starts only against a local, dev, fake-Salesforce API, and refuses each other case with a clear message
+  - [x] the nine tools work end to end against a real local API as an agent; submit from the same identity is refused
+  - [x] `get_instructions` and the `fill_intake_from_rfq` prompt serve the same text
+  - [x] the README lets Ben connect Claude Desktop and Claude Code; close-out done
 - **Prompt:** `prompts/mcp/MCP-03-local-mcp-server.md`
+- **Built 2026-12-07. Notes and deviations:**
+  - **Migration:** none. **Provisional values:** none. Every list code, label, required field, limit and file kind the tools show is read live from `GET /config/public`.
+  - **New dependency:** `@modelcontextprotocol/sdk` 1.32.2, pinned exactly; its licence is MIT. `tsx` (already in the repo) is a devDependency of the package. `pnpm audit --audit-level=high` still passes.
+  - **What was built** (`packages/mcp`, `@ccq/mcp`, README there):
+    - `QuoteFlowClient`, with one method per route, plus the local HTTP client and a fake. The local client always sends `x-dev-client: mcp-local`.
+    - The synthetic-data guard.
+    - Nine tools and the `fill_intake_from_rfq` prompt, which serves the same `src/instructions.md` text as `get_instructions`.
+    - `attach_to_draft` reads only inside `QUOTEFLOW_MCP_FILES_DIR`, by a relative path. The path is refused from its text first, with nothing on disk touched (UNC and device paths, drive letters, any absolute path, `..`, NUL, or a path that resolves outside the folder), then checked again after links are resolved.
+    - The local client follows no redirect (`redirect: 'error'`), so the persona headers never reach another host. The guard also refuses an API URL with a user name or password (`http://localhost@evil.com` reaches evil.com).
+    - The root `mcp:local` script.
+  - **Agent allow-list:** unchanged. The client has `GET /quotes/drafts/:id/attachments`, but no tool uses it.
+  - **Deviations:**
+    - **A launcher.** `pnpm mcp:local` runs `node packages/mcp/quoteflow-mcp.mjs`, which loads tsx relative to itself and calls `src/stdio.ts`'s `main`. Claude Desktop's config (`command`, `args`, `env`) has no working-folder setting, and `--import tsx` resolves from the working folder. MCP clients run the launcher with an absolute path.
+    - **The pre-fill is partial.** The prompt read "the intake pre-fills from" the opportunity as something the API returns. It does not: the wizard pre-fills in `apps/web`, with domain rules (`pickShipTo`, `PREFILL_MAP`) this package may not import. `get_opportunity`'s `prefill` is the rule-free part: the link, the customer from the Account (`existing`, as the wizard starts it), the revenue from the amount unless it is flagged a placeholder, and Salesforce's own text. The account ship-to and the product specifications come back beside it as source material. Corrected in `11-mcp-agents-plan.md`.
+    - **The list-field map is copied.** `LIST_FIELDS` is the domain's `INTAKE_LIST_FIELDS` (plus `subMarket` and `requestClass`) as a field→list map, because the package may not import the domain. `intake-schema.test.ts` reads the domain's source and fails if the two drift apart. The codes themselves are never copied.
+    - **The tools refuse input the API would take.** That is unknown field names (refused, not dropped), and the three confirmations only a person gives (`separateQuoteConfirmed`, `estAnnualVolumeConfirmed`, `noChannelConflictConfirmed`; rule 9). A question for Ben: should the API refuse them too?
+    - **`get_intake_schema` is trimmed.** It leaves out the fields the opportunity sets, the item internals, the deprecated `decorationType` and top-level product fields, and the confirmations, and lists them under `leftOut`.
+    - **`get_quote`** drops `availableActions`, `blockedDecisions` and `overridableFields`. The API already strips the figures.
+    - **Absolute paths are refused, even inside the files folder** (review of PR #165). Opening a UNC path on Windows can send the user's credentials to that host, so a path is judged from its text before it is resolved; the README tells the assistant's user to give paths relative to the folder.
+    - **A package-level `eslint.config.js`** turns off `import-x/no-unresolved` for `@modelcontextprotocol/sdk/*` only. The SDK's `./*` export maps types to `*.d.ts`, which the resolver cannot follow.
+  - **Cut:** nothing. Claude Desktop itself was not run: the SDK's own client stands in end to end, and Ben's live run is MCP-05.
+  - **Tests** (new; no existing test changed):
+    - **Unit, 104:** every tool's happy and error paths against the fake; each guard refusal (a non-local host never called, including `127.0.0.1.nip.io`; a URL with userinfo, including `http://localhost@evil.com`; no persona; `entra`, `test`, `live` and a missing `sfMode`; an unknown persona; an unreachable API); the files folder (the text-only refusals of UNC, `\\?\`, `\\.\`, drive-letter, absolute and `..` paths, judged the same on every platform so Linux CI checks the Windows cases; a UNC path refused with the folder missing, proving nothing on disk was read; a junction out); the local client's headers and `redirect: 'error'` on every method, a test that every method is covered, and a real 302 to a second local server that the client refuses without reaching it; the list-field drift.
+    - **Integration, 13** (`test/mcp.int.test.ts`):
+      - It builds its own database (`<TEST_DATABASE_URL>_mcp`, migrated, synthetic seed) and starts the API in dev mode on **3342**. It drives the launcher over stdio with the SDK's client, from a folder outside the repo.
+      - The prompt's seven steps, plus a list code the API refuses (422 `invalid_list_value` reaches the tool).
+      - A submit with the same headers: 403 `agent_not_allowed` (discard and list too). Leadership's `start_intake_draft`: 403.
+      - Two start-up refusals that exit 1 with nothing on stdout.
+  - **Verified locally** (Postgres 16 on 5483): `pnpm verify` lint and typecheck pass. Unit (`turbo run test --continue`): mcp 104, contracts 20, db 91, web 565, api 316, domain 3237 pass; integrations 183 pass, 4 fail, all in `exportReader.test.ts`, the known Windows-only `.xlsx` read flake (that package is untouched here). `pnpm test:scripts` passes. Integration: mcp 13, db 399 pass; api 4240 pass, 1 fails (`pricing-history.int.test.ts`, "could not be read as an .xlsx workbook": the same local `.xlsx` flake). `pnpm build` passes. The mcp unit and integration suites were rerun on the review fixes and pass (104 and 13).
+  - **Waits on Ben:** connect Claude Desktop with the README block and confirm it lists the tools (the step's "[unverified] exact config keys" were checked against the Claude Code MCP page and the MCP "connect local servers" page on 2026-12-07; neither shows a version).
 
 ### MCP-04 · Where each value came from: field provenance · **Not started** · Ben (Opus 5.5 · high)
 - **Why:** reviewers trust an assistant-filled answer only when they can see its source, and the KAM should review those answers first.

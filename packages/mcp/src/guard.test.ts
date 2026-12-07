@@ -52,6 +52,7 @@ describe('the synthetic-data guard', () => {
     'http://localhost.example.com:3000',
     'http://10.0.0.5:3000',
     'http://[::1]:3000',
+    'http://127.0.0.1.nip.io:3000',
   ])(
     'refuses a host that is not localhost or 127.0.0.1 (%s), without calling it',
     async (apiUrl) => {
@@ -60,6 +61,17 @@ describe('the synthetic-data guard', () => {
       expect(g.factory).not.toHaveBeenCalled();
     },
   );
+
+  // `http://localhost@evil.com` reaches evil.com: "localhost" is the user name there.
+  it.each([
+    'http://localhost@evil.com',
+    'http://localhost:3000@evil.com',
+    'http://user:secret@localhost:3000',
+  ])('refuses a URL with a user name or password (%s), without calling it', async (apiUrl) => {
+    const g = guard({ apiUrl });
+    expect(await refused(g)).toMatch(/user name or password/);
+    expect(g.factory).not.toHaveBeenCalled();
+  });
 
   it('refuses a URL that is not one', async () => {
     expect(await refused(guard({ apiUrl: 'not a url' }))).toMatch(/is not a URL/);
@@ -93,6 +105,15 @@ describe('the synthetic-data guard', () => {
   it("refuses sfMode 'live'", async () => {
     const g = guard({ authConfig: { ...fakeAuthConfig(), sfMode: 'live' } });
     expect(await refused(g)).toMatch(/reads Salesforce "live"/);
+  });
+
+  it('refuses a dev /auth/config that does not report sfMode, saying it is missing', async () => {
+    const { sfMode: _dropped, ...withoutSfMode } = fakeAuthConfig();
+    const g = guard({ authConfig: withoutSfMode as AuthConfigResponse });
+    const message = await refused(g);
+    expect(message).toMatch(/sfMode is missing/);
+    expect(message).not.toMatch(/undefined/);
+    expect(g.fake.calls.map((c) => c.method)).toEqual(['authConfig']);
   });
 
   it('refuses an unknown persona, naming the known ones', async () => {

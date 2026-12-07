@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { FileRefusedError, readFileInside } from './files';
+import { FileRefusedError, lexicalPathRefusal, readFileInside } from './files';
 
 let base: string;
 let inside: string;
@@ -44,24 +44,23 @@ describe('readFileInside', () => {
     expect(new TextDecoder().decode(file.bytes)).toBe('synthetic drawing');
   });
 
-  it('reads a file inside the folder, by an absolute path', async () => {
-    const file = await readFileInside(inside, join(inside, 'rfq', 'drawing.pdf'));
-    expect(file.fileName).toBe('drawing.pdf');
+  it('refuses an absolute path, even one inside the folder', async () => {
+    expect(await refusal(readFileInside(inside, join(inside, 'rfq', 'drawing.pdf')))).toMatch(
+      /refused/,
+    );
   });
 
   it('refuses a path out through ..', async () => {
     expect(await refusal(readFileInside(inside, '../elsewhere/secret.pdf'))).toMatch(
-      /outside the files folder/,
+      /"\.\." is not allowed/,
     );
     expect(await refusal(readFileInside(inside, 'rfq/../../elsewhere/secret.pdf'))).toMatch(
-      /outside the files folder/,
+      /"\.\." is not allowed/,
     );
   });
 
   it('refuses an absolute path elsewhere', async () => {
-    expect(await refusal(readFileInside(inside, join(outside, 'secret.pdf')))).toMatch(
-      /outside the files folder/,
-    );
+    expect(await refusal(readFileInside(inside, join(outside, 'secret.pdf')))).toMatch(/refused/);
   });
 
   it('refuses a link that leads out of the folder', async () => {
@@ -86,5 +85,46 @@ describe('readFileInside', () => {
     expect(await refusal(readFileInside('  ', 'rfq/drawing.pdf'))).toMatch(
       /QUOTEFLOW_MCP_FILES_DIR/,
     );
+  });
+});
+
+/**
+ * The text-only check runs before anything on disk is touched. These cases are judged the same way on
+ * every platform, so CI on Linux checks the Windows paths too.
+ */
+describe('lexicalPathRefusal', () => {
+  const r = String.raw;
+  it.each([
+    [r`\\host\share\rfq.pdf`, /UNC/],
+    ['//host/share/rfq.pdf', /UNC/],
+    [r`\\?\C:\secret.pdf`, /UNC/],
+    [r`\\.\PhysicalDrive0`, /UNC/],
+    [r`C:\Users\secret.pdf`, /Drive-letter/],
+    ['c:secret.pdf', /Drive-letter/],
+    ['/etc/passwd', /relative to the files folder/],
+    [r`\Windows\win.ini`, /relative to the files folder/],
+    ['../secret.pdf', /"\.\." is not allowed/],
+    ['rfq/../../secret.pdf', /"\.\." is not allowed/],
+    [r`rfq\..\..\secret.pdf`, /"\.\." is not allowed/],
+    ['rfq.pdf\u0000.txt', /NUL/],
+    ['  ', /file name/],
+  ])('refuses %j', (path, reason) => {
+    expect(lexicalPathRefusal(path)).toMatch(reason);
+  });
+
+  it.each(['rfq.pdf', 'rfq/drawing.pdf', r`rfq\drawing.pdf`, 'a..b.pdf', './rfq.pdf'])(
+    'lets %j through to the containment checks',
+    (path) => {
+      expect(lexicalPathRefusal(path)).toBeNull();
+    },
+  );
+
+  it('refuses a UNC path before touching the filesystem', async () => {
+    // The files folder does not exist: a refusal that names the path proves nothing on disk was read.
+    const message = await refusal(
+      readFileInside(join(base, 'no-such-folder'), r`\\host\share\rfq.pdf`),
+    );
+    expect(message).toMatch(/UNC/);
+    expect(message).not.toMatch(/does not exist/);
   });
 });

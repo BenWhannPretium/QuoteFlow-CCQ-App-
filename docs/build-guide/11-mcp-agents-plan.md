@@ -61,9 +61,9 @@ Small pull requests, between UAT fixes. Each item lists what "done" means.
 
 ### P0-1 · `packages/mcp` and the local server
 
-- New workspace package with the TypeScript MCP SDK (`@modelcontextprotocol/sdk`; not in the repo today **[verified]**), a `QuoteFlowClient` interface, a fake for unit tests and the local HTTP implementation.
+- New workspace package with the TypeScript MCP SDK (`@modelcontextprotocol/sdk`; not in the repo before MCP-03 **[verified]**; **MCP-03 added it, 1.32.2, MIT [verified]**), a `QuoteFlowClient` interface, a fake for unit tests and the local HTTP implementation. **Built in MCP-03 (`packages/mcp`) [verified]**. The entry point is a launcher, `node packages/mcp/quoteflow-mcp.mjs`, which loads tsx relative to itself, because Claude Desktop's config has no working-folder setting.
 - A stdio entry point (`pnpm mcp:local`) that reads `QUOTEFLOW_API_URL` and `QUOTEFLOW_DEV_PERSONA` and **refuses to start unless the data is synthetic**: `GET /auth/config` must report `authMode: 'dev'`, `environment: 'local'` and `sfMode: 'fake'`. The response reported `authMode` and `environment` **[verified]** but not `SF_MODE`; MCP-01 added `sfMode` to the dev response **[verified]**. Dev sign-in alone proves nothing about the data: `config.ts` accepts `SF_MODE=live` with `AUTH_MODE=dev` outside prod **[verified]**. The local database must be the synthetic seed (rule 8); the guard cannot check that, so the package's README says so.
-- **Done when:** Claude Desktop lists the tools; a unit test runs every tool against the fake; a unit test shows the entry point refusing `environment: 'test'` and `sfMode: 'live'`.
+- **Done when:** Claude Desktop lists the tools; a unit test runs every tool against the fake; a unit test shows the entry point refusing `environment: 'test'` and `sfMode: 'live'`. **MCP-03:** the unit tests are built, and the SDK's own MCP client lists the tools over stdio against a real local API **[verified]**. Claude Desktop itself is Ben's check (MCP-05's live demo) **[unverified]**.
 
 ### P0-2 · The tools
 
@@ -73,7 +73,7 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
 |---|---|---|---|
 | `get_intake_schema` | `GET /config/public` plus the intake contracts (`packages/contracts/src/intake.ts`) as JSON Schema | `quote.read` | The live value lists, required fields and limits, so the assistant never invents a pick-list code. Read from config (rule 4), never copied into the tool |
 | `find_opportunity` | `GET /salesforce/opportunities` | `quote.create` | Salesforce is the front door (rule 6) |
-| `get_opportunity` | `GET /salesforce/opportunities/:id` | `quote.read` | Includes what the intake already pre-fills from Salesforce (FB-32) |
+| `get_opportunity` | `GET /salesforce/opportunities/:id` | `quote.read` | Includes what the intake already pre-fills from Salesforce (FB-32). **Corrected in MCP-03 [verified]:** the API does not pre-fill a draft; the wizard does it in `apps/web` with domain rules (`pickShipTo`, `PREFILL_MAP`), which `packages/mcp` may not import. The tool returns the rule-free part (the link, the customer, the revenue, Salesforce's own text) plus the ship-to and product specifications as source material |
 | `start_intake_draft` | `POST /quotes/drafts` | `quote.create` | Returns 422 for a code that is not an active value-list entry **[verified]** |
 | `update_intake_draft` | `PATCH /quotes/drafts/:id` | `quote.create` | Partial updates, one section at a time |
 | `check_intake_draft` | `GET /quotes/drafts/:id` | `quote.create` | Returns the blocking and warning evaluation (`evaluateIntake`, `packages/domain/src/intake/intake.ts`) **[verified]**: the "what is still missing" list |
@@ -82,7 +82,7 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
 
 **Never exposed:** submitting or discarding a draft, gate decisions, lead review, overrides, outcomes, offer letters, config, admin, exports.
 
-- **Done when:** each tool has a test for an allowed and a denied persona (the CLAUDE.md "routes" rule applied to tools).
+- **Done when:** each tool has a test for an allowed and a denied persona (the CLAUDE.md "routes" rule applied to tools). **MCP-03:** every tool has an allowed test end to end (a KAM) and an error test against the fake. The denied persona is shown end to end for `start_intake_draft` (Leadership: 403). The other routes' role denials are MCP-01's route walk and the existing permission-matrix tests, since each tool is one route **[verified]**.
 
 ### P0-3 · The agent limit (server-side, not "we left the tool out")
 

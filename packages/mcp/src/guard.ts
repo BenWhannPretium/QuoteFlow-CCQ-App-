@@ -40,6 +40,9 @@ export async function checkSyntheticGuard(input: GuardInput): Promise<GuardResul
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return refuse(`QUOTEFLOW_API_URL must be http(s); it is ${url.protocol}`);
   }
+  if (url.username || url.password) {
+    return refuse('QUOTEFLOW_API_URL must not carry a user name or password.');
+  }
   if (!LOCAL_HOSTS.includes(url.hostname)) {
     return refuse(
       `QUOTEFLOW_API_URL points at "${url.hostname}". This server runs only against a QuoteFlow on this computer (localhost or 127.0.0.1) with synthetic data.`,
@@ -73,7 +76,7 @@ export async function checkSyntheticGuard(input: GuardInput): Promise<GuardResul
   }
   if (config.sfMode !== 'fake') {
     return refuse(
-      `the API reads Salesforce "${config.sfMode}". This server runs only against the synthetic Salesforce fixture (SF_MODE=fake).`,
+      `the API reads Salesforce ${config.sfMode === undefined ? '(its sfMode is missing)' : `"${config.sfMode}"`}. This server runs only against the synthetic Salesforce fixture (SF_MODE=fake).`,
     );
   }
 

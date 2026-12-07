@@ -55,7 +55,15 @@ The tools check what the assistant sends with the same contracts the web app use
 | `QUOTEFLOW_DEV_PERSONA`   | **required**            | The dev persona the assistant acts as. Use a KAM: `kam` (sees every quote), `kam-owner` or `kam-region`. `GET /api/v1/auth/config` lists them all |
 | `QUOTEFLOW_API_URL`       | `http://localhost:3000` | The local API. Only `localhost` and `127.0.0.1` are accepted                                                                                      |
 | `QUOTEFLOW_WEB_URL`       | `http://localhost:5173` | The web app, for the draft link                                                                                                                   |
-| `QUOTEFLOW_MCP_FILES_DIR` | none (attaching is off) | The only folder `attach_to_draft` may read. Paths are resolved through every link first; anything outside it is refused                           |
+| `QUOTEFLOW_MCP_FILES_DIR` | none (attaching is off) | The only folder `attach_to_draft` may read, by a path relative to it. See [Files](#files)                                                         |
+
+### Files
+
+`attach_to_draft` takes a path **relative to** `QUOTEFLOW_MCP_FILES_DIR`, such as `rfq/drawing.pdf`. The assistant chooses the path (and may be reading a customer's email), so:
+
+1. it is refused from its text alone, before anything on disk is touched, when it is a network (UNC) or device path (`\\host\share\…`, `//host/…`, `\\?\…`, `\\.\…`; opening one on Windows can send your sign-in to that host), a drive-letter path (`C:\…`, `C:…`), any absolute path (even one inside the folder), holds `..` or a NUL character, or resolves outside the folder;
+2. only then is it resolved through every link, and refused again if a link or junction leads out of the folder;
+3. a file over QuoteFlow's 100 MB limit is refused before it is read.
 
 ## Connect Claude Desktop
 
@@ -98,7 +106,7 @@ Checked against the Claude Code MCP page (`code.claude.com/docs/en/mcp`) and the
 
 Before it registers a tool, `src/stdio.ts` checks, in this order, and exits with the reason on stderr unless:
 
-1. `QUOTEFLOW_API_URL`'s host is `localhost` or `127.0.0.1` (a non-local host is never called);
+1. `QUOTEFLOW_API_URL`'s host is `localhost` or `127.0.0.1` and it carries no user name or password (a non-local host is never called);
 2. `QUOTEFLOW_DEV_PERSONA` is set;
 3. `GET /api/v1/auth/config` answers `authMode: 'dev'`, `environment: 'local'` and `sfMode: 'fake'`;
 4. `GET /api/v1/me` succeeds as the persona (the message lists the known personas otherwise).
@@ -108,12 +116,12 @@ Nothing is written to stdout except MCP messages.
 ## The code
 
 - `src/client.ts`: the `QuoteFlowClient` interface (one method per route) and `QuoteFlowApiError` (the problem+json `status`, `code`, `detail`).
-- `src/local-client.ts`: `createLocalQuoteFlowClient({ baseUrl, persona })`, HTTP with `x-dev-user` and always `x-dev-client: mcp-local`.
+- `src/local-client.ts`: `createLocalQuoteFlowClient({ baseUrl, persona })`, HTTP with `x-dev-user` and always `x-dev-client: mcp-local`, following no redirect.
 - `src/fake-client.ts`: `createFakeQuoteFlowClient()`, in memory, for unit tests.
 - `src/guard.ts`, `src/files.ts`, `src/intake-schema.ts`, `src/opportunity.ts`, `src/server.ts` (the tools and the prompt), `src/stdio.ts` (the entry point), `quoteflow-mcp.mjs` (the launcher).
 - The package depends on `@ccq/contracts` and the MCP SDK only, never on `@ccq/db`, `@ccq/domain` or the API. `LIST_FIELDS` mirrors the domain's `INTAKE_LIST_FIELDS`; `src/intake-schema.test.ts` reads the domain's source and fails when they drift.
 
 ## Tests
 
-- `pnpm --filter @ccq/mcp test`: every tool against the fake (happy path and the API's error reaching the result), each guard refusal, the files folder (`..`, an absolute path, a link), the local client's headers.
+- `pnpm --filter @ccq/mcp test`: every tool against the fake (happy path and the API's error reaching the result), each guard refusal, the files folder (the text-only refusals of UNC, device, drive-letter and absolute paths and `..`, checked the same on every platform; a link out), the local client's headers on every method and that it follows no redirect.
 - `pnpm --filter @ccq/mcp test:integration`: builds its own database (`<TEST_DATABASE_URL>_mcp`, migrated and seeded with the synthetic data), starts the API in dev mode on port **3342**, and drives the server over stdio with the SDK's client: the seven-step flow, a draft submit with the same headers refused (403 `agent_not_allowed`), a persona without `quote.create` refused, and two refusals at start-up.
