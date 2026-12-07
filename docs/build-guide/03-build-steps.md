@@ -2722,16 +2722,61 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 **Actions outside the code:**
 - **Ben:** MCP-01's sign-in checks on test and prod; after MCP-05, run the live demo in Claude Desktop and fill the timing sheet; then decide D-MCP (a).
 
-### MCP-01 · Agent identity and limits · **Not started** · Ben (Opus 5.5 · high)
+### MCP-01 · Agent identity and limits · **Built 2026-12-07 (in PR [#162](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/162))** · Ben (Opus 5.5 · high)
 - **Why:** every later step relies on the API telling an assistant's request from a person's, from the identity alone, and treating it more strictly (rule 9).
 - **Done when:**
-  - [ ] an agent request is recognised from the identity alone (dev header, Entra `azp`), and an unknown client is refused
-  - [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every non-public route, both sign-in paths, and public routes answer an agent as they answer the web app
-  - [ ] every non-SPA token source (the k6 load test's Azure CLI tokens, any other found) is listed and updated; the audit docs name the `azp` check
-  - [ ] agent requests get no commercial figures; drafts read back unchanged
-  - [ ] `GET /auth/config` reports `sfMode` in dev
-  - [ ] `route-inventory.md` regenerated with the Assistants column; `01-architecture.md` §3 describes the channel; `pnpm verify` passes; close-out done
+  - [x] an agent request is recognised from the identity alone (dev header, Entra `azp`), and an unknown client is refused
+  - [x] agent requests reach only the ten allow-listed routes; the route walk proves it for every non-public route, both sign-in paths, and public routes answer an agent as they answer the web app
+  - [x] every non-SPA token source (the k6 load test's Azure CLI tokens, any other found) is listed and updated; the audit docs name the `azp` check
+  - [x] agent requests get no commercial figures; drafts read back unchanged
+  - [x] `GET /auth/config` reports `sfMode` in dev
+  - [x] `route-inventory.md` regenerated with the Assistants column; `01-architecture.md` §3 describes the channel; `pnpm verify` passes; close-out done
 - **Prompt:** `prompts/mcp/MCP-01-agent-identity-and-limits.md`
+- **Built 2026-12-07. Notes and deviations:**
+  - **Migration:** none. **Provisional values:** none. The new setting `ENTRA_MCP_CLIENT_IDS` is empty by default and is not in `infra/` or any environment.
+  - **What was built.** `Actor.channel` / `clientApp`, and `Identity.client`.
+    - Dev: `x-dev-client` (`DEV_CLIENT_HEADER`, `DEV_AGENT_CLIENTS = ['mcp-local']` in `packages/contracts`).
+    - Entra: `azp` must be `ENTRA_SPA_CLIENT_ID` or listed in `ENTRA_MCP_CLIENT_IDS`. Anything else is 401 `unknown_client`.
+    - `config.agentAllowed` marks the ten routes. Every other signed-in route answers an agent 403 `agent_not_allowed`.
+    - `sfMode` is on the dev `/auth/config` response.
+    - The registry carries `agentAllowed`; `routeMatrix.test.ts` checks it against the routes and pins the ten; the inventory has an Assistants column.
+    - Described in `01-architecture.md` §3.5.
+  - **Deviations:**
+    - **The figure permissions are withheld in `hasPermission` and `can`, not only in `canSeeCommercialFields`.** The Quoting view and the file and summary lists decide through `canReadAttachmentKind`, so the price table's file record would otherwise reach a Pricing agent. `AGENT_WITHHELD_PERMISSIONS` covers `quote.read.commercialFields`, `roi.read` and `offer.read`, and Finance's costing-workbook exception is closed to agents. The route gate and `GET /me` are unchanged.
+    - **Actors the API builds for itself** (an email recipient, a person @named in a comment, the synthetic seed) are `web` / `system`.
+    - **The client is checked before roles and persona,** so an unknown client gets 401 even when the user has no role.
+    - **`agentAllowed` on a public route, or set to any value but `true`,** fails boot.
+    - **The SPA's id may not be listed in `ENTRA_MCP_CLIENT_IDS`.**
+  - **Files outside the step's lane** (a line or two each):
+    - `services/emailContent.ts`, `services/timeline.ts` and `packages/db/seeds/synthetic/quotes.ts`: the new `Actor` fields (`web` / `system`).
+    - `test/fb29-sf-writeback.int.test.ts` and `services/quote-next-step.test.ts`: the new `Actor` fields.
+    - `apps/web/src/lib/api.test.ts`: `sfMode` in the mocked `/auth/config`, since the web client parses the contract strictly.
+    - `packages/domain/src/policy/attachment-access.ts`: the costing-workbook exception is closed to agents (see Deviations).
+    - `12-mcp-entra-it-request.md` §0 and §4: the setting is now built.
+  - **What `GET /quotes/:quoteNumber` shows Finance** ([unverified] in the prompt): read. FB-42's test proves it has no commercial key. The MCP-01 test applies the same check to a Pricing agent.
+  - **Token sources:** only `tests/load/README.md` (k6 with Azure CLI tokens). It now takes only browser-copied tokens. Nothing else in the workflows, scripts, tests or docs obtains an API token outside the SPA. The audit docs (`01-prod-readiness.md`, `08-threat-model.md`) name the `azp` check.
+  - **Tests changed because behaviour changed:**
+    - `test-jwt.ts` now signs with the SPA's `azp` by default, so every existing token test carries it.
+    - `entra.test.ts`: the new verifier options, and `client` in the expected identity.
+    - `auth.int.test.ts` and two hand-built actors: the new fields.
+    - The contracts test and `apps/web/src/lib/api.test.ts`: `sfMode`.
+  - **New tests:**
+    - `packages/domain/src/policy/agent.test.ts`
+    - `apps/api/src/auth/dev.test.ts`
+    - the Entra, plugin and config cases
+    - `apps/api/test/mcp01-agent.int.test.ts`: the route walk, both sign-in paths × Admin and KAM, 604 tests; the allowed draft path; figures on seeded quotes.
+  - **Verified locally** (Postgres 16 on 5481): everything passed except three flakes, all in `.xlsx` reading code this step does not touch.
+    - Passed: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+    - Unit tests: contracts 20, domain 3,237, web 565, db 91, api 316, scripts 12.
+    - Integration tests: db 399; api 4,240 of 4,241.
+    - The known local `.xlsx` flakes failed: `pricing-history.int.test.ts` "refuses a file that is not the export", and `exportReader.test.ts`.
+    - `cellReader.test.ts` "multi-MB workbook quickly" timed out under the full-suite load and passed on its own.
+    - **CI:** every job passed on PR #162's merged head `b14fef1c`: lint, typecheck, test, build; Playwright e2e; the migration upgrade check; gitleaks; the dependency audit.
+    - This close-out was pushed after the merge and lands in its own docs PR.
+  - **Waits on Ben:**
+    - Before merge, decode a test-site token and confirm `azp` is the SPA's client id.
+    - After Deploy (test), sign in on the test site and check health; only then deploy to prod and check there.
+    - Rollback: revert the merge commit.
 
 ### MCP-02 · Which client did it: `audit_event.client_app` · **Not started** · Ben (Opus 5.5 · high)
 - **Why:** rule 3 audits everything; once an assistant acts as a user, the audit must say which client acted, and a person's row must not hide an assistant's.
