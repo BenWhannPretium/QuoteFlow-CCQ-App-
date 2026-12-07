@@ -2699,6 +2699,78 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Verified locally** (Windows, Node 22, Postgres 16 on 5475): `pnpm verify` (lint, typecheck, unit, script tests, integration, build). Lint, typecheck, build and every unit suite pass (domain 3143, web 564, api 292, db 91, integrations 187, contracts 20, scripts 12). Integration: db 395/395; api 3630/3631, the one failure being `pricing-history.int.test.ts`'s xlsx import, the known local exceljs failure (it fails the same on `main`; nothing in FB-44 touches it). The first `verify` run also hit that exceljs failure once in `integrations/exportReader.test.ts`; it passed on the rerun, and the branch does not change `packages/integrations` or the lockfile. `pnpm build && pnpm release:upgrade-check` passes (main's migrations, then 0069; the API starts). Playwright (shell project): fb44, fb30, fb16, fb22, fb27, outcome, notifications, engineering, fb19, ux-tabs, workflow-integrity, dashboards, quoting-steps and fb43 pass. `pricing.spec` fails locally on the same xlsx import. `ux-a11y`'s 320 px Quoting-tab overflow fails the same on `main`'s Quoting steps, so it is not FB-44.
   - CI passed; merged in PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154).
 
+## AI assistants over MCP: Phase 0 (MCP-01 to MCP-05, added 2026-12-07)
+
+**Source:** the plan [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md) (merged in PR [#160](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/160)), Phase 0. An AI assistant on Ben's machine (Claude Desktop or Claude Code) fills QuoteFlow **intake drafts** from a customer's RFQ through a local MCP server, on **synthetic data only**. The API limits what any assistant can do, and nothing here is hosted or touches test or prod data. The prompts are in [`prompts/mcp/`](prompts/mcp/); every one follows [`MCP-ground-rules.md`](prompts/mcp/MCP-ground-rules.md).
+
+**Decision:** D-MCP (`04` §2). Starting MCP-01 is Ben's go-ahead for part (c) (build Phase 0 now). Parts (a) (which assistant) and (b) (data approval) block Phase 1, not these steps.
+
+### Steps and run order
+
+| Step | Scope | Plan items | Order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **MCP-01** | The API recognises an assistant's request from the identity (a dev `x-dev-client` header; the Entra token's `azp`, with an empty `ENTRA_MCP_CLIENT_IDS`); agent requests reach only ten allow-listed routes (default deny) and get no commercial figures; `sfMode` on `/auth/config` | P0-3, the `azp` check, P0-1 (part) | **1** | Opus 5.5 · high | Security: changes sign-in on test and prod (only the web app's tokens are accepted afterwards) |
+| **MCP-02** | `audit_event.client_app`, set on every request row; the view and sign-in debounces keyed on the client | P0-4 (audit) | **2**, after MCP-01, **beside MCP-03** | Opus 5.5 · high | Schema on an append-only table; the debounce |
+| **MCP-03** | `packages/mcp`: the local stdio server and its synthetic-data guard, the `QuoteFlowClient`, nine tools, the instructions and an MCP prompt, the README for Claude Desktop and Claude Code | P0-1, P0-2, P0-5 | **2**, after MCP-01, **beside MCP-02** | Opus 5.5 · high | A new package and dependency; the tool design |
+| **MCP-04** | `intake_field_source`: where each assistant-filled answer came from, written only by agent requests, cleared when a person changes the field, carried to the quote on submit; the wizard marker; `sources` on the tool | P0-4 (provenance) | **3**, after MCP-02 and MCP-03 | Opus 5.5 · high | Schema, RLS, the intake service and the wizard |
+| **MCP-05** | Made-up RFQ and drawing, a scripted rehearsal, the demo script and timing sheet, the Claude skill generated from the instructions | P0-5 (skill), P0-6 | **4**, after MCP-04 | Sonnet 5.5 · high | Docs, fixtures and a script; no app change |
+
+**Order:** MCP-01 alone; then MCP-02 and MCP-03 at the same time (no shared files); then MCP-04; then MCP-05. After **every** merge, wait for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`, CLAUDE.md rule 12) before starting the next step. **MCP-01 needs Ben's checks before and after merge** (its prompt, "Before merge"): it changes which tokens the test and prod sites accept. **Migrations:** MCP-02 `0071`, MCP-04 `0072`; each takes the next free number when built, with a `when` of the largest ever merged to `origin/main` plus 1 (the floor was 1795150000021 on 2026-12-07).
+
+**Not built (Phase 1 and later, `11`):** the hosted `/mcp` route and Entra sign-in for assistants (needs `12` and D-MCP (b)); Copilot / Cowork; engineering and capacity suggestions; showing the client or the sources outside the wizard.
+
+**Actions outside the code:**
+- **Ben:** MCP-01's sign-in checks on test and prod; after MCP-05, run the live demo in Claude Desktop and fill the timing sheet; then decide D-MCP (a).
+
+### MCP-01 · Agent identity and limits · **Not started** · Ben (Opus 5.5 · high)
+- **Why:** every later step relies on the API telling an assistant's request from a person's, from the identity alone, and treating it more strictly (rule 9).
+- **Done when:**
+  - [ ] an agent request is recognised from the identity alone (dev header, Entra `azp`), and an unknown client is refused
+  - [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every route, both sign-in paths
+  - [ ] agent requests get no commercial figures; drafts read back unchanged
+  - [ ] `GET /auth/config` reports `sfMode` in dev
+  - [ ] `route-inventory.md` regenerated with the Assistants column; `01-architecture.md` §3 describes the channel; `pnpm verify` passes; close-out done
+- **Prompt:** `prompts/mcp/MCP-01-agent-identity-and-limits.md`
+
+### MCP-02 · Which client did it: `audit_event.client_app` · **Not started** · Ben (Opus 5.5 · high)
+- **Why:** rule 3 audits everything; once an assistant acts as a user, the audit must say which client acted, and a person's row must not hide an assistant's.
+- **Done when:**
+  - [ ] `audit_event.client_app` exists, mirror-safe, with no backfill; migration 0071 passes `release:upgrade-check` and its own integration test
+  - [ ] every request-written audit row records the client (web, local MCP, Entra MCP id); job rows are null
+  - [ ] a person's view or sign-in never hides an assistant's, and the reverse; same-client debouncing is unchanged
+  - [ ] data dictionary regenerated; `01-architecture.md` §5 notes the column; `pnpm verify` passes; close-out done
+- **Prompt:** `prompts/mcp/MCP-02-audit-client-app.md`
+
+### MCP-03 · The local MCP server · **Not started** · Ben (Opus 5.5 · high)
+- **Why:** the thing Ben connects Claude Desktop or Claude Code to: the intake tools, the instructions and the synthetic-data guard.
+- **Done when:**
+  - [ ] `packages/mcp` builds, lints, typechecks and tests in `pnpm verify`; no dependency on db, domain or api
+  - [ ] `pnpm mcp:local` starts only against a local, dev, fake-Salesforce API, and refuses each other case with a clear message
+  - [ ] the nine tools work end to end against a real local API as an agent; submit from the same identity is refused
+  - [ ] `get_instructions` and the `fill_intake_from_rfq` prompt serve the same text
+  - [ ] the README lets Ben connect Claude Desktop and Claude Code; close-out done
+- **Prompt:** `prompts/mcp/MCP-03-local-mcp-server.md`
+
+### MCP-04 · Where each value came from: field provenance · **Not started** · Ben (Opus 5.5 · high)
+- **Why:** reviewers trust an assistant-filled answer only when they can see its source, and the KAM should review those answers first.
+- **Done when:**
+  - [ ] `intake_field_source` exists, mirror-safe, with RLS like drafts then quotes; migration 0072 passes `release:upgrade-check` and its own integration test
+  - [ ] only agent requests can write sources; a person's real edit clears the field's source; an unchanged autosave does not
+  - [ ] submit carries open sources to the quote
+  - [ ] the wizard marks assistant-filled answers and counts them on the review step; the Playwright path passes in both themes and sizes
+  - [ ] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done
+- **Prompt:** `prompts/mcp/MCP-04-field-provenance.md`
+
+### MCP-05 · Demo kit and Claude skill · **Not started** · Ben (Sonnet 5.5 · high)
+- **Why:** a 10-minute demo on made-up data that shows the time saved, and the instructions as a skill for clients that do not take them from the server.
+- **Done when:**
+  - [ ] made-up email and drawing committed, matching a seeded opportunity, marked as samples
+  - [ ] `demo:rehearse` runs the whole flow against a local API, and its output is in the PR
+  - [ ] the demo script and an empty timing sheet are in `packages/mcp/demo/`
+  - [ ] `SKILL.md` is generated from `instructions.md`, and a test keeps them equal
+  - [ ] `pnpm verify` passes; close-out done, including the "Actions outside the code" list in the PR
+- **Prompt:** `prompts/mcp/MCP-05-demo-and-skill.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
@@ -2708,7 +2780,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 | Ranger AI assist (suggested score, missing fields, drawing inference, similar quotes) | P1 | Contract execution (X-86); D-22 |
 | Guided onboarding walkthrough per role | P1 | — |
 | D&A-certified analytics on the Fabric mirror (the mirror itself moved into MVP as B-27, L-8) | P1 | Brennan Paul |
-| MCP / API for Copilot and Cowork agents, user-scoped. **Plan written 2026-12-07:** [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md); Phase 0 (local, synthetic, no IT change) needs nothing below | P2 (Ben to decide whether Phase 0 runs now, D-MCP) | Phase 1 only: one client app registration per assistant ([`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md)) and D-MCP's data approval. User-delegated sign-in replaces the "IT agent-identity pattern" |
+| MCP / API for Copilot and Cowork agents, user-scoped. **Plan written 2026-12-07:** [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md); Phase 0 (local, synthetic, no IT change) needs nothing below and is the build steps MCP-01 to MCP-05 above | P2 (Ben to decide whether Phase 0 runs now, D-MCP) | Phase 1 only: one client app registration per assistant ([`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md)) and D-MCP's data approval. User-delegated sign-in replaces the "IT agent-identity pattern" |
 | Full decision log and corrections ledger | P2 | Knowledge Steward |
 | Post-award hand-off view (Nicole, Anne) | P2 | D-14 |
 | Visit-to-win analysis | P2 | — |
