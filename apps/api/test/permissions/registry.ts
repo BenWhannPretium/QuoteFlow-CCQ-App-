@@ -38,6 +38,11 @@ export interface RegisteredRoute {
    */
   reason?: string;
   sampleBody?: unknown;
+  /**
+   * MCP-01: the route is open to AI assistants' requests (`config.agentAllowed` on the route; kept equal by
+   * routeMatrix.test.ts). Every other non-public route answers an assistant 403 `agent_not_allowed`.
+   */
+  agentAllowed?: true;
 }
 
 export const ROUTE_REGISTRY: RegisteredRoute[] = [
@@ -60,8 +65,9 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/me',
     permission: 'authenticated',
     reason: "The caller's own profile, roles and permissions",
+    agentAllowed: true,
   },
-  { method: 'GET', route: '/api/v1/config/public', permission: 'quote.read' },
+  { method: 'GET', route: '/api/v1/config/public', permission: 'quote.read', agentAllowed: true },
   // B-06 Salesforce (SF_MODE=fake in tests). The detail id is a syntactically valid id that
   // neither the snapshot nor the fake knows, so allowed roles get 404 (not 403).
   {
@@ -69,12 +75,14 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/salesforce/opportunities',
     url: '/api/v1/salesforce/opportunities?q=packaging&openOnly=true',
     permission: 'quote.create',
+    agentAllowed: true,
   },
   {
     method: 'GET',
     route: '/api/v1/salesforce/opportunities/:id',
     url: '/api/v1/salesforce/opportunities/006000000000000AAA',
     permission: 'quote.read',
+    agentAllowed: true,
   },
   // The matrix app has a database, so the allowed POST runs a real sync against the fake reader.
   { method: 'POST', route: '/api/v1/admin/salesforce/sync', permission: 'config.manage' },
@@ -210,6 +218,7 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/quotes/drafts',
     permission: 'quote.create',
     sampleBody: { data: {} },
+    agentAllowed: true,
   },
   { method: 'GET', route: '/api/v1/quotes/drafts', permission: 'quote.create' },
   {
@@ -217,6 +226,7 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/quotes/drafts/:id',
     url: `/api/v1/quotes/drafts/${SAMPLE_DRAFT_ID}`,
     permission: 'quote.create',
+    agentAllowed: true,
   },
   {
     method: 'PATCH',
@@ -224,6 +234,7 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     url: `/api/v1/quotes/drafts/${SAMPLE_DRAFT_ID}`,
     permission: 'quote.create',
     sampleBody: { step: 2 },
+    agentAllowed: true,
   },
   {
     method: 'DELETE',
@@ -251,6 +262,7 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/quotes/:quoteNumber',
     url: `/api/v1/quotes/${SAMPLE_QUOTE}`,
     permission: 'quote.read',
+    agentAllowed: true,
   },
   {
     method: 'POST',
@@ -704,12 +716,14 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     route: '/api/v1/quotes/drafts/:id/attachments',
     url: `/api/v1/quotes/drafts/${SAMPLE_DRAFT_ID}/attachments`,
     permission: 'quote.create',
+    agentAllowed: true,
   },
   {
     method: 'GET',
     route: '/api/v1/quotes/drafts/:id/attachments',
     url: `/api/v1/quotes/drafts/${SAMPLE_DRAFT_ID}/attachments`,
     permission: 'quote.create',
+    agentAllowed: true,
   },
   {
     method: 'GET',

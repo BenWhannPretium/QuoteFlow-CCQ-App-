@@ -13,7 +13,7 @@ export const meRoutes: FastifyPluginAsyncZod<{
   app.get(
     '/me',
     {
-      config: { permission: 'authenticated' },
+      config: { permission: 'authenticated', agentAllowed: true },
       schema: {
         tags: ['auth'],
         summary: 'The signed-in user, roles, permissions, data scope and feature flags',

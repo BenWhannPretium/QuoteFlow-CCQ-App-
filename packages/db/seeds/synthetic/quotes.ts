@@ -14,6 +14,7 @@ import {
   DRAWING_ATTACHMENT_KINDS,
   computeUtilization,
   storedUtilizationPct,
+  SYSTEM_CLIENT_APP,
 } from '@ccq/domain';
 import type { Actor, ScoringModel, TransitionRequest, WorkflowConfig } from '@ccq/domain';
 
@@ -433,6 +434,9 @@ export async function generateQuotes(ctx: QuoteGenContext): Promise<QuoteGenResu
     userId: asUserId(p.id),
     roles: p.roles,
     scope: p.scope,
+    // MCP-01: the seed acts for the personas as the web app would; the client is the seed itself.
+    channel: 'web',
+    clientApp: SYSTEM_CLIENT_APP,
   });
   const engineers = [persona('engineer'), persona('engineer-owner')];
 

@@ -23,6 +23,8 @@ const actor = (roles: Actor['roles']): Actor => ({
   userId: READER,
   roles,
   scope: { type: 'all' },
+  channel: 'web',
+  clientApp: 'web',
 });
 
 const leadReview = { status: 'none', submittedAt: null, canSendBack: false };

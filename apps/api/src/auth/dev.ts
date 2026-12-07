@@ -1,7 +1,13 @@
-import type { DevPersona } from '@ccq/contracts';
+import { DEV_AGENT_CLIENTS, type DevPersona } from '@ccq/contracts';
 import { PERSONA_DEFS, personaOid } from '@ccq/db/personas';
 
-import { AuthError, type Identity } from './identity';
+import {
+  AuthError,
+  UNKNOWN_CLIENT_MESSAGE,
+  WEB_CLIENT,
+  type Identity,
+  type IdentityClient,
+} from './identity';
 
 /**
  * AUTH_MODE=dev only. Personas are the synthetic seed users (`packages/db/seeds/synthetic/personas.ts`):
@@ -15,7 +21,21 @@ export const devPersonas = (): DevPersona[] =>
     scope: p.scope.type === 'region' ? { type: 'region', values: [...p.scope.values] } : p.scope,
   }));
 
-export function devIdentity(personaKey: string | undefined): Identity {
+/**
+ * MCP-01: the client app from the `x-dev-client` header. Absent: the web app. One of
+ * `DEV_AGENT_CLIENTS` (`mcp-local`): an AI assistant. Anything else, an empty value included: 401
+ * `unknown_client`. AUTH_MODE=dev only (the auth plugin never reads the header under Entra).
+ */
+export function devClient(header: string | undefined): IdentityClient {
+  if (header === undefined) return WEB_CLIENT;
+  const known = DEV_AGENT_CLIENTS.find((c) => c === header);
+  if (!known) throw new AuthError('unknown_client', 401, UNKNOWN_CLIENT_MESSAGE);
+  return { channel: 'agent', clientApp: known };
+}
+
+export function devIdentity(personaKey: string | undefined, clientHeader?: string): Identity {
+  // The client first: an unknown client is refused whoever it claims to sign in as.
+  const client = devClient(clientHeader);
   if (!personaKey) {
     throw new AuthError('missing_token', 401, 'AUTH_MODE=dev: send the x-dev-user header');
   }
@@ -32,5 +52,6 @@ export function devIdentity(personaKey: string | undefined): Identity {
     email: `${def.key}@dev.example.com`,
     roles: [...def.roles],
     dev: { personaKey: def.key, scope: def.scope },
+    client,
   };
 }

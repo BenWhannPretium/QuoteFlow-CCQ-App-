@@ -49,7 +49,7 @@ export const gateRoutes: FastifyPluginAsyncZod<{ service: GateService }> = async
   app.get(
     '/quotes/:quoteNumber',
     {
-      config: { permission: 'quote.read' },
+      config: { permission: 'quote.read', agentAllowed: true },
       schema: {
         tags: ['quotes'],
         summary:

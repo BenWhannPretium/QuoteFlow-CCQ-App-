@@ -1,9 +1,17 @@
 import { generateKeyPair } from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { createEntraVerifier, entraIssuer, entraJwksUrl } from './entra';
-import { AuthError, NO_ROLE_MESSAGE, rolesFromClaim } from './identity';
-import { TEST_API_CLIENT_ID, TEST_AUDIENCE, TEST_TENANT, testKeys } from './test-jwt';
+import { clientFromAzp, createEntraVerifier, entraIssuer, entraJwksUrl } from './entra';
+import { AuthError, NO_ROLE_MESSAGE, UNKNOWN_CLIENT_MESSAGE, rolesFromClaim } from './identity';
+import {
+  TEST_API_CLIENT_ID,
+  TEST_AUDIENCE,
+  TEST_MCP_CLIENT_ID,
+  TEST_OTHER_CLIENT_ID,
+  TEST_SPA_CLIENT_ID,
+  TEST_TENANT,
+  testKeys,
+} from './test-jwt';
 
 let keys: Awaited<ReturnType<typeof testKeys>>;
 let verify: ReturnType<typeof createEntraVerifier>;
@@ -15,6 +23,8 @@ beforeAll(async () => {
     audiences: [TEST_AUDIENCE, TEST_API_CLIENT_ID],
     requiredScope: 'access_as_user',
     keySet: keys.keySet,
+    spaClientId: TEST_SPA_CLIENT_ID,
+    mcpClientIds: [TEST_MCP_CLIENT_ID],
   });
 });
 
@@ -36,6 +46,8 @@ describe('Entra token validation', () => {
       displayName: 'Pat Kam',
       email: 'pat.kam@pretium.example',
       roles: ['Approver', 'KAM'],
+      // MCP-01: issued to the web app (test-jwt signs with the SPA's azp).
+      client: { channel: 'web', clientApp: 'web' },
     });
   });
 
@@ -176,6 +188,8 @@ describe('Entra token validation with the test role prefix', () => {
       requiredScope: 'access_as_user',
       rolePrefix: 'CCQ.Test.',
       keySet: keys.keySet,
+      spaClientId: TEST_SPA_CLIENT_ID,
+      mcpClientIds: [],
     });
   });
 
@@ -195,5 +209,57 @@ describe('Entra token validation with the test role prefix', () => {
   it('in prod, a token carrying only test roles is refused (403)', async () => {
     const err = await rejection(keys.sign({ roles: ['CCQ.Test.Admin'] }));
     expect(err.status).toBe(403);
+  });
+});
+
+describe('the client app (azp, MCP-01)', () => {
+  it("the web app's token is a web request", async () => {
+    const id = await verify(await keys.sign({ azp: TEST_SPA_CLIENT_ID }));
+    expect(id.client).toEqual({ channel: 'web', clientApp: 'web' });
+  });
+
+  it("a listed assistant's token is an agent request, named by its client id", async () => {
+    const id = await verify(await keys.sign({ azp: TEST_MCP_CLIENT_ID, roles: ['CCQ.Pricing'] }));
+    expect(id.client).toEqual({ channel: 'agent', clientApp: TEST_MCP_CLIENT_ID });
+    // Same user, same roles: only the channel differs.
+    expect(id).toMatchObject({ oid: '0b8e1c9e-0000-4000-8000-000000000001', roles: ['Pricing'] });
+  });
+
+  it('refuses (401 unknown_client) a token from any other client, or with no azp', async () => {
+    for (const azp of [TEST_OTHER_CLIENT_ID, undefined, '', TEST_API_CLIENT_ID, 7]) {
+      const err = await rejection(keys.sign({ azp }));
+      expect(err.status, String(azp)).toBe(401);
+      expect(err.reason, String(azp)).toBe('unknown_client');
+      expect(err.message).toBe(UNKNOWN_CLIENT_MESSAGE);
+    }
+  });
+
+  it('refuses an unknown client before looking at its roles (401, not 403)', async () => {
+    const err = await rejection(keys.sign({ azp: TEST_OTHER_CLIENT_ID, roles: [] }));
+    expect(err).toMatchObject({ status: 401, reason: 'unknown_client' });
+  });
+
+  it('matches the id exactly (no case-folding, no padding)', async () => {
+    for (const azp of [TEST_MCP_CLIENT_ID.toUpperCase(), ` ${TEST_MCP_CLIENT_ID}`]) {
+      expect((await rejection(keys.sign({ azp }))).reason).toBe('unknown_client');
+    }
+  });
+
+  it('an empty ENTRA_MCP_CLIENT_IDS lists nothing: only the web app is accepted', async () => {
+    const webOnly = createEntraVerifier({
+      tenantId: TEST_TENANT,
+      audiences: [TEST_AUDIENCE],
+      requiredScope: 'access_as_user',
+      keySet: keys.keySet,
+      spaClientId: TEST_SPA_CLIENT_ID,
+      mcpClientIds: [],
+    });
+    expect((await webOnly(await keys.sign())).client.channel).toBe('web');
+    const err = await webOnly(await keys.sign({ azp: TEST_MCP_CLIENT_ID })).then(
+      () => expect.unreachable('token was accepted'),
+      (e: unknown) => e,
+    );
+    expect(err).toMatchObject({ status: 401, reason: 'unknown_client' });
+    expect(() => clientFromAzp('', TEST_SPA_CLIENT_ID, [])).toThrow(UNKNOWN_CLIENT_MESSAGE);
   });
 });

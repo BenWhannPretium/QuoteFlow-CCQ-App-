@@ -526,6 +526,8 @@ describe('the decision’s transaction', () => {
     userId: asUserId(await userId('admin')),
     roles: ['Admin'],
     scope: { type: 'all' },
+    channel: 'web',
+    clientApp: 'web',
   });
 
   it('the same event twice makes one row, and a rolled-back decision leaves none', async () => {

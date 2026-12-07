@@ -145,7 +145,7 @@ export const configRoutes: FastifyPluginAsyncZod<{
   app.get(
     '/config/public',
     {
-      config: { permission: 'quote.read' },
+      config: { permission: 'quote.read', agentAllowed: true },
       schema: {
         tags: ['config'],
         summary: 'Stage, gate and outcome labels, value lists, reason codes and UI settings',

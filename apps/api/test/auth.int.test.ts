@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { devIdentity } from '../src/auth/dev';
 import { createIdentityService, createPgDirectory, SIGN_IN_WINDOW_MS } from '../src/auth/directory';
-import type { Identity } from '../src/auth/identity';
+import { WEB_CLIENT, type Identity } from '../src/auth/identity';
 import { entraTestEnv, testKeys } from '../src/auth/test-jwt';
 import { testConfig } from '../src/test-utils';
 
@@ -28,6 +28,7 @@ const entraIdentity = (roles: Identity['roles'], oid = randomUUID()): Identity =
   displayName: 'Test User',
   email: `${oid}@pretium.example`,
   roles,
+  client: WEB_CLIENT,
 });
 
 const signIns = (userId: string) =>

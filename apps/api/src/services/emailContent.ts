@@ -11,6 +11,7 @@ import {
 import {
   asUserId,
   notificationTaskTarget,
+  SYSTEM_CLIENT_APP,
   taskTargetPath,
   toQualifyPath,
   type Actor,
@@ -88,6 +89,9 @@ export class EmailContentBuilder {
       scope:
         (await getUserScope(tx, userId)) ??
         defaultScopeFrom(await getSetting(tx, 'default_scope_type')),
+      // MCP-01: the recipient, as a person reading in the app; the API built this actor itself.
+      channel: 'web',
+      clientApp: SYSTEM_CLIENT_APP,
     }));
   }
 

@@ -17,7 +17,7 @@ export const salesforceRoutes: FastifyPluginAsyncZod<{ service: SalesforceServic
   app.get(
     '/salesforce/opportunities',
     {
-      config: { permission: 'quote.create' },
+      config: { permission: 'quote.create', agentAllowed: true },
       schema: {
         tags: ['salesforce'],
         summary:
@@ -40,7 +40,7 @@ export const salesforceRoutes: FastifyPluginAsyncZod<{ service: SalesforceServic
   app.get(
     '/salesforce/opportunities/:id',
     {
-      config: { permission: 'quote.read' },
+      config: { permission: 'quote.read', agentAllowed: true },
       schema: {
         tags: ['salesforce'],
         summary:

@@ -39,6 +39,7 @@ import {
   redactEventPayload,
   resolveMentions,
   sanitizeCommentBody,
+  SYSTEM_CLIENT_APP,
   timelineCategory,
   timelineFilterTypes,
   type Actor,
@@ -336,6 +337,9 @@ export class TimelineService {
           userId: asUserId(m.userId),
           roles: ((await getUserWithRoles(tx, m.userId))?.roles ?? []) as Role[],
           scope: (await getUserScope(tx, m.userId)) ?? defaultScope,
+          // MCP-01: the person named, as they would read it in the app (not the author's client).
+          channel: 'web',
+          clientApp: SYSTEM_CLIENT_APP,
         };
         if (state && can(reader, 'quote.read', state)) readers.add(m.userId);
       }
