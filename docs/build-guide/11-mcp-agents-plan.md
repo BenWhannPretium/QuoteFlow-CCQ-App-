@@ -1,6 +1,6 @@
 # 11 · QuoteFlow for AI assistants (MCP): plan
 
-**Written:** 2026-12-07 (Ben, with Claude Code). **Status:** plan only, nothing built. **Backlog row:** "MCP / API for Copilot and Cowork agents, user-scoped" (`03-build-steps.md`, post-MVP backlog), still **P2** until Ben moves it. **Decision:** D-MCP (`04-decisions-and-risks.md` §2). **IT request:** [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md).
+**Written:** 2026-12-07 (Ben, with Claude Code). **Status:** plan only, nothing built. **Backlog row:** "MCP / API for Copilot and Cowork agents, user-scoped" (`03-build-steps.md`, post-MVP backlog), still **P2** until Ben moves it. **Decision:** D-MCP (`04-decisions-and-risks.md` §2). **IT request:** [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md). **Build steps for Phase 0:** MCP-01 to MCP-05 (`03-build-steps.md`, prompts in [`prompts/mcp/`](prompts/mcp/)).
 
 Every statement below is marked **[verified]** (checked in this repository on 2026-12-07) or **[unverified]** (an assumption about a client, Microsoft or Pretium that someone must confirm).
 
