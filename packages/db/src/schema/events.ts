@@ -80,6 +80,10 @@ export const auditEvent = documented(
       ip: c(text('ip'), 'Client IP address.'),
       userAgent: c(text('user_agent'), 'Client user agent.'),
       requestId: c(text('request_id'), 'API request id, for log correlation.'),
+      clientApp: c(
+        text('client_app'),
+        'MCP-02: which client made the request: `web`, `mcp-local`, or an Entra MCP client id. Null on rows written before MCP-02 and on rows written by jobs.',
+      ),
     },
     (t) => [
       check('audit_event_action_check', inList(t.action, AUDIT_ACTIONS)),

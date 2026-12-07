@@ -498,6 +498,13 @@
       "when": 1795150000021,
       "tag": "0070_offer_letter_workbook_mold",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1795150000022,
+      "tag": "0071_mcp_audit_client_app",
+      "breakpoints": true
     }
   ]
 }

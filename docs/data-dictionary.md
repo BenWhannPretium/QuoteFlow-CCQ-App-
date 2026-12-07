@@ -1355,6 +1355,7 @@ Append-only usage and change audit (F-12). UPDATE/DELETE revoked from ccq_app an
 | `ip` | text | yes |  |  | Client IP address. | CCQ (system) |
 | `user_agent` | text | yes |  |  | Client user agent. | CCQ (system) |
 | `request_id` | text | yes |  |  | API request id, for log correlation. | CCQ (system) |
+| `client_app` | text | yes |  |  | MCP-02: which client made the request: `web`, `mcp-local`, or an Entra MCP client id. Null on rows written before MCP-02 and on rows written by jobs. | CCQ (system) |
 
 **Checks:** `audit_event_action_check`
 
