@@ -59,11 +59,13 @@ TOKENS="$TOKEN_KAM,$TOKEN_ENGLEAD,$TOKEN_PRICING,$TOKEN_APPROVER,$TOKEN_LEADERSH
 k6 run tests/load/read-paths.js
 ```
 
-Get a token with `az account get-access-token --scope api://<ccq-api-client-id>/access_as_user --query accessToken -o tsv`
-signed in as each test user. That works only if the API registration pre-authorizes the Azure CLI
-client; otherwise sign in to the test SPA as the user and copy the bearer token of any `/api/v1`
-request from the browser's network panel. Tokens last about an hour, which covers the 11.5-minute
-run. Never commit tokens; pass them through the environment only.
+Get each token from the web app: sign in to the test site as the user and copy the bearer token of
+any `/api/v1` request from the browser's network panel. This is the only way. Since MCP-01 the API
+accepts only tokens issued to the QuoteFlow web app (the token's `azp` claim must be the SPA's client
+id; an AI assistant's listed client id is the one other kind, and it reaches only the assistant
+routes), so a token from the Azure CLI (`az account get-access-token`) or any other client app is
+refused with 401 `unknown_client`. Tokens last about an hour, which covers the 11.5-minute run. Never
+commit tokens; pass them through the environment only.
 
 ## Settings
 
