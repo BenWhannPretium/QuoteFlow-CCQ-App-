@@ -49,7 +49,7 @@ packages/mcp  (tools, instructions)   ── same code ──►  /mcp route on 
 | Phase | Where | Sign-in | Data | Needs from others |
 |---|---|---|---|---|
 | **0. Local** | Ben's machine: stdio server in Claude Desktop or Claude Code, against the local stack | `AUTH_MODE=dev` personas | **Synthetic only** (`pnpm db:seed --synthetic`) | Nothing |
-| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | One client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
+| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | First the `azp` check live on test and prod (`12` §0). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
 | **2. Pilot** | test, a few named KAMs and engineers | as Phase 1 | as Phase 1 | Pilot users with the assistant licensed **[unverified: who holds Claude or M365 Copilot seats]** |
 | **3. Production** | `/mcp` on prod | as Phase 1 | Production | No new Entra change (test and prod share `QuoteFlow-API`, `12` §4): set `ENTRA_MCP_CLIENT_IDS` on the prod App Service after D-MCP |
 
