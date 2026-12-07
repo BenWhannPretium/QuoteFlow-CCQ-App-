@@ -142,3 +142,39 @@ export async function usageReport(
     },
   };
 }
+
+/**
+ * The maps keys a "Read the workbook again" was refused under, per attachment (the refusal's audit row:
+ * entity `attachment`, event `model_summary.read_again_refused`), so the Quoting card stops offering a
+ * read that would be refused again. RLS: the caller's own rows (all rows for Leadership and Admin).
+ */
+export async function listRefusedReadAgainKeys(
+  db: DbOrTx,
+  attachmentIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (attachmentIds.length === 0) return out;
+  const rows = await db
+    .select({
+      id: auditEvent.entityId,
+      mapsKey: sql<string | null>`${auditEvent.after}->>'mapsKey'`,
+    })
+    .from(auditEvent)
+    .where(
+      and(
+        eq(auditEvent.entity, 'attachment'),
+        sql`${auditEvent.entityId} in (${sql.join(
+          attachmentIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+        sql`${auditEvent.after}->>'event' = 'model_summary.read_again_refused'`,
+      ),
+    );
+  for (const r of rows) {
+    if (!r.id || !r.mapsKey) continue;
+    const set = out.get(r.id) ?? new Set<string>();
+    set.add(r.mapsKey);
+    out.set(r.id, set);
+  }
+  return out;
+}

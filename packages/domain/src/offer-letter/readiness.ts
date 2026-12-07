@@ -583,6 +583,19 @@ export function evaluateOfferReadiness(
       if (row === 'piecePrice' && col === null) continue;
       const read = readRow(fields, row, item.itemNo, n, col);
       if (read.kind === 'invalid') {
+        // A charge row this quote does not need (Molds on a Pretium-funded quote) is not printed when its
+        // cell is unusable ("N/A", an Excel error): nothing to block. Where the row is required, FB-23's
+        // rule stands: the workbook is fixed, never replaced by Engineering's figure.
+        if (
+          row !== 'piecePrice' &&
+          !rowRequired(
+            settings.template.rows[row].required,
+            facts.toolingFundingModel,
+            settings.template,
+          )
+        ) {
+          continue;
+        }
         block(
           'invalid_price',
           `${who}'s ${ROW_WORDS[row]} in the costing workbook is not usable (${read.why}). Ask Pricing to fix the workbook.`,
@@ -633,4 +646,34 @@ export function evaluateOfferReadiness(
     blockers,
     warnings: offerWarnings(facts, settings, inputs),
   };
+}
+
+/**
+ * Whether a costing workbook read again after Pricing approval (an "adds only" read) leaves the offer
+ * letter as the approvers left it: every item's piece price and change parts charge unchanged, its Molds
+ * unchanged or filled where there was none (never replaced, Engineering's figure included), and no
+ * blocker that was not there before. `before` and `after` are the same quote with the earlier and the
+ * new read's figures.
+ */
+export function readKeepsOfferLetter(
+  before: OfferFacts,
+  after: OfferFacts,
+  settings: OfferSettings,
+): boolean {
+  const was = offerItemPrices(before, settings);
+  const now = offerItemPrices(after, settings);
+  const pricesKept = was.every((p) => {
+    const q = now.find((x) => x.itemNo === p.itemNo);
+    return (
+      !!q &&
+      q.piecePricePer1000 === p.piecePricePer1000 &&
+      q.changePartsCharge === p.changePartsCharge &&
+      (p.moldCharge === null ||
+        (q.moldCharge === p.moldCharge && q.moldChargeSource === p.moldChargeSource))
+    );
+  });
+  if (!pricesKept) return false;
+  const slot = (b: OfferBlocker) => `${b.code}#${b.itemNo ?? ''}`;
+  const had = new Set(evaluateOfferReadiness(before, settings).blockers.map(slot));
+  return evaluateOfferReadiness(after, settings).blockers.every((b) => had.has(slot(b)));
 }

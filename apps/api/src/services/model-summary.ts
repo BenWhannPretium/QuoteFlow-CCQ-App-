@@ -23,6 +23,7 @@ import {
   listModelSummaries,
   listOfferLetters,
   listQuoteItems,
+  listRefusedReadAgainKeys,
   listReadAgainCandidates,
   listUsersByIds,
   loadQuoteState,
@@ -38,6 +39,7 @@ import {
   parseCostingColumnFirstChoiceAfterG3,
   planCostingColumnChoice,
   planReadAgain,
+  readOnlyAdds,
   resolveCostingColumns,
   type Actor,
   type QuoteState,
@@ -304,12 +306,18 @@ export async function modelSummariesView(
   if (current.length === 0) {
     return { visible: true, hiddenText: null, summaries: [], costingColumns: null };
   }
-  const [summaries, users] = await Promise.all([
+  const [summaries, users, refused] = await Promise.all([
     listModelSummaries(
       db,
       current.map((a) => a.id),
     ),
     listUsersByIds(db, [...new Set(current.map((a) => a.uploadedBy))]),
+    viewer
+      ? listRefusedReadAgainKeys(
+          db,
+          current.map((a) => a.id),
+        )
+      : new Map<string, Set<string>>(),
   ]);
   const byAttachment = new Map(summaries.map((s) => [s.attachmentId, s]));
   const names = new Map(users.map((u) => [u.id, u.displayName]));
@@ -318,12 +326,20 @@ export async function modelSummariesView(
     const s = byAttachment.get(a.id) ?? null;
     const view = summaryView(a, s, names, settings.templates, afterG3);
     const status = view.status;
+    // A complete summary is offered a new read only when the maps have changed since it was read; and
+    // not again under maps a read was already refused with (it would change approved figures or the
+    // offer letter). The refusal is an audit row, so a viewer sees it when RLS shows them that row (their
+    // own refusal, or Leadership and Admin); anyone else who tries is refused again, with the reason.
+    const mapsKey = mapsKeyFor(settings.templates, a.kind as ModelSummaryKind);
+    const mapsChanged = !!s && s.mapsKey !== mapsKey;
     const canReadAgain =
       !!viewer &&
-      status !== 'complete' &&
+      (status !== 'complete' || mapsChanged) &&
+      !(mapsKey !== null && refused.get(a.id)?.has(mapsKey)) &&
       planReadAgain(viewer.actor, a.kind as ModelSummaryKind, viewer.state, {
         status,
         reason: (s?.reason ?? null) as ModelSummaryReason | null,
+        mapsChanged,
       }).ok;
     return { ...view, canReadAgain };
   });
@@ -562,6 +578,9 @@ function summaryView(
 
 // ── FB-40 (N1204-01): read the workbook again, and each item's costing column ────────────────────────
 
+/** The audit event of a refused "Read the workbook again" (`listRefusedReadAgainKeys` reads it back). */
+export const READ_AGAIN_REFUSED_EVENT = 'model_summary.read_again_refused';
+
 /** The Admin's bulk read takes at most this many versions a call (the rest wait for another call). */
 export const BULK_READ_AGAIN_CAP = 50;
 
@@ -574,6 +593,22 @@ export interface ModelSummaryServiceOptions {
   fetchImpl?: typeof fetch;
   /** The bulk read's cap (tests lower it); `BULK_READ_AGAIN_CAP` otherwise. */
   bulkCap?: number;
+  /**
+   * Whether a new read of the quote's costing workbook leaves its offer letter as approved (the offer
+   * letter service's `costingReadKeepsOfferLetter`, injected: that service imports this one). Asked of an
+   * `addsOnly` read only; without it, such a read is refused.
+   */
+  keepsOfferLetter?: (
+    tx: Tx,
+    actor: Actor,
+    quoteNumber: string,
+    read: {
+      attachmentId: string;
+      status: ModelSummaryExtraction['status'];
+      reason: ModelSummaryExtraction['reason'];
+      fields: ModelSummaryExtraction['fields'];
+    },
+  ) => Promise<boolean>;
 }
 
 interface StoredVersion {
@@ -769,10 +804,14 @@ export class ModelSummaryService {
       );
     }
     const kind = a.kind;
-    const [previous] = await listModelSummaries(tx, [a.id]);
+    const [[previous], settings] = await Promise.all([
+      listModelSummaries(tx, [a.id]),
+      loadModelSummarySettings(tx),
+    ]);
     const plan = planReadAgain(actor, kind, state, {
       status: (previous?.status as ModelSummaryView['status'] | undefined) ?? 'none',
       reason: (previous?.reason ?? null) as ModelSummaryReason | null,
+      mapsChanged: !!previous && previous.mapsKey !== mapsKeyFor(settings.templates, kind),
     });
     if (!plan.ok) {
       if (plan.error.code === 'NOT_PERMITTED') {
@@ -783,7 +822,13 @@ export class ModelSummaryService {
     // As the upload: in Quoting, a pricing section locked by a decision is not changed.
     if (state.stageKey === PRICING_QUEUE_STAGE_KEY)
       await assertSectionUnlocked(tx, 'pricing', state);
-    return { quote, a: { ...a, quoteId: quote.id }, kind, previous: previous ?? null };
+    return {
+      quote,
+      a: { ...a, quoteId: quote.id },
+      kind,
+      previous: previous ?? null,
+      addsOnly: plan.addsOnly === true,
+    };
   }
 
   /**
@@ -807,7 +852,7 @@ export class ModelSummaryService {
       : null;
     const run = await runModelSummary(first.kind, bytes, settings);
     const now = this.now();
-    return withTx(async (tx) => {
+    const done = await withTx(async (tx) => {
       // Checked again under the quote's lock: the quote may have moved on, or a new version arrived.
       await getQuoteForUpdate(tx, first.quote.id);
       const again = await this.authorizeReadAgain(tx, actor, quoteNumber, attachmentId);
@@ -816,6 +861,53 @@ export class ModelSummaryService {
         reason: again.previous?.reason ?? null,
         readNo: again.previous?.readNo ?? null,
       };
+      // Outside Quoting, a workbook the maps did read is read again only to add figures: a read that
+      // would drop or change one the approvers saw, or change the offer letter they approved (a Molds
+      // figure replacing Engineering's, a cell that now blocks the letter), is refused and nothing is
+      // inserted. The refusal is audited, and the button stays hidden until the maps change again.
+      if (again.addsOnly) {
+        const s = run.extraction;
+        const figuresKept = readOnlyAdds(
+          (again.previous?.fields ?? []).map((f) => ({
+            key: f.fieldKey,
+            itemNo: f.itemNo,
+            variantCol: f.variantCol,
+            state: f.state,
+            number: f.valueNumber,
+            text: f.valueText,
+            unit: f.unit,
+            date: f.valueDate,
+          })),
+          s.fields,
+        );
+        const letterKept =
+          figuresKept &&
+          !!this.opts.keepsOfferLetter &&
+          (await this.opts.keepsOfferLetter(tx, actor, quoteNumber, {
+            attachmentId: again.a.id,
+            status: s.status,
+            reason: s.reason,
+            fields: s.fields,
+          }));
+        if (!letterKept) {
+          await recordAudit(tx, actor, meta, {
+            at: now,
+            action: 'view',
+            entity: 'attachment',
+            entityId: again.a.id,
+            quoteId: again.a.quoteId,
+            after: {
+              event: READ_AGAIN_REFUSED_EVENT,
+              kind: again.kind,
+              version: again.a.version,
+              readNo: previous.readNo,
+              mapsKey: run.mapsKey,
+              why: figuresKept ? 'offer_letter' : 'figures',
+            },
+          });
+          return { refused: figuresKept ? ('offer_letter' as const) : ('figures' as const) };
+        }
+      }
       const readNo = await this.insertRead(
         tx,
         actor,
@@ -842,6 +934,17 @@ export class ModelSummaryService {
         },
       };
     });
+    // Thrown after the transaction, so the refusal's audit row is kept.
+    if ('refused' in done) {
+      throw new ServiceProblem(
+        409,
+        'would_change_figures',
+        done.refused === 'figures'
+          ? 'Reading the workbook again would change figures already approved. To change the costing, send the quote back to Quoting.'
+          : 'Reading the workbook again would change the offer letter already approved. To change the costing, send the quote back to Quoting.',
+      );
+    }
+    return done;
   }
 
   /**

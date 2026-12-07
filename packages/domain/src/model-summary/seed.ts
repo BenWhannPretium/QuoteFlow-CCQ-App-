@@ -198,13 +198,26 @@ export const PAYBACK_TEMPLATE_SEED: ModelSummaryTemplate = {
 const ERF_SUMMARY = 'Summary';
 
 /**
+ * The offer letter's Molds row, per item, from the costing `Summary` sheet's capital block: row 23,
+ * "Customer Funded", one column per size (V = the first size, W the second, X the third;
+ * `costing-template-structure.md`). Item n is the n-th size (FB-19: one item per size). The old PTF offer
+ * form built its mold cost from this figure; under D5 (no markup unless noted) it is the customer's tooling
+ * price, as Engineering's fallback is. **Proposed**, waiting on Gemma Cebolla. A blank or zero cell is no
+ * charge: the letter then uses Engineering's customer tooling price (`offer_mold_charge_source`).
+ */
+export const ERF_CUSTOMER_FUNDED_COLS = ['V23', 'W23', 'X23'] as const;
+
+const ERF_COSTING_NOTE =
+  'FB-14: for the ERF costing layout in use before the costing-template makeover. FB-40 (N1204-01): switched on; fields read the first variant column of the Summary sheet and the capital block; variants read row 4 (the label) and rows 16 (offer_piece_price, per 1,000 pieces proposed), 13, 18 and 22 of each column from B to P, stopping at the first empty label. Offer letter Molds: Customer Funded (row 23) of the capital block, V23 for item 1, W23 for item 2, X23 for item 3 (proposed). Gemma Cebolla to confirm the unit and the layout.';
+
+/**
  * FB-20 (F-070), FB-40 (N1204-01): the offer letter's piece price, read for **every variant column** of the
  * costing `Summary` sheet (row 16, "Target Price"; `costing-template-structure.md`). FB-20 seeded it as
  * `Summary!B16` for item 1, per piece. FB-40 reads it per variant and changes the unit to **per 1,000
  * pieces**: the record of the workbook read on 2026-12-04 says its Revenue formula treats row 16 as a price
  * per 1,000 (Revenue = price × volume / 1,000), and the cell is formatted `$#,##0.00`. **Proposed**: the unit
- * waits on Gemma Cebolla (question 1 in the FB-40 close-out). No cell for molds or change parts is known,
- * so neither is mapped.
+ * waits on Gemma Cebolla (question 1 in the FB-40 close-out). No cell for change parts is known, so it is
+ * not mapped; molds: see `ERF_CUSTOMER_FUNDED_COLS`.
  */
 export const ERF_OFFER_PIECE_PRICE_VARIANT_FIELD: NonNullable<
   ModelSummaryTemplate['variants']
@@ -274,7 +287,7 @@ export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
   kind: 'cost_model',
   active: true,
   provisional: true,
-  note: 'FB-14: for the ERF costing layout in use before the costing-template makeover. FB-40 (N1204-01): switched on; fields read the first variant column of the Summary sheet and the capital block; variants read row 4 (the label) and rows 16 (offer_piece_price, per 1,000 pieces proposed), 13, 18 and 22 of each column from B to P, stopping at the first empty label. Gemma Cebolla to confirm the unit and the layout.',
+  note: ERF_COSTING_NOTE,
   recognise: {
     sheet: ERF_SUMMARY,
     labels: [
@@ -366,6 +379,17 @@ export const ERF_COSTING_TEMPLATE_SEED: ModelSummaryTemplate = {
       headline: false,
       proposed: true,
     },
+    ...ERF_CUSTOMER_FUNDED_COLS.map((ref, i) => ({
+      key: 'offer_mold_charge',
+      label: `Customer funded tooling, size ${i + 1} (offer letter Molds)`,
+      unit: 'usd' as const,
+      type: 'number' as const,
+      sheet: ERF_SUMMARY,
+      ref,
+      itemNo: i + 1,
+      headline: false,
+      proposed: true,
+    })),
   ],
   variants: ERF_COSTING_VARIANTS_SEED,
   warnings: { nonPositive: [], hurdle: null },

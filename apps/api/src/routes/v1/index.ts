@@ -46,7 +46,7 @@ import type { GateService } from '../../services/gateService';
 import type { IntakeService } from '../../services/intake';
 import { ModelSummaryService } from '../../services/model-summary';
 import type { NotificationService } from '../../services/notificationService';
-import type { OfferLetterService } from '../../services/offer-letter';
+import { costingReadKeepsOfferLetter, type OfferLetterService } from '../../services/offer-letter';
 import type { OutcomeService } from '../../services/outcome';
 import type { OverrideService } from '../../services/overrideService';
 import type { PipelineService } from '../../services/pipeline';
@@ -162,6 +162,7 @@ export const v1Routes: FastifyPluginAsync<V1Options> = async (
   await app.register(modelSummaryRoutes, {
     service: new ModelSummaryService({
       store: fileStore,
+      keepsOfferLetter: costingReadKeepsOfferLetter,
       ...(deps.now ? { now: deps.now } : {}),
       ...(deps.modelSummaryBulkCap ? { bulkCap: deps.modelSummaryBulkCap } : {}),
     }),

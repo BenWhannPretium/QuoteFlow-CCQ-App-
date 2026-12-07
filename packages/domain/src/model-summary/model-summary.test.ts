@@ -437,7 +437,16 @@ describe('FB-20: per-item offer fields', () => {
       unit: 'usd_per_1000',
       proposed: true,
     });
-    expect(ERF_COSTING_TEMPLATE_SEED.fields.some((x) => x.key === 'offer_mold_charge')).toBe(false);
+    // The offer letter Molds: Customer Funded (row 23) of the capital block, one size per item.
+    expect(
+      ERF_COSTING_TEMPLATE_SEED.fields
+        .filter((x) => x.key === 'offer_mold_charge')
+        .map((x) => [x.ref, x.itemNo, x.unit]),
+    ).toEqual([
+      ['V23', 1, 'usd'],
+      ['W23', 2, 'usd'],
+      ['X23', 3, 'usd'],
+    ]);
     expect(parseModelSummaryTemplates(MODEL_SUMMARY_TEMPLATES_SEED)).toHaveLength(2);
   });
 });
