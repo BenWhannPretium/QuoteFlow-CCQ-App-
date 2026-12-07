@@ -8,11 +8,15 @@ QuoteFlow will let an AI assistant (Claude first, Microsoft 365 Copilot later) f
 
 So the only thing new in Entra is **one client app registration per assistant**, allowed to request the scope the web app already uses.
 
-**Not needed:** new app roles, new groups, Graph permissions, application (app-only) permissions, changes to `QuoteFlow-SPA`, changes to "Assignment required" on `QuoteFlow-API` (it stays **Yes**, L-10), API Management, or anything in production yet.
+**Not needed:** new app roles, new groups, Graph API permissions beyond the standard sign-in scopes (`openid`, `profile`, `offline_access`), application (app-only) permissions, changes to `QuoteFlow-SPA`, changes to "Assignment required" on `QuoteFlow-API` (it stays **Yes**, L-10), API Management, or anything in production yet.
 
 Every statement is marked **[verified]** (checked in this repository) or **[unverified]** (to confirm).
 
-## 0. Ben checks first: can he do it himself?
+## 0. Before anything: the API's client check is live (Ben)
+
+**Do none of steps 1 to 3 until this is done.** An Entra registration can get tokens for `QuoteFlow-API` as soon as it is created and consented, and today the API accepts a token from any client app **[verified: `apps/api/src/auth/entra.ts` does not read `azp`]**. Test and prod share `QuoteFlow-API` **[verified]**. So Ben first deploys the client check from `11-mcp-agents-plan.md` ("How it fits together") to **test and prod**: a token from an MCP client is treated as an agent request on every route, and a token from any client that is neither the web app nor listed is refused. Ben confirms it by `/api/v1/health` on both sites reporting a commit that contains it.
+
+## 0a. Ben checks next: can he do it himself?
 
 Ben is an **owner** of `QuoteFlow-API` and `QuoteFlow-SPA` (`06-azure-entra-setup.md` A8 step 3; A8a was done by Ben as owner) **[verified in the runbook]**. An owner can pre-authorize a client app on the API (step 3 below) without IT.
 
@@ -80,12 +84,13 @@ Users are then not asked to consent to QuoteFlow, as with the web app (A7 step 1
 
 ## 4. What Ben sends back to the repo (not IT)
 
-- The new client ids go into an app setting (proposed `ENTRA_MCP_CLIENT_IDS`, **[unverified]** name until built) so the API accepts MCP requests only from these clients, and records which one in `audit_event.client_app`.
-- Test and prod share `QuoteFlow-API` (decided 2026-11-02) **[verified]**, so these registrations will serve prod too. Prod stays off until D-MCP is decided (`04-decisions-and-risks.md`): the prod app setting stays empty, so prod refuses every MCP client.
+- The new client ids go into an app setting on test (proposed `ENTRA_MCP_CLIENT_IDS`, **[unverified]** name until built). The API then treats a token from these clients as an **agent** request on every route, whether it comes through `/mcp` or straight to `/api/v1`, and records which client in `audit_event.client_app`.
+- Test and prod share `QuoteFlow-API` (decided 2026-11-02) **[verified]**, so these registrations will serve prod too, and prod needs **no further Entra change**. Prod stays off until D-MCP is decided (`04-decisions-and-risks.md`): its app setting stays empty, so prod refuses every MCP client's token on every route (§0). Opening prod later is setting that value on the prod App Service.
 
 ## Why this is safe (for IT's review)
 
 - **Delegated only.** The assistant never has its own access; it acts as the user, with the user's roles and data scope (row-level security), and is audited as the user, marked with the client app.
-- **No decisions.** The API refuses agent requests on every route not on an explicit allow-list (drafts, Salesforce lookup and reads). Submitting a draft, gate decisions, outcomes, overrides and config are not on it.
+- **No decisions.** The API refuses agent requests on every route not on an explicit allow-list (drafts, Salesforce lookup and reads). Submitting a draft, gate decisions, outcomes, overrides and config are not on it. The API knows a request is an agent's from the token's client (`azp`), so this holds wherever the token is sent.
+- **No figures.** For an agent request the API strips price, margin and capital figures from what it returns.
 - **Same sign-in rules.** "Assignment required" stays on, so only people in a `SG-CCQ-*` group can get a token. Conditional Access policies that apply to `QuoteFlow-API` apply here too **[unverified: confirm no policy blocks sign-in from Claude's servers]**.
 - **Easy to switch off:** remove a client id from the app setting, or delete the client registration.
