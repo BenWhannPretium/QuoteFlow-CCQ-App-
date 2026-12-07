@@ -31,12 +31,23 @@ export interface RequestMeta {
   requestId?: string | undefined;
 }
 
+/**
+ * MCP-02: what a sign-in row records. The client comes from the current request's `Identity` (the dev
+ * `x-dev-client` header, the token's azp), never from the provisioning cache, so it is required here.
+ */
+export interface SignInMeta extends RequestMeta {
+  clientApp: string;
+}
+
 /** Persistence behind sign-in. Postgres in the app; an in-memory fake in unit tests. */
 export interface UserDirectory {
   /** Upsert `app_user` by oid, make `user_role` match the token, and load the data scope. */
   provision(identity: Identity): Promise<ProvisionedUser>;
-  /** Append a `sign_in` audit row unless the user already has one since `since`. True if written. */
-  recordSignIn(user: ProvisionedUser, since: Date, meta: RequestMeta): Promise<boolean>;
+  /**
+   * Append a `sign_in` audit row unless the user already has one from the same client since `since`.
+   * True if written. MCP-02: keyed on `meta.clientApp`, so a person's sign-in never hides an assistant's.
+   */
+  recordSignIn(user: ProvisionedUser, since: Date, meta: SignInMeta): Promise<boolean>;
   /** Boolean app settings, camelCased (`g1_enabled` → `g1Enabled`). */
   featureFlags(): Promise<Record<string, boolean>>;
 }
@@ -89,9 +100,9 @@ export function createPgDirectory(db: Database, now: () => Date = () => new Date
 
     recordSignIn: (user, since, meta) =>
       withRequestContext(db, user, async (tx) => {
-        // Serialized per user, so several API instances still write one row per window.
-        await lockKey(tx, `audit-sign-in:${user.userId}`);
-        if (await hasAuditSince(tx, user.userId, 'sign_in', since)) return false;
+        // Serialized per user and client, so several API instances still write one row per window.
+        await lockKey(tx, `audit-sign-in:${user.userId}:${meta.clientApp}`);
+        if (await hasAuditSince(tx, user.userId, 'sign_in', since, meta.clientApp)) return false;
         await insertAuditEvent(tx, {
           actorId: user.userId,
           actorRoles: [...user.roles],
@@ -101,6 +112,7 @@ export function createPgDirectory(db: Database, now: () => Date = () => new Date
           ip: meta.ip ?? null,
           userAgent: meta.userAgent ?? null,
           requestId: meta.requestId ?? null,
+          clientApp: meta.clientApp,
         });
         return true;
       }),
@@ -131,7 +143,7 @@ const sameRoles = (a: readonly Role[], b: readonly Role[]) =>
 
 /**
  * Provisioning with a 5-minute cache per oid (a role change in the token bypasses the cache, so
- * removed roles take effect on the next request) and one `sign_in` audit per user per 8 hours.
+ * removed roles take effect on the next request) and one `sign_in` audit per user per client per 8 hours.
  */
 export function createIdentityService(
   directory: UserDirectory,
@@ -142,6 +154,7 @@ export function createIdentityService(
   }: { now?: () => Date; cacheMs?: number; signInWindowMs?: number } = {},
 ) {
   const cache = new Map<string, { user: ProvisionedUser; at: number }>();
+  /** MCP-02: `${userId}:${clientApp}` → when this process last checked that sign-in. */
   const lastSignInCheck = new Map<string, number>();
 
   return {
@@ -157,16 +170,20 @@ export function createIdentityService(
         cache.set(identity.oid, { user, at: t });
       }
 
-      const checked = lastSignInCheck.get(user.userId);
+      // MCP-02: the client is this request's, from its Identity. Never from the oid-keyed `cache` or the
+      // ProvisionedUser it holds: a cache hit from a web request must not make an agent request look like web.
+      const clientApp = identity.client.clientApp;
+      const signInKey = `${user.userId}:${clientApp}`;
+      const checked = lastSignInCheck.get(signInKey);
       if (checked === undefined || t - checked >= signInWindowMs) {
         // Marked before the write: the page's first requests arrive together and each would record one.
         if (lastSignInCheck.size >= MAX_CACHE_ENTRIES) lastSignInCheck.clear();
-        lastSignInCheck.set(user.userId, t);
+        lastSignInCheck.set(signInKey, t);
         try {
-          await directory.recordSignIn(user, new Date(t - signInWindowMs), meta);
+          await directory.recordSignIn(user, new Date(t - signInWindowMs), { ...meta, clientApp });
         } catch (err) {
-          if (checked === undefined) lastSignInCheck.delete(user.userId);
-          else lastSignInCheck.set(user.userId, checked);
+          if (checked === undefined) lastSignInCheck.delete(signInKey);
+          else lastSignInCheck.set(signInKey, checked);
           throw err;
         }
       }

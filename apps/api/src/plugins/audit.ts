@@ -11,24 +11,31 @@ import { clientIp } from '../clientIp';
  *
  * - every **view** of a quote: a route sets `req.auditView`; after a successful response this plugin
  *   writes the row asynchronously, best effort (a failure is logged, never returned), debounced to one
- *   per user per quote per `viewDebounceMs` (10 min);
+ *   per user per client per quote per `viewDebounceMs` (10 min);
  * - every **mutation**, export, upload/download and config change: services call `recordAudit(tx, …)`
  *   inside the mutation's own transaction, so a failed mutation leaves no audit row;
  * - **sign-in**: the identity service (B-04).
  *
  * The database denies UPDATE/DELETE/TRUNCATE on audit_event for ccq_app and blocks them by trigger.
+ *
+ * MCP-02: every row a request writes records which client made it (`client_app`: `web`, `mcp-local`, or an
+ * Entra MCP client id), taken from the signed-in actor, never from a header the caller chooses. Rows written
+ * by jobs have no request and leave it null.
  */
 
 export interface AuditMeta {
   ip?: string | undefined;
   userAgent?: string | undefined;
   requestId?: string | undefined;
+  /** MCP-02: `req.actor.clientApp` (from the identity: the dev `x-dev-client` header or the token's azp). */
+  clientApp?: string | undefined;
 }
 
 export const auditMeta = (req: FastifyRequest): AuditMeta => ({
   ip: clientIp(req),
   userAgent: req.headers['user-agent'],
   requestId: req.id,
+  clientApp: req.actor?.clientApp,
 });
 
 export interface AuditEntry {
@@ -78,6 +85,7 @@ export async function recordAudit(db: DbOrTx, actor: Actor, meta: AuditMeta, ent
     ip: meta.ip ?? null,
     userAgent: meta.userAgent ?? null,
     requestId: meta.requestId ?? null,
+    clientApp: meta.clientApp ?? null,
     createdBy: actor.userId,
   });
 }
@@ -92,7 +100,7 @@ export interface AuditRecorderOptions {
   database?: Database | undefined;
   log: FastifyBaseLogger;
   now?: (() => Date) | undefined;
-  /** One view row per user per quote per window. Default 10 minutes. */
+  /** One view row per user per client per quote per window. Default 10 minutes. */
   viewDebounceMs?: number;
 }
 
@@ -101,7 +109,7 @@ const MAX_TRACKED_VIEWS = 5_000;
 export class AuditRecorder {
   readonly viewDebounceMs: number;
   private readonly now: () => Date;
-  /** `${userId}:${quoteId}` → when this process last wrote (or is writing) that view. */
+  /** `${userId}:${clientApp}:${quoteId}` → when this process last wrote (or is writing) that view. */
   private readonly recentViews = new Map<string, number>();
   private readonly pending = new Set<Promise<void>>();
 
@@ -113,12 +121,17 @@ export class AuditRecorder {
   /**
    * Queue a view audit (fire-and-forget). Debounced in memory first, then re-checked in the database
    * under an advisory lock, so several API instances still write one row per window.
+   *
+   * MCP-02: keyed on the client too (memory, lock and the database re-check), so a person's view in the web
+   * app never hides an assistant's read of the same quote minutes later, or the reverse. The client is the
+   * one the row records (`meta.clientApp`), so the key and the row cannot disagree.
    */
   scheduleView(actor: Actor, meta: AuditMeta, target: AuditViewTarget): void {
     const database = this.opts.database;
     if (!database) return;
     const at = this.now();
-    const key = `${actor.userId}:${target.quoteId}`;
+    const clientApp = meta.clientApp ?? null;
+    const key = `${actor.userId}:${clientApp}:${target.quoteId}`;
     const last = this.recentViews.get(key);
     if (last !== undefined && at.getTime() - last < this.viewDebounceMs) return;
     this.recentViews.set(key, at.getTime());
@@ -127,7 +140,9 @@ export class AuditRecorder {
     const since = new Date(at.getTime() - this.viewDebounceMs);
     const write = withRequestContext(database, contextFromActor(actor), async (tx) => {
       await lockKey(tx, `audit-view:${key}`);
-      if (await hasQuoteAuditSince(tx, actor.userId, target.quoteId, 'view', since)) return;
+      if (await hasQuoteAuditSince(tx, actor.userId, target.quoteId, 'view', since, clientApp)) {
+        return;
+      }
       await recordAudit(tx, actor, meta, {
         action: 'view',
         entity: target.entity,

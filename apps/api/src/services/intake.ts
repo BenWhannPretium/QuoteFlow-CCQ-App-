@@ -377,6 +377,7 @@ export class IntakeService {
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
+        clientApp: meta.clientApp ?? null,
         createdBy: actor.userId,
       });
       return this.toDto(tx, row);
@@ -526,6 +527,7 @@ export class IntakeService {
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
+        clientApp: meta.clientApp ?? null,
         createdBy: actor.userId,
       });
       return this.toDto(tx, row);
@@ -619,6 +621,7 @@ export class IntakeService {
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
+        clientApp: meta.clientApp ?? null,
         createdBy: actor.userId,
       });
     });
@@ -687,7 +690,12 @@ export class IntakeService {
     actor: Actor,
     data: IntakeDraftData,
     now: Date,
-    audit: { ip: string | null; userAgent: string | null; requestId: string | null },
+    audit: {
+      ip: string | null;
+      userAgent: string | null;
+      requestId: string | null;
+      clientApp: string | null;
+    },
     quoteId: string | null,
   ): Promise<string> {
     const c = data.customer!;
@@ -758,6 +766,7 @@ export class IntakeService {
       ip: meta.ip ?? null,
       userAgent: meta.userAgent ?? null,
       requestId: meta.requestId ?? null,
+      clientApp: meta.clientApp ?? null,
     };
 
     // A rework draft goes back into its own quote (same number); anything else creates a quote.
