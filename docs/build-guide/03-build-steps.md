@@ -2708,7 +2708,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 | Ranger AI assist (suggested score, missing fields, drawing inference, similar quotes) | P1 | Contract execution (X-86); D-22 |
 | Guided onboarding walkthrough per role | P1 | — |
 | D&A-certified analytics on the Fabric mirror (the mirror itself moved into MVP as B-27, L-8) | P1 | Brennan Paul |
-| MCP / API for Copilot and Cowork agents, user-scoped | P2 | IT agent-identity pattern |
+| MCP / API for Copilot and Cowork agents, user-scoped. **Plan written 2026-12-07:** [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md); Phase 0 (local, synthetic, no IT change) needs nothing below | P2 (Ben to decide whether Phase 0 runs now, D-MCP) | Phase 1 only: one client app registration per assistant ([`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md)) and D-MCP's data approval. User-delegated sign-in replaces the "IT agent-identity pattern" |
 | Full decision log and corrections ledger | P2 | Knowledge Steward |
 | Post-award hand-off view (Nicole, Anne) | P2 | D-14 |
 | Visit-to-win analysis | P2 | — |

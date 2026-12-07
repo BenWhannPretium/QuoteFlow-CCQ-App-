@@ -1,0 +1,136 @@
+# 11 · QuoteFlow for AI assistants (MCP): plan
+
+**Written:** 2026-12-07 (Ben, with Claude Code). **Status:** plan only, nothing built. **Backlog row:** "MCP / API for Copilot and Cowork agents, user-scoped" (`03-build-steps.md`, post-MVP backlog), still **P2** until Ben moves it. **Decision:** D-MCP (`04-decisions-and-risks.md` §2). **IT request:** [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md).
+
+Every statement below is marked **[verified]** (checked in this repository on 2026-12-07) or **[unverified]** (an assumption about a client, Microsoft or Pretium that someone must confirm).
+
+## Why
+
+Filling in QuoteFlow by hand is the part users are most likely to resist. Most answers already exist in RFQ emails, drawings, bid files and Salesforce. An AI assistant the user already works in (Claude, or Microsoft 365 Copilot / Cowork) can collect them and fill QuoteFlow's fields, if QuoteFlow exposes a safe way in. **MCP** (Model Context Protocol) is the standard way to do that: QuoteFlow publishes a small set of tools, and the assistant calls them as the signed-in user.
+
+What users get:
+- **A pre-filled intake draft.** The KAM pastes or forwards the customer thread and gets back a draft with most fields filled and only the gaps listed.
+- **Questions only about the gaps.** The assistant asks for exactly what the draft check says is missing.
+- **A visible source for every AI-filled value** ("from the RFQ email, 11/3"), so Engineering can trust it.
+- **Later: capacity evidence.** Up to 50 repeating rows from the engineer's capacity workbook, the most tedious entry in the app.
+
+## What it is not
+
+- **AI never decides (rule 9).** The assistant writes **drafts and suggestions only**. It never submits a draft, decides a gate, records an outcome, applies an override or changes config. A person does that in the app.
+- **Not a second path to the database.** The MCP layer calls the QuoteFlow API. Every request goes through the same Entra validation, permission check (`packages/domain/src/policy`), row-level security and audit as the web app.
+- **Not hosted outside Azure.** A third-party host was considered and rejected (2026-12-07): the MCP layer needs a QuoteFlow behind it, so a third-party proof of concept means running the whole app there with dev sign-in exposed on the internet. Local development needs no hosting at all.
+
+## How it fits together
+
+```
+Claude Desktop / Claude Code (Phase 0)            Claude.ai or Copilot / Cowork (Phase 1+)
+        │ stdio                                            │ HTTPS + Entra OAuth (user-delegated)
+        ▼                                                  ▼
+packages/mcp  (tools, instructions)   ── same code ──►  /mcp route on the QuoteFlow API (App Service)
+        │ QuoteFlowClient: HTTP + x-dev-user                │ QuoteFlowClient: in-process, caller's own token
+        ▼                                                  ▼
+          QuoteFlow API /api/v1  →  policy  →  RLS  →  audit_event   (unchanged)
+```
+
+- **`packages/mcp`** holds the tool definitions and the assistant instructions. It depends on `packages/contracts` for the zod schemas, **not** on `packages/db`.
+- The tools call QuoteFlow through a **`QuoteFlowClient` interface**, the same pattern as `SF_MODE` and `FILESTORE_MODE`:
+  - **local:** HTTP to `localhost:3000/api/v1` with the `x-dev-user` header (`AUTH_MODE=dev`, `apps/api/src/auth/dev.ts`) **[verified]**, plus a new dev-only `x-dev-client: mcp-local` header that marks the request as an agent's (P0-3);
+  - **hosted:** the `/mcp` route on the API itself, which passes the caller's bearer token to the API's own routes (for example Fastify's `app.inject`) so every check runs unchanged **[unverified: confirm `inject` keeps the request context, RLS transaction and audit metadata; otherwise call the services with the same actor]**.
+- **Sign-in when hosted.** The assistant's Entra app asks for the **existing** `access_as_user` scope on `QuoteFlow-API`. The token then has the same audience, scope and `CCQ.*` roles as the web app's, and `apps/api/src/auth/entra.ts` validates it as it does today, plus the one new `azp` check below **[verified for the validator; unverified that each client can sign in to Entra with a pre-registered client, since Entra has no dynamic client registration]**. Because `/mcp` lives on the same API, the user's token is never passed on to another service.
+- **The token says whether it is an agent, not the route it arrives on.** The token's `azp` claim is the client app's id. Today the validator does not read it **[verified]**, so any client app consented for `access_as_user` is accepted. The new check in `entra.ts`:
+  - `azp` is the `QuoteFlow-SPA` client id: a web request (`client_app = 'web'`);
+  - `azp` is in `ENTRA_MCP_CLIENT_IDS`: an **agent** request (`channel: 'agent'`, `client_app = azp`) on **every** route, so an assistant's token sent straight to `/api/v1` gets the same limit (P0-3) as one sent through `/mcp`;
+  - any other `azp`: 401.
+
+  **This check must be deployed on test and prod before any MCP client registration exists** (`12` §0), because test and prod share `QuoteFlow-API` and an Entra registration can get tokens as soon as it is created and consented.
+
+## Phases
+
+| Phase | Where | Sign-in | Data | Needs from others |
+|---|---|---|---|---|
+| **0. Local** | Ben's machine: stdio server in Claude Desktop or Claude Code, against the local stack | `AUTH_MODE=dev` personas | **Synthetic only** (`pnpm db:seed --synthetic`) | Nothing |
+| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | First the `azp` check live on test and prod (`12` §0). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
+| **2. Pilot** | test, a few named KAMs and engineers | as Phase 1 | as Phase 1 | Pilot users with the assistant licensed **[unverified: who holds Claude or M365 Copilot seats]** |
+| **3. Production** | `/mcp` on prod | as Phase 1 | Production | No new Entra change (test and prod share `QuoteFlow-API`, `12` §4): set `ENTRA_MCP_CLIENT_IDS` on the prod App Service after D-MCP |
+
+**Phase 0 needs no admin access, no hosting and no approvals**, and it is most of the work. Phase 1 changes only how the tools sign in.
+
+## Phase 0: what to build
+
+Small pull requests, between UAT fixes. Each item lists what "done" means.
+
+### P0-1 · `packages/mcp` and the local server
+
+- New workspace package with the TypeScript MCP SDK (`@modelcontextprotocol/sdk`; not in the repo today **[verified]**), a `QuoteFlowClient` interface, a fake for unit tests and the local HTTP implementation.
+- A stdio entry point (`pnpm mcp:local`) that reads `QUOTEFLOW_API_URL` and `QUOTEFLOW_DEV_PERSONA` and **refuses to start unless the data is synthetic**: `GET /auth/config` must report `authMode: 'dev'`, `environment: 'local'` and `sfMode: 'fake'`. The response reports `authMode` and `environment` today **[verified]** but not `SF_MODE`; add it. Dev sign-in alone proves nothing about the data: `config.ts` accepts `SF_MODE=live` with `AUTH_MODE=dev` outside prod **[verified]**. The local database must be the synthetic seed (rule 8); the guard cannot check that, so the package's README says so.
+- **Done when:** Claude Desktop lists the tools; a unit test runs every tool against the fake; a unit test shows the entry point refusing `environment: 'test'` and `sfMode: 'live'`.
+
+### P0-2 · The tools
+
+Task-shaped, few, and built on routes that exist. Every tool maps to **one route** and needs the permission that route already declares **[verified, 2026-12-07]**.
+
+| Tool | Route | Permission | Notes |
+|---|---|---|---|
+| `get_intake_schema` | `GET /config/public` plus the intake contracts (`packages/contracts/src/intake.ts`) as JSON Schema | `quote.read` | The live value lists, required fields and limits, so the assistant never invents a pick-list code. Read from config (rule 4), never copied into the tool |
+| `find_opportunity` | `GET /salesforce/opportunities` | `quote.create` | Salesforce is the front door (rule 6) |
+| `get_opportunity` | `GET /salesforce/opportunities/:id` | `quote.read` | Includes what the intake already pre-fills from Salesforce (FB-32) |
+| `start_intake_draft` | `POST /quotes/drafts` | `quote.create` | Returns 422 for a code that is not an active value-list entry **[verified]** |
+| `update_intake_draft` | `PATCH /quotes/drafts/:id` | `quote.create` | Partial updates, one section at a time |
+| `check_intake_draft` | `GET /quotes/drafts/:id` | `quote.create` | Returns the blocking and warning evaluation (`evaluateIntake`, `packages/domain/src/intake/intake.ts`) **[verified]**: the "what is still missing" list |
+| `attach_to_draft` | `POST /quotes/drafts/:id/attachments` | `quote.create` | Only the intake kinds in `attachment_kinds_by_place.intake` **[verified]** |
+| `get_quote` | `GET /quotes/:quoteNumber` | `quote.read` | Read only; returns the fields needed to fill a form, not every figure (see "Data" below) |
+
+**Never exposed:** submitting or discarding a draft, gate decisions, lead review, overrides, outcomes, offer letters, config, admin, exports.
+
+- **Done when:** each tool has a test for an allowed and a denied persona (the CLAUDE.md "routes" rule applied to tools).
+
+### P0-3 · The agent limit (server-side, not "we left the tool out")
+
+- The actor carries `channel: 'agent'` whenever **the identity** says so, never because of the route the request came in on:
+  - **hosted:** the token's `azp` is an MCP client id (see "How it fits together");
+  - **local:** dev sign-in maps the `x-dev-client: mcp-local` header to `channel: 'agent'` and `client_app = 'mcp-local'`. The header exists only under `AUTH_MODE=dev`, which cannot run in production **[verified, `config.ts`]**, and the local `QuoteFlowClient` always sends it (unit test).
+- In the API, **agent requests may only reach routes marked `agentAllowed: true`**; everything else returns 403 problem+json. Default deny, so a route added later is closed to agents until someone opens it on purpose.
+- **The API trims what agents read**, not only the tool: for an agent request, `GET /quotes/:quoteNumber` strips the commercial fields through the existing redaction machinery (`packages/domain/src/policy/redact.ts`, which strips them for Finance today). So the assistant's vendor never receives a price, margin or capital figure, whichever way the token is used.
+- Why a route allow-list and not a permission list: **submitting a draft needs the same permission as creating one** (`quote.create` on `POST /quotes/drafts/:id/submit`) **[verified]**, so removing permissions cannot stop an agent from submitting.
+- **Done when:** a test walks every route in the route inventory (`docs/security/route-inventory.md`) and asserts that only the allow-listed ones accept an agent request, and that a gate decision or a draft submit from an agent is refused even for a role that holds the permission. The test builds the agent actor **through the real sign-in code** (a token whose `azp` is an MCP client id, sent straight to `/api/v1`; and a dev request with `x-dev-client`), not by setting the channel by hand. A further test shows an agent's `GET /quotes/:quoteNumber` has no commercial fields.
+
+### P0-4 · Which client, and where each value came from
+
+- **`audit_event.client_app`** (text, nullable): `web`, `mcp-local`, or the MCP client's id. Set on every row. `audit_event` has `user_agent` today but no trustworthy client field **[verified]**. Mirror-safe (text, rule 10); it is a new column on an append-only table, nothing is updated.
+- **The audit debounces must include the client.** Quote views are written once per user and quote every 10 minutes (`AuditRecorder.scheduleView`, `apps/api/src/plugins/audit.ts`, key `userId:quoteId`), and sign-ins once per user per window (`recordSignIn`, `apps/api/src/auth/directory.ts`) **[verified]**. Left as they are, a KAM's browser view would hide the assistant's read of the same quote minutes later. Key both on the client too (`userId:clientApp:quoteId`, with the database re-checks filtered on `client_app`).
+- **`field_provenance`** (new table, mirror-safe): draft or quote id, field path, source kind (`email`, `drawing`, `bid_file`, `salesforce`, `user`, …), a short source note, the client app, who accepted it and when. The intake wizard shows a small "AI-filled: from RFQ email, 11/3" marker; editing the field clears it.
+- **Done when:** both migrations pass `pnpm release:upgrade-check` and the Fabric guard tests; the marker shows in the wizard (one Playwright path); a test shows a web view and an agent's `get_quote` of the same quote within 10 minutes write **two** view rows, and a web and an agent sign-in in one window write two sign-in rows.
+
+### P0-5 · How the assistant should work
+
+- A short **`get_instructions`** tool (and the same text as an MCP prompt), served by QuoteFlow so it updates with a deploy. It says how to work, not what the fields are:
+  - which sources to read first (the customer thread, attachments, Salesforce);
+  - never guess engineering judgments (cavitation, cycle time, capacity) or prices;
+  - call `check_intake_draft` and ask the user only about what it lists;
+  - always tell the user the draft is ready to review in QuoteFlow, with the link; never say it was submitted.
+- The same text packaged as a **Claude skill** (and later a Cowork plugin) as a fallback. "Skills over MCP" is not relied on **[unverified: client support as of 2026-12]**.
+
+### P0-6 · Demo
+
+- A script for a 10-minute demo on synthetic data: a synthetic RFQ email and drawing in, a pre-filled draft out, the gap questions, then the KAM reviews and submits in the app.
+- **Done when:** run end to end once in Claude Desktop, and timed against filling the same draft by hand.
+
+## Later (not Phase 0)
+
+- **Engineering and capacity evidence.** These are edited live on assigned quotes, not in a draft, so AI values must land as **suggestions** the engineer accepts in the app, not as direct writes. Needs a suggestion table and UI. The `capacity.edit` permission and the assignee rules are unchanged.
+- **Cowork form widget** (MCP Apps): the pre-filled intake shown inside Copilot for review **[unverified: Cowork support and the widget format]**.
+- **Forward-to-quote** by email: the mailbox side needs Graph mail read, a separate IT ask.
+
+## Data and safety
+
+- **Synthetic only until D-MCP is decided.** Phase 0 never touches test or prod (P0-1 enforces it). Rule 8 applies.
+- **The assistant's vendor sees what the API returns to it.** Every role but Finance reads commercial figures (rule 2), so the API strips them from agent requests (P0-3), and the tools return only what filling a form needs, never pricing-history records. Which assistant may see customer names and commercial figures is an IT and D&A decision (D-MCP). **[unverified]** whether Microsoft 365 Copilot's tenant boundary and Pretium's Claude agreement are treated differently.
+- **Prompt injection.** The assistant reads customer emails and then writes to QuoteFlow. Drafts only, the agent route allow-list, human submit and visible provenance together keep a bad email from doing more than putting a wrong value in a draft someone reviews.
+- **Rate limits** on `/mcp` per user, and every tool call audited like any other request (rule 3).
+
+## Open questions (in D-MCP)
+
+1. Which assistant first: Claude or Copilot / Cowork? Depends on who holds seats.
+2. Data approval: may the chosen assistant see test data (production Salesforce data) in Phase 1?
+3. Priority: stays P2, or a time-boxed Phase 0 now? (Ben)
+4. Which section saves the most time: intake (33 KAM fields at intake is Copilot's count, **[unverified]**) or capacity evidence? Ask two KAMs and Jim's team before building past intake.

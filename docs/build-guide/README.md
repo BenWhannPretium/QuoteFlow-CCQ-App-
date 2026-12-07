@@ -24,6 +24,8 @@ QuoteFlow replaces the legacy ERF application for new-business quotes that need 
 | [`06-azure-entra-setup.md`](06-azure-entra-setup.md) | Step-by-step runbook for the Entra + Azure session (IT / Dev labelled), first deploy, deploying updates, developer permissions, troubleshooting |
 | [`07-fabric-mirroring-setup.md`](07-fabric-mirroring-setup.md) | Step-by-step runbook for Fabric mirroring of the test database (B-27, L-8): Fabric settings and workspace, Postgres preparation, creating the mirror, the tie-out, QuoteFlow's deploy and health hooks, troubleshooting. Portal only, no Cloud Shell |
 | [`08-prod-azure-it-request.md`](08-prod-azure-it-request.md) | What IT provisions for production (B-22): providers, `rg-ccq-prod`, Owner for Ben, policy and quota checks, alert mailbox, Entra groups. Portal only; prod uses test's public network posture (2026-11-12) |
+| [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md) | **Plan only (2026-12-07):** QuoteFlow for AI assistants over MCP (Claude, then Copilot / Cowork). AI fills drafts, never decides; Phase 0 runs locally on synthetic data with no IT change; the tools, the agent route allow-list, field provenance. Decision D-MCP |
+| [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md) | What IT (or Ben, as owner of `QuoteFlow-API`) sets up in Entra for Phase 1: one client app registration per assistant, pre-authorized for `access_as_user`, only after the API's client (`azp`) check is live. No new roles or groups, and no Graph API permissions beyond the standard sign-in scopes (`openid`, `profile`, `offline_access`) |
 
 Elsewhere in the repo:
 
