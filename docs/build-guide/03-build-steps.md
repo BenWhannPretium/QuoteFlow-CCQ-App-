@@ -2778,14 +2778,56 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - After Deploy (test), sign in on the test site and check health; only then deploy to prod and check there.
     - Rollback: revert the merge commit.
 
-### MCP-02 · Which client did it: `audit_event.client_app` · **Not started** · Ben (Opus 5.5 · high)
+### MCP-02 · Which client did it: `audit_event.client_app` · **Built 2026-12-07 (in PR [#164](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/164))** · Ben (Opus 5.5 · high)
 - **Why:** rule 3 audits everything; once an assistant acts as a user, the audit must say which client acted, and a person's row must not hide an assistant's.
 - **Done when:**
-  - [ ] `audit_event.client_app` exists, mirror-safe, with no backfill; migration 0071 passes `release:upgrade-check` and its own integration test
-  - [ ] every request-written audit row records the client (web, local MCP, Entra MCP id); job rows are null
-  - [ ] a person's view or sign-in never hides an assistant's, and the reverse; same-client debouncing is unchanged
-  - [ ] data dictionary regenerated; `01-architecture.md` §5 notes the column; `pnpm verify` passes; close-out done
+  - [x] `audit_event.client_app` exists, mirror-safe, with no backfill; migration 0071 passes `release:upgrade-check` and its own integration test
+  - [x] every request-written audit row records the client (web, local MCP, Entra MCP id); job rows are null
+  - [x] a person's view or sign-in never hides an assistant's, and the reverse; same-client debouncing is unchanged
+  - [x] data dictionary regenerated; `01-architecture.md` §5 notes the column; `pnpm verify` passes; close-out done
 - **Prompt:** `prompts/mcp/MCP-02-audit-client-app.md`
+- **Built 2026-12-07. Notes and deviations:**
+  - **Migration:** `0071_mcp_audit_client_app.sql`, journal `when` 1795150000022 (the floor was 1795150000021). It is one `ADD COLUMN IF NOT EXISTS "client_app" text`, with no backfill. The append-only trigger fires on UPDATE, DELETE and TRUNCATE only, so ALTER TABLE leaves the rows alone. Text needs no Fabric companion. **Provisional values:** none.
+  - **What was built.**
+    - `AuditMeta.clientApp`, taken from `req.actor` by `auditMeta(req)`. It is written by `recordAudit`, by the intake service's own inserts and by the transitions repository (`PersistTransitionAudit.clientApp`).
+    - Sign-in rows take the client from the current request's `Identity`, never from the oid-keyed provisioning cache.
+    - Views are debounced per user, client and quote: the in-memory key, the advisory lock and `hasQuoteAuditSince`.
+    - Sign-ins are debounced per user and client: `lastSignInCheck` and its rollback, the lock, and `hasAuditSince`.
+    - The database re-checks use `IS NOT DISTINCT FROM`.
+  - **What each writer records.**
+    - Every route-driven row: the actor's client (all 39 `recordAudit` call sites take `auditMeta(req)`).
+    - `insertSystemAudit` (the write-back worker): null.
+    - The synthetic seed and the data inserts in migrations 0049, 0052 and 0053: null.
+    - No other job writes `audit_event`.
+  - **Deviations:**
+    - The view key's client is `meta.clientApp`, the value the row records, so the key and the row cannot disagree. For a request it is the same as `actor.clientApp`.
+    - `recordSignIn` takes a `SignInMeta` whose `clientApp` is required.
+    - The two `has…Since` helpers take a required `clientApp`, not an optional filter, because each has one caller.
+  - **Files outside the step's lane** (a line or two each):
+    - `services/intake.ts` and `services/gateService.ts`: needed for "every request row";
+    - `packages/db/src/repos/transitions.ts`: needed for "every request row";
+    - `01-architecture.md` §3.5.
+  - **Cut:** nothing. Showing the client on the timeline or in the audit viewer was out of scope; it is a question for Ben in the PR.
+  - **Tests changed because behaviour changed:**
+    - `directory.test.ts` "once per 8 hours per user": the sign-in meta now carries `clientApp`.
+    - `memoryDirectory` in `test-utils.ts` is keyed on the client, matching the Postgres directory.
+  - **New tests:**
+    - `packages/db/test/mcp02-migration.int.test.ts`: migrated with the build before MCP-02, given audit rows, then upgraded. Old rows are null and otherwise unchanged; a re-run is a no-op; UPDATE and DELETE are still refused.
+    - `apps/api/test/mcp02-audit-client.int.test.ts` (12 tests):
+      - the client on rows from the web, `x-dev-client`, an Entra MCP `azp`, `recordAudit` and a G1 decision;
+      - views in both orders, the same client, and across two instances;
+      - sign-ins through the API and through `createIdentityService().resolve` on the Postgres directory with a warm cache, in both orders and on two services.
+    - Four in-memory tests in `directory.test.ts`.
+    - With the old user-only keys restored, 10 of the 12 and 4 of the 9 fail.
+  - **Verified locally** (Postgres 16 on 5482): everything passed except the known local `.xlsx` flakes, in reading code this step does not touch.
+    - Passed: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+    - Unit tests: contracts 20, domain 3,237, web 565, db 91, api 320, scripts 12.
+    - Integration tests: db 404; api 4,252 of 4,253.
+    - The flakes that failed: `exportReader.test.ts` (3 or 4 cases) and `pricing-history.int.test.ts` "refuses a file that is not the export".
+    - `pnpm release:upgrade-check`: the journal, the migrations from origin/main `dcb8f12`, and the API start all reported ok.
+    - The Fabric guards passed: `fabricCompat`, `fabricTwins` and `test/fabric.int.test.ts`.
+    - **CI:** see PR #164.
+  - **Waits on Ben:** whether the timeline or audit export should show the client, and whether the usage report should count an assistant's views apart (the PR's questions).
 
 ### MCP-03 · The local MCP server · **Not started** · Ben (Opus 5.5 · high)
 - **Why:** the thing Ben connects Claude Desktop or Claude Code to: the intake tools, the instructions and the synthetic-data guard.

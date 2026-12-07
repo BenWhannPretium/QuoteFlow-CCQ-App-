@@ -607,6 +607,7 @@ export class GateService {
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
+        clientApp: meta.clientApp ?? null,
       });
       // FB-38 (N1203-10; switched off in the seed): a send-back to the KAM sends the quote's open field
       // flags with it; a decision that moves the quote on clears them. Same transaction as the decision.

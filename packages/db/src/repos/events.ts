@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 
 import type { DbOrTx } from '../client';
 import { activityEvent, auditEvent, notification } from '../schema/index';
@@ -11,12 +12,21 @@ export async function insertAuditEvent(db: DbOrTx, values: NewAuditEvent) {
   return row!;
 }
 
-/** Whether `actorId` has an `action` audit row at or after `since` (e.g. the sign-in window). */
+/** MCP-02: `client_app IS NOT DISTINCT FROM $1`, so a null client matches only null. */
+export const sameClient = (clientApp: string | null): SQL =>
+  sql`${auditEvent.clientApp} is not distinct from ${clientApp}`;
+
+/**
+ * Whether `actorId` has an `action` audit row from the same client at or after `since` (e.g. the sign-in
+ * window). MCP-02: the client is part of the key, so a person's sign-in never hides an assistant's, or the
+ * reverse. Null matches null.
+ */
 export async function hasAuditSince(
   db: DbOrTx,
   actorId: string,
   action: NewAuditEvent['action'],
   since: Date,
+  clientApp: string | null,
 ): Promise<boolean> {
   const rows = await db
     .select({ id: auditEvent.id })
@@ -26,6 +36,7 @@ export async function hasAuditSince(
         eq(auditEvent.actorId, actorId),
         eq(auditEvent.action, action),
         gte(auditEvent.at, since),
+        sameClient(clientApp),
       ),
     )
     .limit(1);

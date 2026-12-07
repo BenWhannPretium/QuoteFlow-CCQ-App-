@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Role } from '@ccq/domain';
 
 import type { AppDeps } from './app';
-import type { ProvisionedUser, RequestMeta, UserDirectory } from './auth/directory';
+import type { ProvisionedUser, SignInMeta, UserDirectory } from './auth/directory';
 import { loadConfig, type AppConfig } from './config';
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
@@ -26,7 +26,7 @@ export function fakeDb(up = true): AppDeps['db'] {
 /** In-memory UserDirectory for unit tests: same contract as the Postgres one. */
 export function memoryDirectory(flags: Record<string, boolean> = { g1Enabled: true }) {
   const users = new Map<string, ProvisionedUser>();
-  const signIns: { userId: string; at: Date; meta: RequestMeta }[] = [];
+  const signIns: { userId: string; at: Date; meta: SignInMeta }[] = [];
   let provisionCalls = 0;
   const directory: UserDirectory = {
     provision(identity) {
@@ -44,7 +44,10 @@ export function memoryDirectory(flags: Record<string, boolean> = { g1Enabled: tr
       return Promise.resolve(user);
     },
     recordSignIn(user, since, meta) {
-      const recent = signIns.some((s) => s.userId === user.userId && s.at >= since);
+      // MCP-02: one per user per client, as the Postgres directory.
+      const recent = signIns.some(
+        (s) => s.userId === user.userId && s.meta.clientApp === meta.clientApp && s.at >= since,
+      );
       if (!recent) signIns.push({ userId: user.userId, at: new Date(), meta });
       return Promise.resolve(!recent);
     },

@@ -286,6 +286,8 @@ export interface PersistTransitionAudit {
   ip?: string | null;
   userAgent?: string | null;
   requestId?: string | null;
+  /** MCP-02: which client made the request (`audit_event.client_app`). */
+  clientApp?: string | null;
 }
 
 /** Whether a decision has ever been recorded at `gateKey` on this quote (DR-cross-cutting-01). */
@@ -447,6 +449,7 @@ export async function persistTransition(
     ip: audit.ip ?? null,
     userAgent: audit.userAgent ?? null,
     requestId: audit.requestId ?? null,
+    clientApp: audit.clientApp ?? null,
     createdBy: record.decidedBy,
   });
 
@@ -533,6 +536,7 @@ export async function resumeQuoteAtStage(
     ip: audit.ip ?? null,
     userAgent: audit.userAgent ?? null,
     requestId: audit.requestId ?? null,
+    clientApp: audit.clientApp ?? null,
     createdBy: actorId,
   });
   return updated!;

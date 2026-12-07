@@ -2,19 +2,24 @@ import { and, desc, eq, gte, lt, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import type { DbOrTx } from '../client';
-import type { NewAuditEvent } from './events';
+import { sameClient, type NewAuditEvent } from './events';
 import { appUser, auditEvent, quote } from '../schema/index';
 
 // Usage audit (F-12, B-09): reads for the admin viewer, the CSV export and the adoption report.
 // RLS: a ccq_app caller reads every row only as Leadership/Admin (otherwise just their own).
 
-/** Whether the actor already has an `action` row on this quote at or after `since` (view debounce). */
+/**
+ * Whether the actor already has an `action` row on this quote from the same client at or after `since`
+ * (view debounce). MCP-02: the client is part of the key, so a person's view in the web app never hides
+ * an assistant's read of the same quote, or the reverse. Null matches null (`IS NOT DISTINCT FROM`).
+ */
 export async function hasQuoteAuditSince(
   db: DbOrTx,
   actorId: string,
   quoteId: string,
   action: NewAuditEvent['action'],
   since: Date,
+  clientApp: string | null,
 ): Promise<boolean> {
   const rows = await db
     .select({ id: auditEvent.id })
@@ -25,6 +30,7 @@ export async function hasQuoteAuditSince(
         eq(auditEvent.quoteId, quoteId),
         eq(auditEvent.action, action),
         gte(auditEvent.at, since),
+        sameClient(clientApp),
       ),
     )
     .limit(1);
