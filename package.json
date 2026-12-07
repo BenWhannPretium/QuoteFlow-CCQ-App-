@@ -28,7 +28,8 @@
     "db:dictionary": "pnpm --filter @ccq/db db:dictionary",
     "db:sf-fixture": "pnpm --filter @ccq/db db:sf-fixture",
     "uat:defects": "pnpm --filter @ccq/db uat:defects",
-    "release:upgrade-check": "pnpm --filter @ccq/db release:upgrade-check"
+    "release:upgrade-check": "pnpm --filter @ccq/db release:upgrade-check",
+    "mcp:local": "node packages/mcp/quoteflow-mcp.mjs"
   },
   "prettier": "@ccq/config/prettier",
   "devDependencies": {
