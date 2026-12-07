@@ -26,7 +26,7 @@
    - migration 0071 with its journal entry and snapshot;
    - `packages/db/src/repos/audit.ts` (`hasQuoteAuditSince`) and `packages/db/src/repos/events.ts` (`hasAuditSince`, `insertAuditEvent` if needed);
    - `apps/api/src/plugins/audit.ts` (`AuditMeta`, `auditMeta`, `recordAudit`, `AuditRecorder.scheduleView`);
-   - `apps/api/src/auth/directory.ts` (`recordSignIn`) and its caller's meta;
+   - `apps/api/src/auth/directory.ts` (`recordSignIn`, and the `lastSignInCheck` gate in `createIdentityService.resolve`) and its caller's meta;
    - their tests; `docs/data-dictionary.md` (generated).
 
 ## What the code does today (read 2026-12-07 at `0e83b855`, before MCP-01: re-read everything)
@@ -42,7 +42,10 @@
 - `AuditRecorder.scheduleView` (~118) keys the in-memory debounce on `${actor.userId}:${target.quoteId}` for `viewDebounceMs` (10 minutes, ~110).
 - It then takes an advisory lock on `audit-view:<key>` and skips if `hasQuoteAuditSince(tx, userId, quoteId, 'view', since)` (`packages/db/src/repos/audit.ts` ~12) finds any row. That query filters on actor, quote, action and time only.
 
-**Sign-in debounce.** `recordSignIn` (`apps/api/src/auth/directory.ts` ~90) locks `audit-sign-in:<userId>` and skips if `hasAuditSince(tx, userId, 'sign_in', since)` (`packages/db/src/repos/events.ts` ~15) finds a row.
+**Sign-in debounce.** Two layers, both keyed on the user alone:
+- **In memory, first.** `createIdentityService.resolve` (`apps/api/src/auth/directory.ts` ~137-175) keeps `lastSignInCheck`, a map keyed on `user.userId`, and calls `directory.recordSignIn` only when that user has no entry from the last `SIGN_IN_WINDOW_MS` (8 hours, ~126). One identity service serves the whole app (`apps/api/src/app.ts` ~344), web and agent requests alike, so today a person's browser request marks the user and the assistant's first request on that instance never reaches `recordSignIn`.
+- **In the database, second.** `recordSignIn` (~90) locks `audit-sign-in:<userId>` and skips if `hasAuditSince(tx, userId, 'sign_in', since)` (`packages/db/src/repos/events.ts` ~15) finds a row.
+- The same function's provisioning `cache` is keyed on `identity.oid` and holds the `ProvisionedUser`, which is the same for web and agent requests.
 
 **After MCP-01** (check it merged): `Actor` and `Identity` carry `channel` and `clientApp` (`web`, `mcp-local`, or an Entra MCP client id).
 
@@ -57,7 +60,8 @@
    - Find every other writer of `audit_event` (`grep -rn insertAuditEvent`) and say in the PR what each now writes.
 3. **The debounces include the client.**
    - `scheduleView`: key `${userId}:${clientApp}:${quoteId}`, the lock key to match, and `hasQuoteAuditSince` gains a `clientApp` filter (`IS NOT DISTINCT FROM`, so null matches null).
-   - `recordSignIn`: lock `audit-sign-in:<userId>:<clientApp>`, and `hasAuditSince` filtered the same way.
+   - `createIdentityService.resolve`: key `lastSignInCheck` on `${user.userId}:${clientApp}` (the rollback on a failed write uses the same key). Take `clientApp` from the **current request's** `Identity`, never from the oid-keyed provisioning `cache` or the `ProvisionedUser` it holds: a cache hit from a web request must not make an agent request look like web.
+   - `recordSignIn`: receives the client, locks `audit-sign-in:<userId>:<clientApp>`, and `hasAuditSince` filtered the same way.
    - Every other caller of these two helpers keeps its behaviour: pass the client where it has one, or make the filter optional and say which you chose.
 
 ## Tests
@@ -72,7 +76,7 @@
 - **Debounce:**
   - a web view and an agent `GET /quotes/:quoteNumber` of the same quote within 10 minutes write **two** view rows;
   - two web views in that window still write **one**;
-  - a web and an agent sign-in in one window write two sign-in rows; two web sign-ins still write one.
+  - a web and an agent sign-in in one window write two sign-in rows; two web sign-ins still write one. Test this **through `createIdentityService().resolve`** (and once through the API), not by calling `recordSignIn` directly, so the in-memory gate is covered: web first then agent, and agent first then web, on one identity service, with the provisioning cache warm.
 - `pnpm build && pnpm release:upgrade-check`; the Fabric guard tests; `pnpm db:dictionary`.
 
 ## Questions for Ben (draft in the PR)

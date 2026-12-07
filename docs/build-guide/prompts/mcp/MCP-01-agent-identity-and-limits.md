@@ -27,7 +27,8 @@
    - `apps/api/src/config.ts` (one new setting) and `apps/api/src/app.ts` (verifier wiring);
    - `agentAllowed: true` on the allow-listed routes in `apps/api/src/routes/v1/*.ts` (one line each);
    - `packages/contracts/src/auth.ts` (`AuthConfigResponse`), `apps/api/src/routes/v1/auth-config.ts`;
-   - `apps/api/test/permissions/registry.ts`, `inventory.ts`, the matrix test, and `docs/security/route-inventory.md` (generated).
+   - `apps/api/test/permissions/registry.ts`, `inventory.ts`, the matrix test, and `docs/security/route-inventory.md` (generated);
+   - the docs that describe token sources or token validation: `tests/load/README.md`, `docs/audit/01-prod-readiness.md` (JWT validation row), `docs/audit/08-threat-model.md` (boundary 1), and any other non-SPA token source you find (section 1).
 
 ## What the code does today (read 2026-12-07 at `0e83b855`: re-read everything)
 
@@ -43,7 +44,8 @@
 - It is wired in `app.ts` (~365) with `ENTRA_TENANT_ID`, `ENTRA_API_AUDIENCE`, `ENTRA_API_CLIENT_ID`, `ENTRA_API_SCOPE` and `ENTRA_ROLE_PREFIX`.
 - `ENTRA_SPA_CLIENT_ID` exists in `config.ts` and is required when `AUTH_MODE=entra` (~367); the verifier does not use it.
 - The API only accepts v2 tokens (`06-azure-entra-setup.md` A2), and v2 access tokens carry `azp` **[unverified: confirm on a real test-site token before merge; see "Before merge"]**.
-- `auth/test-jwt.ts` signs test tokens from whatever claims a test passes; check whether existing tests pass `azp`.
+- `auth/test-jwt.ts` signs test tokens from whatever claims a test passes; it sets no `azp` by default. It is used by `auth/entra.test.ts`, `plugins/auth.test.ts` and `test/auth.int.test.ts`.
+- **Tokens that do not come from the SPA.** `tests/load/README.md` (~62) tells whoever runs the k6 load test against the test site to get each token with `az account get-access-token --scope api://<ccq-api-client-id>/access_as_user`; copying the browser's bearer token is only its fallback. An Azure CLI token carries the **Azure CLI's** client id as `azp`, so after this step it is refused. Look for any other such source before you build (`grep -rn "get-access-token\|access_as_user\|Authorization: Bearer"` outside `node_modules`, the workflows in `.github/workflows/`, `scripts/`, `tests/`, `docs/`) and list each one in the PR.
 
 **Commercial fields.**
 - `canSeeCommercialFields(actor)` (`packages/domain/src/policy/can.ts`) is `hasPermission(actor, 'quote.read.commercialFields')`. `redact()` (`policy/redact.ts`) and the services that build quote views call it (`engineering-view.ts`, `final-review.ts`, `pipeline.ts`, `pricing-view.ts`, `pricing.ts`, `pricing-history.ts`, `quote-items-view.ts`, `engineering.ts`). Since FB-42 Finance is the one role without that permission.
@@ -65,6 +67,10 @@
   - anything else, or no `azp`: 401 (`unknown_client`).
 
   `ENTRA_MCP_CLIENT_IDS` is a new optional comma-separated setting, **empty by default**, so after this step only the web app's tokens are accepted anywhere. Do not add it to `infra/` or any environment.
+- **Every non-SPA token source changes in this PR.** Do not add the Azure CLI (or any other client) to the accepted list. Instead:
+  - `tests/load/README.md`: the browser-copied SPA token becomes the only way to get a load-test token; remove the `az account get-access-token` line and say why (the API accepts only the web app's tokens);
+  - `docs/audit/01-prod-readiness.md` (JWT validation row) and `docs/audit/08-threat-model.md` (boundary 1, forged or replayed token): add the `azp` check to the list of what the verifier checks;
+  - any other source you found: fix its doc or script the same way, or, if it cannot work with an SPA token, stop and ask in the PR.
 - Add `unknown_client` to `AuthFailure`, with a plain message ("This app is not allowed to call QuoteFlow").
 
 ### 2. The agent allow-list
@@ -78,7 +84,8 @@
   - `GET /api/v1/quotes/:quoteNumber`
 
   **Not** `GET /quotes/drafts` (the list), `DELETE /quotes/drafts/:id`, `POST /quotes/drafts/:id/submit`, or anything else. A route's permission is unchanged: the allow-list only narrows.
-- Registry: `RegisteredRoute` gains `agentAllowed?: true`, kept equal to the route's config by a test. The route inventory gets an **Assistants** column (✔ or blank).
+- **Public routes stay open to agents.** The hook returns before `req.actor` is set on a `public: true` route (`plugins/auth.ts` ~143), so the agent check never runs there and must not be moved ahead of that return. The registry's public routes (`/api/v1/health`, `/api/v1/auth/config`, `/api/v1/files/local`) answer an agent exactly as they answer the web app. MCP-03's start-up guard calls `GET /api/v1/auth/config` with `x-dev-client: mcp-local` and needs that answer.
+- Registry: `RegisteredRoute` gains `agentAllowed?: true`, kept equal to the route's config by a test. The route inventory gets an **Assistants** column (✔ for allow-listed routes, "public" for public routes, blank otherwise).
 
 ### 3. No commercial figures for agent requests
 - `canSeeCommercialFields(actor)` returns `false` when `actor.channel === 'agent'`, whatever the roles. Every service that already hides figures from Finance then hides them from an assistant the same way. Do not touch the intake draft routes (see above).
@@ -93,7 +100,7 @@ The dev branch of `AuthConfigResponse` gains `sfMode: 'fake' | 'live'`. The entr
   - dev: no header → web; `mcp-local` → agent; another value → 401;
   - Entra (`test-jwt.ts`): SPA `azp` → web; a listed MCP id → agent; unlisted or missing `azp` → 401; an empty `ENTRA_MCP_CLIENT_IDS` lists nothing.
   - Update existing token tests to carry the SPA `azp`, and list each such test in the PR.
-- **Route walk (the P0-3 "Done when"):** for **every** route in the registry, an agent request built **through the real sign-in code** gets 403 `agent_not_allowed` unless the route is allow-listed. Do this twice: a dev persona with `x-dev-client: mcp-local`, and an Entra test token whose `azp` is a listed MCP id. Include explicitly:
+- **Route walk (the P0-3 "Done when"):** for **every non-public** route in the registry (every route whose `permission` is not `'public'`), an agent request built **through the real sign-in code** gets 403 `agent_not_allowed` unless the route is allow-listed. For every **public** route, the same agent request gets the same status as a web request (never `agent_not_allowed`); assert `GET /api/v1/auth/config` returns 200 with `sfMode` for a `mcp-local` request. Do this twice: a dev persona with `x-dev-client: mcp-local`, and an Entra test token whose `azp` is a listed MCP id. Include explicitly:
   - `POST /quotes/drafts/:id/submit` refused for a KAM agent (who holds `quote.create`);
   - a gate decision refused for a SalesLeader agent.
 - **Allowed paths still work:** a KAM agent creates, patches, reads and attaches to its own draft, and reads its draft's `priceBasis` back unchanged.
@@ -102,7 +109,8 @@ The dev branch of `AuthConfigResponse` gains `sfMode: 'fake' | 'live'`. The entr
 - The existing permission-matrix and integration suites pass unchanged except for the token tests above.
 
 ## Before merge (Ben, written in the PR as a checklist)
-This step changes sign-in on test and prod: after it, a token without the SPA's `azp` is refused everywhere.
+This step changes sign-in on test and prod: after it, a token without the SPA's `azp` is refused everywhere. That includes Azure CLI tokens: the k6 load test (`tests/load/README.md`) now takes only tokens copied from the browser.
+- [ ] The PR lists every non-SPA token source found, and each is updated (or flagged as a question).
 - [ ] Ben decodes a token the test site's web app sends (browser dev tools, `jwt.ms` **not** used: decode it locally) and confirms `azp` equals the SPA client id.
 - [ ] After the merge's Deploy (test): sign in on the test site and open a quote; `/api/v1/health` reports the merged commit with `"db":"up"`.
 - [ ] Only then deploy to prod; repeat the sign-in check there.
@@ -110,7 +118,8 @@ This step changes sign-in on test and prod: after it, a token without the SPA's 
 
 ## Done when
 - [ ] an agent request is recognised from the identity alone (dev header, Entra `azp`), and an unknown client is refused
-- [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every route, both sign-in paths
+- [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every non-public route, both sign-in paths, and public routes answer an agent as they answer the web app
+- [ ] every non-SPA token source is listed in the PR; `tests/load/README.md` and the two audit docs are updated
 - [ ] agent requests get no commercial figures; drafts read back unchanged
 - [ ] `GET /auth/config` reports `sfMode` in dev
 - [ ] `route-inventory.md` regenerated with the Assistants column; `01-architecture.md` §3 describes the channel; `pnpm verify` passes; close-out done (ground rules)

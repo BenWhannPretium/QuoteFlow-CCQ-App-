@@ -2726,7 +2726,8 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 - **Why:** every later step relies on the API telling an assistant's request from a person's, from the identity alone, and treating it more strictly (rule 9).
 - **Done when:**
   - [ ] an agent request is recognised from the identity alone (dev header, Entra `azp`), and an unknown client is refused
-  - [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every route, both sign-in paths
+  - [ ] agent requests reach only the ten allow-listed routes; the route walk proves it for every non-public route, both sign-in paths, and public routes answer an agent as they answer the web app
+  - [ ] every non-SPA token source (the k6 load test's Azure CLI tokens, any other found) is listed and updated; the audit docs name the `azp` check
   - [ ] agent requests get no commercial figures; drafts read back unchanged
   - [ ] `GET /auth/config` reports `sfMode` in dev
   - [ ] `route-inventory.md` regenerated with the Assistants column; `01-architecture.md` §3 describes the channel; `pnpm verify` passes; close-out done
@@ -2756,7 +2757,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 - **Done when:**
   - [ ] `intake_field_source` exists, mirror-safe, with RLS like drafts then quotes; migration 0072 passes `release:upgrade-check` and its own integration test
   - [ ] only agent requests can write sources; a person's real edit clears the field's source; an unchanged autosave does not
-  - [ ] submit carries open sources to the quote
+  - [ ] submit carries open sources to the quote; discarding an assistant-filled draft works and keeps its sources as cleared history
   - [ ] the wizard marks assistant-filled answers and counts them on the review step; the Playwright path passes in both themes and sizes
   - [ ] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done
 - **Prompt:** `prompts/mcp/MCP-04-field-provenance.md`

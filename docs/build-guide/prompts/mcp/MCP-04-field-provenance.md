@@ -43,6 +43,8 @@
 
 Follow both: the same field keys, the same marks mechanism.
 
+**Discarding a draft.** `DELETE /quotes/drafts/:id` runs `IntakeService.remove` (`apps/api/src/services/intake.ts` ~606): it removes the draft's files (`attachments.removeDraftFiles`), then **hard-deletes** the open draft row (`deleteOpenQuoteDraft`, `packages/db/src/repos/intake.ts` ~53), then writes an audit row. Submitted drafts are never deleted. `attachment.draft_id` survives this with `onDelete: 'set null'` (`packages/db/src/schema/workflow.ts` ~1946) and a CHECK that the row still has a quote, a draft or `removed_at`. Follow the same pattern.
+
 **After MCP-01 to MCP-03** (check they merged):
 - `actor.channel` and `actor.clientApp` exist, and `audit_event.client_app` is written.
 - `update_intake_draft` in `packages/mcp` calls the PATCH.
@@ -55,7 +57,7 @@ Name it differently if the code suggests a better one; say so.
 | Column | Type | Note |
 |---|---|---|
 | `id` | uuid v7 | |
-| `draft_id` | → `quote_draft`, null after submit | |
+| `draft_id` | → `quote_draft`, `onDelete: 'set null'` | kept after submit (the draft row stays as the intake record); null only after the draft is discarded |
 | `quote_id` | → `quote`, set on submit | |
 | `field_key` | text | the wizard field key, as `quote_field_flag` |
 | `item_key` | text, null | for an item field |
@@ -64,11 +66,13 @@ Name it differently if the code suggests a better one; say so.
 | `client_app` | text | from the actor |
 | `filled_by` | → user | the person the assistant acted for |
 | `filled_at` | timestamptz | |
-| `cleared_at`, `cleared_by` | | set when a person edits the field |
+| `cleared_at`, `cleared_by` | | set when a person edits the field, an agent re-sets it without a source, or the draft is discarded |
+| `cleared_reason` | text, null | `edited`, `replaced` or `discarded` (a CHECK); set with `cleared_at` |
 
 - Mirror-safe: no jsonb, no arrays, no unbounded numeric (rule 10).
 - **RLS:** a draft's rows are visible as the draft is (creator, Admin read-only); after submit, as the quote is (`app_quote_visible`).
 - Rows are only inserted, and cleared by setting `cleared_*`; never deleted.
+- A CHECK, as on `attachment`: `quote_id is not null or draft_id is not null or cleared_at is not null`, so a row orphaned by a discard is always a cleared one.
 
 ### 2. Writing it
 - `PatchIntakeDraftBody` gains optional `sources: { fieldKey, itemKey?, kind, note }[]`. Each must name a field that the same request also sets.
@@ -78,6 +82,7 @@ Name it differently if the code suggests a better one; say so.
   - for an agent patch that sets a field **without** a source, clear any open source on that field;
   - for a **web** patch that changes a field's value, clear its open source (`cleared_by` = the person). A web autosave that resends an unchanged value clears nothing. Compare the stored value, not the request.
 - **Submit** copies the open rows to the quote (`quote_id` set, `draft_id` kept for history) and maps draft item keys to the quote's items, as FB-38 maps flags. Cleared rows stay with the draft.
+- **Discard keeps working.** In `IntakeService.remove`, in the same transaction and **before** `deleteOpenQuoteDraft`, clear the draft's open rows (`cleared_reason = 'discarded'`, `cleared_by` = the person). The delete then sets their `draft_id` to null; no row is deleted and the discard never fails on the new table. After a discard, the rows are visible to Admin only (no draft or quote to follow); say so in the RLS policy and `01-architecture.md` §5.
 - **Audit:** each insert and clear is in the draft's audit `after` (or its own `audit_event` row): pick one, say which.
 - The draft `GET`/`PATCH` response gains `sources`: the open rows, for the wizard.
 
@@ -98,6 +103,7 @@ Name it differently if the code suggests a better one; say so.
   - a web change clears and an unchanged autosave does not;
   - an agent re-set without a source clears;
   - submit carries open rows to the quote, items mapped;
+  - **discard:** an agent-filled draft with open sources is discarded by its KAM: 204 (not 500), the rows remain with `draft_id` null, `cleared_reason = 'discarded'`, and only Admin can read them;
   - the permission matrix is unchanged (the route already exists).
 - **Unit:** the mark mapping from sources to element ids (request and item fields).
 - **Playwright:**
@@ -114,6 +120,6 @@ Name it differently if the code suggests a better one; say so.
 ## Done when
 - [ ] `intake_field_source` exists, mirror-safe, with RLS like drafts then quotes; migration 0072 passes `release:upgrade-check` and its own integration test
 - [ ] only agent requests can write sources; a person's real edit clears the field's source; an unchanged autosave does not
-- [ ] submit carries open sources to the quote
+- [ ] submit carries open sources to the quote; discarding an assistant-filled draft works and keeps its sources as cleared history
 - [ ] the wizard marks assistant-filled answers and counts them on the review step; the Playwright path passes in both themes and sizes
 - [ ] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done (ground rules)

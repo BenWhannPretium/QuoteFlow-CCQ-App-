@@ -153,7 +153,8 @@ Read the session's last messages in full (`list_events` or `get_session`; the wa
    - **MCP-01:**
      - Is "agent" decided **only** from the identity (dev header, Entra `azp`), never from the route or a request body?
      - With `ENTRA_MCP_CLIENT_IDS` empty, is every token whose `azp` is not the SPA's refused, including one with no `azp`?
-     - Does the route walk build the agent through the real sign-in code for **every** route, both paths?
+     - Does the route walk build the agent through the real sign-in code for **every non-public** route, both paths? Do public routes (health, `/auth/config`) still answer an agent normally?
+     - Does the PR list every non-SPA token source, and does `tests/load/README.md` now use only browser-copied tokens?
      - Are a KAM agent's draft submit and a SalesLeader agent's gate decision refused?
      - Is `canSeeCommercialFields` false for every agent, and is any draft route redacted (none may be)?
      - Is `x-dev-client` ignored outside `AUTH_MODE=dev`?
@@ -162,7 +163,7 @@ Read the session's last messages in full (`list_events` or `get_session`; the wa
    - **MCP-02:**
      - Is the migration add-only, with no backfill and no UPDATE of `audit_event`?
      - Does every request-written audit row carry `client_app`?
-     - Do the view and sign-in debounces keep web and agent rows apart, while same-client debouncing is unchanged?
+     - Do the view and sign-in debounces keep web and agent rows apart, while same-client debouncing is unchanged? Is the in-memory `lastSignInCheck` in `createIdentityService` keyed on the client too, with the client taken from the current identity (not the provisioning cache), and is it tested through `resolve`?
      - Does every caller of `hasQuoteAuditSince` and `hasAuditSince` behave as before?
    - **MCP-03:**
      - Does the guard refuse a non-local host, `authMode: 'entra'`, any environment but `local`, and `sfMode: 'live'`, before any tool is registered?
@@ -178,7 +179,7 @@ Read the session's last messages in full (`list_events` or `get_session`; the wa
      - Does a person's real edit clear the source, and an unchanged autosave not?
      - Does submit carry open sources to the quote with items mapped?
      - Is the new table mirror-safe, with RLS that matches drafts and then quotes?
-     - Is anything deleted (nothing may be)?
+     - Is anything deleted (nothing may be)? Does discarding a draft with sources still succeed (FK `set null`, rows cleared as `discarded` first), with a test?
      - Is the marker an error state anywhere (`aria-invalid`; it must not be)?
    - **MCP-05:**
      - Is every demo file obviously made up, and labelled as a sample?
