@@ -43,13 +43,29 @@ test('Admin checks, then imports, the pricing-history export', async ({ page }) 
     .setInputFiles(
       fileURLToPath(new URL('./fixtures/pricing-history.synthetic.xlsx', import.meta.url)),
     );
-  await card.getByRole('button', { name: 'Check file' }).click();
   const summary = card.getByTestId('pricing-import-summary');
+  // Every sheet, with its row count (the "Rows" column): a read that drops a sheet must fail here.
+  const expectEverySheet = async () => {
+    for (const [kind, rows] of [
+      ['erf', '3'],
+      ['bpr', '1'],
+      ['spr', '1'],
+    ] as const) {
+      await expect(
+        summary.getByTestId(`pricing-import-${kind}`).getByRole('cell').nth(1),
+      ).toHaveText(rows);
+    }
+  };
+  await card.getByRole('button', { name: 'Check file' }).click();
   await expect(summary).toContainText('Nothing was written');
   await expect(summary.getByTestId('pricing-import-erf')).toContainText('2009–2026');
+  await expectEverySheet();
   await card.getByRole('button', { name: 'Import' }).click();
   await expect(summary).toContainText(/Imported pricing-history\.synthetic\.xlsx/);
-  await expect(card.getByTestId('pricing-history-loaded')).toContainText('Loaded:');
+  await expectEverySheet();
+  await expect(card.getByTestId('pricing-history-loaded')).toContainText(
+    /Loaded: [1-9][\d,]* ERFs, [1-9][\d,]* BPRs, [1-9][\d,]* SPRs/,
+  );
   expect(await seriousViolations(page)).toEqual([]);
 });
 

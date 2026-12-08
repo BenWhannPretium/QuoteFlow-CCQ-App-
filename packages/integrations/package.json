@@ -21,11 +21,13 @@
     "exceljs": "4.4.0",
     "jsforce": "3.10.28",
     "nodemailer": "10.0.16",
+    "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@ccq/config": "workspace:*",
     "@types/node": "22.20.5",
+    "@types/yauzl": "3.4.0",
     "jszip": "3.10.2",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
