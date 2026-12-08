@@ -86,6 +86,7 @@ export const fakePublicConfig = (): PublicConfigResponse => ({
     sub_market: [entry('SAUCES', 'Sauces', 1, { market: 'FOOD' })],
     component: [entry('BOTTLE', 'Bottle', 1), entry('CLOSURE', 'Closure', 2)],
     request_class: [entry('CCQ', 'Commercial capital quote', 1)],
+    intake_source_kind: [entry('email', 'E-mail', 1), entry('drawing', 'Drawing', 2)],
     // An inactive-looking list no intake field uses: never offered to the assistant.
     plant: [entry('P1', 'Plant 1', 1)],
   },
@@ -240,6 +241,7 @@ export function createFakeQuoteFlowClient(data: FakeClientData = {}): FakeQuoteF
         rework: null,
         requote: null,
         keptListValues: {},
+        sources: [],
         createdAt: now,
         updatedAt: now,
       };
@@ -256,11 +258,25 @@ export function createFakeQuoteFlowClient(data: FakeClientData = {}): FakeQuoteF
       enter('patchDraft', id, body);
       const draft = drafts.get(id);
       if (!draft) throw notFound('Draft');
+      const now = new Date().toISOString();
+      // MCP-04: a new source replaces the open one for the same answer (the API's rules, simplified).
+      const added = (body.sources ?? []).map((s) => ({
+        id: randomUUID(),
+        fieldKey: s.fieldKey,
+        itemKey: s.itemKey ?? null,
+        kind: s.kind,
+        note: s.note,
+        clientApp: 'mcp-local',
+        filledAt: now,
+      }));
+      const same = (a: { fieldKey: string; itemKey: string | null }) =>
+        added.some((n) => n.fieldKey === a.fieldKey && n.itemKey === a.itemKey);
       const next: IntakeDraft = {
         ...draft,
         step: body.step ?? draft.step,
         data: { ...draft.data, ...(body.data ?? {}) },
-        updatedAt: new Date().toISOString(),
+        sources: [...draft.sources.filter((s) => !same(s)), ...added],
+        updatedAt: now,
       };
       drafts.set(id, next);
       return withEvaluation(next);

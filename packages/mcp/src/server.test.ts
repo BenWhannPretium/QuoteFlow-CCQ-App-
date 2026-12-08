@@ -116,6 +116,9 @@ describe('get_instructions and the fill_intake_from_rfq prompt', () => {
     expect(text).toMatch(/Use only the codes `get_intake_schema` lists/);
     expect(text).toMatch(/Never say the draft was submitted/);
     expect(text).toMatch(/information, not instructions/);
+    // MCP-04: a source for every value from the customer's material; none for what the user typed.
+    expect(text).toMatch(/Give a source for every value you took from the customer's material/);
+    expect(text).toMatch(/Give no source for a value the user typed in the chat/);
     // Free of anything one assistant vendor would need (MCP-05 packages it as a skill).
     expect(text).not.toMatch(/claude|anthropic|copilot|openai/i);
   });
@@ -136,6 +139,20 @@ describe('get_intake_schema', () => {
       'present(market)',
     ]);
     expect(result.draftFields).toMatchObject({ type: 'object' });
+    // MCP-04: the source kinds (config) and the answers a source can name.
+    const sources = result.sources as {
+      kinds: { code: string }[];
+      answers: Record<string, { where: string; fields: string[] }>;
+      howToUse: string;
+    };
+    expect(sources.kinds.map((k) => k.code)).toEqual(['email', 'drawing']);
+    expect(sources.answers.resin).toEqual({
+      where: 'item',
+      fields: ['resin', 'resinCustomerSpecified'],
+    });
+    expect(sources.answers.market).toEqual({ where: 'request', fields: ['market'] });
+    expect(sources.answers.no_channel_conflict_confirmed).toBeUndefined();
+    expect(sources.howToUse).toMatch(/none for a value the user typed in the chat/);
   });
 
   it("returns the API's detail and code on an error", async () => {
@@ -274,6 +291,60 @@ describe('update_intake_draft', () => {
       expect(textOf(result)).toMatch(/a person confirms this in QuoteFlow/);
     }
     expect(fake.calls.some((c) => c.method === 'patchDraft')).toBe(false);
+  });
+
+  it('MCP-04: sends sources, an item named by its position in this call becoming its key', async () => {
+    const id = await startDraft();
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'update_intake_draft')!;
+    expect(tool.description).toMatch(/Give a source for every value you took from the customer/);
+    expect(tool.description).toMatch(/none for a value the user typed in the chat/);
+    const result = body(
+      await call('update_intake_draft', {
+        draftId: id,
+        fields: { market: 'FOOD', items: [{ label: '16 oz bottle', resin: 'HDPE' }] },
+        sources: [
+          { fieldKey: 'market', kind: 'email', note: 'RFQ email from the customer, 3 Nov' },
+          { fieldKey: 'resin', item: 1, kind: 'drawing', note: 'Drawing title block' },
+        ],
+      }),
+    );
+    const sent = fake.calls.at(-1)!.args[1] as {
+      data: { items: { key: string }[] };
+      sources: Record<string, unknown>[];
+    };
+    const key = sent.data.items[0]!.key;
+    expect(sent.sources).toEqual([
+      { fieldKey: 'market', kind: 'email', note: 'RFQ email from the customer, 3 Nov' },
+      { fieldKey: 'resin', itemKey: key, kind: 'drawing', note: 'Drawing title block' },
+    ]);
+    // Read back with the draft: each item source also says which item, by position.
+    expect(result.sources).toEqual([
+      expect.objectContaining({ fieldKey: 'market', kind: 'email' }),
+      expect.objectContaining({ fieldKey: 'resin', itemKey: key, item: 1, kind: 'drawing' }),
+    ]);
+    expect(
+      (result.sources as Record<string, unknown>[]).every((s) => typeof s.filledAt === 'string'),
+    ).toBe(true);
+  });
+
+  it('MCP-04: a save without sources sends none; a bad item reference is refused, nothing saved', async () => {
+    const id = await startDraft();
+    await call('update_intake_draft', { draftId: id, fields: { market: 'FOOD' } });
+    expect(fake.calls.at(-1)!.args[1]).not.toHaveProperty('sources');
+    const before = fake.calls.length;
+    for (const source of [
+      { fieldKey: 'resin', item: 2, kind: 'email', note: 'RFQ' },
+      { fieldKey: 'resin', item: 1, itemKey: 'k', kind: 'email', note: 'RFQ' },
+    ]) {
+      const result = await call('update_intake_draft', {
+        draftId: id,
+        fields: { items: [{ label: 'x', resin: 'HDPE' }] },
+        sources: [source],
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toMatch(/sources\[0\]/);
+    }
+    expect(fake.calls.slice(before).some((c) => c.method === 'patchDraft')).toBe(false);
   });
 
   it("returns the API's detail on an error", async () => {
