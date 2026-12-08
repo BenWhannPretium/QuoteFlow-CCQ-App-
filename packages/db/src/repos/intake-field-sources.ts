@@ -8,10 +8,17 @@ import { intakeFieldSource } from '../schema/index';
 // to insert or clear is the intake service's (apps/api/src/services/field-sources.ts). A row is
 // inserted and cleared, never deleted.
 
+const BY_TIME_THEN_FIELD = [
+  asc(intakeFieldSource.filledAt),
+  asc(intakeFieldSource.fieldKey),
+  asc(intakeFieldSource.itemKey),
+  asc(intakeFieldSource.id),
+];
+
 export type IntakeFieldSourceRow = typeof intakeFieldSource.$inferSelect;
 export type NewIntakeFieldSource = typeof intakeFieldSource.$inferInsert;
 
-/** The draft's open sources (not cleared), oldest first. */
+/** The draft's open sources (not cleared), oldest first (then by field, for a stable order). */
 export async function listOpenDraftFieldSources(
   db: DbOrTx,
   draftId: string,
@@ -20,7 +27,7 @@ export async function listOpenDraftFieldSources(
     .select()
     .from(intakeFieldSource)
     .where(and(eq(intakeFieldSource.draftId, draftId), isNull(intakeFieldSource.clearedAt)))
-    .orderBy(asc(intakeFieldSource.filledAt), asc(intakeFieldSource.id));
+    .orderBy(...BY_TIME_THEN_FIELD);
 }
 
 /**
@@ -43,7 +50,7 @@ export async function listOpenQuoteFieldSources(
         or(isNull(intakeFieldSource.draftId), ne(intakeFieldSource.draftId, exceptDraftId)),
       ),
     )
-    .orderBy(asc(intakeFieldSource.filledAt), asc(intakeFieldSource.id));
+    .orderBy(...BY_TIME_THEN_FIELD);
 }
 
 export async function insertIntakeFieldSources(
