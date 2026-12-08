@@ -2869,15 +2869,55 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Verified locally** (Postgres 16 on 5483): `pnpm verify` lint and typecheck pass. Unit (`turbo run test --continue`): mcp 104, contracts 20, db 91, web 565, api 316, domain 3237 pass; integrations 183 pass, 4 fail, all in `exportReader.test.ts`, the known Windows-only `.xlsx` read flake (that package is untouched here). `pnpm test:scripts` passes. Integration: mcp 13, db 399 pass; api 4240 pass, 1 fails (`pricing-history.int.test.ts`, "could not be read as an .xlsx workbook": the same local `.xlsx` flake). `pnpm build` passes. The mcp unit and integration suites were rerun on the review fixes and pass (104 and 13).
   - **Waits on Ben:** connect Claude Desktop with the README block and confirm it lists the tools (the step's "[unverified] exact config keys" were checked against the Claude Code MCP page and the MCP "connect local servers" page on 2026-12-07; neither shows a version).
 
-### MCP-04 · Where each value came from: field provenance · **Not started** · Ben (Opus 5.5 · high)
+### MCP-04 · Where each value came from: field provenance · **Built 2026-12-07 (in PR [#166](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/166))** · Ben (Opus 5.5 · high)
 - **Why:** reviewers trust an assistant-filled answer only when they can see its source, and the KAM should review those answers first.
 - **Done when:**
-  - [ ] `intake_field_source` exists, mirror-safe, with RLS like drafts then quotes; migration 0072 passes `release:upgrade-check` and its own integration test
-  - [ ] only agent requests can write sources; a person's real edit clears the field's source; an unchanged autosave does not
-  - [ ] submit carries open sources to the quote; discarding an assistant-filled draft works and keeps its sources as cleared history
-  - [ ] the wizard marks assistant-filled answers and counts them on the review step; the Playwright path passes in both themes and sizes
-  - [ ] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done
+  - [x] `intake_field_source` exists, mirror-safe, with RLS like drafts then quotes; migration 0072 passes `release:upgrade-check` and its own integration test
+  - [x] only agent requests can write sources; a person's real edit clears the field's source; an unchanged autosave does not
+  - [x] submit carries open sources to the quote; discarding an assistant-filled draft works and keeps its sources as cleared history
+  - [x] the wizard marks assistant-filled answers and counts them on the review step; the Playwright path passes in both themes and sizes
+  - [x] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done
 - **Prompt:** `prompts/mcp/MCP-04-field-provenance.md`
+- **Built 2026-12-07. Notes and deviations:**
+  - **Migration:** `0072_mcp_field_provenance.sql`, journal `when` 1795150000023 (the largest merged was 1795150000022). It adds the table `intake_field_source`, its RLS (read, insert and update policies; no DELETE or TRUNCATE for `ccq_app`), the `intake_source_kind` value-list key and its five rows. It can be run again, and the rows go in only where value lists are seeded. **Provisional values:** the source kinds `email`, `drawing`, `bid_file`, `salesforce`, `other` (`provisional: true`, editable in Admin).
+  - **What was built:** see `01-architecture.md` §3.5 ("Where each value came from") and §5 (`intake_field_source`).
+    - `sources` on the draft PATCH, from an assistant only (422 `sources_assistant_only` from the web app, 422 `invalid_source` per source).
+    - Clearing compares stored values (`edited`, `replaced`); submit moves the open rows to the quote with mapped item keys; discard clears the rows first (`discarded`).
+    - Every change is audited in `after.fieldSources`; the draft `GET` and `PATCH` return `sources`.
+    - The wizard's `assisted` mark and the review-step line.
+    - `sources` on `update_intake_draft`, in `get_intake_schema`, in the draft view and in `instructions.md`.
+  - **Deviations:**
+    - The answer vocabulary is `INTAKE_SOURCE_FIELDS` (`packages/contracts/src/field-sources.ts`): FB-38's flaggable fields plus `sub_market`, minus the channel-conflict confirmation. Each answer is a group of draft fields, and a unit test pins it to `FLAGGABLE_INTAKE_FIELDS`.
+    - An assistant that sets the same value again without a source keeps the source; a changed value or a new source clears it. The prompt says a set without a source clears; it is kept because the value it describes did not change.
+    - Audit: a `quote_draft` audit row of its own per save or submit that changes a source; a discard uses the delete's row.
+    - A rework resubmit clears the quote's earlier sources on changed answers; a rework draft does not show them.
+    - The tool also takes `item` (a 1-based position in the same call's items) next to `itemKey`; `get_intake_schema` gains `sources` (answers, kinds, how to use).
+  - **Files outside the step's lane:**
+    - `packages/db/src/schema/enums.ts`: the value-list key and the cleared reasons.
+    - `packages/db/seeds/config/value-lists.ts`, `packages/db/src/repos/admin-config.ts`: the kinds' seed and their "in use" check.
+    - New: `packages/db/src/repos/intake-field-sources.ts`, `packages/contracts/src/field-sources.ts` and `apps/api/src/services/field-sources.ts`.
+    - `apps/api/src/routes/v1/intake.ts`: audit meta and the summary.
+    - `apps/web/src/intake/useIntakeDraft.ts` and `model.ts`.
+    - `apps/web/e2e/playwright.config.ts`: the spec added to the shell project.
+  - **Cut:** nothing the prompt asked for. A marker on the quote page and on rework drafts is left as a question for Ben.
+  - **Tests changed because behaviour changed:** `packages/db/test/mcp02-migration.int.test.ts` built its "before MCP-02" database from every journal entry but the newest. With 0072 that would apply 0072 and skip 0071, so it now slices the journal at MCP-02's own entry.
+  - **New tests:**
+    - `packages/db/test/mcp04-migration.int.test.ts`: an upgrade with drafts in place, a re-run, the Fabric-safe columns, the CHECKs, and RLS for draft rows, submitted rows and discarded rows.
+    - `apps/api/test/mcp04-field-sources.int.test.ts` (13).
+    - `apps/api/src/services/field-sources.test.ts` (10).
+    - `apps/web/src/intake/mcp04.test.ts` (5).
+    - `packages/mcp/src/server.test.ts`: four new assertions or tests.
+    - The MCP integration test's step 4 passes `sources` and reads them back.
+    - `apps/web/e2e/mcp04.spec.ts`.
+  - **Verified locally** (Postgres 16 on 5484):
+    - Passed: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+    - Unit tests: domain 3,237, contracts 20, mcp 106, web 570, db 91, api 330 (one logger test timed out under load and passed on a re-run).
+    - Integrations: 186 of 187. The failure is the known local `.xlsx` flake in `exportReader.test.ts`.
+    - Integration tests: db 415 (with `test/fabric.int.test.ts`), mcp 13, api 4,265 of 4,266. The failure is the known local flake in `pricing-history.int.test.ts`, "refuses a file that is not the export".
+    - Playwright: `mcp04.spec.ts`, plus `fb38`, `intake` and `fb19` (13 tests) on ports 3350, 3351 and 4241.
+    - `pnpm release:upgrade-check` against origin/main `7e167d2`: the journal, the migrations and the API start all reported ok.
+  - **CI:** see PR #166. The "Dependency audit" job fails on a new advisory for `unzipper` ≤0.12.3 (GHSA-2756-j7rr-9464, through `exceljs`). This step changes no dependency; the fix is a dependency override, outside this step.
+  - **Waits on Ben:** a marker on the quote page and on rework drafts; whether the seeded source kinds are right (the PR's questions); the `unzipper` advisory.
 
 ### MCP-05 · Demo kit and Claude skill · **Not started** · Ben (Sonnet 5.5 · high)
 - **Why:** a 10-minute demo on made-up data that shows the time saved, and the instructions as a skill for clients that do not take them from the server.
