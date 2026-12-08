@@ -11,7 +11,7 @@ Columns marked *Commercial* are stripped server-side for roles without `quote.re
 
 - **Identity and access (`schema/identity.ts`):** [`app_user`](#app_user), [`role_permission`](#role_permission), [`user_preference`](#user_preference), [`user_role`](#user_role), [`user_scope`](#user_scope)
 - **Reference and config (`schema/config.ts`):** [`app_setting`](#app_setting), [`gate_definition`](#gate_definition), [`gate_outcome_definition`](#gate_outcome_definition), [`reason_code`](#reason_code), [`scoring_model`](#scoring_model), [`segregation_rule`](#segregation_rule), [`sf_stage_map`](#sf_stage_map), [`stage_definition`](#stage_definition), [`transition_rule`](#transition_rule), [`value_list`](#value_list)
-- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_costing_variant`](#quote_item_costing_variant), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
+- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`intake_field_source`](#intake_field_source), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_costing_variant`](#quote_item_costing_variant), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
 - **Events and audit (`schema/events.ts`):** [`activity_event`](#activity_event), [`audit_event`](#audit_event), [`audit_event_fabric`](#audit_event_fabric), [`feedback`](#feedback), [`notification`](#notification)
 - **Integration (`schema/integration.ts`):** [`integration_run`](#integration_run), [`pricing_history_record`](#pricing_history_record), [`sf_writeback_outbox`](#sf_writeback_outbox)
 
@@ -658,6 +658,35 @@ Hand-off record (CR-41/42, B-13): opened by an award, completed in Commit & Hand
 | `promise_date` | date | yes |  |  | FB-39 (N1203-13): the promise date, the launch date first committed to the customer after the award, kept apart from the Salesforce close date (which moves). Optional, in no gate rule. A change to a date already set needs a reason; both dates and the reason are in audit_event. Reset when a new award reopens the record. Null until set. | KAM |
 
 **Checks:** `handoff_record_npi_assignment_check`, `handoff_record_csr_assignment_check`, `handoff_record_cer_ready_consistency_check`, `handoff_record_acceptance_evidence_check`, `handoff_record_cer_status_check`, `handoff_record_completed_consistency_check`
+
+### intake_field_source
+
+MCP-04 (P0-4): where an assistant took each intake answer it filled (e-mail, drawing, bid file, ...), shown in the wizard until a person changes the answer. Agent requests only; cleared, never deleted; carried to the quote on submit.
+
+**Owner:** KAM
+
+| Column | Type | Null | Default | References | Meaning | Owner |
+|---|---|---|---|---|---|---|
+| `id` | uuid | no | app-generated |  | Primary key. UUID v7, generated in app code. | CCQ (system) |
+| `created_at` | timestamp with time zone | no | now() |  | When the row was created (UTC). | CCQ (system) |
+| `updated_at` | timestamp with time zone | no | now() |  | When the row was last changed (UTC). | CCQ (system) |
+| `created_by` | uuid | yes |  | app_user.id | User who created the row; null for system jobs and seeds. | CCQ (system) |
+| `draft_id` | uuid | yes |  | quote_draft.id | The intake draft the answer was filled on; kept after submit (the draft stays as the intake record). Null only once the draft was discarded (its rows were cleared first). | CCQ (system) |
+| `quote_id` | uuid | yes |  | quote.id | The quote the draft became; set on submit. Null while the answer is on an open draft. | CCQ (system) |
+| `field_key` | text | no |  |  | The intake field: the wizard field key (snake_case, as quote_field_flag; INTAKE_SOURCE_FIELDS in packages/contracts/src/field-sources.ts). | KAM |
+| `item_key` | text | yes |  |  | For an item's field, the item: the draft item's key, replaced by its quote_item id on submit. Null for a request-level field. | KAM |
+| `source_kind` | text | no |  |  | Where the answer came from: an intake_source_kind value-list code (seed: email, drawing, bid_file, salesforce, other; provisional). | KAM |
+| `source_note` | text | no |  |  | The assistant's short note on the source, e.g. "RFQ email from the customer, 3 Nov" (1 to 200 characters). | KAM |
+| `client_app` | text | no |  |  | The client that filled it (the actor's clientApp: mcp-local, or an MCP client id). Always an assistant. | CCQ (system) |
+| `filled_by` | uuid | no |  | app_user.id | The person the assistant acted for (the draft's KAM). | CCQ (system) |
+| `filled_at` | timestamp with time zone | no |  |  | When the assistant filled it (UTC). | CCQ (system) |
+| `cleared_at` | timestamp with time zone | yes |  |  | When it was cleared; null while open. | CCQ (system) |
+| `cleared_by` | uuid | yes |  | app_user.id | Who cleared it: the person who changed the value or discarded the draft, or the person an assistant acted for when it set the value again. | CCQ (system) |
+| `cleared_reason` | text | yes |  |  | edited (a person changed the value) \| replaced (an assistant set it again) \| discarded (the draft was discarded). Set with cleared_at. | CCQ (system) |
+
+**Checks:** `intake_field_source_note_check`, `intake_field_source_cleared_reason_check`, `intake_field_source_cleared_check`, `intake_field_source_owner_check`
+
+**Indexes:** `intake_field_source_draft_idx`, `intake_field_source_quote_idx`
 
 ### model_summary
 

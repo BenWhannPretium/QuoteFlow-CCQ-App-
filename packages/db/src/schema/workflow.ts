@@ -2773,7 +2773,7 @@ export const intakeFieldSource = documented(
       ),
       fieldKey: c(
         text('field_key').notNull(),
-        'The intake field: the wizard field key (snake_case, as quote_field_flag; INTAKE_SOURCE_FIELDS in packages/contracts/src/intake.ts).',
+        'The intake field: the wizard field key (snake_case, as quote_field_flag; INTAKE_SOURCE_FIELDS in packages/contracts/src/field-sources.ts).',
       ),
       itemKey: c(
         text('item_key'),
