@@ -2918,9 +2918,9 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - `apps/web/e2e/mcp04.spec.ts`.
   - **Verified locally** (Postgres 16 on 5484):
     - Passed: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
-    - Unit tests: domain 3,237, contracts 20, mcp 106, web 570, db 91, api 330 (one logger test timed out under load and passed on a re-run).
-    - Integrations: 186 of 187. The failure is the known local `.xlsx` flake in `exportReader.test.ts`.
-    - Integration tests: db 415 (with `test/fabric.int.test.ts`), mcp 13, api 4,265 of 4,266. The failure is the known local flake in `pricing-history.int.test.ts`, "refuses a file that is not the export".
+    - Unit tests (after review): domain 3,237, contracts 20, mcp 106, web 570, db 91, api 332.
+    - Integrations: 185 of 187. The failures are the known local `.xlsx` flakes in `exportReader.test.ts`.
+    - Integration tests: db 416 (with `test/fabric.int.test.ts`), mcp 13, api 4,266 of 4,267. The failure is the known local flake in `pricing-history.int.test.ts`, "refuses a file that is not the export".
     - Playwright: `mcp04.spec.ts`, plus `fb38`, `intake` and `fb19` (13 tests) on ports 3350, 3351 and 4241.
     - `pnpm release:upgrade-check` against origin/main `7e167d2`: the journal, the migrations and the API start all reported ok.
   - **CI:** see PR #166. The "Dependency audit" job fails on a new advisory for `unzipper` ≤0.12.3 (GHSA-2756-j7rr-9464, through `exceljs`). This step changes no dependency; the fix is a dependency override, outside this step.
