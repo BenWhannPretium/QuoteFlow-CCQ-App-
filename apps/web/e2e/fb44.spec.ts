@@ -101,6 +101,9 @@ async function paybackRequested(request: APIRequestContext) {
     201,
   );
   const pricer = await me(request, 'pricing');
+  // Provision Finance before the request notifies the role: a role notice goes to the users who hold it
+  // now, and the e2e database is config-seeded only, so on a fresh one nobody would be told.
+  await me(request, 'finance');
   await ok(
     request.post(`/api/v1/quotes/${qn}/pricing-assignment`, {
       headers: as('pricing-lead'),
@@ -124,19 +127,17 @@ async function paybackRequested(request: APIRequestContext) {
 }
 
 /**
- * Opens the bell and follows the newest notice about `qn`. The notice is written by the request that
- * set the quote up, and the bell's list may have loaded just before it: reload until it is listed.
+ * Opens the bell and follows the newest notice about `qn`. The notice is written in the transaction of
+ * the API request that set the quote up, which has returned before the page loads, so the bell's first
+ * load lists it. (Its recipient must exist by then: see `paybackRequested`.)
  */
 async function openNotice(page: Page, qn: string) {
   const link = page
     .getByTestId('notification-list')
     .getByRole('link', { name: new RegExp(qn) })
     .first();
-  await expect(async () => {
-    await page.goto('/');
-    await page.getByTestId('notification-bell').click();
-    await expect(link).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 60_000 });
+  await page.goto('/');
+  await page.getByTestId('notification-bell').click();
   await link.click();
 }
 
