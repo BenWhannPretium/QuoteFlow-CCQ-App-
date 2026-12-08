@@ -1,7 +1,9 @@
 import {
   draftItems,
   INTAKE_ITEM_FIELDS,
+  INTAKE_SOURCE_FIELDS,
   intakeValues,
+  type IntakeFieldSource,
   type IntakeDraftData,
   type IntakeIssue,
   type IntakeItemData,
@@ -788,3 +790,48 @@ export function flaggedMarks(
   }
   return marks;
 }
+
+/** MCP-04 (P0-4): an answer an assistant filled, and where it said the value came from. */
+export interface AssistedMark {
+  kind: string;
+  note: string;
+}
+
+/**
+ * MCP-04 (P0-4): the answers an assistant filled (the draft's open sources), for the open item:
+ * request fields always, item fields when the source names the open item. By element id, as
+ * `flaggedMarks`. Two sources can't share an answer (the server refuses it), so each id has one.
+ */
+export function assistedMarks(
+  sources: readonly Pick<IntakeFieldSource, 'fieldKey' | 'itemKey' | 'kind' | 'note'>[] | undefined,
+  openItemKey: string | undefined,
+): Map<string, AssistedMark> {
+  const marks = new Map<string, AssistedMark>();
+  for (const s of sources ?? []) {
+    if (s.itemKey && s.itemKey !== openItemKey) continue;
+    marks.set(fieldElementId(s.fieldKey), { kind: s.kind, note: s.note });
+  }
+  return marks;
+}
+
+/**
+ * MCP-04: where the review step's "Your assistant filled N answers" link goes: the first source's
+ * step, field and item (1-based, as `goTo` takes it). An item's source whose item is gone is skipped.
+ */
+export function firstAssistedAnswer(
+  sources: readonly Pick<IntakeFieldSource, 'fieldKey' | 'itemKey'>[] | undefined,
+  items: readonly { key: string }[],
+): { step: StepNumber; field: string; item?: number } | null {
+  for (const s of sources ?? []) {
+    const item = s.itemKey ? items.findIndex((i) => i.key === s.itemKey) : -1;
+    if (s.itemKey && item < 0) continue;
+    const level = INTAKE_SOURCE_FIELDS[s.fieldKey]?.level;
+    const step = FIELD_META[s.fieldKey]?.step ?? (level === 'item' ? 3 : 4);
+    return item >= 0 ? { step, field: s.fieldKey, item: item + 1 } : { step, field: s.fieldKey };
+  }
+  return null;
+}
+
+/** MCP-04: "Your assistant filled N answers. Check them before you submit." */
+export const assistedSummary = (n: number) =>
+  `Your assistant filled ${n} ${n === 1 ? 'answer' : 'answers'}. Check them before you submit.`;
