@@ -23,7 +23,7 @@ Everything here is invented (CLAUDE.md rule 8). The email and the drawing are in
 4. **Connect Claude Desktop** with the config in the [package README](../README.md#connect-claude-desktop). Set `QUOTEFLOW_MCP_FILES_DIR` to **`<your checkout>\packages\mcp\demo\files`** and `QUOTEFLOW_DEV_PERSONA` to `kam`. Quit Claude Desktop completely and start it again; the QuoteFlow tools appear in the tools menu.
 5. **Optional, for a client that takes a skill but not MCP instructions:** zip the folder `packages/mcp/skill/quoteflow-intake` (the folder itself, with `SKILL.md` at its top) and upload it as a custom skill in Claude's settings (Anthropic's skills page says custom skills are uploaded as zip files and need a plan with code execution; not tried here). Skip it for the demo: the server already gives Claude Desktop the same text.
 6. **Open the email** (`files/rfq-email.txt`) and the drawing (`files/sample-bottle-drawing.pdf`) so you can drag them in.
-7. **Start from a fresh database if you have rehearsed a lot** (see "If something goes wrong"). Each run makes a draft; it does no harm, but the intake screen warns that the opportunity already has an open quote, which you would have to explain.
+7. **Start from a fresh database if you have rehearsed a lot** (see "If something goes wrong"). Each run makes a draft and does no harm; drafts do not change the review. The "already open for this opportunity" warning you will see comes from a quote the seed leaves open on "Rare Pillbox" (CCQ-2026-00116 in the standard synthetic seed), so you have to explain it on any run.
 
 ## Live
 
@@ -74,7 +74,7 @@ Worth checking:
   …
 ```
 
-The colour, the sub-market and the request class are what Claude should ask you about in the live run. If the dates in the email (quote by 30 April 2027, bottles by 15 September 2027) have passed, the API refuses them: change the two dates in `files/rfq-email.txt` and the same two in `EMAIL_VALUES` in `demo/rehearse.ts` (a test keeps the two in step).
+The colour, the sub-market and the request class are what Claude should ask you about in the live run. If the dates in the email (quote by 30 April 2027, bottles by 15 September 2027) have passed, saving the draft still works (a save checks only the list codes), but the check then lists "Quote needed by must be after today" (the rule runs in the check and the submit, in US Central time) and the submit is refused until the date is changed. The rehearsal prints a warning when the quote date is on or before today. Change the two dates in `files/rfq-email.txt` and the same two in `EMAIL_VALUES` in `demo/rehearse.ts` (a test keeps the two in step).
 
 ## If something goes wrong
 

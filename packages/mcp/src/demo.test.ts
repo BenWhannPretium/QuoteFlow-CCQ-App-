@@ -69,7 +69,7 @@ describe('the demo email', () => {
   });
 
   it('leaves two things for the assistant to ask: the cycle time is absent and the colour is two shades', () => {
-    expect(email).not.toMatch(/bcycle[ -]time/i);
+    expect(email).not.toMatch(/\bcycle[ -]time/i);
     expect(email).toMatch(/natural and a stock white/);
     // The rehearsal must not fill the colour either.
     expect(Object.keys(EMAIL_VALUES.item)).not.toContain('colorType');

@@ -299,12 +299,22 @@ export async function runRehearsal(options: RehearsalOptions): Promise<Rehearsal
   }
 }
 
+/** Today in US Central (Pretium HQ), as YYYY-MM-DD: the day the intake's date rule uses. */
+export const todayInCentral = (now = new Date()): string =>
+  now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+
 async function main(): Promise<void> {
   const apiUrl = process.env.QUOTEFLOW_API_URL?.trim() || 'http://localhost:3000';
   const webUrl = process.env.QUOTEFLOW_WEB_URL?.trim() || 'http://localhost:5173';
   const persona = process.env.QUOTEFLOW_DEV_PERSONA?.trim() || 'kam';
   console.log(`Rehearsal: ${apiUrl} as ${persona}, files from ${DEMO_FILES_DIR}`);
   const result = await runRehearsal({ apiUrl, webUrl, persona, log: (line) => console.log(line) });
+  if (EMAIL_VALUES.quoteNeededBy <= todayInCentral()) {
+    console.warn(
+      `
+WARNING: the email's "quote needed by" date (${EMAIL_VALUES.quoteNeededBy}) is on or before today (US Central). The check will list "Quote needed by must be after today" and the submit is refused until the date is changed: edit the date in files/rfq-email.txt and in EMAIL_VALUES (demo/rehearse.ts).`,
+    );
+  }
   console.log('');
   console.log(`Draft link:    ${result.link}`);
   console.log(`Ready to submit: ${result.readyToSubmit ? 'yes' : 'no'}`);
