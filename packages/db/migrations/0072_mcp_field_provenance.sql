@@ -90,6 +90,65 @@ CREATE POLICY "intake_field_source_readonly" ON "intake_field_source" FOR SELECT
 -- A source is cleared, never deleted, and the app never truncates (rule 10).
 REVOKE TRUNCATE, DELETE ON "intake_field_source" FROM ccq_app;--> statement-breakpoint
 --
+-- 1b. Inserted and cleared, never rewritten. The UPDATE policy says which rows a role may change; this
+-- guard says what may change, for every role (the ON DELETE SET NULL cascade included):
+--   - what the source says (field, kind, note, client, who and when it was filled) never changes;
+--   - an open row is cleared once (cleared_at, cleared_by, cleared_reason; the CHECK sets all three);
+--     a cleared row stays as it is: no un-clearing, no second clear;
+--   - quote_id goes only from null to the quote its open draft row was submitted as
+--     (quote_draft.submitted_quote_id), with the item key re-keyed in the same update; item_key never
+--     changes otherwise;
+--   - draft_id only becomes null, and only on a cleared row with no quote: the delete of a discarded
+--     draft, after the discard cleared its rows. An open row orphaned that way is refused here (23514).
+-- Refusals are check_violation (23514), like the table's CHECKs.
+CREATE OR REPLACE FUNCTION "intake_field_source_guard"() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.field_key IS DISTINCT FROM OLD.field_key
+     OR NEW.source_kind IS DISTINCT FROM OLD.source_kind
+     OR NEW.source_note IS DISTINCT FROM OLD.source_note
+     OR NEW.client_app IS DISTINCT FROM OLD.client_app
+     OR NEW.filled_by IS DISTINCT FROM OLD.filled_by
+     OR NEW.filled_at IS DISTINCT FROM OLD.filled_at
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at
+     OR NEW.created_by IS DISTINCT FROM OLD.created_by THEN
+    RAISE EXCEPTION 'intake_field_source % : what a source says is never rewritten', OLD.id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.cleared_at IS NOT NULL
+     AND (NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
+          OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by
+          OR NEW.cleared_reason IS DISTINCT FROM OLD.cleared_reason) THEN
+    RAISE EXCEPTION 'intake_field_source % : a cleared source stays cleared', OLD.id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.quote_id IS DISTINCT FROM OLD.quote_id THEN
+    IF OLD.quote_id IS NOT NULL OR OLD.cleared_at IS NOT NULL OR OLD.draft_id IS NULL
+       OR NEW.draft_id IS DISTINCT FROM OLD.draft_id
+       OR NOT EXISTS (
+         SELECT 1 FROM quote_draft d
+         WHERE d.id = OLD.draft_id AND d.submitted_quote_id = NEW.quote_id
+       ) THEN
+      RAISE EXCEPTION 'intake_field_source % : an open source moves only to the quote its draft was submitted as', OLD.id
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF NEW.item_key IS DISTINCT FROM OLD.item_key THEN
+    RAISE EXCEPTION 'intake_field_source % : the item key changes only with the move to the quote', OLD.id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.draft_id IS DISTINCT FROM OLD.draft_id
+     AND NOT (NEW.draft_id IS NULL AND OLD.quote_id IS NULL AND OLD.cleared_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'intake_field_source % : only a discarded draft''s cleared sources lose their draft', OLD.id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+DROP TRIGGER IF EXISTS "intake_field_source_guard" ON "intake_field_source";--> statement-breakpoint
+CREATE TRIGGER "intake_field_source_guard" BEFORE UPDATE ON "intake_field_source"
+  FOR EACH ROW EXECUTE FUNCTION "intake_field_source_guard"();--> statement-breakpoint
+--
 -- 2. The source kinds (rule 4: a value list, provisional until Ben approves them). As 0055: an entry that
 -- exists is left alone (an Admin's edit or an approval wins). On a fresh database value_list is empty here,
 -- the insert is a no-op and the config seed inserts the same rows.

@@ -390,6 +390,79 @@ describe('intake_field_source (seeded test database)', () => {
       }
     });
 
+    it('as the app, a row is cleared once and moves only to its draft’s quote; nothing else is rewritten', async () => {
+      const owner = persona('kam-owner').id;
+      const quotes = await raw<{ id: string; kam_user_id: string }>(
+        db as never,
+        sql`select id, kam_user_id from quote order by quote_number`,
+      );
+      const own = quotes.find((q) => q.kam_user_id === owner)!.id;
+      const other = quotes.find((q) => q.id !== own)!.id;
+      const draft = await draftFor(owner);
+      await db.execute(
+        sql`update quote_draft set submitted_quote_id = ${own}, submitted_at = now() where id = ${draft}`,
+      );
+      const row = source({ draft }, owner);
+      const upd = (key: Parameters<typeof asPersona>[1], set: ReturnType<typeof sql>) =>
+        pgError(
+          asPersona(db, key, (tx) =>
+            tx.execute(sql`update intake_field_source set ${set} where id = ${row.id}`),
+          ),
+        );
+      try {
+        await row.insert(db);
+        // On the draft: no retargeting to another quote, no re-keying without the move.
+        expect(await upd('kam-owner', sql`quote_id = ${other}`)).toBe('23514');
+        expect(await upd('kam-owner', sql`item_key = 'x'`)).toBe('23514');
+        expect(await upd('kam-owner', sql`draft_id = null`)).toBe('23514');
+        // The submit's move: to the quote the draft was submitted as, the item key with it.
+        expect(await upd('kam-owner', sql`quote_id = ${own}, item_key = null`)).toBeUndefined();
+        // On the quote, as anyone who may see it (an all-scope engineering lead): nothing is rewritten.
+        for (const set of [
+          sql`quote_id = ${other}`,
+          sql`quote_id = null`,
+          sql`draft_id = null`,
+          sql`item_key = 'x'`,
+          sql`field_key = 'resin'`,
+          sql`source_kind = 'drawing'`,
+          sql`source_note = 'rewritten'`,
+          sql`client_app = 'web'`,
+          sql`filled_by = ${persona('eng-lead').id}`,
+          sql`filled_at = now() - interval '1 day'`,
+        ]) {
+          expect(await upd('eng-lead', set)).toBe('23514');
+        }
+        // Cleared once; never un-cleared or cleared again.
+        expect(
+          await upd(
+            'kam-owner',
+            sql`cleared_at = now(), cleared_by = ${owner}, cleared_reason = 'edited'`,
+          ),
+        ).toBeUndefined();
+        expect(
+          await upd('kam-owner', sql`cleared_at = null, cleared_by = null, cleared_reason = null`),
+        ).toBe('23514');
+        expect(await upd('kam-owner', sql`cleared_reason = 'replaced'`)).toBe('23514');
+        expect(await upd('eng-lead', sql`cleared_at = now()`)).toBe('23514');
+        const [after] = await raw<{
+          quote_id: string;
+          source_note: string;
+          cleared_reason: string;
+        }>(
+          db as never,
+          sql`select quote_id, source_note, cleared_reason from intake_field_source where id = ${row.id}`,
+        );
+        expect(after).toEqual({
+          quote_id: own,
+          source_note: 'RFQ email, 3 Nov',
+          cleared_reason: 'edited',
+        });
+      } finally {
+        await db.execute(sql`delete from intake_field_source where id = ${row.id}`);
+        await db.execute(sql`delete from quote_draft where id = ${draft}`);
+      }
+    });
+
     it('an open row cannot outlive its draft: deleting the draft first is refused', async () => {
       const owner = persona('kam-owner').id;
       const draft = await draftFor(owner);

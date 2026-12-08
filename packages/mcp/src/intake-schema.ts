@@ -217,6 +217,7 @@ export const SourceArg = z.object({
     .describe("An item answer's item: its position in the items you send in this call (1 = first)"),
   itemKey: z
     .string()
+    .min(1)
     .max(64)
     .optional()
     .describe("An item answer's item, by its key (instead of item)"),

@@ -2,8 +2,8 @@ import {
   INTAKE_PROBLEM_CODES,
   INTAKE_SOURCE_FIELDS,
   IntakeDraftData,
+  IntakeFieldSourceInput,
   IntakeItemData,
-  type IntakeFieldSourceInput,
 } from '@ccq/contracts';
 import { FLAGGABLE_INTAKE_FIELDS } from '@ccq/domain';
 import { describe, expect, it } from 'vitest';
@@ -160,6 +160,43 @@ describe('MCP-04 planFieldSources', () => {
         paths,
       });
     }
+  });
+
+  it('refuses a source on an answer the save leaves empty (a blank, or a sub-market FB-12 dropped)', () => {
+    const emptied: IntakeDraftData = {
+      ...before,
+      subMarket: null,
+      items: [{ key: ITEM, resin: 'HDPE', heightMm: 180, resinGrade: '  ' }],
+    };
+    const p = (sent: Partial<IntakeDraftData>, sources: IntakeFieldSourceInput[]) =>
+      refusal(() =>
+        planFieldSources({
+          actor: agent,
+          before,
+          after: emptied,
+          sent,
+          sources,
+          open,
+          kinds: KINDS,
+        }),
+      );
+    expect(
+      p({ items: emptied.items }, [
+        { fieldKey: 'resin_grade', itemKey: ITEM, kind: 'email', note: 'RFQ' },
+      ]),
+    ).toEqual({ code: INTAKE_PROBLEM_CODES.invalidSource, paths: ['/sources/0/fieldKey'] });
+    expect(
+      p({ market: 'BEVERAGE', subMarket: 'FOOD_SNACKS' }, [
+        { fieldKey: 'sub_market', kind: 'email', note: 'RFQ' },
+      ]),
+    ).toEqual({ code: INTAKE_PROBLEM_CODES.invalidSource, paths: ['/sources/0/fieldKey'] });
+  });
+
+  it('the contract refuses a blank item key (a request answer would be stored on item "")', () => {
+    const base = { fieldKey: 'market', kind: 'email', note: 'RFQ' };
+    expect(IntakeFieldSourceInput.safeParse({ ...base, itemKey: '' }).success).toBe(false);
+    expect(IntakeFieldSourceInput.safeParse(base).success).toBe(true);
+    expect(IntakeFieldSourceInput.safeParse({ ...base, itemKey: ITEM }).success).toBe(true);
   });
 
   it('an item field’s source is accepted when the save sends that item with the field', () => {

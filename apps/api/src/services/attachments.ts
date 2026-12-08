@@ -86,6 +86,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { loadAttachmentReadSettings } from './attachment-access';
 import { loadCommercialSettings } from './commercial';
+import { saveFieldSources } from './field-sources';
 import { deliverPlanned } from './handoff-notifications';
 import { assertSectionUnlocked } from './locks';
 import {
@@ -741,9 +742,17 @@ export class AttachmentService {
               next.push(to ? { ...it, drawingStatus: to } : it);
             }
             if (drawingStatus) {
-              await updateQuoteDraft(tx, draft.id, {
-                data: normalizeDraftData({ ...data, items: next }, uuidv7),
+              const after = normalizeDraftData({ ...data, items: next }, uuidv7);
+              // MCP-04: a drawing status an assistant filled with a source has now moved on, so its
+              // mark goes (edited by a person's upload, replaced by an assistant's), audited as a save.
+              await saveFieldSources(tx, actor, meta, now, {
+                draftId: draft.id,
+                before: data,
+                after,
+                sent: undefined,
+                sources: undefined,
               });
+              await updateQuoteDraft(tx, draft.id, { data: after });
             }
           }
         }

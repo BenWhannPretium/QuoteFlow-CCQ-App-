@@ -105,8 +105,8 @@ export const INTAKE_SOURCES_PER_SAVE_MAX = 100;
 export const IntakeFieldSourceInput = z.object({
   /** The wizard field key (`INTAKE_SOURCE_FIELDS`). The same save must also set the field. */
   fieldKey: z.string().min(1).max(64),
-  /** For an item field, the item's key; omitted for a request field. */
-  itemKey: z.string().max(64).optional(),
+  /** For an item field, the item's key; omitted for a request field (never blank). */
+  itemKey: z.string().min(1).max(64).optional(),
   /** An active `intake_source_kind` value-list code (seed: email, drawing, bid_file, salesforce, other). */
   kind: z.string().min(1).max(60),
   /** Where exactly, in a few words, e.g. "RFQ email from the customer, 3 Nov" (1 to 200 characters). */
@@ -173,6 +173,20 @@ export function intakeSourceValue(
   const field = INTAKE_SOURCE_FIELDS[fieldKey];
   const h = holder(data, fieldKey, itemKey);
   return JSON.stringify((field?.fields ?? []).map((k) => normalized(h ? h[k] : undefined)));
+}
+
+/**
+ * Whether the answer is empty in `data` (a normalized draft): every one of its fields blank, missing or
+ * an empty list (`false` is an answer). A source names a value, so it never stands on an empty answer.
+ */
+export function intakeSourceIsEmpty(
+  data: Partial<IntakeDraftData>,
+  fieldKey: string,
+  itemKey: string | null | undefined,
+): boolean {
+  const field = INTAKE_SOURCE_FIELDS[fieldKey];
+  const h = holder(data, fieldKey, itemKey);
+  return (field?.fields ?? []).every((k) => normalized(h ? h[k] : undefined) === null);
 }
 
 /**

@@ -2,6 +2,7 @@ import {
   INTAKE_PROBLEM_CODES,
   INTAKE_SOURCE_FIELDS,
   intakeSourceValue,
+  intakeSourceIsEmpty,
   saveSetsIntakeSource,
   type IntakeDraftData,
   type IntakeFieldSource,
@@ -67,6 +68,8 @@ function sourceProblem(
   s: IntakeFieldSourceInput,
   ctx: {
     sent: Partial<IntakeDraftData> | undefined;
+    /** The draft as this save leaves it (after FB-12 may have dropped a sub-market). */
+    after: IntakeDraftData;
     itemKeys: ReadonlySet<string>;
     kinds: ReadonlySet<string>;
     seen: ReadonlySet<string>;
@@ -94,6 +97,12 @@ function sourceProblem(
     return {
       field: 'fieldKey',
       message: `This save does not set "${s.fieldKey}"; send the value with its source`,
+    };
+  }
+  if (intakeSourceIsEmpty(ctx.after, s.fieldKey, s.itemKey)) {
+    return {
+      field: 'fieldKey',
+      message: `This save leaves "${s.fieldKey}" empty; a source is only for a value`,
     };
   }
   if (!ctx.kinds.has(s.kind)) {
@@ -138,7 +147,7 @@ export function planFieldSources(input: {
   const seen = new Set<string>();
   const itemKeys = new Set((after.items ?? []).map((i) => i.key));
   for (const [i, s] of sources.entries()) {
-    const problem = sourceProblem(s, { sent, itemKeys, kinds: input.kinds, seen });
+    const problem = sourceProblem(s, { sent, after, itemKeys, kinds: input.kinds, seen });
     if (problem) {
       errors.push({ path: `/sources/${i}/${problem.field}`, message: problem.message });
       continue;

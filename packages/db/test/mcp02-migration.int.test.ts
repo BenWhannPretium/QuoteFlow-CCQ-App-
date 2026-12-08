@@ -65,7 +65,7 @@ beforeAll(async () => {
   await ensureDatabase(url);
   await dropAll(url);
 
-  // The build before MCP-02: the same migrations folder, its journal without MCP-02's entry.
+  // The build before MCP-02: the same migrations folder, its journal cut just before MCP-02's entry.
   dir = mkdtempSync(join(tmpdir(), 'ccq-mcp02-'));
   cpSync(MIGRATIONS_DIR, dir, { recursive: true });
   writeFileSync(

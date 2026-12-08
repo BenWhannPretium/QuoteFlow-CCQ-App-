@@ -2879,7 +2879,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - [x] `update_intake_draft` sends sources, and the instructions say when; `pnpm verify` passes; close-out done
 - **Prompt:** `prompts/mcp/MCP-04-field-provenance.md`
 - **Built 2026-12-07. Notes and deviations:**
-  - **Migration:** `0072_mcp_field_provenance.sql`, journal `when` 1795150000023 (the largest merged was 1795150000022). It adds the table `intake_field_source`, its RLS (read, insert and update policies; no DELETE or TRUNCATE for `ccq_app`), the `intake_source_kind` value-list key and its five rows. It can be run again, and the rows go in only where value lists are seeded. **Provisional values:** the source kinds `email`, `drawing`, `bid_file`, `salesforce`, `other` (`provisional: true`, editable in Admin).
+  - **Migration:** `0072_mcp_field_provenance.sql`, journal `when` 1795150000023 (the largest merged was 1795150000022). It adds the table `intake_field_source`, its RLS (read, insert and update policies; no DELETE or TRUNCATE for `ccq_app`), the update guard trigger `intake_field_source_guard` (never rewritten, cleared once, moved only to the draft's submitted quote; added after review, in place), the `intake_source_kind` value-list key and its five rows. It can be run again, and the rows go in only where value lists are seeded. **Provisional values:** the source kinds `email`, `drawing`, `bid_file`, `salesforce`, `other` (`provisional: true`, editable in Admin).
   - **What was built:** see `01-architecture.md` §3.5 ("Where each value came from") and §5 (`intake_field_source`).
     - `sources` on the draft PATCH, from an assistant only (422 `sources_assistant_only` from the web app, 422 `invalid_source` per source).
     - Clearing compares stored values (`edited`, `replaced`); submit moves the open rows to the quote with mapped item keys; discard clears the rows first (`discarded`).
@@ -2897,14 +2897,21 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
     - `packages/db/seeds/config/value-lists.ts`, `packages/db/src/repos/admin-config.ts`: the kinds' seed and their "in use" check.
     - New: `packages/db/src/repos/intake-field-sources.ts`, `packages/contracts/src/field-sources.ts` and `apps/api/src/services/field-sources.ts`.
     - `apps/api/src/routes/v1/intake.ts`: audit meta and the summary.
+    - `apps/api/src/services/attachments.ts`: the drawing upload clears a moved drawing status's source.
     - `apps/web/src/intake/useIntakeDraft.ts` and `model.ts`.
     - `apps/web/e2e/playwright.config.ts`: the spec added to the shell project.
+  - **After review (same PR):**
+    - The update guard above.
+    - A drawing uploaded to a draft clears the source of each drawing status it moves on (`apps/api/src/services/attachments.ts`, outside the lane).
+    - A blank `itemKey` is refused by the contract and the tool.
+    - A source on an answer the save leaves empty is refused (422 `invalid_source`), including a sub-market FB-12 drops in the same save.
   - **Cut:** nothing the prompt asked for. A marker on the quote page and on rework drafts is left as a question for Ben.
   - **Tests changed because behaviour changed:** `packages/db/test/mcp02-migration.int.test.ts` built its "before MCP-02" database from every journal entry but the newest. With 0072 that would apply 0072 and skip 0071, so it now slices the journal at MCP-02's own entry.
   - **New tests:**
     - `packages/db/test/mcp04-migration.int.test.ts`: an upgrade with drafts in place, a re-run, the Fabric-safe columns, the CHECKs, and RLS for draft rows, submitted rows and discarded rows.
-    - `apps/api/test/mcp04-field-sources.int.test.ts` (13).
-    - `apps/api/src/services/field-sources.test.ts` (10).
+    - `apps/api/test/mcp04-field-sources.int.test.ts` (14, with the drawing upload; it fails without the fix).
+    - `apps/api/src/services/field-sources.test.ts` (12).
+    - The migration test also shows, as `ccq_app`, that un-clearing, retargeting and rewriting a row are refused.
     - `apps/web/src/intake/mcp04.test.ts` (5).
     - `packages/mcp/src/server.test.ts`: four new assertions or tests.
     - The MCP integration test's step 4 passes `sources` and reads them back.

@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   DEV_CLIENT_HEADER,
   DEV_USER_HEADER,
@@ -38,6 +42,7 @@ import { testConfig } from '../src/test-utils';
  */
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
+let filesRoot: string;
 const clock = new Date('2026-12-07T15:00:00Z');
 
 const KAM = () => personaFor('KAM');
@@ -163,10 +168,15 @@ const MARKET_SOURCE = {
 beforeAll(async () => {
   const fresh = await freshSfDatabase('mcp04');
   db = fresh.client;
-  app = await buildApp(testConfig({ DATABASE_URL: fresh.url, RATE_LIMIT_MAX: '100000' }), {
-    db,
-    now: () => clock,
-  });
+  filesRoot = await mkdtemp(join(tmpdir(), 'ccq-mcp04-'));
+  app = await buildApp(
+    testConfig({
+      DATABASE_URL: fresh.url,
+      RATE_LIMIT_MAX: '100000',
+      FILESTORE_LOCAL_DIR: join(filesRoot, 'local'),
+    }),
+    { db, now: () => clock },
+  );
   await app.ready();
   const opps = await db.db.execute<{ id: string }>(sql`
     select s.sf_opportunity_id as id from sf_opportunity_snapshot s
@@ -179,7 +189,38 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await db?.close();
+  if (filesRoot) await rm(filesRoot, { recursive: true, force: true });
 });
+
+const PDF = Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << >> endobj\n%%EOF\n', 'latin1');
+/** A bottle drawing uploaded to the draft (the quote's drawing: no item), from the web app or the assistant. */
+function uploadDrawing(client: 'web' | 'agent', draftId: string) {
+  const boundary = `----ccq${Math.random().toString(16).slice(2)}`;
+  const fields = { kind: 'bottle_drawing', size: String(PDF.length) };
+  const parts: Buffer[] = [];
+  for (const [k, v] of Object.entries(fields)) {
+    parts.push(
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`),
+    );
+  }
+  parts.push(
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="drawing.pdf"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+    ),
+    PDF,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  );
+  return app.inject({
+    method: 'POST',
+    url: `${draftUrl(draftId)}/attachments`,
+    headers: {
+      [DEV_USER_HEADER]: KAM(),
+      ...(client === 'agent' ? { [DEV_CLIENT_HEADER]: 'mcp-local' } : {}),
+      'content-type': `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: Buffer.concat(parts),
+  });
+}
 
 describe('an assistant’s save stores its sources', () => {
   it('a request field and an item field, returned on the draft and audited', async () => {
@@ -396,6 +437,55 @@ describe('a changed value loses its source; an unchanged one keeps it', () => {
     expect(
       (await rows(draft.id)).filter((r) => r.clearedAt === null).map((r) => r.fieldKey),
     ).toEqual([]);
+  });
+});
+
+describe('a drawing upload that moves the drawing status on', () => {
+  it('clears the status’s source: edited by a person’s upload, replaced by an assistant’s; audited', async () => {
+    const kam = await userIdOf('KAM');
+    for (const [client, reason] of [
+      ['web', 'edited'],
+      ['agent', 'replaced'],
+    ] as const) {
+      const draft = await agentDraft();
+      const item = draft.data.items![0]!;
+      ok(
+        await agent('PATCH', draftUrl(draft.id), {
+          data: {
+            market: 'BEVERAGE',
+            subMarket: 'BEV_NON_ALCOHOLIC',
+            items: [{ ...item, drawingStatus: 'COMING' }],
+          },
+          sources: [
+            MARKET_SOURCE,
+            {
+              fieldKey: 'drawing_status',
+              itemKey: item.key,
+              kind: 'email',
+              note: 'The customer says the drawing follows',
+            },
+          ],
+        }),
+      );
+      const up = await uploadDrawing(client, draft.id);
+      expect(up.statusCode, up.body).toBe(201);
+      const after = IntakeDraft.parse((await web('GET', draftUrl(draft.id))).json());
+      expect(after.data.items![0]!.drawingStatus).toBe('HAVE_DRAWING');
+      // The status moved on, so its mark goes; the market's stays.
+      expect(
+        after.sources.map((s) => s.fieldKey),
+        client,
+      ).toEqual(['market']);
+      const status = (await rows(draft.id)).find((r) => r.fieldKey === 'drawing_status')!;
+      expect(status, client).toMatchObject({ clearedReason: reason, clearedBy: kam.id });
+      const audits = await sourceAudits(draft.id);
+      const cleared = audits.flatMap(
+        (a) =>
+          (a.after as { fieldSources?: { cleared?: { id: string; reason: string }[] } } | null)
+            ?.fieldSources?.cleared ?? [],
+      );
+      expect(cleared, client).toEqual([expect.objectContaining({ id: status.id, reason })]);
+    }
   });
 });
 
