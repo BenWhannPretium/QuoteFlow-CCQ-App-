@@ -14,6 +14,7 @@ export * from './dashboards';
 export * from './engineering';
 export * from './feedback';
 export * from './field-flags';
+export * from './field-sources';
 export * from './final-review';
 export * from './health';
 export * from './intake';

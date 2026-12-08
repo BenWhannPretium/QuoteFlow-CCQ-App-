@@ -106,7 +106,7 @@ export const intakeRoutes: FastifyPluginAsyncZod<{ service: IntakeService }> = a
       schema: {
         tags,
         summary:
-          'Autosave: replace the given top-level fields and/or the step; returns the evaluation',
+          'Autosave: replace the given top-level fields and/or the step; returns the evaluation. An assistant may say where each value came from (sources); from the web app that is 422',
         security,
         params: IntakeDraftParams,
         body: PatchIntakeDraftBody,
@@ -115,7 +115,7 @@ export const intakeRoutes: FastifyPluginAsyncZod<{ service: IntakeService }> = a
     },
     async (req, reply) =>
       handle(req, reply, () =>
-        service.patch(withTx(req), requireActor(req), req.params.id, req.body),
+        service.patch(withTx(req), requireActor(req), req.params.id, req.body, meta(req)),
       ),
   );
 

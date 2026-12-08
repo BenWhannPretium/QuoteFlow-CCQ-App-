@@ -25,6 +25,7 @@ const TAG_SUFFIX = '_mcp_audit_client_app';
 const journal = JSON.parse(readFileSync(`${MIGRATIONS_DIR}/meta/_journal.json`, 'utf8')) as Journal;
 const FILE = readdirSync(MIGRATIONS_DIR).find((f) => f.endsWith(`${TAG_SUFFIX}.sql`))!;
 const MIGRATION = readFileSync(join(MIGRATIONS_DIR, FILE), 'utf8');
+const MCP02_AT = journal.entries.findIndex((e) => e.tag.endsWith(TAG_SUFFIX));
 
 const url = (() => {
   const u = new URL(process.env.DB_TEST_URL!);
@@ -58,9 +59,9 @@ const applied = async () =>
 let before: Awaited<ReturnType<typeof oldRows>>;
 
 beforeAll(async () => {
-  expect(journal.entries.at(-1)!.tag.endsWith(TAG_SUFFIX), 'MCP-02 is the newest migration').toBe(
-    true,
-  );
+  // MCP-04: later migrations exist now, so the build before MCP-02 is every entry before it (not the
+  // journal without it, which would apply a later one first and then skip MCP-02's older `when`).
+  expect(MCP02_AT, 'MCP-02 is in the journal').toBeGreaterThan(0);
   await ensureDatabase(url);
   await dropAll(url);
 
@@ -71,7 +72,7 @@ beforeAll(async () => {
     `${dir}/meta/_journal.json`,
     JSON.stringify({
       ...journal,
-      entries: journal.entries.filter((e) => !e.tag.endsWith(TAG_SUFFIX)),
+      entries: journal.entries.slice(0, MCP02_AT),
     }),
   );
   const pre = postgres(url, { max: 1, onnotice: () => {} });
