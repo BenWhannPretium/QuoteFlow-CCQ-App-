@@ -98,6 +98,8 @@ export default defineConfig({
         'fb40.spec.ts',
         // FB-44 (Dec 4 feedback): task links land on the section; the hand-off list; evidence first.
         'fb44.spec.ts',
+        // MCP-04 (P0-4): the wizard marks the answers an assistant filled.
+        'mcp04.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
         'ux-tabs.spec.ts',
         'ux-quote-header.spec.ts',
