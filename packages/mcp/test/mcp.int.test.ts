@@ -10,6 +10,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { runRehearsal } from '../demo/rehearse';
 import { loadInstructions } from '../src/server';
 
 /**
@@ -389,6 +390,44 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
 
   it('writes nothing but MCP messages to stdout', () => {
     expect(transportErrors).toEqual([]);
+  });
+});
+
+/** MCP-05: the demo's scripted rehearsal (`pnpm --filter @ccq/mcp demo:rehearse`), on the same API and seed. */
+describe('the demo rehearsal on the made-up RFQ', () => {
+  it('runs the whole flow: the seeded opportunity, sources, the drawing, and the questions left', async () => {
+    const lines: string[] = [];
+    const result = await runRehearsal({
+      apiUrl: API,
+      webUrl: WEB,
+      persona: KAM,
+      log: (line) => lines.push(line),
+    });
+    expect(lines).toHaveLength(6);
+    expect(result.opportunityName).toContain('Rare Pillbox');
+    expect(result.link).toBe(`${WEB}/intake/new?draft=${result.draftId}&at=review`);
+    expect(result.attachedFileName).toBe('sample-bottle-drawing.pdf');
+    // Every answer the email states carries a source; none is a person's.
+    expect(result.sources.length).toBeGreaterThanOrEqual(12);
+    expect(result.sources.map((s) => s.fieldKey)).toEqual(
+      expect.arrayContaining([
+        'market',
+        'ship_to',
+        'resin',
+        'neck',
+        'dimensions',
+        'est_annual_volume',
+      ]),
+    );
+    // The colour (two shades in the email) is left for the assistant to ask about.
+    const items = result.fields.items as { colorType?: string | null; heightMm?: number }[];
+    expect(items[0]!.colorType ?? null).toBeNull();
+    expect(items[0]!.heightMm).toBe(178);
+    expect(result.worthChecking.join(' ')).toContain('color_type');
+    // The draft is open, not submitted: what the assistant cannot know is still listed.
+    expect(result.readyToSubmit).toBe(false);
+    expect(result.stillMissing.join(' ')).toContain('sub_market');
+    expect(result.stillMissing.join(' ')).toContain('request_class');
   });
 });
 

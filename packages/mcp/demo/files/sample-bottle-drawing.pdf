@@ -1,0 +1,65 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1356 >>
+stream
+1.5 w 30 30 552 732 re S
+BT /F2 20 Tf 50 735 Td (SAMPLE: not a real part) Tj ET
+BT /F1 10 Tf 50 715 Td (Made up for the QuoteFlow assistant demo. Not a customer drawing.) Tj ET
+1.2 w 206.6 330 86.8 209.2 re S
+0.8 w 206.6 539.2 m 236 561.2 l S
+0.8 w 293.4 539.2 m 264 561.2 l S
+1.2 w 236 561.2 28 18 re S
+0.4 w 236 570.2 m 264 570.2 l S
+BT /F1 9 Tf 190 591.2 Td (NECK 28-410) Tj ET
+0.8 w 176.6 330 m 176.6 579.2 l S
+0.4 w 170.6 330 m 198.6 330 l S
+0.4 w 170.6 579.2 m 198.6 579.2 l S
+BT /F1 11 Tf 128.6 454.6 Td (178 mm) Tj ET
+0.8 w 206.6 302 m 293.4 302 l S
+0.4 w 206.6 296 m 206.6 322 l S
+0.4 w 293.4 296 m 293.4 322 l S
+BT /F1 11 Tf 212 284 Td (62 mm square) Tj ET
+1.2 w 50 60 512 150 re S
+0.6 w 50 170 m 562 170 l S
+0.6 w 50 130 m 562 130 l S
+0.6 w 330 60 m 330 170 l S
+BT /F2 11 Tf 60 185 Td (PART: 16 OZ SQUARE BOTTLE \("RARE PILLBOX" PROJECT\)) Tj ET
+BT /F1 10 Tf 60 145 Td (VOLUME: 16 oz \(473 ml\)) Tj ET
+BT /F1 10 Tf 60 110 Td (MATERIAL: HDPE, 30% post-consumer recycled content) Tj ET
+BT /F1 10 Tf 60 92 Td (NECK FINISH: 28-410, continuous thread) Tj ET
+BT /F1 10 Tf 60 74 Td (WEIGHT: 28 g) Tj ET
+BT /F1 10 Tf 340 145 Td (HEIGHT: 178 mm) Tj ET
+BT /F1 10 Tf 340 110 Td (FOOTPRINT: 62 x 62 mm) Tj ET
+BT /F1 10 Tf 340 92 Td (COLOUR: not decided \(natural or stock white\)) Tj ET
+BT /F1 10 Tf 340 74 Td (DRAWING NO.: SAMPLE-0001   SHEET 1 OF 1) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001659 00000 n 
+0000001729 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1804
+%%EOF

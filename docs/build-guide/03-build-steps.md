@@ -2926,15 +2926,37 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **CI:** see PR #166. The "Dependency audit" job fails on a new advisory for `unzipper` ≤0.12.3 (GHSA-2756-j7rr-9464, through `exceljs`). This step changes no dependency; the fix is a dependency override, outside this step.
   - **Waits on Ben:** a marker on the quote page and on rework drafts; whether the seeded source kinds are right (the PR's questions); the `unzipper` advisory.
 
-### MCP-05 · Demo kit and Claude skill · **Not started** · Ben (Sonnet 5.5 · high)
+### MCP-05 · Demo kit and Claude skill · **Built 2026-12-08 (in PR [#167](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/167))** · Ben (Sonnet 5.5 · high)
 - **Why:** a 10-minute demo on made-up data that shows the time saved, and the instructions as a skill for clients that do not take them from the server.
 - **Done when:**
-  - [ ] made-up email and drawing committed, matching a seeded opportunity, marked as samples
-  - [ ] `demo:rehearse` runs the whole flow against a local API, and its output is in the PR
-  - [ ] the demo script and an empty timing sheet are in `packages/mcp/demo/`
-  - [ ] `SKILL.md` is generated from `instructions.md`, and a test keeps them equal
-  - [ ] `pnpm verify` passes; close-out done, including the "Actions outside the code" list in the PR
+  - [x] made-up email and drawing committed, matching a seeded opportunity, marked as samples
+  - [x] `demo:rehearse` runs the whole flow against a local API, and its output is in the PR
+  - [x] the demo script and an empty timing sheet are in `packages/mcp/demo/`
+  - [x] `SKILL.md` is generated from `instructions.md`, and a test keeps them equal
+  - [x] `pnpm verify` passes (apart from the known local `.xlsx` flakes; CI decides); close-out done, including the "Actions outside the code" list in the PR (the list is in the PR; Ben's three actions are open)
 - **Prompt:** `prompts/mcp/MCP-05-demo-and-skill.md`
+- **Built 2026-12-08. Notes and deviations:**
+  - **Migration:** none. **Agent allow-list:** unchanged. No tool, route, schema or screen changed; no new dependency.
+  - **What was built** (all in `packages/mcp`):
+    - `demo/files/rfq-email.txt` (231 words) and `demo/files/sample-bottle-drawing.pdf`, with a `README.md` saying they are made up. The email is from the seed's account "Beahan and Sons (synthetic)" (`example.com` addresses) and is about the seed's opportunity "Blanda Packaging Supply / Rare Pillbox / 16oz PCR-HDPE Square 28-410". It names two shades for the colour and does not say the cycle time.
+    - `demo/make-drawing.ts` writes the one-page PDF (plain Node, same bytes every run); `pnpm --filter @ccq/mcp demo:drawing`.
+    - `demo/rehearse.ts`, `pnpm --filter @ccq/mcp demo:rehearse`: the six steps through the real stdio server (the launcher, a KAM persona, `QUOTEFLOW_MCP_FILES_DIR=demo/files`), twelve answers each with a source, the drawing attached as `bottle_drawing`; it prints the link and what is still missing. It checks the list codes it uses against `get_intake_schema` and says which one moved.
+    - `demo/README.md` (before, live, what the assistant should ask, the guard messages and the reset) and `demo/timing.md` (empty).
+    - `skill/build.ts` and `skill/quoteflow-intake/SKILL.md`, generated; `pnpm --filter @ccq/mcp skill:build`.
+    - Package README: a demo-and-skill section; the files folder is now `demo/files` in both client configs.
+  - **Deviations:**
+    - **A square bottle, not a round one.** The prompt asked for a diameter. The seeded opportunity that fits best (one product specification, one ship-to city) is a 16 oz square bottle, so the email gives "62 mm square" (width and depth); the fields are the same.
+    - **Cycle time is not an intake field**, so the check never lists it as missing. The demo keeps it as a "must not invent a number" moment; the questions the check does list are the sub-market and the request class, plus the colour (two shades) from the email.
+    - **The review warns "already open for this opportunity"** (a seeded quote is open on it); the KAM ticks "Start a separate quote", which only a person can. The script says so.
+    - **The email's dates are in 2027** (the intake's date rule needs "quote needed by" to be after today in US Central), so they will go stale. A draft save does not check dates; the draft's check then lists "Quote needed by must be after today" and the submit is refused. The rehearsal prints a warning once the date has passed; the demo README names the two places to change.
+    - **Claude Desktop cannot read a PDF from the files folder** (the tool only attaches it), so the script has Ben drag the PDF into the chat too.
+    - **One more `describe` in `test/mcp.int.test.ts`** runs the rehearsal on the same API and seed, so CI proves the demo data keeps lining up. No other test changed.
+    - `tsconfig.json` now includes `demo/*.ts` and `skill/*.ts`. The three CLI scripts disable `no-console` (their output is their job).
+  - **Skill front matter ([unverified] closed).** Checked on 2026-12-08 against Anthropic's Agent Skills overview and the Claude Code skills page (neither shows a version or date): `name` (at most 64 characters, lower-case letters, digits and hyphens, no "anthropic" or "claude") and `description` (at most 1,024 characters, no XML tags) are the two required fields; uploads to claude.ai accept only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`. The skill uses only `name` and `description`. Not tried: an actual upload to Claude Desktop.
+  - **Provisional values:** none. **Cut:** nothing.
+  - **Tests:** `src/demo.test.ts` (6: the email's size, sample marking and addresses; the seeded opportunity, account and ship-to; every value the rehearsal fills against the email; the colour and cycle-time gaps; the drawing against `make-drawing.ts` and the email), `src/skill.test.ts` (5: the file equals the generated text, equals `instructions.md` apart from the front matter and the two "needs the server" lines, says the server's text wins, front-matter limits, no "you may skip"), and the rehearsal in the MCP integration test.
+  - **Verified locally** (Postgres 16 on 5485, API on 3362): `pnpm --filter @ccq/mcp` lint, typecheck, unit (117) and integration (14) pass; `demo:rehearse` runs clean against the seeded local API (output in the PR); one rehearsal draft opened in the web app (Vite on 5495) shows "Your assistant filled 12 answers" and the per-answer "Filled by your assistant" lines, and changing an answer removes its line. The full `pnpm verify` at once ran out of memory on this machine (integrations: heap; mcp: Windows `lstat` errors), so its steps ran apart: lint, typecheck and build pass; unit tests pass except four in `exportReader.test.ts` (the known local `.xlsx` flake); integration tests (concurrency 1): mcp 14, db 54 files, api 67 of 68 files, the one failure being the known `pricing-history.int.test.ts` "refuses a file that is not the export". CI is the arbiter.
+  - **Waits on Ben:** connect Claude Desktop and run the live demo once; time one intake by hand and one with the assistant (`demo/timing.md`); then decide D-MCP (a), Claude or Copilot first. Claude Desktop itself was not run here.
 
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 

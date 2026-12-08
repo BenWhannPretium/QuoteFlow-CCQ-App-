@@ -13,7 +13,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "start": "node quoteflow-mcp.mjs"
+    "start": "node quoteflow-mcp.mjs",
+    "demo:rehearse": "tsx demo/rehearse.ts",
+    "demo:drawing": "tsx demo/make-drawing.ts",
+    "skill:build": "tsx skill/build.ts"
   },
   "dependencies": {
     "@ccq/contracts": "workspace:*",
