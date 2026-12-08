@@ -114,11 +114,13 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
   - call `check_intake_draft` and ask the user only about what it lists;
   - always tell the user the draft is ready to review in QuoteFlow, with the link; never say it was submitted.
 - The same text packaged as a **Claude skill** (and later a Cowork plugin) as a fallback. "Skills over MCP" is not relied on **[unverified: client support as of 2026-12]**.
+- **Built in MCP-05:** `packages/mcp/skill/quoteflow-intake/SKILL.md`, generated from `instructions.md` (`pnpm --filter @ccq/mcp skill:build`) with a test that keeps them equal. Its front matter is `name` and `description` only. Anthropic's Agent Skills overview and the Claude Code skills page (checked 2026-12-08; neither shows a version or date) require those two and give limits (name at most 64 characters of lower-case letters, digits and hyphens, no "anthropic" or "claude"; description at most 1,024 characters, no XML tags), and claude.ai uploads accept only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` **[verified from the docs]**. An actual upload to Claude Desktop was not tried **[unverified]**.
 
 ### P0-6 · Demo
 
 - A script for a 10-minute demo on synthetic data: a synthetic RFQ email and drawing in, a pre-filled draft out, the gap questions, then the KAM reviews and submits in the app.
-- **Done when:** run end to end once in Claude Desktop, and timed against filling the same draft by hand.
+- **Built in MCP-05 (`packages/mcp/demo/`):** a made-up RFQ email and a one-page sample drawing that match a seeded opportunity, a scripted rehearsal (`pnpm --filter @ccq/mcp demo:rehearse`) that runs the whole flow through the stdio server against a local API **[verified]**, the demo script and an empty timing sheet. The build found two things: **cycle time is not an intake field**, so the draft's check never asks for it (the instructions still tell the assistant never to invent it), and the **review warns when the opportunity already has an open quote**, which the KAM confirms (the assistant cannot). Claude Desktop cannot read a file from the files folder, only attach it, so the demo has the PDF dragged into the chat too.
+- **Done when:** run end to end once in Claude Desktop, and timed against filling the same draft by hand. **Ben's live run and the timing sheet are still to do [unverified].**
 
 ## Later (not Phase 0)
 
