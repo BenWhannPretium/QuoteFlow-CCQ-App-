@@ -83,21 +83,21 @@ Open **Settings → Developer → Edit Config** (`%APPDATA%\Claude\claude_deskto
         "QUOTEFLOW_DEV_PERSONA": "kam",
         "QUOTEFLOW_API_URL": "http://localhost:3000",
         "QUOTEFLOW_WEB_URL": "http://localhost:5173",
-        "QUOTEFLOW_MCP_FILES_DIR": "C:\\Users\\<you>\\code\\QuoteFlow\\packages\\mcp\\demo"
+        "QUOTEFLOW_MCP_FILES_DIR": "C:\\Users\\<you>\\code\\QuoteFlow\\packages\\mcp\\demo\\files"
       }
     }
   }
 }
 ```
 
-`packages/mcp/demo` is where MCP-05 puts the made-up RFQ and drawing; any folder of synthetic files works. Quit Claude Desktop completely and start it again. The QuoteFlow tools then appear in the chat's tools menu. If the server refused to start, its reason is in `mcp-server-quoteflow-local.log` under `%APPDATA%\Claude\logs` (some versions use `%LOCALAPPDATA%\Claude\logs`).
+`packages/mcp/demo/files` holds the made-up RFQ and drawing (MCP-05); any folder of synthetic files works. Quit Claude Desktop completely and start it again. The QuoteFlow tools then appear in the chat's tools menu. If the server refused to start, its reason is in `mcp-server-quoteflow-local.log` under `%APPDATA%\Claude\logs` (some versions use `%LOCALAPPDATA%\Claude\logs`).
 
 ## Connect Claude Code
 
 From the repository root (`--scope local`, the default, keeps it to you and this project):
 
 ```powershell
-claude mcp add --transport stdio --env QUOTEFLOW_DEV_PERSONA=kam --env QUOTEFLOW_MCP_FILES_DIR="$PWD\packages\mcp\demo" quoteflow-local -- node "$PWD\packages\mcp\quoteflow-mcp.mjs"
+claude mcp add --transport stdio --env QUOTEFLOW_DEV_PERSONA=kam --env QUOTEFLOW_MCP_FILES_DIR="$PWD\packages\mcp\demo\files" quoteflow-local -- node "$PWD\packages\mcp\quoteflow-mcp.mjs"
 ```
 
 `node` must be Node 22 in the shell Claude Code starts from (or give the absolute path to `node.exe`, as above). Check it with `claude mcp list`, or `/mcp` inside a session.
@@ -123,7 +123,13 @@ Nothing is written to stdout except MCP messages.
 - `src/guard.ts`, `src/files.ts`, `src/intake-schema.ts`, `src/opportunity.ts`, `src/server.ts` (the tools and the prompt), `src/stdio.ts` (the entry point), `quoteflow-mcp.mjs` (the launcher).
 - The package depends on `@ccq/contracts` and the MCP SDK only, never on `@ccq/db`, `@ccq/domain` or the API. `LIST_FIELDS` mirrors the domain's `INTAKE_LIST_FIELDS`; `src/intake-schema.test.ts` reads the domain's source and fails when they drift.
 
+## The demo and the skill (MCP-05)
+
+- **The demo** is in [`demo/`](demo/README.md): a made-up RFQ email and a one-page drawing (`demo/files/`, marked as samples; point `QUOTEFLOW_MCP_FILES_DIR` there), a script for a 10-minute live run in Claude Desktop, what to do when a guard refuses, and an empty [timing sheet](demo/timing.md).
+- **The rehearsal**: `pnpm --filter @ccq/mcp demo:rehearse` starts the server as Claude Desktop does and calls the tools in order on the made-up RFQ, with a source for each value, then prints the draft link and what is still missing. A fixed script, not an AI. It reads `QUOTEFLOW_API_URL` (default `http://localhost:3000`), `QUOTEFLOW_WEB_URL` and `QUOTEFLOW_DEV_PERSONA` (default `kam`).
+- **The skill**: [`skill/quoteflow-intake/SKILL.md`](skill/quoteflow-intake/SKILL.md) is `src/instructions.md` packaged as a Claude skill, for a client that takes a skill but not instructions from an MCP server. It is generated: edit `instructions.md`, then run `pnpm --filter @ccq/mcp skill:build`; a unit test fails when the two differ. It says it needs this server connected and that the server's `get_instructions` wins. Its front matter holds only `name` and `description`, the fields every place that takes a skill accepts (checked on 2026-12-08 against Anthropic's Agent Skills overview and the Claude Code skills page; neither shows a version or date). To use it, zip the folder `quoteflow-intake` (with `SKILL.md` at its top).
+
 ## Tests
 
-- `pnpm --filter @ccq/mcp test`: every tool against the fake (happy path and the API's error reaching the result), each guard refusal, the files folder (the text-only refusals of UNC, device, drive-letter and absolute paths and `..`, checked the same on every platform; a link out), the local client's headers on every method and that it follows no redirect.
-- `pnpm --filter @ccq/mcp test:integration`: builds its own database (`<TEST_DATABASE_URL>_mcp`, migrated and seeded with the synthetic data), starts the API in dev mode on port **3342**, and drives the server over stdio with the SDK's client: the seven-step flow (step 4 passes `sources` and reads them back; MCP-04), a draft submit with the same headers refused (403 `agent_not_allowed`), a persona without `quote.create` refused, and two refusals at start-up.
+- `pnpm --filter @ccq/mcp test`: every tool against the fake (happy path and the API's error reaching the result), each guard refusal, the files folder (the text-only refusals of UNC, device, drive-letter and absolute paths and `..`, checked the same on every platform; a link out), the local client's headers on every method and that it follows no redirect, and (MCP-05) the demo files against each other and the synthetic seed, and `SKILL.md` against `instructions.md`.
+- `pnpm --filter @ccq/mcp test:integration`: builds its own database (`<TEST_DATABASE_URL>_mcp`, migrated and seeded with the synthetic data), starts the API in dev mode on port **3342**, and drives the server over stdio with the SDK's client: the seven-step flow (step 4 passes `sources` and reads them back; MCP-04), a draft submit with the same headers refused (403 `agent_not_allowed`), a persona without `quote.create` refused, two refusals at start-up, and (MCP-05) the demo rehearsal on the same API.

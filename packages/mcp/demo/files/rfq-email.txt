@@ -1,0 +1,30 @@
+From: Alex Example <alex.example@example.com>
+To: Russ Kuphal <russ.kuphal@example.com>
+Subject: RFQ: 16 oz square bottle, "Rare Pillbox" project
+Date: Mon, 7 Dec 2026 09:12:00 -0600
+
+SAMPLE: made-up email for the QuoteFlow demo. No real customer, person or part.
+
+Hi Russ,
+
+Beahan and Sons (synthetic) would like a quote for the "Rare Pillbox" project, the 16 oz square bottle we discussed. The drawing is attached.
+
+What we need:
+- A 16 oz (473 ml) square HDPE bottle with 30% post-consumer recycled content, no additives.
+- Height 178 mm, 62 mm square (width and depth), weight 28 grams.
+- A 28-410 neck, continuous thread, no tamper band.
+- Colour: we are torn between natural and a stock white. Either is fine with us; we will decide when we see samples.
+- We supply and apply the labels ourselves, so no decoration on the bottle.
+- Volume: 1,576,000 bottles a year.
+- We would like first bottles at our plant by 15 September 2027.
+- Ship to our filling plant in Lake Reagan, IA.
+
+We have run a similar bottle with another supplier, so we expect the same drop and top-load performance from yours.
+
+Please send your quote by 30 April 2027. We are quoting a nutritional-supplement customer and need your price before we answer them.
+
+If your team needs anything else from us, just ask.
+
+Thanks,
+Alex Example
+Purchasing, Beahan and Sons (synthetic)
