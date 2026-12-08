@@ -32,3 +32,5 @@ export * from './feedback';
 export * from './field-flags';
 export * from './terms';
 export * from './requote';
+// MCP-04 (P0-4): where each assistant-filled intake answer came from.
+export * from './intake-field-sources';

@@ -3,8 +3,12 @@ import { randomUUID } from 'node:crypto';
 import {
   INTAKE_ITEM_FIELDS,
   INTAKE_ITEMS_HARD_MAX,
+  INTAKE_SOURCE_FIELDS,
+  INTAKE_SOURCE_NOTE_MAX,
+  INTAKE_SOURCES_PER_SAVE_MAX,
   IntakeDraftData,
   IntakeItemData,
+  type IntakeFieldSourceInput,
   type PublicConfigResponse,
   type PublicValueListEntry,
 } from '@ccq/contracts';
@@ -178,8 +182,93 @@ export function intakeSchemaView(config: PublicConfigResponse) {
     lists,
     settings,
     attachmentKinds,
+    sources: {
+      howToUse: SOURCES_HOW_TO_USE,
+      kinds: (config.valueLists.intake_source_kind ?? []).map(codeOf),
+      answers: Object.fromEntries(
+        Object.entries(INTAKE_SOURCE_FIELDS).map(([answer, f]) => [
+          answer,
+          { where: f.level, fields: f.fields },
+        ]),
+      ),
+    },
     leftOut: LEFT_OUT_OF_SCHEMA,
   };
+}
+
+/** MCP-04: how `update_intake_draft`'s `sources` work, for `get_intake_schema`. */
+const SOURCES_HOW_TO_USE =
+  'When update_intake_draft sets a value you took from the customer\'s material (an email, a drawing, a bid file), give a source for that answer: its name from answers (e.g. "resin" covers resin and resinCustomerSpecified), a kind from kinds, and a short note a person can check ("RFQ email from the customer, 3 Nov"). Give none for a value the user typed in the chat. An item answer names its item: item (its position in the items you send in the same call, 1 = first) or itemKey. The same call must set the answer\'s fields. QuoteFlow shows the KAM which answers you filled, and drops the mark when a person changes the answer.';
+
+/** MCP-04: one source as `update_intake_draft` takes it (the API's shape, plus `item`). */
+export const SourceArg = z.object({
+  fieldKey: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe(
+      'The answer, by its name in get_intake_schema sources.answers (e.g. "resin", "market")',
+    ),
+  item: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("An item answer's item: its position in the items you send in this call (1 = first)"),
+  itemKey: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe("An item answer's item, by its key (instead of item)"),
+  kind: z
+    .string()
+    .min(1)
+    .max(60)
+    .describe('Where it came from: a code in get_intake_schema sources.kinds'),
+  note: z
+    .string()
+    .min(1)
+    .max(INTAKE_SOURCE_NOTE_MAX)
+    .describe(
+      'Where exactly, in a few words a person can check, e.g. "RFQ email from the customer, 3 Nov"',
+    ),
+});
+export type SourceArg = z.infer<typeof SourceArg>;
+
+/**
+ * MCP-04: the sources as the API takes them. `item` (a position in this call's items) becomes that item's
+ * key, which the assistant does not know for an item it has just added. Which answers and kinds are
+ * accepted, and that the save sets the answer, is the API's check (one place).
+ */
+export function resolveSources(
+  sources: readonly SourceArg[],
+  data: IntakeDraftData,
+): IntakeFieldSourceInput[] {
+  const problems: string[] = [];
+  if (sources.length > INTAKE_SOURCES_PER_SAVE_MAX) {
+    problems.push(`sources: at most ${INTAKE_SOURCES_PER_SAVE_MAX} in one call`);
+  }
+  const out = sources.map((s, i): IntakeFieldSourceInput => {
+    const { item, itemKey, ...rest } = s;
+    if (item !== undefined && itemKey !== undefined) {
+      problems.push(`sources[${i}]: give item or itemKey, not both`);
+      return rest;
+    }
+    if (item !== undefined) {
+      const key = data.items?.[item - 1]?.key;
+      if (!key) {
+        problems.push(
+          `sources[${i}].item: there is no item ${item} in the items you sent in this call`,
+        );
+        return rest;
+      }
+      return { ...rest, itemKey: key };
+    }
+    return itemKey !== undefined ? { ...rest, itemKey } : rest;
+  });
+  if (problems.length > 0) throw new FieldsRefusedError(problems);
+  return out;
 }
 
 /** Why the assistant's fields were refused before anything was sent. */

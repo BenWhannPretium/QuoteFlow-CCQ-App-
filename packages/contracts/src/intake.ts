@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 import { ReworkFieldFlag } from './field-flags';
+import {
+  INTAKE_SOURCES_PER_SAVE_MAX,
+  IntakeFieldSource,
+  IntakeFieldSourceInput,
+} from './field-sources';
 import { SF_PRODUCT_SPECS_STATUSES, SfProductSpec } from './sf-product-spec';
 
 /**
@@ -467,6 +472,11 @@ export const IntakeDraft = z.object({
    * retired since stays acceptable on resubmit; the wizard passes these to the same check the server runs.
    */
   keptListValues: z.record(z.string(), z.array(z.string())).default({}),
+  /**
+   * MCP-04 (P0-4): the answers an assistant filled and where it took each from, while no person has
+   * changed them (the open `intake_field_source` rows). The wizard marks each one.
+   */
+  sources: z.array(IntakeFieldSource).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -496,6 +506,12 @@ export const PatchIntakeDraftBody = z.object({
    * instead of silently overwriting the other change. Omitted: no check (older clients).
    */
   expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+  /**
+   * MCP-04 (P0-4): where an assistant took the answers this save sets (one per answer; each must name a
+   * field the same save sets). Accepted from an assistant's request only: from the web app it is 422
+   * `sources_assistant_only`. An answer a later save changes loses its source.
+   */
+  sources: z.array(IntakeFieldSourceInput).max(INTAKE_SOURCES_PER_SAVE_MAX).optional(),
 });
 export type PatchIntakeDraftBody = z.input<typeof PatchIntakeDraftBody>;
 
@@ -616,6 +632,10 @@ export const INTAKE_PROBLEM_CODES = {
   draftChanged: 'draft_changed',
   /** DR-cross-cutting-02: a list-backed field holds a code that is not an active value-list entry (422). */
   invalidListValue: 'invalid_list_value',
+  /** MCP-04: `sources` on a draft save that is not an assistant's (422). */
+  sourcesAssistantOnly: 'sources_assistant_only',
+  /** MCP-04: a source that names no field, a field the save does not set, or an unknown kind (422). */
+  invalidSource: 'invalid_source',
 } as const;
 
 // ── Draft → domain values ────────────────────────────────────────────────────────────────────────

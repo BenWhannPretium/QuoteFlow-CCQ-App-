@@ -259,6 +259,9 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
     const lists = schema.lists as Record<string, { codes: { code: string }[] }>;
     const market = lists.market!.codes[0]!.code;
     const resin = lists.resin!.codes[0]!.code;
+    // MCP-04: the source kinds are config, read live like the lists.
+    const kinds = (schema.sources as { kinds: { code: string }[] }).kinds.map((k) => k.code);
+    expect(kinds).toEqual(expect.arrayContaining(['email', 'drawing']));
     const result = await callTool(kam, 'update_intake_draft', {
       draftId,
       fields: {
@@ -266,6 +269,11 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
         description: 'Northwind Bottling: a 16 oz sauce bottle (synthetic)',
         items: [{ label: '16 oz sauce bottle', resin }],
       },
+      // MCP-04: where the market and the resin came from (the description has none: the user typed it).
+      sources: [
+        { fieldKey: 'market', kind: 'email', note: 'RFQ email from the customer, 3 Nov' },
+        { fieldKey: 'resin', item: 1, kind: 'drawing', note: 'Drawing title block' },
+      ],
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     const draft = body(result);
@@ -273,6 +281,25 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
     expect(fields.market).toBe(market);
     expect(fields.items[0]!.resin).toBe(resin);
     expect(Array.isArray(draft.stillMissing)).toBe(true);
+    expect(draft.sources).toEqual([
+      expect.objectContaining({ fieldKey: 'market', kind: 'email' }),
+      expect.objectContaining({
+        fieldKey: 'resin',
+        itemKey: fields.items[0]!.key,
+        item: 1,
+        kind: 'drawing',
+        note: 'Drawing title block',
+      }),
+    ]);
+
+    // MCP-04: the API checks the source too: one for an answer this call does not set is refused.
+    const unset = await callTool(kam, 'update_intake_draft', {
+      draftId,
+      fields: { description: 'Northwind Bottling: a 16 oz sauce bottle (synthetic)' },
+      sources: [{ fieldKey: 'market', kind: 'email', note: 'RFQ email' }],
+    });
+    expect(unset.isError).toBe(true);
+    expect(body(unset)).toMatchObject({ code: 'invalid_source', status: 422 });
 
     // A code that is not on the list: the API's 422 reaches the assistant.
     const refused = await callTool(kam, 'update_intake_draft', {
@@ -290,6 +317,11 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
     expect(draft.readyToSubmit).toBe(false);
     expect((draft.stillMissing as string[]).length).toBeGreaterThan(0);
     expect((draft.fields as { market: string }).market).toBeTruthy();
+    // MCP-04: the sources read back with the draft.
+    expect((draft.sources as { fieldKey: string }[]).map((s) => s.fieldKey).sort()).toEqual([
+      'market',
+      'resin',
+    ]);
   });
 
   it('6. attach_to_draft with a small synthetic PDF', async () => {

@@ -108,7 +108,17 @@ export const VALUE_LIST_KEYS = [
   // FB-23 (N18-10): the pack-out method and the pallet type.
   'pack_method',
   'pallet_type',
+  // MCP-04 (P0-4): where an assistant took an intake answer from (e-mail, drawing, bid file, …).
+  'intake_source_kind',
 ] as const;
+
+/**
+ * MCP-04 (P0-4): why an assistant-filled answer's source was cleared (`intake_field_source.cleared_reason`):
+ * a person changed the value, an assistant set it again (with a new source or none), or the draft was
+ * discarded.
+ */
+export const INTAKE_SOURCE_CLEARED_REASONS = ['edited', 'replaced', 'discarded'] as const;
+export type IntakeSourceClearedReason = (typeof INTAKE_SOURCE_CLEARED_REASONS)[number];
 
 /** FB-01 (F-030): where a KAM's resubmission resumes after a rework (`gate_outcome_definition.resume_at`). */
 export const RESUME_AT = ['origin', 'intake'] as const;

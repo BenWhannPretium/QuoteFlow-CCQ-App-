@@ -14,7 +14,13 @@ import { z } from 'zod';
 
 import { isQuoteFlowApiError, type QuoteFlowClient } from './client';
 import { FileRefusedError, readFileInside } from './files';
-import { FieldsRefusedError, intakeSchemaView, parseAssistantFields } from './intake-schema';
+import {
+  FieldsRefusedError,
+  intakeSchemaView,
+  parseAssistantFields,
+  resolveSources,
+  SourceArg,
+} from './intake-schema';
 import { prefillFromOpportunity } from './opportunity';
 
 /** The working instructions: `get_instructions` and the `fill_intake_from_rfq` prompt serve this text. */
@@ -97,6 +103,17 @@ function draftView(webUrl: string, draft: IntakeDraft) {
     worthChecking: warnings.map(issueLine),
     issues: { blocking, warnings },
     fields: draft.data,
+    // MCP-04: the answers you filled with a source that no person has changed since.
+    sources: draft.sources.map((s) => {
+      const item = s.itemKey ? (draft.data.items ?? []).findIndex((i) => i.key === s.itemKey) : -1;
+      return {
+        fieldKey: s.fieldKey,
+        ...(s.itemKey ? { itemKey: s.itemKey, ...(item >= 0 ? { item: item + 1 } : {}) } : {}),
+        kind: s.kind,
+        note: s.note,
+        filledAt: s.filledAt,
+      };
+    }),
     updatedAt: draft.updatedAt,
   };
 }
@@ -216,13 +233,28 @@ export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
     'update_intake_draft',
     {
       title: 'Fill fields of an intake draft',
-      description: `Set fields of your intake draft: only the fields you send change (each replaces the stored value; items replaces the whole item list, so keep each item's key). Returns what is still missing. ${FIRST}`,
-      inputSchema: { draftId: z.uuid(), fields: FieldsArg },
+      description: `Set fields of your intake draft: only the fields you send change (each replaces the stored value; items replaces the whole item list, so keep each item's key). Give a source for every value you took from the customer's material (an email, a drawing, a bid file), and none for a value the user typed in the chat (get_intake_schema sources says how). Returns what is still missing. ${FIRST}`,
+      inputSchema: {
+        draftId: z.uuid(),
+        fields: FieldsArg,
+        sources: z
+          .array(SourceArg)
+          .optional()
+          .describe(
+            "Where each value you took from the customer's material came from, one per answer you set in this call. None for what the user typed in the chat.",
+          ),
+      },
     },
-    async ({ draftId, fields }) =>
+    async ({ draftId, fields, sources }) =>
       run(async () => {
         const data = parseAssistantFields(fields);
-        return json(draftView(webUrl, await client.patchDraft(draftId, { data })));
+        const resolved = sources?.length ? resolveSources(sources, data) : undefined;
+        return json(
+          draftView(
+            webUrl,
+            await client.patchDraft(draftId, { data, ...(resolved ? { sources: resolved } : {}) }),
+          ),
+        );
       }),
   );
 

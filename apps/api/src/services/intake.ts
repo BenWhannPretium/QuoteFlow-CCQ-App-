@@ -2,6 +2,7 @@ import type {
   ActiveQuoteRef,
   IntakeDraft,
   IntakeDraftData,
+  IntakeFieldSourceInput,
   IntakeDraftListResponse,
   IntakeIssue,
   ReturnedQuoteSummary,
@@ -38,6 +39,7 @@ import {
   insertQuote,
   insertQuoteDraft,
   listGateDecisionsWithNames,
+  listOpenDraftFieldSources,
   listOpenQuoteDrafts,
   listOpenQuotesOnOpportunity,
   lockOpportunityForSubmit,
@@ -89,6 +91,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AttachmentService } from './attachments';
 import { onEngQueueArrival } from './engineering-arrival';
 import { clearFieldFlagsOnResubmit, reworkFlagsFor } from './field-flags';
+import {
+  discardFieldSources,
+  FieldSourceError,
+  fieldSourceDto,
+  saveFieldSources,
+  submitFieldSources,
+} from './field-sources';
 import { deliverDecisionNotifications, deliverResumeNotifications } from './handoff-notifications';
 import {
   changedDraftData,
@@ -322,6 +331,8 @@ export class IntakeService {
       rework: row.reworkOfQuoteId ? await this.reworkInfo(tx, row.reworkOfQuoteId) : null,
       requote: row.requoteOfQuoteId ? await this.requoteInfo(tx, row.requoteOfQuoteId) : null,
       keptListValues: keptListCodes(kept),
+      // MCP-04 (P0-4): the assistant-filled answers no person has changed yet, for the wizard's marks.
+      sources: (await listOpenDraftFieldSources(tx, row.id)).map(fieldSourceDto),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -534,7 +545,10 @@ export class IntakeService {
     });
   }
 
-  /** Autosave: top-level keys in `data` replace the stored ones. Not audited (every 5 s). */
+  /**
+   * Autosave: top-level keys in `data` replace the stored ones. Not audited (every 5 s), except a change
+   * to the answers' sources (MCP-04): an assistant's `sources`, or a source a changed value clears.
+   */
   async patch(
     withTx: WithTx,
     actor: Actor,
@@ -543,7 +557,9 @@ export class IntakeService {
       data?: IntakeDraftData | undefined;
       step?: number | undefined;
       expectedUpdatedAt?: string | undefined;
+      sources?: IntakeFieldSourceInput[] | undefined;
     },
+    meta: AuditMeta = {},
   ): Promise<IntakeDraft> {
     return withTx(async (tx) => {
       const row = await this.ownDraft(tx, actor, id, true);
@@ -596,6 +612,23 @@ export class IntakeService {
         );
         if (kept === null) delete data.subMarket;
       }
+      // MCP-04 (P0-4): an assistant's sources are stored; a source whose answer this save changes is cleared.
+      try {
+        await saveFieldSources(tx, actor, meta, this.now(), {
+          draftId: id,
+          before,
+          after: data,
+          sent: body.data,
+          sources: body.sources,
+        });
+      } catch (err) {
+        if (err instanceof FieldSourceError) {
+          throw new IntakeError(422, err.code, err.message, {
+            ...(err.errors.length > 0 ? { errors: err.errors } : {}),
+          });
+        }
+        throw err;
+      }
       const updated = await updateQuoteDraft(tx, id, {
         data,
         sfOpportunityId: data.sfOpportunityId ?? null,
@@ -609,6 +642,9 @@ export class IntakeService {
     await withTx(async (tx) => {
       await this.ownDraft(tx, actor, id, true);
       await this.opts.attachments?.removeDraftFiles(tx, actor, id, meta);
+      // MCP-04 (P0-4): the draft's open sources are cleared first; the delete then sets their draft_id to
+      // null (they stay, as cleared history only Admin reads).
+      const cleared = await discardFieldSources(tx, actor, this.now(), id);
       if (!(await deleteOpenQuoteDraft(tx, id))) throw notFound();
       await insertAuditEvent(tx, {
         at: this.now(),
@@ -617,7 +653,7 @@ export class IntakeService {
         action: 'update',
         entity: 'quote_draft',
         entityId: id,
-        after: { deleted: true },
+        after: { deleted: true, ...(cleared.length > 0 ? { fieldSources: { cleared } } : {}) },
         ip: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
         requestId: meta.requestId ?? null,
@@ -935,6 +971,11 @@ export class IntakeService {
     };
 
     const warningCodes = evaluation.warnings.map((w) => `${w.code}:${w.field}`);
+    // MCP-04 (P0-4): a rework's resubmit compares the quote's earlier sources with what the rework changed,
+    // so the quote as it was (its items before they are synced) is read first.
+    const quoteBefore: IntakeDraftData | null = reworkOf
+      ? { ...dataFromQuote(reworkOf), items: await draftItemsFromQuote(tx, reworkOf.id) }
+      : null;
     let quote: Quote;
     const resumedAt = route.route === 'origin' ? route.stageKey : null;
     const scopeAnswer = asked ? Boolean(scopeChanged) : null;
@@ -1117,13 +1158,22 @@ export class IntakeService {
       : null;
 
     // The submitted draft keeps what was submitted, its items keyed by the quote item ids.
+    const submitted: IntakeDraftData = {
+      ...data,
+      items: itemsData.map((i) => ({ ...i, key: keyToId.get(i.key) ?? i.key })),
+    };
     await updateQuoteDraft(tx, draft.id, {
-      data: {
-        ...data,
-        items: itemsData.map((i) => ({ ...i, key: keyToId.get(i.key) ?? i.key })),
-      },
+      data: submitted,
       submittedQuoteId: quote.id,
       submittedAt: now,
+    });
+    // MCP-04 (P0-4): the assistant-filled answers' open sources move to the quote (items mapped).
+    await submitFieldSources(tx, actor, meta, now, {
+      draftId: draft.id,
+      quoteId: quote.id,
+      keyToId,
+      submitted,
+      quoteBefore,
     });
 
     // FB-01 (F-030): no scope change after a G3 send-back: straight back to Quoting, same pricer and

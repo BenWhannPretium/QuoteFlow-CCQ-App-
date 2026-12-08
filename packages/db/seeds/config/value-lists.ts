@@ -437,6 +437,15 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['FLOOR_LOADED', 'Floor loaded (no pallet)', { noPallet: true }],
     ['OTHER', 'Other'],
   ],
+  // MCP-04 (P0-4; provisional until Ben approves): where an assistant took an intake answer from. The codes
+  // are the build prompt's; migration 0072 inserts the same rows in existing environments.
+  intake_source_kind: [
+    ['email', 'E-mail'],
+    ['drawing', 'Drawing'],
+    ['bid_file', 'Bid file'],
+    ['salesforce', 'Salesforce'],
+    ['other', 'Other'],
+  ],
 };
 
 /** Lists kept only for history: their rows are seeded inactive (nobody can pick them). */

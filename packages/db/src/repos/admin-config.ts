@@ -14,6 +14,7 @@ import {
   gateDefinition,
   gateOutcomeDefinition,
   integrationRun,
+  intakeFieldSource,
   quote,
   quoteItem,
   reasonCode,
@@ -183,6 +184,9 @@ function usageCondition(listKey: ValueListKey, code: string): SQL {
       return onAnyReview(sql`${engReview.packMethod} = ${code}`);
     case 'pallet_type':
       return onAnyReview(sql`${engReview.palletType} = ${code}`);
+    // MCP-04 (P0-4): an open source on the quote names the kind.
+    case 'intake_source_kind':
+      return sql`exists (select 1 from ${intakeFieldSource} where ${intakeFieldSource.quoteId} = ${quote.id} and ${intakeFieldSource.sourceKind} = ${code} and ${intakeFieldSource.clearedAt} is null)`;
   }
 }
 

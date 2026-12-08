@@ -16,6 +16,7 @@ import {
   FileClockIcon,
   Trash2Icon,
   RotateCcwIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
@@ -34,11 +35,14 @@ import { publicConfigQueryKey, stageLabel, usePublicConfig } from '@/config/publ
 import { oneQuotePerOpportunityMessage } from '@/intake/activeQuoteMessage';
 import { IntakeMarksContext, type IntakeMarks } from '@/intake/marks';
 import {
+  assistedMarks,
+  assistedSummary,
   draftItemName,
   duplicateItem,
   evaluateDraft,
   fieldElementId,
   flaggedMarks,
+  firstAssistedAnswer,
   itemFromSpec,
   itemIssueCounts,
   issueTextIn,
@@ -554,7 +558,10 @@ function Wizard({
       ? missingMarks(submitCheck(itemEvaluation, { asked: askScope, answer: scopeChanged }))
       : new Map(),
     flagged: flaggedMarks(initial.rework?.flags, openItemKey),
+    assisted: assistedMarks(draft.sources, openItemKey),
   };
+  // MCP-04 (P0-4): the review step's line, linking to the first answer an assistant filled.
+  const firstAssisted = firstAssistedAnswer(draft.sources, items);
 
   // FB-19 (W13-33): another active quote on the opportunity blocks (`one`) or needs the KAM's
   // confirmation (`warn`). The server checks it again. FB-38: the reason shows by the button.
@@ -903,6 +910,25 @@ function Wizard({
             evaluation={itemEvaluation}
             items={itemsProps}
           />
+        )}
+        {/* MCP-04 (P0-4): first on the review step, how many answers an assistant filled. */}
+        {step === 4 && draft.sources.length > 0 && (
+          <Notice tone="info" testId="assisted-summary">
+            <p className="flex flex-wrap items-center gap-x-2">
+              <SparklesIcon aria-hidden className="size-4 shrink-0" />
+              <span>{assistedSummary(draft.sources.length)}</span>
+              {firstAssisted && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto min-h-0 px-0"
+                  onClick={() => goTo(firstAssisted.step, firstAssisted.field, firstAssisted.item)}
+                >
+                  Go to the first one
+                </Button>
+              )}
+            </p>
+          </Notice>
         )}
         {/* FB-38 (N1203-09): the scope question first on the review step, with why it is asked. */}
         {step === 4 && askScope && (

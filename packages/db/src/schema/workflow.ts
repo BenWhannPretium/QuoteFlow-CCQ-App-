@@ -28,6 +28,7 @@ import {
   CER_STATUSES,
   COST_MODEL_REQUIREMENTS,
   CUSTOMER_STATUSES,
+  INTAKE_SOURCE_CLEARED_REASONS,
   OVERRIDE_APPROVAL_MODES,
   OVERRIDE_STATUSES,
   QUOTE_STATUSES,
@@ -2744,5 +2745,98 @@ export const quoteItemCostingVariant = documented(
     owner: PRICING,
     description:
       'FB-40 (N1204-01): the costing column chosen for each quote item (the offer letter prices the item from it). Insert-only; the newest row per item counts.',
+  },
+);
+
+/**
+ * MCP-04 (P0-4, `11-mcp-agents-plan.md`): where an assistant took an intake answer from. Written only by an
+ * agent request's draft save (`sources` on the PATCH), one row per answer, keyed like `quote_field_flag`
+ * (the wizard field key, and the item's key for an item field). Cleared, never deleted: when a person
+ * changes the value (`edited`), when an assistant sets it again (`replaced`), or when the draft is
+ * discarded (`discarded`). On submit the open rows move to the quote (`quote_id` set, item keys mapped to
+ * the quote's items) and keep their `draft_id`. Fabric (rule 10): text, uuid and timestamptz only.
+ */
+export const intakeFieldSource = documented(
+  pgTable(
+    'intake_field_source',
+    {
+      ...baseColumns(),
+      draftId: c(
+        uuid('draft_id').references(() => quoteDraft.id, { onDelete: 'set null' }),
+        'The intake draft the answer was filled on; kept after submit (the draft stays as the intake record). Null only once the draft was discarded (its rows were cleared first).',
+        SYSTEM,
+      ),
+      quoteId: c(
+        uuid('quote_id').references(() => quote.id, { onDelete: 'restrict' }),
+        'The quote the draft became; set on submit. Null while the answer is on an open draft.',
+        SYSTEM,
+      ),
+      fieldKey: c(
+        text('field_key').notNull(),
+        'The intake field: the wizard field key (snake_case, as quote_field_flag; INTAKE_SOURCE_FIELDS in packages/contracts/src/field-sources.ts).',
+      ),
+      itemKey: c(
+        text('item_key'),
+        "For an item's field, the item: the draft item's key, replaced by its quote_item id on submit. Null for a request-level field.",
+      ),
+      sourceKind: c(
+        text('source_kind').notNull(),
+        'Where the answer came from: an intake_source_kind value-list code (seed: email, drawing, bid_file, salesforce, other; provisional).',
+      ),
+      sourceNote: c(
+        text('source_note').notNull(),
+        'The assistant\'s short note on the source, e.g. "RFQ email from the customer, 3 Nov" (1 to 200 characters).',
+      ),
+      clientApp: c(
+        text('client_app').notNull(),
+        "The client that filled it (the actor's clientApp: mcp-local, or an MCP client id). Always an assistant.",
+        SYSTEM,
+      ),
+      filledBy: c(
+        userRef('filled_by').notNull(),
+        "The person the assistant acted for (the draft's KAM).",
+        SYSTEM,
+      ),
+      filledAt: c(
+        timestamptz('filled_at').notNull(),
+        'When the assistant filled it (UTC).',
+        SYSTEM,
+      ),
+      clearedAt: c(timestamptz('cleared_at'), 'When it was cleared; null while open.', SYSTEM),
+      clearedBy: c(
+        userRef('cleared_by'),
+        'Who cleared it: the person who changed the value or discarded the draft, or the person an assistant acted for when it set the value again.',
+        SYSTEM,
+      ),
+      clearedReason: c(
+        text('cleared_reason'),
+        'edited (a person changed the value) | replaced (an assistant set it again) | discarded (the draft was discarded). Set with cleared_at.',
+        SYSTEM,
+      ),
+    },
+    (t) => [
+      index('intake_field_source_draft_idx').on(t.draftId),
+      index('intake_field_source_quote_idx').on(t.quoteId),
+      check('intake_field_source_note_check', sql`char_length(${t.sourceNote}) between 1 and 200`),
+      check(
+        'intake_field_source_cleared_reason_check',
+        sql`${t.clearedReason} is null or ${inList(t.clearedReason, INTAKE_SOURCE_CLEARED_REASONS)}`,
+      ),
+      check(
+        'intake_field_source_cleared_check',
+        sql`(${t.clearedAt} is null) = (${t.clearedReason} is null) and (${t.clearedAt} is null) = (${t.clearedBy} is null)`,
+      ),
+      // As attachment_owner_check: a row orphaned by a discard is always a cleared one.
+      check(
+        'intake_field_source_owner_check',
+        sql`${t.quoteId} is not null or ${t.draftId} is not null or ${t.clearedAt} is not null`,
+      ),
+    ],
+  ),
+  {
+    area: 'workflow',
+    owner: KAM,
+    description:
+      'MCP-04 (P0-4): where an assistant took each intake answer it filled (e-mail, drawing, bid file, ...), shown in the wizard until a person changes the answer. Agent requests only; cleared, never deleted; carried to the quote on submit.',
   },
 );

@@ -50,6 +50,9 @@ export function useIntakeDraft(initial: IntakeDraft) {
   });
   // FB-02 (T-009): the SF close date as of the latest sync; refreshed by every save (re-picks too).
   const [sfCloseDate, setSfCloseDate] = useState(initial.sfCloseDate);
+  // MCP-04 (P0-4): the answers an assistant filled, as the latest save returned them (a person's change
+  // clears its source on the server, so the marker goes when that save returns).
+  const [sources, setSources] = useState(initial.sources);
 
   // What the next save sends; kept in step with every edit (never written during render).
   const latest = useRef({ data: initial.data, step: initial.step });
@@ -113,6 +116,7 @@ export function useIntakeDraft(initial: IntakeDraft) {
               mode: saved.openQuotesMode,
             });
             setSfCloseDate(saved.sfCloseDate);
+            setSources(saved.sources);
             setSavedAt(new Date());
             lastError.current = null;
             setSaveError(null);
@@ -225,6 +229,7 @@ export function useIntakeDraft(initial: IntakeDraft) {
     activeQuote,
     openQuotes,
     sfCloseDate,
+    sources,
   };
 }
 
