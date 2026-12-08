@@ -206,7 +206,9 @@ export const SourceArg = z.object({
     .string()
     .min(1)
     .max(64)
-    .describe('The answer, by its name in get_intake_schema sources.answers (e.g. "resin", "market")'),
+    .describe(
+      'The answer, by its name in get_intake_schema sources.answers (e.g. "resin", "market")',
+    ),
   item: z
     .number()
     .int()
@@ -218,12 +220,18 @@ export const SourceArg = z.object({
     .max(64)
     .optional()
     .describe("An item answer's item, by its key (instead of item)"),
-  kind: z.string().min(1).max(60).describe('Where it came from: a code in get_intake_schema sources.kinds'),
+  kind: z
+    .string()
+    .min(1)
+    .max(60)
+    .describe('Where it came from: a code in get_intake_schema sources.kinds'),
   note: z
     .string()
     .min(1)
     .max(INTAKE_SOURCE_NOTE_MAX)
-    .describe('Where exactly, in a few words a person can check, e.g. "RFQ email from the customer, 3 Nov"'),
+    .describe(
+      'Where exactly, in a few words a person can check, e.g. "RFQ email from the customer, 3 Nov"',
+    ),
 });
 export type SourceArg = z.infer<typeof SourceArg>;
 

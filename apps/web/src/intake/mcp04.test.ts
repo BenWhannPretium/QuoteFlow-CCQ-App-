@@ -60,7 +60,9 @@ describe('MCP-04 assistedMarks', () => {
 
 describe('MCP-04 the review step line', () => {
   it('counts the answers in plain words', () => {
-    expect(assistedSummary(1)).toBe('Your assistant filled 1 answer. Check them before you submit.');
+    expect(assistedSummary(1)).toBe(
+      'Your assistant filled 1 answer. Check them before you submit.',
+    );
     expect(assistedSummary(2)).toBe(
       'Your assistant filled 2 answers. Check them before you submit.',
     );

@@ -38,7 +38,8 @@ const refusal = (fn: () => unknown) => {
   try {
     fn();
   } catch (err) {
-    if (err instanceof FieldSourceError) return { code: err.code, paths: err.errors.map((e) => e.path) };
+    if (err instanceof FieldSourceError)
+      return { code: err.code, paths: err.errors.map((e) => e.path) };
     throw err;
   }
   throw new Error('not refused');
@@ -145,7 +146,11 @@ describe('MCP-04 planFieldSources', () => {
         ['/sources/0/itemKey'],
       ],
       // The item is sent but without the answer's fields.
-      [[src({ fieldKey: 'neck', itemKey: ITEM })], { items: before.items }, ['/sources/0/fieldKey']],
+      [
+        [src({ fieldKey: 'neck', itemKey: ITEM })],
+        { items: before.items },
+        ['/sources/0/fieldKey'],
+      ],
       [[src({}), src({ note: 'again' })], { market: 'FOOD' }, ['/sources/1/fieldKey']],
     ];
     for (const [sources, sent, paths] of cases) {

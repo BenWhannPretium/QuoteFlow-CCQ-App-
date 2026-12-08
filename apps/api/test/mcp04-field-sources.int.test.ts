@@ -154,7 +154,11 @@ const sourceAudits = (draftId: string) =>
     )
     .orderBy(asc(schema.auditEvent.at), asc(schema.auditEvent.id));
 
-const MARKET_SOURCE = { fieldKey: 'market', kind: 'email', note: 'RFQ email from the customer, 3 Nov' };
+const MARKET_SOURCE = {
+  fieldKey: 'market',
+  kind: 'email',
+  note: 'RFQ email from the customer, 3 Nov',
+};
 
 beforeAll(async () => {
   const fresh = await freshSfDatabase('mcp04');
@@ -220,9 +224,9 @@ describe('an assistant’s save stores its sources', () => {
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ actorId: kam.id, clientApp: 'mcp-local', action: 'update' });
     expect(
-      (audits[0]!.after as { fieldSources: { added: { fieldKey: string }[] } }).fieldSources.added.map(
-        (a) => a.fieldKey,
-      ),
+      (
+        audits[0]!.after as { fieldSources: { added: { fieldKey: string }[] } }
+      ).fieldSources.added.map((a) => a.fieldKey),
     ).toEqual(['market', 'resin']);
   });
 
@@ -234,7 +238,7 @@ describe('an assistant’s save stores its sources', () => {
     });
     expect(res.statusCode, res.body).toBe(422);
     expect(problemCode(res)).toBe('sources_assistant_only');
-    expect((res.json() as { detail: string }).detail).toMatch(/Only an assistant/);
+    expect(res.json<{ detail: string }>().detail).toMatch(/Only an assistant/);
     expect(await rows(draft.id)).toEqual([]);
     const read = IntakeDraft.parse((await web('GET', draftUrl(draft.id))).json());
     expect(read.data.market).toBe('FOOD');
@@ -253,7 +257,14 @@ describe('an assistant’s save stores its sources', () => {
         '/sources/0/itemKey',
       ],
       [
-        [{ fieldKey: 'resin', itemKey: '01890000-0000-7000-8000-00000000ffff', kind: 'email', note: 'RFQ' }],
+        [
+          {
+            fieldKey: 'resin',
+            itemKey: '01890000-0000-7000-8000-00000000ffff',
+            kind: 'email',
+            note: 'RFQ',
+          },
+        ],
         { items: [{ ...item, resin: 'PET' }] },
         '/sources/0/itemKey',
       ],
@@ -272,7 +283,7 @@ describe('an assistant’s save stores its sources', () => {
       const res = await agent('PATCH', draftUrl(draft.id), { data, sources });
       expect(res.statusCode, res.body).toBe(422);
       expect(problemCode(res)).toBe('invalid_source');
-      expect((res.json() as { errors: { path: string }[] }).errors.map((e) => e.path)).toEqual([path]);
+      expect(res.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toEqual([path]);
     }
     expect(await rows(draft.id)).toEqual([]);
     // A blank or long note is refused by the contract (400).
@@ -346,7 +357,9 @@ describe('a changed value loses its source; an unchanged one keeps it', () => {
 
   it('an assistant setting it again without a source clears it (replaced)', async () => {
     const saved = ok(
-      await agent('PATCH', draftUrl(draft.id), { data: { market: 'FOOD', subMarket: 'FOOD_SNACKS' } }),
+      await agent('PATCH', draftUrl(draft.id), {
+        data: { market: 'FOOD', subMarket: 'FOOD_SNACKS' },
+      }),
     );
     expect(saved.sources.map((s) => s.fieldKey)).toEqual(['resin']);
     const market = (await rows(draft.id)).filter((r) => r.fieldKey === 'market');
@@ -401,7 +414,12 @@ describe('submit', () => {
         sources: [
           MARKET_SOURCE,
           { fieldKey: 'description', kind: 'email', note: 'RFQ email' },
-          { fieldKey: 'dimensions', itemKey: item.key, kind: 'drawing', note: 'Drawing, title block' },
+          {
+            fieldKey: 'dimensions',
+            itemKey: item.key,
+            kind: 'drawing',
+            note: 'Drawing, title block',
+          },
         ],
       }),
     );
@@ -422,14 +440,12 @@ describe('submit', () => {
       ['dimensions', quote.quoteId, quoteItem!.id, null, draft.id],
       ['market', quote.quoteId, null, null, draft.id],
     ]);
-    const moved = (await sourceAudits(draft.id)).filter(
-      (a) => a.quoteId === quote.quoteId,
-    );
+    const moved = (await sourceAudits(draft.id)).filter((a) => a.quoteId === quote.quoteId);
     expect(moved).toHaveLength(1);
     expect(
-      (moved[0]!.after as { fieldSources: { moved: { fieldKey: string }[] } }).fieldSources.moved.map(
-        (m) => m.fieldKey,
-      ),
+      (
+        moved[0]!.after as { fieldSources: { moved: { fieldKey: string }[] } }
+      ).fieldSources.moved.map((m) => m.fieldKey),
     ).toEqual(['dimensions', 'market']);
   });
 
@@ -501,8 +517,8 @@ describe('discarding an assistant-filled draft', () => {
       (a) => (a.after as { deleted?: boolean } | null)?.deleted === true,
     );
     expect(
-      (discard!.after as { fieldSources: { cleared: { id: string; reason: string }[] } }).fieldSources
-        .cleared,
+      (discard!.after as { fieldSources: { cleared: { id: string; reason: string }[] } })
+        .fieldSources.cleared,
     ).toEqual([expect.objectContaining({ id: row!.id, reason: 'discarded' })]);
 
     const sees = async (role: Role) => {

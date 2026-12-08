@@ -35,7 +35,7 @@ const FILE = readdirSync(MIGRATIONS_DIR).find((f) => f.endsWith(`${TAG_SUFFIX}.s
 const MIGRATION = readFileSync(join(MIGRATIONS_DIR, FILE), 'utf8');
 const MCP04_AT = journal.entries.findIndex((e) => e.tag.endsWith(TAG_SUFFIX));
 
-const KINDS = VALUE_LISTS.intake_source_kind!.map(([code, label], i) => ({
+const KINDS = VALUE_LISTS.intake_source_kind.map(([code, label], i) => ({
   code,
   label,
   sort: (i + 1) * 10,
@@ -55,7 +55,11 @@ describe('migration MCP-04 on a database with drafts (the upgrade path)', () => 
       select code, label, sort, provisional, active from value_list
       where list_key = 'intake_source_kind' order by sort`;
   const table = async () =>
-    (await pg<{ n: number }[]>`select count(*)::int as n from pg_class where relname = 'intake_field_source'`)[0]!.n;
+    (
+      await pg<
+        { n: number }[]
+      >`select count(*)::int as n from pg_class where relname = 'intake_field_source'`
+    )[0]!.n;
 
   beforeAll(async () => {
     expect(MCP04_AT, 'MCP-04 is in the journal').toBeGreaterThan(0);
@@ -113,18 +117,24 @@ describe('migration MCP-04 on a database with drafts (the upgrade path)', () => 
     await pg.unsafe(MIGRATION);
     await runMigrations(url);
     expect(await kinds()).toEqual(before);
-    expect(before[0]).toMatchObject({ code: 'email', label: 'Customer e-mail', provisional: false });
+    expect(before[0]).toMatchObject({
+      code: 'email',
+      label: 'Customer e-mail',
+      provisional: false,
+    });
   }, 120_000);
 
   it('a database with no value lists yet gets no kinds from the migration (the seed adds them)', async () => {
-    await pg.begin(async (tx) => {
-      await tx`delete from value_list`;
-      await tx.unsafe(MIGRATION);
-      expect(await tx`select 1 from value_list`).toHaveLength(0);
-      throw new Error('rollback');
-    }).catch((err: Error) => {
-      if (err.message !== 'rollback') throw err;
-    });
+    await pg
+      .begin(async (tx) => {
+        await tx`delete from value_list`;
+        await tx.unsafe(MIGRATION);
+        expect(await tx`select 1 from value_list`).toHaveLength(0);
+        throw new Error('rollback');
+      })
+      .catch((err: Error) => {
+        if (err.message !== 'rollback') throw err;
+      });
   });
 });
 
@@ -268,8 +278,16 @@ describe('intake_field_source (seeded test database)', () => {
         expect(await pgError(asPersona(db, 'admin', (tx) => row.insert(tx)))).toBe('42501');
         await asPersona(db, 'kam-owner', (tx) => row.insert(tx));
         const sees = (key: Parameters<typeof asPersona>[1]) =>
-          asPersona(db, key, async (tx) =>
-            (await raw<{ id: string }>(tx, sql`select id from intake_field_source where id = ${row.id}`)).length,
+          asPersona(
+            db,
+            key,
+            async (tx) =>
+              (
+                await raw<{ id: string }>(
+                  tx,
+                  sql`select id from intake_field_source where id = ${row.id}`,
+                )
+              ).length,
           );
         expect(await sees('kam-owner')).toBe(1);
         expect(await sees('admin')).toBe(1);
@@ -307,7 +325,10 @@ describe('intake_field_source (seeded test database)', () => {
       const own = quotes.find((q) => q.kam_user_id === owner.id)!.id;
       const other = quotes.find((q) => q.kam_user_id !== owner.id)!.id;
       const draft = await draftFor(owner.id);
-      const rows = [source({ draft, quote: own }, owner.id), source({ draft, quote: other }, owner.id)];
+      const rows = [
+        source({ draft, quote: own }, owner.id),
+        source({ draft, quote: other }, owner.id),
+      ];
       try {
         for (const r of rows) await r.insert(db);
         const seen = (key: Parameters<typeof asPersona>[1]) =>
@@ -348,8 +369,16 @@ describe('intake_field_source (seeded test database)', () => {
         );
         expect(after).toEqual({ draft_id: null, cleared_reason: 'discarded' });
         const sees = (key: Parameters<typeof asPersona>[1]) =>
-          asPersona(db, key, async (tx) =>
-            (await raw<{ id: string }>(tx, sql`select id from intake_field_source where id = ${row.id}`)).length,
+          asPersona(
+            db,
+            key,
+            async (tx) =>
+              (
+                await raw<{ id: string }>(
+                  tx,
+                  sql`select id from intake_field_source where id = ${row.id}`,
+                )
+              ).length,
           );
         expect(await sees('admin')).toBe(1);
         for (const key of ['kam-owner', 'kam', 'leadership'] as const) {

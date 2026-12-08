@@ -2789,15 +2789,19 @@ export const intakeFieldSource = documented(
       ),
       clientApp: c(
         text('client_app').notNull(),
-        'The client that filled it (the actor\'s clientApp: mcp-local, or an MCP client id). Always an assistant.',
+        "The client that filled it (the actor's clientApp: mcp-local, or an MCP client id). Always an assistant.",
         SYSTEM,
       ),
       filledBy: c(
         userRef('filled_by').notNull(),
-        'The person the assistant acted for (the draft\'s KAM).',
+        "The person the assistant acted for (the draft's KAM).",
         SYSTEM,
       ),
-      filledAt: c(timestamptz('filled_at').notNull(), 'When the assistant filled it (UTC).', SYSTEM),
+      filledAt: c(
+        timestamptz('filled_at').notNull(),
+        'When the assistant filled it (UTC).',
+        SYSTEM,
+      ),
       clearedAt: c(timestamptz('cleared_at'), 'When it was cleared; null while open.', SYSTEM),
       clearedBy: c(
         userRef('cleared_by'),
@@ -2813,10 +2817,7 @@ export const intakeFieldSource = documented(
     (t) => [
       index('intake_field_source_draft_idx').on(t.draftId),
       index('intake_field_source_quote_idx').on(t.quoteId),
-      check(
-        'intake_field_source_note_check',
-        sql`char_length(${t.sourceNote}) between 1 and 200`,
-      ),
+      check('intake_field_source_note_check', sql`char_length(${t.sourceNote}) between 1 and 200`),
       check(
         'intake_field_source_cleared_reason_check',
         sql`${t.clearedReason} is null or ${inList(t.clearedReason, INTAKE_SOURCE_CLEARED_REASONS)}`,

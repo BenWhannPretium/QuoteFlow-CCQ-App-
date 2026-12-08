@@ -82,7 +82,10 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
       'neckSpecialFeatureCustom',
     ],
   },
-  dimensions: { level: 'item', fields: ['heightMm', 'widthOrDiameterMm', 'depthMm', 'gramWeightG'] },
+  dimensions: {
+    level: 'item',
+    fields: ['heightMm', 'widthOrDiameterMm', 'depthMm', 'gramWeightG'],
+  },
   modify_existing_mold: {
     level: 'item',
     fields: ['modifyExistingMold', 'existingMoldRef', 'moldChangeDescription'],
@@ -153,9 +156,9 @@ function holder(
 ): Record<string, unknown> | undefined {
   const field = INTAKE_SOURCE_FIELDS[fieldKey];
   if (!field) return undefined;
-  if (field.level === 'request') return data as Record<string, unknown>;
+  if (field.level === 'request') return data;
   const items: IntakeItemData[] = Array.isArray(data.items) ? data.items : [];
-  return items.find((i) => i.key === itemKey) as Record<string, unknown> | undefined;
+  return items.find((i) => i.key === itemKey);
 }
 
 /**
