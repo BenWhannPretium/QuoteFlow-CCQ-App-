@@ -14,7 +14,7 @@
 
 ## Stop check
 1. Follow `docs/build-guide/prompts/mcp/MCP-phase1-ground-rules.md` in full.
-2. **What this step is for.** Ben will prove the first real Entra sign-in by hand, with Claude beside him: a token issued to an assistant's client app, sent to the **test** API, is treated as an assistant's (agent channel, allow-list, no figures, audited with the client). Everything he needs must be ready and reviewed before that session: a script that does the sign-in and the checks, and checklists that say exactly what to create, set, run, look at and undo. **You build it; you do not run it against test, and you sign in to nothing.**
+2. **What this step is for.** Ben will prove the first real Entra sign-in by hand, with Claude beside him: a token issued to an assistant's client app, sent to the **test** API, is treated as an assistant's (agent channel, allow-list, audited with the client). Under D-MCP (2026-12-09) an assistant reads what its user reads, so the kit checks that actions are refused, not that figures are absent. Everything he needs must be ready and reviewed before that session: a script that does the sign-in and the checks, and checklists that say exactly what to create, set, run, look at and undo. **You build it; you do not run it against test, and you sign in to nothing.**
 3. **Scope:**
    - `scripts/mcp-signin-check.ts`, its unit test, and one root `package.json` script;
    - `12-mcp-entra-it-request.md`: the walk-through and undo checklist for `QuoteFlow-MCP-Local` (new §5), the follow-on checklist for `QuoteFlow-MCP-Claude` and the connector (new §6), and the small corrections §1 and §2 need.
@@ -31,7 +31,7 @@
 - **The API** (after MCP-06):
   - `GET /api/v1/me` returns `client: { channel, clientApp }` and, for an assistant, only the permissions it can use;
   - every non-allow-listed signed-in route answers an assistant **403 `agent_not_allowed`** right after sign-in, before the route's permission check or handler (`apps/api/src/plugins/auth.ts`). So `POST /api/v1/quotes/drafts/<a random UUID>/submit` and `POST /api/v1/quotes/<a made-up quote number>/gates/G1/decisions` are refused without touching any data, and would find nothing even if the check failed;
-  - `GET /api/v1/quotes/:quoteNumber` strips the commercial fields (`isCommercialKey`, `packages/domain/src/policy/sensitivity.ts`) and, since MCP-06, the amount and revenue;
+  - since MCP-06, an assistant reads what its user reads (MCP-01's figure stripping superseded, D-MCP 2026-12-09): there is no figures check to make;
   - each request writes audit rows with `audit_event.client_app` = the token's `azp` (MCP-02); a quote view writes a `view` row, a sign-in a `sign_in` row. **The Admin audit screen and its CSV do not show `client_app`** (MCP-02 left that as a question) **[verified: no `client_app` in the audit contracts or service]**.
 - **Deploys.** `Deploy (test)` (`.github/workflows/deploy.yml`) runs `az webapp deploy` with the code only; it does not apply Bicep **[verified]**, so an app setting Ben sets by hand survives a merge. A Bicep deploy of `infra/` would replace the app settings with Bicep's, which drops `ENTRA_MCP_CLIENT_IDS` (the safe direction): say so in the checklist.
 - **Scripts.** `scripts/` holds shell scripts and their Vitest tests, run by `pnpm test:scripts` (`scripts/vitest.config.ts`). `tsx` is a devDependency of `apps/api`, `packages/db` and `packages/mcp`, not of the root.
@@ -48,7 +48,6 @@ A small TypeScript script, **Node 22 built-ins only** (`node:http`, `node:crypto
   - send every `fetch` with **`redirect: 'error'`**, so a redirect (to prod, or anywhere) fails the check instead of being followed with the token;
   - build every request URL from the checked origin, never from a value a response returned.
 - `ENTRA_TENANT_ID`, `QUOTEFLOW_MCP_LOCAL_CLIENT_ID` (`QuoteFlow-MCP-Local`'s client id) and `QUOTEFLOW_API_SCOPE` (`api://<QuoteFlow-API client id>/access_as_user`). These are identifiers, not secrets.
-- `QUOTEFLOW_CHECK_QUOTE` (optional): a quote number Ben can open on test, for the figures check; skipped with a note when unset.
 - The Entra endpoint is `https://login.microsoftonline.com`; a test-only override is accepted **only** when the test URL is local.
 
 **Sign-in.** Authorization code with **PKCE S256**, as a public client (no secret):
@@ -60,17 +59,16 @@ A small TypeScript script, **Node 22 built-ins only** (`node:http`, `node:crypto
 **The token is never stored and never shown.** Keep it in memory only; never write it, the code or the verifier to disk, a log or the console. Print only these claims, decoded without verifying (the API verifies): `iss`, `aud`, `azp`, `scp`, `roles`, `exp`. No name, UPN, email or `oid`.
 
 **Checks**, each printed as PASS or FAIL with only status codes, problem codes and key names, **never a customer value**:
-1. `GET /api/v1/me` is 200, `client.channel` is `agent`, `client.clientApp` equals `QUOTEFLOW_MCP_LOCAL_CLIENT_ID`, and `permissions` holds none of `quote.read.commercialFields`, `roi.read`, `offer.read` and no gate-decision permission.
+1. `GET /api/v1/me` is 200, `client.channel` is `agent`, `client.clientApp` equals `QUOTEFLOW_MCP_LOCAL_CLIENT_ID`, and `permissions` holds no gate-decision, outcome, override, lead-review or config permission (MCP-06 lists only what an assistant can use; the read permissions, `quote.read.commercialFields` included, may be there).
 2. **An assistant is refused a decision:** `POST /api/v1/quotes/drafts/<random UUID>/submit` and `POST /api/v1/quotes/<a made-up quote number>/gates/G1/decisions` (empty body) both answer 403 with code `agent_not_allowed`. Also `GET /api/v1/quotes/drafts` (the list, not allow-listed): 403 `agent_not_allowed`. Explain in a comment why these requests cannot change anything even if the check were broken.
-3. **No figures:** when `QUOTEFLOW_CHECK_QUOTE` is set, `GET /api/v1/quotes/<it>` is 200 and has no key for which `isCommercialKey` is true and no `amount`, `estAnnualRevenue` or `estAnnualRevenueSf` value (MCP-06). Print the count of offending keys and their **names** only. If importing `isCommercialKey` from `@ccq/domain` is awkward from `scripts/`, copy the rule with a test that fails when the two differ, as MCP-03 did for its list map.
-4. **The audit row:** print the client id, the time window of the run (UTC) and the exact read-only SQL Ben runs to see the rows, with columns that carry no customer data, for example:
+3. **The audit row:** print the client id, the time window of the run (UTC) and the exact read-only SQL Ben runs to see the rows, with columns that carry no customer data, for example:
    ```sql
    select at, action, entity, client_app from audit_event
    where client_app = '<client id>' and at >= '<start UTC>' order by at;
    ```
-   and what he should see (a `sign_in` row, and a `view` row when check 3 ran). Say **how** Ben reaches the test database read-only, from the repo's own runbooks (`docs/audit/05-release-runbook.md`, `06-azure-entra-setup.md`, `07-fabric-mirroring-setup.md`, `docs/gate/runbook.md`: read them and point to the one that applies). If none gives read-only access, say so in the checklist as a question for Ben.
+   and what he should see (a `sign_in` row). Say **how** Ben reaches the test database read-only, from the repo's own runbooks (`docs/audit/05-release-runbook.md`, `06-azure-entra-setup.md`, `07-fabric-mirroring-setup.md`, `docs/gate/runbook.md`: read them and point to the one that applies). If none gives read-only access, say so in the checklist as a question for Ben.
 
-It makes **no other request** than these five to the API (`/me`, the submit, the gate decision, the drafts list and, when set, the quote read): no draft is created and nothing is written on test. Exit 0 when every check passes, 1 otherwise, 2 for a refused input.
+It makes **no other request** than these four to the API (`/me`, the submit, the gate decision, the drafts list): no draft is created, no quote is read and nothing is written on test. Exit 0 when every check passes, 1 otherwise, 2 for a refused input.
 
 ### 2. `scripts/mcp-signin-check.test.ts`
 Against a local fake on **3394** that plays the Entra authorize and token endpoints and the API, with tokens signed by a throwaway key:
@@ -79,8 +77,8 @@ Against a local fake on **3394** that plays the Entra authorize and token endpoi
 - the URL guard: refuses `https://quoteflow-prod.azurewebsites.net`, any other host, `http://` to a non-local host, a look-alike (`https://quoteflow-test.azurewebsites.net.evil.example`, `https://quoteflow-test.azurewebsites.net@evil.example`), a URL with a user name or password, a path other than `/`, and the Entra override with a non-local test URL;
 - **no redirect is followed:** the fake answers one API call with a 302 to another local port that records any request; the check fails, and the other port receives nothing (no token);
 - **the token never leaks:** stdout and stderr hold neither the token nor the code (capture them and search), and no file is written (spy on `node:fs` writes, or run with a read-only temp folder as the working directory);
-- **no customer value is printed:** the fake quote holds a commercial value and a customer name; neither appears in the output, only key names;
-- each check's PASS and FAIL: a `/me` without `client` or with `web`; a submit that returns 200 or 404 instead of 403 `agent_not_allowed`; a quote with a commercial key or the amount;
+- **no customer value is printed:** the fake's `/me` and problem responses hold a person's name and a customer name; neither appears in the output, only status codes, problem codes and key names;
+- each check's PASS and FAIL: a `/me` without `client` or with `web`; a `/me` that lists a gate-decision permission; a submit that returns 200 or 404 instead of 403 `agent_not_allowed`;
 - the exit codes.
 
 ### 3. `12` §5: the walk-through with `QuoteFlow-MCP-Local` (Ben and Claude, together)
@@ -109,7 +107,7 @@ The same format, after §5 has passed:
 4. **Pre-authorize it** on `QuoteFlow-API` (§3).
 5. **List it on test:** `ENTRA_MCP_CLIENT_IDS=<local id>,<claude id>` (or only the Claude id once §5 is undone). Prod: nothing.
 6. **Add the connector in Claude**, exactly as MCP-07's README section "Hosted (Claude custom connector)" says: the URL, "Your own OAuth client" with the id and secret; on Team or Enterprise plans the organization's Owner adds it under **Organization settings › Connectors**, then Ben connects and signs in.
-7. **Use it once:** in a chat, ask Claude to call `get_instructions` and `find_opportunity` for a known opportunity, then start a draft. What you should see: the tools run as Ben, a `tool_call` audit row per call with `client_app` = the Claude client id, the draft visible in QuoteFlow with "Filled by your assistant" marks, and no figure or amount in anything Claude shows.
+7. **Use it once:** in a chat, ask Claude to call `get_instructions` and `find_opportunity` for a known opportunity, then start a draft. What you should see: the tools run as Ben, a `tool_call` audit row per call with `client_app` = the Claude client id, the draft visible in QuoteFlow with "Filled by your assistant" marks, and the figures Claude shows are the ones Ben sees for that opportunity in QuoteFlow (an assistant reads what its user reads).
 8. **Record** the four open points' answers in `11` (the identifier URI that worked, the token's `aud`, whether Claude sent `resource`, the scope prefix that worked: `MCP_OAUTH_SCOPES` if it had to change).
 - **If it fails:** AADSTS9010010 (resource and scope do not match: try the scope with the MCP URL's prefix through `MCP_OAUTH_SCOPES`, open point 3); a redirect mismatch; 401 from `/mcp` with `unknown_client` (the id is not listed); 403 `mcp_assistants_only` (a web token was used); 429 (the per-user limit).
 - **Undo:** discard the test draft Claude created in step 7 (Ben, in the QuoteFlow web app; an assistant cannot discard); remove the connector in Claude (Owner, for an organization connector); remove the Claude id from `ENTRA_MCP_CLIENT_IDS`; delete the client secret, then the registration (or disable sign-in; the pilot assignment goes with a deleted registration); remove the extra Application ID URI from `QuoteFlow-API`. Each with its check. Say also:
@@ -138,7 +136,7 @@ The same format, after §5 has passed:
 - Should the Admin audit screen show `client_app` so the proof needs no SQL (MCP-02's question)?
 
 ## Done when
-- [ ] `pnpm mcp:signin-check` signs in with auth code + PKCE as a public client, keeps the token in memory only, refuses any host but the test site, makes only the five read or refused requests to the API listed in section 1, and prints no token and no customer value; its tests prove each of these without the internet
+- [ ] `pnpm mcp:signin-check` signs in with auth code + PKCE as a public client, keeps the token in memory only, refuses any host but the test site, makes only the four read or refused requests to the API listed in section 1, and prints no token and no customer value; its tests prove each of these without the internet
 - [ ] `12` §5 is a walk-through Ben can follow at the keyboard, with expected results, stop points and an undo list; §6 is the same for `QuoteFlow-MCP-Claude` and the connector, using MCP-07's names
 - [ ] `12` §1 and §2 corrected; nothing in Entra, Azure or any app setting was changed; the script was not run against any real host
 - [ ] `pnpm verify` passes; close-out done (ground rules)
