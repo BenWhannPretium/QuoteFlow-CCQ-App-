@@ -42,14 +42,14 @@ packages/mcp  (tools, instructions)   ── same code ──►  /mcp route on 
   - `azp` is in `ENTRA_MCP_CLIENT_IDS`: an **agent** request (`channel: 'agent'`, `client_app = azp`) on **every** route, so an assistant's token sent straight to `/api/v1` gets the same limit (P0-3) as one sent through `/mcp`;
   - any other `azp`, or none: 401 `unknown_client`. `ENTRA_MCP_CLIENT_IDS` is empty by default, so until an environment lists a client only the web app's tokens are accepted (an Azure CLI token is refused too).
 
-  **This check must be deployed on test before any MCP client registration exists** (`12` §0), because an Entra registration can get tokens as soon as it is created and consented. Test and prod share `QuoteFlow-API`, so the tokens are good for prod too; while prod is not in use the registrations may exist before prod has the check (decided by Ben, 2026-12-09), and prod must have it before anyone uses prod (`12` §0).
+  **This check must be deployed on test before any MCP client registration exists** (`12` §0), because an Entra registration can get tokens as soon as it is created and consented. Test and prod share `QuoteFlow-API`, so the tokens are good for prod too, and prod holds production Salesforce data: prod must either run a build with the check or be stopped (`12` §0). Prod need not be brought up to date for MCP while it is unused (decided by Ben, 2026-12-09); stopping it meets the rule.
 
 ## Phases
 
 | Phase | Where | Sign-in | Data | Needs from others |
 |---|---|---|---|---|
 | **0. Local** | Ben's machine: stdio server in Claude Desktop or Claude Code, against the local stack | `AUTH_MODE=dev` personas | **Synthetic only** (`pnpm db:seed --synthetic`) | Nothing |
-| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | First the `azp` check live on test (`12` §0; prod before anyone uses it). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
+| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | First the `azp` check live on test (`12` §0; prod runs the check or is stopped). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
 | **2. Pilot** | test, a few named KAMs and engineers | as Phase 1 | as Phase 1 | Pilot users with the assistant licensed **[unverified: who holds Claude or M365 Copilot seats]** |
 | **3. Production** | `/mcp` on prod | as Phase 1 | Production | No new Entra change (test and prod share `QuoteFlow-API`, `12` §4): set `ENTRA_MCP_CLIENT_IDS` on the prod App Service after D-MCP |
 
