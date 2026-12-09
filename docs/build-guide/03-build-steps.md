@@ -2959,6 +2959,68 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Verified locally** (Postgres 16 on 5485, API on 3362): `pnpm --filter @ccq/mcp` lint, typecheck, unit (117) and integration (14) pass; `demo:rehearse` runs clean against the seeded local API (output in the PR); one rehearsal draft opened in the web app (Vite on 5495) shows "Your assistant filled 12 answers" and the per-answer "Filled by your assistant" lines, and changing an answer removes its line. The full `pnpm verify` at once ran out of memory on this machine (integrations: heap; mcp: Windows `lstat` errors), so its steps ran apart: lint, typecheck and build pass; unit tests pass except four in `exportReader.test.ts` (the known local `.xlsx` flake); integration tests (concurrency 1): mcp 14, db 54 files, api 67 of 68 files, the one failure being the known `pricing-history.int.test.ts` "refuses a file that is not the export". CI is the arbiter.
   - **Waits on Ben:** connect Claude Desktop and run the live demo once; time one intake by hand and one with the assistant (`demo/timing.md`); then decide D-MCP (a), Claude or Copilot first. Claude Desktop itself was not run here.
 
+## Dec 8 feedback (FB-45 to FB-47, added 2026-12-09)
+
+**Source:** the Tue Dec 8 walkthrough sessions with end users ("QuoteFlow Walkthrough | KAM & Sales Leadership" and "| Engineering & Capacity") and the wrap-up with Bailey Schmitt, plus Ben's own decision of 2026-12-09 (N1208-01, no transcript). Each item has an **N1208** ID, its triage and what the code did on 2026-12-09 in [`feedback/inputs/feedback-2026-12-08.md`](feedback/inputs/feedback-2026-12-08.md). That record was written from the Teams **auto-generated transcripts**; nobody has watched the recordings, and one item (N1208-03, which mold cost field) is unsettled in them. The prompts are in [`prompts/feedback/`](prompts/feedback/) and every one follows [`FB-45-to-47-ground-rules.md`](prompts/feedback/FB-45-to-47-ground-rules.md).
+
+**Decided (Ben, 2026-12-09):** the typed **budgetary capital estimate** goes; the number comes from the engineering cost lines (this also settles the "calculate it" half of N1204-22).
+
+**Agreed in the Dec 8 sessions (Bailey and Ben, with the users):** a colour letdown ratio (%) in the engineering section; remove the redundant mold cost field; an MDPE / blend option in the Resin list; "enter the diameter" for round items; reminders for stalled items (the cadence is Bailey's and Ben's to set); an optional like-item field, held by Engineering for now.
+
+### Steps and run order
+
+| Step | Scope | Items | Order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-45** | The budgetary capital estimate is no longer typed. The server derives it from the cost lines in the same transaction as the save, on a basis set in config (`budgetary_capital_basis`, seeded `project_total`, open decision 18); "No capital or tooling needed" saves a blank estimate as $0; clients can no longer write it; old figures stay read-only; "Copy from Item N" no longer copies it | N1208-01, N1208-21 | **1** | Opus 5.5 · high | It feeds capital readiness, the approver tier, the priority score, the quote list and the analytics view; a column's writer changes and a G2 rule keeps reading it |
+| **FB-46** | Engineering and intake fields: colour letdown % and an optional like-item note on the Engineering tab (read-only to Pricing and Final Review); "MDPE (HDPE / LDPE blend)" in the Resin list as config; "enter the diameter" in the depth help; identify the redundant mold cost field and remove it only if it is clearly one | N1208-02 to N1208-06 | **2**, after FB-45 merges | Opus 5.5 · high | New columns and a value-list change that other code keys on; shares `engineering.ts` and the Engineering tab with FB-45 |
+| **FB-47** | Reminders for stalled items: a daily job and a pure rule that send one in-app reminder per due quote per interval to the person whose move it is; all settings provisional; **switched off** | N1208-07 | **3**, independent: may run beside FB-45 or FB-46 | Opus 5.5 · high | A scheduled job that messages people; must change nothing while the switch is off |
+
+**Order:** FB-45 then FB-46 (both change the Engineering tab and `engineering.ts`); FB-47 shares only the append-only files and may run beside either. After **every** merge wait for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before the next merge (CLAUDE.md rule 12). No orchestrator file is written for these: `ORCHESTRATOR-FB-37-to-39.md` is the template if one is wanted.
+
+**Migrations:** starting points 0073 (FB-45), 0074 (FB-46), 0075 (FB-47, if needed), `when` 1795150000024 to 1795150000026 on 2026-12-09. Each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
+
+**Not built (waiting on a decision, later, or not code):**
+- regrind, layer structure and green and trim weight (N1208-08; Paul asked, Jim agreed only in principle; ask what finance needs);
+- an "estimate" checkbox for quotes with no drawing, and a pack-out choice when the customer gives none (N1208-09, N1208-10; Bailey and Ben);
+- mold upcavitation and existing-item quotes (N1208-11), an automatic kickoff meeting (N1208-12), Salesforce tasks (N1208-13, Ben checks the API limits);
+- quote guardrails and a sales-director gate (N1208-14; Lawrence to propose, Bailey to Jack);
+- capacity views, plant lists and a plant-manager view (N1208-16; Faron's Excel sample first);
+- checks, not defects yet (N1208-17, N1208-18): ship-to, millimetre units, a failed Salesforce link, a late in-app notice;
+- email reminders and per-user notification preferences (they wait on the service mailbox, N1208-19).
+
+**Actions outside the code:**
+- **Ben:** meet the IT admin about the QuoteFlow service mailbox (2026-12-09, or a ticket); re-send the QuoteFlow link to Jim Zweifel; check the Salesforce API limits for tasks (N1208-13); after FB-47, switch on `stalled_reminders_enabled` in the test site only once Bailey has set the days; start the interactive in-app tutorial; answer which mold cost field Jim meant (FB-46).
+- **Bailey:** decide the reminder cadence with Ben; the questions each PR lists (decision 18: project total or net cost; the MDPE wording; who owns the like-item check after the session with Lawrence Monroe); take the quote guardrails to Jack; show John Kraus the manual ship-to.
+- **Lawrence Monroe:** the like-item and demo session promised before Friday; guardrail thresholds. **Faron Ipox:** the Excel sample for capacity views.
+- **Dates (not code):** change freeze at the end of the week of Dec 14; soft launch the week of Jan 4, training from about Jan 6.
+
+### FB-45: The budgetary capital estimate comes from the cost lines · Ben (Opus 5.5 · high)
+- **Why:** Ben, 2026-12-09: the typed "Budgetary capital estimate (USD): preliminary, includes contingency (required)" must go, because the cost lines below it make that number; Jim Zweifel asked on Dec 8 where mold, head tooling and freight go. Today the figure is typed per item, required at every G2 Advance, read by capital readiness, the approver tier, the score, the quote list and the analytics view, and a button copies the project total into it.
+- **Done when:**
+  - [ ] no screen asks anyone to type the budgetary capital estimate; the contract refuses it; the Engineering tab shows the derived figure and a "No capital or tooling needed" button
+  - [ ] the server writes the figure from the cost lines and `budgetary_capital_basis` in the same transaction as the save, audited, and recalculates the priority score; a never-saved item stays null and still blocks a G2 Advance
+  - [ ] capital readiness, the approver tier, the score, the quote list, its export and the analytics view read it exactly as before (tests unchanged, or each change listed); old items keep their typed figure read-only; "Copy from Item N" no longer copies it
+  - [ ] `budgetary_capital_basis` seeded `project_total`, provisional; migration passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-45-budgetary-capital-from-cost-lines.md`
+
+### FB-46: Engineering and intake fields from the Dec 8 walkthroughs · Ben (Opus 5.5 · high)
+- **Why:** finance needs the material split by percentage and Bailey agreed to a colour letdown field; plants blend HDPE and LDPE and the Resin list has no blend; depth is unclear for round items; Faron and Danielle Leu want a way to record that a like item was reviewed; Jim and Ben agreed a mold cost field is redundant but the sources do not say which.
+- **Done when:**
+  - [ ] colour letdown % and the like-item note exist, optional, audited, shown read-only to Pricing and Final Review, copied by a re-quote; no gate rule changed
+  - [ ] the Resin list offers MDPE through config, with nothing that keys on a resin value broken (listed); the depth help says to enter the diameter for a round item
+  - [ ] the redundant mold cost field is identified and removed, or recorded as covered by FB-45, or put to Ben as a question with the candidates
+  - [ ] migration passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-46-engineering-intake-fields.md`
+
+### FB-47: Reminders for stalled items · Ben (Opus 5.5 · high)
+- **Why:** users in four Dec 8 sessions asked for re-pings so work that sits does not depend on people remembering; Bailey agreed. Notifications are in-app only today and the cadence is not decided, so the rule is built, configurable and switched off.
+- **Done when:**
+  - [ ] `stalled_reminders_enabled` seeded **off**; off changes nothing (a test); every setting provisional and described
+  - [ ] the pure rule and the daily job work with the switch on: one in-app reminder per due quote per interval, to the person whose move it is, capped, audited, idempotent
+  - [ ] no email, no new permission, no gate or stage change
+  - [ ] `pnpm verify` passes; a migration only if needed and then it passes `pnpm release:upgrade-check` and its own test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-47-stalled-item-reminders.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
