@@ -44,6 +44,12 @@ test('Pricing records the approval and submits to Final Review; the KAM reads th
     },
   });
   expect(imported.status(), await imported.text()).toBe(200);
+  const { sheets } = (await imported.json()) as { sheets: { kind: string; valid: number }[] };
+  expect(sheets.map((s) => [s.kind, s.valid])).toEqual([
+    ['erf', 3],
+    ['bpr', 1],
+    ['spr', 1],
+  ]);
 
   const quoteNumber = await submitQuote(
     request,
