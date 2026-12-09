@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { seriousViolations } from './axe';
 import { as, ok, quoteInCustomerDecision } from './customer-decision';
 import { signInAs } from './personas';
+import { freeOpportunities, submitQuoteOn } from './quotes';
 
 // FB-29 (N19-01): Admin → Integrations → Salesforce write-back, against the FAKE writer only
 // (SF_WRITE_MODE=fake in this stack; no real Salesforce org is ever written to). The fake refuses the
@@ -29,6 +30,55 @@ const setWriteback = (request: APIRequestContext, data: { enabled?: boolean; mod
 
 const rowFor = (page: Page, quoteNumber: string) =>
   page.getByTestId('sf-writeback-rows').getByRole('row').filter({ hasText: quoteNumber });
+
+/** Opportunities the outbox has rows for: the fake writer may have spent its one refusal on them. */
+async function outboxOpportunities(request: APIRequestContext): Promise<Set<string>> {
+  const res = await ok(request.get('/api/v1/admin/salesforce/writeback', { headers: as('admin') }));
+  const { rows } = (await res.json()) as { rows: { sfOpportunityId: string }[] };
+  return new Set(rows.map((r) => r.sfOpportunityId));
+}
+
+/** The opportunities `soleQuote` holds, released after each test (passed or not). */
+const holds: (() => Promise<void>)[] = [];
+test.afterEach(async () => {
+  for (const release of holds.splice(0)) await release();
+});
+
+/**
+ * In Customer Decision, and the only active quote on its opportunity until the test ends: a closing
+ * write is skipped ("Not written") while another quote needs the opportunity, and the specs share one
+ * pool of synthetic opportunities (2 workers; a spec may put a second quote on a quoted one). The KAM's
+ * open intake draft on the opportunity holds it: `freeOpportunities` hands no spec an opportunity with
+ * an open draft, free or quoted. The opportunity is one the outbox has never written to, so the fake
+ * writer's first update of it is refused (step 4), also when this test runs again on the same API.
+ */
+async function soleQuote(request: APIRequestContext, engineer: string, pricing: string) {
+  const written = await outboxOpportunities(request);
+  // Every free one the searches reach: earlier runs of this test may have used the first few.
+  const free = await freeOpportunities(request, 100, { freeOnly: true });
+  for (const id of free.filter((o) => !written.has(o))) {
+    const hold = await ok(
+      request.post('/api/v1/quotes/drafts', {
+        headers: as('kam'),
+        data: { data: { sfOpportunityId: id } },
+      }),
+      201,
+    );
+    const { id: holdId } = (await hold.json()) as { id: string };
+    const release = async () => {
+      await ok(request.delete(`/api/v1/quotes/drafts/${holdId}`, { headers: as('kam') }), 204);
+    };
+    holds.push(release);
+    // Never as a confirmed second quote: if another spec's quote got there first, take the next one.
+    const submitted = await submitQuoteOn(request, id, { separateQuoteConfirmed: false });
+    if (submitted) {
+      return quoteInCustomerDecision(request, engineer, pricing, { quoteNumber: submitted });
+    }
+    holds.splice(holds.indexOf(release), 1);
+    await release();
+  }
+  throw new Error('fb29: no free Salesforce opportunity to hold (the shared pool is used up)');
+}
 
 test.afterAll(async ({ request }) => {
   // Leave the switch off for every other spec.
@@ -58,7 +108,7 @@ test('an Admin dry-runs the write-back, previews a quote, goes live and retries 
   await expect(card.getByTestId('sf-writeback-status')).toContainText('sends nothing');
 
   // 2. A customer outcome is recorded: the row is a dry run, never sent.
-  const first = await quoteInCustomerDecision(request, engineer, pricing);
+  const first = await soleQuote(request, engineer, pricing);
   await lost(request, first);
   await page.reload();
   const dry = rowFor(page, first);
@@ -76,7 +126,7 @@ test('an Admin dry-runs the write-back, previews a quote, goes live and retries 
   // 4. Live (the fake writer): the first write is refused; the Admin retries it and it is sent.
   await card.getByLabel('Mode').selectOption('live');
   await expect(card.getByTestId('sf-writeback-state')).toHaveText('Live');
-  const second = await quoteInCustomerDecision(request, engineer, pricing);
+  const second = await soleQuote(request, engineer, pricing);
   await lost(request, second);
   await expect(async () => {
     await page.reload();

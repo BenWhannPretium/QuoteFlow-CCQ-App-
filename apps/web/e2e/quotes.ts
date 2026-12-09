@@ -45,10 +45,12 @@ export async function freeOpportunities(
    * FB-39: a spec whose quote is built through the API and never needs the intake picker can take
    * opportunities that already have a quote first, leaving the free ones (a fixed pool of 87) to the
    * specs that pick one in the intake UI. Free ones are used only when none is taken yet.
+   *
+   * `freeOnly`: never hand out one that already has a quote (fewer than `count`, or none, when the free
+   * ones have run out), for a spec whose quote must be the only one on its opportunity (fb29).
    */
-  opts: { preferShared?: boolean } = {},
+  opts: { preferShared?: boolean; freeOnly?: boolean } = {},
 ): Promise<string[]> {
-  const drafted = await draftedOpportunities(request);
   const found = new Set<string>();
   const taken = new Set<string>();
   // A search returns at most 50 rows, ranked the same way every time, so a few broad words alone stop
@@ -66,12 +68,23 @@ export async function freeOpportunities(
     };
     for (const o of body.items) {
       if (!o.accountId) continue;
-      if (!o.activeQuote && !drafted.has(o.id)) found.add(o.id);
-      else if (o.activeQuote) taken.add(o.id);
+      if (!o.activeQuote) found.add(o.id);
+      else taken.add(o.id);
     }
     if (found.size >= count + 5) break;
     if (opts.preferShared && taken.size >= count + 5) break;
   }
+  // An opportunity with an open KAM intake draft is held by the spec that drafted it, free or not: a
+  // free one would meet "already open" at that spec's submit, and a quoted one would get a second quote
+  // beside the one that spec needs alone (fb29 holds its opportunity this way while it records an
+  // outcome). Read after the searches: a spec drafts before it submits, so any quote the searches saw
+  // on a held opportunity was submitted after its draft, which this read then lists.
+  const drafted = await draftedOpportunities(request);
+  for (const id of drafted) {
+    found.delete(id);
+    taken.delete(id);
+  }
+  if (opts.freeOnly) return shuffled([...found]).slice(0, count + 5);
   if (opts.preferShared && taken.size >= count) {
     const shared = shuffled([...taken]).slice(0, count + 5);
     for (const id of shared) sharedOpportunities.add(id);
@@ -156,77 +169,90 @@ export async function submitQuote(
   /** The persona who submits (and so becomes the quote's KAM): `kam` unless a spec needs another. */
   persona = 'kam',
 ): Promise<string> {
-  const asSubmitter = { [DEV_USER_HEADER]: persona };
   while (candidates.length > 0) {
-    const id = candidates.shift()!;
-    const detail = await request.get(`/api/v1/salesforce/opportunities/${id}`, { headers: asKam });
-    const sf = (await detail.json()) as {
-      opportunity: {
-        name: string;
-        accountId: string;
-        accountName: string;
-        closeDate: string | null;
-      };
-      account: { id: string; name: string } | null;
-    };
-    const shipTo = {
-      line1: '1 Test Way',
-      city: 'St. Louis',
-      state: 'MO',
-      postal: '63101',
-      country: 'US',
-    };
-    const draft = await request.post('/api/v1/quotes/drafts', {
-      headers: asSubmitter,
-      data: {
-        data: {
-          sfOpportunityId: id,
-          sfOpportunityName: sf.opportunity.name,
-          customer: {
-            status: 'existing',
-            sfAccountId: sf.account?.id ?? sf.opportunity.accountId,
-            name: sf.account?.name ?? sf.opportunity.accountName,
-          },
-          shipTo,
-          shipToDefault: shipTo,
-          requestClass: 'CCQ',
-          productFamily: 'BOTTLE',
-          components: ['CONTAINER'],
-          market: 'FOOD',
-          subMarket: 'FOOD_SNACKS', // FB-15 (W13-02): required
-          resin: 'HDPE',
-          // FB-02 (F-010, F-055, F-023, F-016): the product facts and the minimum spec (no drawing file).
-          neckDiameter: '28',
-          neckFinishType: '410',
-          pcrLevel: '0',
-          colorType: 'NATURAL',
-          heightMm: 180,
-          widthOrDiameterMm: 65,
-          depthMm: 65,
-          gramWeightG: 24,
-          packagingType: 'BULK',
-          estAnnualVolume: 750_000,
-          estAnnualRevenue: 150_000,
-          // FB-02 (F-009): the need-by dates replace the close date (after today; product on or after).
-          quoteNeededBy: isoDaysFromNow(30),
-          productNeededBy: isoDaysFromNow(120),
-          drawingStatus: 'HAVE_DRAWING',
-          // An opportunity handed out although it has a quote: the KAM's "separate quote" confirmation.
-          ...(sharedOpportunities.has(id) ? { separateQuoteConfirmed: true } : {}),
-          ...over,
-        },
-      },
-    });
-    expect(draft.status(), await draft.text()).toBe(201);
-    const { id: draftId } = (await draft.json()) as { id: string };
-    const submit = await request.post(`/api/v1/quotes/drafts/${draftId}/submit`, {
-      headers: asSubmitter,
-    });
-    if (submit.status() === 409) continue; // someone else took this opportunity
-    expect(submit.status(), await submit.text()).toBe(201);
-    return ((await submit.json()) as { quoteNumber: string }).quoteNumber;
+    const quoteNumber = await submitQuoteOn(request, candidates.shift()!, over, persona);
+    if (quoteNumber) return quoteNumber;
   }
   throw new Error('no free Salesforce opportunity for the e2e spec');
+}
+
+/**
+ * As `submitQuote`, on this one opportunity: the quote number, or null when another spec's quote took
+ * the opportunity first (the submit's 409).
+ */
+export async function submitQuoteOn(
+  request: APIRequestContext,
+  id: string,
+  over: Record<string, unknown> = {},
+  persona = 'kam',
+): Promise<string | null> {
+  const asSubmitter = { [DEV_USER_HEADER]: persona };
+  const detail = await request.get(`/api/v1/salesforce/opportunities/${id}`, { headers: asKam });
+  const sf = (await detail.json()) as {
+    opportunity: {
+      name: string;
+      accountId: string;
+      accountName: string;
+      closeDate: string | null;
+    };
+    account: { id: string; name: string } | null;
+  };
+  const shipTo = {
+    line1: '1 Test Way',
+    city: 'St. Louis',
+    state: 'MO',
+    postal: '63101',
+    country: 'US',
+  };
+  const draft = await request.post('/api/v1/quotes/drafts', {
+    headers: asSubmitter,
+    data: {
+      data: {
+        sfOpportunityId: id,
+        sfOpportunityName: sf.opportunity.name,
+        customer: {
+          status: 'existing',
+          sfAccountId: sf.account?.id ?? sf.opportunity.accountId,
+          name: sf.account?.name ?? sf.opportunity.accountName,
+        },
+        shipTo,
+        shipToDefault: shipTo,
+        requestClass: 'CCQ',
+        productFamily: 'BOTTLE',
+        components: ['CONTAINER'],
+        market: 'FOOD',
+        subMarket: 'FOOD_SNACKS', // FB-15 (W13-02): required
+        resin: 'HDPE',
+        // FB-02 (F-010, F-055, F-023, F-016): the product facts and the minimum spec (no drawing file).
+        neckDiameter: '28',
+        neckFinishType: '410',
+        pcrLevel: '0',
+        colorType: 'NATURAL',
+        heightMm: 180,
+        widthOrDiameterMm: 65,
+        depthMm: 65,
+        gramWeightG: 24,
+        packagingType: 'BULK',
+        estAnnualVolume: 750_000,
+        estAnnualRevenue: 150_000,
+        // FB-02 (F-009): the need-by dates replace the close date (after today; product on or after).
+        quoteNeededBy: isoDaysFromNow(30),
+        productNeededBy: isoDaysFromNow(120),
+        drawingStatus: 'HAVE_DRAWING',
+        // An opportunity handed out although it has a quote: the KAM's "separate quote" confirmation.
+        ...(sharedOpportunities.has(id) ? { separateQuoteConfirmed: true } : {}),
+        ...over,
+      },
+    },
+  });
+  expect(draft.status(), await draft.text()).toBe(201);
+  const { id: draftId } = (await draft.json()) as { id: string };
+  const submit = await request.post(`/api/v1/quotes/drafts/${draftId}/submit`, {
+    headers: asSubmitter,
+  });
+  if (submit.status() === 409) return null; // someone else took this opportunity
+  expect(submit.status(), await submit.text()).toBe(201);
+  return ((await submit.json()) as { quoteNumber: string }).quoteNumber;
 }
 
 /**

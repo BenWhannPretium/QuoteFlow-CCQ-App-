@@ -6,6 +6,7 @@ import { as, centralToday, ok, quoteInCustomerDecision } from './customer-decisi
 import { uploadBom, uploadModel } from './models';
 import { signInAs, visibleNavKeys } from './personas';
 import { freeOpportunities, signOffCapacity, submitQuote } from './quotes';
+import { toastMessage } from './toast';
 
 // FB-42 (Dec 4 QuoteFlow Sync; provisional):
 //
@@ -226,6 +227,8 @@ test('a CSR lead with a team is offered only that team; with no team, every CSR'
   const engineer = await me(request, 'engineer');
   const pricer = await me(request, 'pricing');
   await setSetting(request, 'handoff_csr_assignment_enabled', true);
+  // The "no team" step needs the seed's empty list, whatever an earlier run of this test left.
+  await setSetting(request, 'csr_teams', []);
   const qn = await quoteInCustomerDecision(request, engineer.id, pricer.id, {
     preferShared: true,
   });
@@ -268,6 +271,9 @@ test('a CSR lead with a team is offered only that team; with no team, every CSR'
   const block = page.getByTestId('handoff-card').getByTestId('handoff-csr');
   await block.getByLabel('Assign a CSR').selectOption({ label: csr.displayName });
   await block.getByRole('button', { name: 'Assign' }).click();
-  await expect(page.getByText('CSR assigned')).toBeVisible();
+  // The toast, not the words: the timeline's "CSR assigned: <name>" entry also matches them once the
+  // timeline's refetch renders, a moment after the toast.
+  await expect(block.getByTestId('handoff-csr-status')).toContainText(`CSR: ${csr.displayName}`);
+  await expect(toastMessage(page, 'CSR assigned')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });

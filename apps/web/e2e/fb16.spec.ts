@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seriousViolations } from './axe';
 import { signInAs } from './personas';
 import { DEV_USER_HEADER, freeOpportunities, submitQuote } from './quotes';
+import { toastMessage } from './toast';
 
 // FB-16 (W13-15, W13-17, W13-18, W13-19): the Production Scheduler owns the capacity part of a quote.
 // The engineering lead assigns them next to the engineer; a block goes straight back to the engineer
@@ -223,6 +224,9 @@ test('the lead sends work back to the scheduler; only the scheduler signs capaci
   const signoff = sched.getByTestId('capacity-signoff');
   await signoff.getByRole('button', { name: 'Approve capacity' }).click();
   await expect(signoff.getByTestId('capacity-signoff-status')).toContainText('Capacity approved');
+  // The toast mounts after the refresh that shows the status: wait for it, so axe does not measure its
+  // title part-way through the fade-in (a colour-contrast failure).
+  await expect(toastMessage(sched, 'Capacity approved')).toBeVisible();
   expect(await seriousViolations(sched)).toEqual([]);
 
   // ── Then the lead decides Advance ──

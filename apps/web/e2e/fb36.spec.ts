@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { seriousViolations } from './axe';
 import { as, centralToday, ok, quoteInCustomerDecision } from './customer-decision';
 import { signInAs } from './personas';
+import { toastMessage } from './toast';
 
 // FB-36 (Dec 1 QuoteFlow Sync up; N1201-11, N1201-12, N1201-05; provisional): who receives an award.
 //
@@ -145,7 +146,8 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
     .getByLabel('Assign an NPI project engineer')
     .selectOption({ label: engineer.displayName });
   await npi.getByRole('button', { name: 'Assign' }).click();
-  await expect(page.getByText('NPI project engineer assigned')).toBeVisible();
+  // The toast: the timeline's "NPI project engineer assigned: <name>" entry can match the words too.
+  await expect(toastMessage(page, 'NPI project engineer assigned')).toBeVisible();
   await expect(page.getByTestId('handoff-card').getByTestId('handoff-npi-status')).toContainText(
     `NPI project engineer ${engineer.displayName}`,
   );
@@ -174,7 +176,8 @@ test('the NPI hand-off lead assigns an NPI project engineer, the KAM closes Won,
   await expect(csrBlock.getByTestId('handoff-csr-status')).toHaveText('CSR: not assigned yet');
   await csrBlock.getByLabel('Assign a CSR').selectOption({ label: csr.displayName });
   await csrBlock.getByRole('button', { name: 'Assign' }).click();
-  await expect(page.getByText('CSR assigned')).toBeVisible();
+  // The toast, not the words: the timeline's "CSR assigned: <name>" entry matches them too.
+  await expect(toastMessage(page, 'CSR assigned')).toBeVisible();
 
   // ── The CSR sees the quote and that it is theirs ──
   await signInAs(page, 'csr');
