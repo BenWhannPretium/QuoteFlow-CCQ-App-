@@ -322,7 +322,12 @@ function commercialKeyPaths(value: unknown, path = '', ancestors: string[] = [])
   ]);
 }
 
-describe('no commercial figures for an assistant (Pricing)', () => {
+/*
+ * MCP-01 asserted here that a Pricing assistant's GET /quotes/:quoteNumber had no commercial figures.
+ * Superseded 2026-12-09 (D-MCP: an assistant reads what its user reads); MCP-06 changed this test to
+ * assert the opposite, and `mcp06-hardening.int.test.ts` proves it for every role and all ten routes.
+ */
+describe('the same figures as the person (Pricing; MCP-06, D-MCP 2026-12-09)', () => {
   /** Seeded quotes far enough along to carry a pricing record and capital figures. */
   async function quotesWithFigures(how: SignIn): Promise<string[]> {
     const rows = await db.db.execute<{ quote_number: string }>(
@@ -340,7 +345,7 @@ describe('no commercial figures for an assistant (Pricing)', () => {
   }
 
   it.each([DEV, ENTRA])(
-    '$name: GET /quotes/:quoteNumber has none; the web app has them',
+    '$name: GET /quotes/:quoteNumber has every figure the web app has',
     async (how) => {
       const quotes = await quotesWithFigures(how);
       expect(quotes.length, 'the synthetic seed has quotes with figures').toBeGreaterThan(0);
@@ -351,14 +356,10 @@ describe('no commercial figures for an assistant (Pricing)', () => {
         const webBody = QuoteDetail.parse(web.json());
         const agentBody = QuoteDetail.parse(agent.json());
         expect(commercialKeyPaths(webBody).length, qn).toBeGreaterThan(0);
-        expect(commercialKeyPaths(agentBody), qn).toEqual([]);
+        expect(commercialKeyPaths(agentBody), qn).toEqual(commercialKeyPaths(webBody));
         expect(webBody.quoting.commercialRedacted).toBe(false);
-        expect(agentBody.quoting.commercialRedacted).toBe(true);
-        // Nor in a sentence (the capital warning is worded without the figure, as for Finance).
-        expect(JSON.stringify(agentBody)).not.toMatch(/preliminary capital \$/i);
-        // The quote itself is the same quote.
-        expect(agentBody.quoteNumber).toBe(webBody.quoteNumber);
-        expect(agentBody.stageKey).toBe(webBody.stageKey);
+        expect(agentBody.quoting.commercialRedacted).toBe(false);
+        expect(agentBody).toEqual(webBody);
       }
     },
   );
