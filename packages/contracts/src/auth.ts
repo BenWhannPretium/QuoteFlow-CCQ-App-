@@ -53,6 +53,17 @@ export const AuthConfigResponse = z.discriminatedUnion('authMode', [
 ]);
 export type AuthConfigResponse = z.infer<typeof AuthConfigResponse>;
 
+/**
+ * MCP-06: who sent the request, from the signed-in identity (`Actor.channel`, `Actor.clientApp`).
+ * `web` / `web` for the web app; `agent` / `mcp-local` or the assistant's Entra client id (`azp`) for an
+ * AI assistant acting for the user.
+ */
+export const MeClient = z.object({
+  channel: z.enum(['web', 'agent']),
+  clientApp: z.string(),
+});
+export type MeClient = z.infer<typeof MeClient>;
+
 /** `GET /api/v1/me`: the signed-in user, effective roles, permissions, scope and feature flags. */
 export const MeResponse = z.object({
   user: z.object({
@@ -61,10 +72,19 @@ export const MeResponse = z.object({
     upn: z.string(),
     email: z.string().nullable(),
   }),
-  /** App roles without the `CCQ.` prefix (KAM, Pricing, …). */
+  /**
+   * App roles without the `CCQ.` prefix (KAM, Pricing, …). Always the user's roles, for an assistant's
+   * request too: the assistant acts as the user (MCP-06; the local MCP server's KAM check reads them).
+   */
   roles: z.array(z.string()),
-  /** Permissions held by any role, qualified grants included; services still check each resource. */
+  /**
+   * Permissions held by any role, qualified grants included; services still check each resource.
+   * MCP-06: for an assistant's request (`client.channel` = `agent`), only the ones it can use: what the
+   * routes open to assistants need, and the read permissions behind them (`permissionsForActor`).
+   */
   permissions: z.array(z.string()),
+  /** MCP-06: whether the request is the web app's or an AI assistant's, and which client. */
+  client: MeClient,
   scope: ScopeDto,
   /** Boolean app settings the UI may branch on (e.g. g1Enabled). Never the control. */
   featureFlags: z.record(z.string(), z.boolean()),
@@ -80,7 +100,8 @@ export const DEV_USER_HEADER = 'x-dev-user';
 /**
  * MCP-01: request header naming the client app in AUTH_MODE=dev (ignored under Entra, where the token's
  * `azp` says it). Absent: the web app. One of `DEV_AGENT_CLIENTS`: an AI assistant's request, limited to
- * the routes open to assistants and shown no figures. Any other value is refused (401 `unknown_client`).
+ * the routes open to assistants (MCP-06: it reads what its user reads). Any other value is refused
+ * (401 `unknown_client`).
  */
 export const DEV_CLIENT_HEADER = 'x-dev-client';
 

@@ -110,6 +110,7 @@ import {
   storedItemColumns,
   syncQuoteItems,
 } from './intake-items';
+import { personOnlyProblem, withoutStaleConfirmations } from './intake-person-only';
 import { recordIntakeShipToOverride } from './overrideService';
 import { pgCode } from './pg-error';
 import { onPricingArrival } from './pricing-view';
@@ -365,6 +366,8 @@ export class IntakeService {
     body: { data: IntakeDraftData; step: number },
     meta: AuditMeta,
   ): Promise<IntakeDraft> {
+    // MCP-06 (rule 9): an assistant never ticks a confirmation only a person gives.
+    this.assertNoPersonOnlyConfirmation(actor, body.data);
     return withTx(async (tx) => {
       // FB-19: stored with the product fields in `items` (an older client's top-level ones are item 1).
       const data = normalizeDraftData(body.data, uuidv7);
@@ -393,6 +396,12 @@ export class IntakeService {
       });
       return this.toDto(tx, row);
     });
+  }
+
+  /** MCP-06: 422 `person_only_confirmation` when an assistant's request ticks one (`personOnlyProblem`). */
+  private assertNoPersonOnlyConfirmation(actor: Actor, data: unknown): void {
+    const problem = personOnlyProblem(actor, data);
+    if (problem) throw new IntakeError(422, problem.code, problem.detail, problem.extra);
   }
 
   /** FB-19: at most `quote_items_max` items, each key once (422 `invalid_items`). */
@@ -561,6 +570,8 @@ export class IntakeService {
     },
     meta: AuditMeta = {},
   ): Promise<IntakeDraft> {
+    // MCP-06 (rule 9): an assistant never ticks a confirmation only a person gives.
+    this.assertNoPersonOnlyConfirmation(actor, body.data);
     return withTx(async (tx) => {
       const row = await this.ownDraft(tx, actor, id, true);
       // DR-kam-sales-leader-05: refuse a save made from an older copy (another tab saved since), so it
@@ -577,7 +588,12 @@ export class IntakeService {
       }
       const before = normalizeDraftData(row.data as IntakeDraftData, uuidv7);
       // FB-19: `items` is replaced as a whole; an older client's top-level product field changes item 1.
-      const data = mergeDraftPatch(before, body.data ?? {});
+      // MCP-06: an assistant's save keeps a person's confirmation only while what it confirmed is unchanged.
+      const data = withoutStaleConfirmations(
+        actor,
+        before,
+        mergeDraftPatch(before, body.data ?? {}),
+      );
       await this.assertItems(tx, data);
       // DR-cross-cutting-02: only what this save changes is a new write (FB-19: per item and field).
       const { changed, itemNumbers } = changedDraftData(before, data, body.data ?? {});

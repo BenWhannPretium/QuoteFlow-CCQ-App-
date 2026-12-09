@@ -55,6 +55,7 @@ describe('canFromMe', () => {
       user: { id: 'x', displayName: 'x', upn: 'x', email: null },
       roles: ['Pricing'],
       permissions: ['quoting.edit'],
+      client: { channel: 'web' as const, clientApp: 'web' },
       scope: { type: 'all' as const },
       featureFlags: {},
       authMode: 'dev' as const,

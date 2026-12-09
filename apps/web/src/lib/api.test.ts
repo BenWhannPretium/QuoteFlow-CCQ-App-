@@ -13,6 +13,7 @@ const me = {
   },
   roles: ['KAM'],
   permissions: ['quote.read'],
+  client: { channel: 'web', clientApp: 'web' },
   scope: { type: 'all' },
   featureFlags: {},
   authMode: 'entra',

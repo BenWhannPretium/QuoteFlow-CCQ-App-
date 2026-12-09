@@ -24,6 +24,7 @@ function renderAs(role: Role, node: ReactNode): string {
     user: { id: '0192f0c0-0000-7000-8000-000000000001', displayName: 'T', upn: 't', email: null },
     roles: [role],
     permissions: permissionsForRoles([role]),
+    client: { channel: 'web', clientApp: 'web' },
     scope: { type: 'all' },
     featureFlags: {},
     authMode: 'dev',
