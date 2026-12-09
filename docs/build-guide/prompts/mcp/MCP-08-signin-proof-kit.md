@@ -2,7 +2,7 @@
 
 **Run with:** Claude Code · **Opus 5.5** · **high** effort · **Wave 2.** It starts after MCP-06 merges and runs **beside MCP-07** · one draft PR · branch `claude/mcp-08-signin-proof-kit`
 
-**Ports:** Postgres `5488` (only if you run the full suite) · `E2E_PORT=3390` `E2E_DEV_API_PORT=3391` `E2E_WEB_PORT=4281` · the fake Entra and API server your script's tests start listens on **3392**
+**Ports:** Postgres `5488` (only if you run the full suite) · `E2E_PORT=3390` `E2E_DEV_API_PORT=3391` `E2E_WEB_PORT=4281` · the fake Entra and API server your script's tests start listens on **3394** (3392 is `E2E_PORT + 2`, a hand-started dev API under the FB-45 to FB-47 rules)
 
 **Migration:** none. If you find you need one, stop and say why in the PR (CLAUDE.md rule 12: the next free number, and a `when` of the largest ever merged to `origin/main` plus 1).
 
@@ -42,7 +42,11 @@
 A small TypeScript script, **Node 22 built-ins only** (`node:http`, `node:crypto`, `fetch`; no new dependency, no MSAL). Run with `pnpm mcp:signin-check` (a root script that runs it through a `tsx` the workspace already has, or Node 22's type stripping: say which).
 
 **Input, from environment variables only** (no flags that take secrets, no config file):
-- `QUOTEFLOW_TEST_URL`: the test site's origin. **Refuse** anything but `https://quoteflow-test.azurewebsites.net`, apart from `http://localhost:<port>` / `http://127.0.0.1:<port>` for the script's own tests. So it cannot be pointed at prod.
+- `QUOTEFLOW_TEST_URL`: the test site's origin. **Refuse** anything but `https://quoteflow-test.azurewebsites.net`, apart from `http://localhost:<port>` / `http://127.0.0.1:<port>` for the script's own tests. So it cannot be pointed at prod. Make that hold **in code**, not by a prefix match:
+  - parse it with `new URL` and compare the **exact origin** (`url.origin`) with the allowed one; refuse a path, query or fragment other than empty or `/`;
+  - refuse any URL with a user name or password (`url.username`, `url.password`), on the test URL and the Entra override alike;
+  - send every `fetch` with **`redirect: 'error'`**, so a redirect (to prod, or anywhere) fails the check instead of being followed with the token;
+  - build every request URL from the checked origin, never from a value a response returned.
 - `ENTRA_TENANT_ID`, `QUOTEFLOW_MCP_LOCAL_CLIENT_ID` (`QuoteFlow-MCP-Local`'s client id) and `QUOTEFLOW_API_SCOPE` (`api://<QuoteFlow-API client id>/access_as_user`). These are identifiers, not secrets.
 - `QUOTEFLOW_CHECK_QUOTE` (optional): a quote number Ben can open on test, for the figures check; skipped with a note when unset.
 - The Entra endpoint is `https://login.microsoftonline.com`; a test-only override is accepted **only** when the test URL is local.
@@ -66,13 +70,14 @@ A small TypeScript script, **Node 22 built-ins only** (`node:http`, `node:crypto
    ```
    and what he should see (a `sign_in` row, and a `view` row when check 3 ran). Say **how** Ben reaches the test database read-only, from the repo's own runbooks (`docs/audit/05-release-runbook.md`, `06-azure-entra-setup.md`, `07-fabric-mirroring-setup.md`, `docs/gate/runbook.md`: read them and point to the one that applies). If none gives read-only access, say so in the checklist as a question for Ben.
 
-It makes **no other request**: no draft is created and nothing is written on test. Exit 0 when every check passes, 1 otherwise, 2 for a refused input.
+It makes **no other request** than these five to the API (`/me`, the submit, the gate decision, the drafts list and, when set, the quote read): no draft is created and nothing is written on test. Exit 0 when every check passes, 1 otherwise, 2 for a refused input.
 
 ### 2. `scripts/mcp-signin-check.test.ts`
-Against a local fake on **3392** that plays the Entra authorize and token endpoints and the API, with tokens signed by a throwaway key:
+Against a local fake on **3394** that plays the Entra authorize and token endpoints and the API, with tokens signed by a throwaway key:
 - PKCE: the challenge is the S256 of the verifier; the token request carries the verifier, the redirect URI and no secret;
 - a wrong `state` is refused and nothing is redeemed;
-- the URL guard: refuses `https://quoteflow-prod.azurewebsites.net`, any other host, `http://` to a non-local host, and the Entra override with a non-local test URL;
+- the URL guard: refuses `https://quoteflow-prod.azurewebsites.net`, any other host, `http://` to a non-local host, a look-alike (`https://quoteflow-test.azurewebsites.net.evil.example`, `https://quoteflow-test.azurewebsites.net@evil.example`), a URL with a user name or password, a path other than `/`, and the Entra override with a non-local test URL;
+- **no redirect is followed:** the fake answers one API call with a 302 to another local port that records any request; the check fails, and the other port receives nothing (no token);
 - **the token never leaks:** stdout and stderr hold neither the token nor the code (capture them and search), and no file is written (spy on `node:fs` writes, or run with a read-only temp folder as the working directory);
 - **no customer value is printed:** the fake quote holds a commercial value and a customer name; neither appears in the output, only key names;
 - each check's PASS and FAIL: a `/me` without `client` or with `web`; a submit that returns 200 or 404 instead of 403 `agent_not_allowed`; a quote with a commercial key or the amount;
@@ -80,8 +85,8 @@ Against a local fake on **3392** that plays the Entra authorize and token endpoi
 
 ### 3. `12` §5: the walk-through with `QuoteFlow-MCP-Local` (Ben and Claude, together)
 A numbered checklist Ben can follow at the keyboard, each step with **what to do**, **what you should see** and **if not, stop and…**:
-1. **Before:** `12` §0 holds (test reports a commit with MCP-01; prod runs a build with MCP-01 or is **stopped**: check its `/api/v1/health` or its state); MCP-06 is deployed on test (`/api/v1/health` reports a commit containing it); D-MCP (b) covers test (it does, verbally, 2026-12-09; prod is not approved). If prod is stopped, it stays stopped for the whole session; restarting it while an MCP registration exists follows §0's procedure, never a plain Start.
-2. **Create `QuoteFlow-MCP-Local`** as §1 says (Ben if the tenant lets him register apps, §0a; otherwise IT). Write down its client id (an identifier, not a secret).
+1. **Before:** `12` §0 holds (test reports a commit with MCP-01; prod runs a build with MCP-01 or is **stopped**: check its `/api/v1/health` or its state); MCP-06 is deployed on test (`/api/v1/health` reports a commit containing it); D-MCP (b) covers test (it does, verbally, 2026-12-09; prod is not approved). **§5 may go ahead on the verbal approval**: the token and every response stay on Ben's laptop and the test site. **§6 may not start until the written D-MCP (b) record is in `04`**, because §6 is the first time real data goes to Anthropic's cloud (default, for Ben to confirm; say it the same way here, in `03` and in the orchestrator). If prod is stopped, it stays stopped for the whole session; restarting it while an MCP registration exists follows §0's procedure, never a plain Start.
+2. **Create `QuoteFlow-MCP-Local`** as §1 says (Ben if the tenant lets him register apps, §0a; otherwise IT). Write down its client id (an identifier, not a secret). Then, on **`QuoteFlow-MCP-Local`'s own** enterprise application (Enterprise applications › QuoteFlow-MCP-Local › Properties), set **Assignment required: Yes** and, under Users and groups, assign **Ben only**. What you should see: another user's sign-in to this client is refused (AADSTS50105). This is the client's setting; `QuoteFlow-API`'s own "Assignment required" stays as it is.
 3. **Pre-authorize it on `QuoteFlow-API`** (§3) for `access_as_user`.
 4. **List it on test only:** set `ENTRA_MCP_CLIENT_IDS` to that client id on the `quoteflow-test` App Service (portal: **Settings › Environment variables**, or the equivalent `az webapp config appsettings set` line for `rg-ccq-test` / `quoteflow-test`, written out). The app restarts; wait for `/api/v1/health` to answer ok. **Check prod has no such setting.** A later Bicep deploy of `infra/` removes it (safe: assistants are then refused again).
 5. **Run the script** with its environment variables (written out, values as placeholders) and sign in as Ben in the browser. What each line of output should say.
@@ -93,21 +98,23 @@ A numbered checklist Ben can follow at the keyboard, each step with **what to do
 **Undo** (§5, its own list), in this order, each with how to check it worked:
 1. Clear `ENTRA_MCP_CLIENT_IDS` on test (empty): every token from the client is refused at once on every route; re-running the script shows 401 `unknown_client`.
 2. Remove the pre-authorization on `QuoteFlow-API`.
-3. Delete the `QuoteFlow-MCP-Local` registration, or disable sign-in for it (**Enterprise applications › Properties › Enabled for users to sign in: No**), whichever Ben prefers; say what each leaves behind.
+3. Delete the `QuoteFlow-MCP-Local` registration (its enterprise app, with the assignment and "Assignment required", goes with it), or disable sign-in for it (**Enterprise applications › Properties › Enabled for users to sign in: No**) and leave the assignment as it is, whichever Ben prefers; say what each leaves behind.
 Ben's token lives only in the script's memory and expires on its own; nothing is stored to revoke.
 
 ### 4. `12` §6: the follow-on for `QuoteFlow-MCP-Claude` and the connector (once MCP-07 is on test)
 The same format, after §5 has passed:
-1. **Before:** MCP-07 is deployed on test; `curl` shows the metadata at `/.well-known/oauth-protected-resource/mcp` with `resource` = `https://quoteflow-test.azurewebsites.net/mcp`, and `POST /mcp` without a token answers 401 with `resource_metadata`.
-2. **The identifier URI** (open point 1, `11`): try option A, adding `https://quoteflow-test.azurewebsites.net/mcp` as a second Application ID URI on `QuoteFlow-API` (keep `api://<client id>`). If Entra refuses it as an unverified domain, **stop**: option B (a custom domain on test, IT DNS work) is a separate request; set `MCP_RESOURCE_URL` only when that domain exists. Say that `QuoteFlow-API` is shared with prod and what adding the URI changes there (a second name for the same API; existing tokens unchanged).
-3. **Create `QuoteFlow-MCP-Claude`** as §2 says, redirect `https://claude.ai/api/mcp/auth_callback`, a 6-month secret handed to Ben through a secure channel and **typed only into Claude** (never the repo, a chat, a ticket or this checklist).
+1. **Before:** the **written D-MCP (b) record is in `04`** (§6 sends real data to Anthropic's cloud for the first time; the verbal approval covers §5 only; default, for Ben to confirm); `12` §0 still holds; MCP-07 is deployed on test; `curl` shows the metadata at `/.well-known/oauth-protected-resource/mcp` with `resource` = `https://quoteflow-test.azurewebsites.net/mcp`, and `POST /mcp` without a token answers 401 with `resource_metadata`.
+2. **The identifier URI** (open point 1, `11`): try option A, adding `https://quoteflow-test.azurewebsites.net/mcp` as a second Application ID URI on `QuoteFlow-API` (keep `api://<client id>`). If Entra refuses it as an unverified domain, **stop**: option B (a custom domain on test, IT DNS work) is a separate request; set `MCP_RESOURCE_URL` only when that domain exists. Say that `QuoteFlow-API` is shared with prod and what adding the URI changes there (a second name for the same API; existing tokens unchanged). **[unverified]** Entra may also require the API to issue v2 tokens (`accessTokenAcceptedVersion: 2` in `QuoteFlow-API`'s manifest) before it accepts an Application ID URI that is not `api://…`: check the manifest's current value first and write it down; if the portal asks for v2 and the value is `null` or `1`, **stop**, because changing it changes the tokens the web app gets on test **and prod** (a separate decision for Ben, with `entra.ts`'s issuer and audience checked against v2 first).
+3. **Create `QuoteFlow-MCP-Claude`** as §2 says, redirect `https://claude.ai/api/mcp/auth_callback`, a 6-month secret handed to Ben through a secure channel and **typed only into Claude** (never the repo, a chat, a ticket or this checklist). For the pilot, on its own enterprise app set **Assignment required: Yes** and assign only the pilot users (Ben first); `QuoteFlow-API`'s setting stays as it is.
 4. **Pre-authorize it** on `QuoteFlow-API` (§3).
 5. **List it on test:** `ENTRA_MCP_CLIENT_IDS=<local id>,<claude id>` (or only the Claude id once §5 is undone). Prod: nothing.
 6. **Add the connector in Claude**, exactly as MCP-07's README section "Hosted (Claude custom connector)" says: the URL, "Your own OAuth client" with the id and secret; on Team or Enterprise plans the organization's Owner adds it under **Organization settings › Connectors**, then Ben connects and signs in.
 7. **Use it once:** in a chat, ask Claude to call `get_instructions` and `find_opportunity` for a known opportunity, then start a draft. What you should see: the tools run as Ben, a `tool_call` audit row per call with `client_app` = the Claude client id, the draft visible in QuoteFlow with "Filled by your assistant" marks, and no figure or amount in anything Claude shows.
 8. **Record** the four open points' answers in `11` (the identifier URI that worked, the token's `aud`, whether Claude sent `resource`, the scope prefix that worked: `MCP_OAUTH_SCOPES` if it had to change).
 - **If it fails:** AADSTS9010010 (resource and scope do not match: try the scope with the MCP URL's prefix through `MCP_OAUTH_SCOPES`, open point 3); a redirect mismatch; 401 from `/mcp` with `unknown_client` (the id is not listed); 403 `mcp_assistants_only` (a web token was used); 429 (the per-user limit).
-- **Undo:** remove the connector in Claude (Owner, for an organization connector); remove the Claude id from `ENTRA_MCP_CLIENT_IDS`; delete the client secret, then the registration (or disable sign-in); remove the extra Application ID URI from `QuoteFlow-API`. Each with its check.
+- **Undo:** discard the test draft Claude created in step 7 (Ben, in the QuoteFlow web app; an assistant cannot discard); remove the connector in Claude (Owner, for an organization connector); remove the Claude id from `ENTRA_MCP_CLIENT_IDS`; delete the client secret, then the registration (or disable sign-in; the pilot assignment goes with a deleted registration); remove the extra Application ID URI from `QuoteFlow-API`. Each with its check. Say also:
+  - the `tool_call`, `sign_in` and inner audit rows **stay**: `audit_event` is append-only (rule 3), and that is intended;
+  - (for §5 too) the browser's history keeps the loopback redirect URL with its authorization `code`; the code is single-use, already redeemed and short-lived, so the risk is low, and Ben may clear that history entry.
 
 ### 5. Small corrections in `12`
 - §1: the **[unverified]** public-client point, with what you found and the date.
@@ -118,7 +125,7 @@ The same format, after §5 has passed:
 ## Tests
 - `scripts/mcp-signin-check.test.ts` as section 2; `pnpm test:scripts` passes.
 - `pnpm lint` and `pnpm typecheck` cover the script (add it to whichever config the root uses for `scripts/`, or say why it is outside them).
-- No test reaches the internet: assert the script under test only ever calls `127.0.0.1:3392`.
+- No test reaches the internet: assert the script under test only ever calls `127.0.0.1:3394`.
 
 ## Actions outside the code (Ben, in the PR as a checklist)
 - [ ] Read §5 and §6 of `12` before the session; say if any step needs IT.
@@ -131,7 +138,7 @@ The same format, after §5 has passed:
 - Should the Admin audit screen show `client_app` so the proof needs no SQL (MCP-02's question)?
 
 ## Done when
-- [ ] `pnpm mcp:signin-check` signs in with auth code + PKCE as a public client, keeps the token in memory only, refuses any host but the test site, makes only the four read or refused requests, and prints no token and no customer value; its tests prove each of these without the internet
+- [ ] `pnpm mcp:signin-check` signs in with auth code + PKCE as a public client, keeps the token in memory only, refuses any host but the test site, makes only the five read or refused requests to the API listed in section 1, and prints no token and no customer value; its tests prove each of these without the internet
 - [ ] `12` §5 is a walk-through Ben can follow at the keyboard, with expected results, stop points and an undo list; §6 is the same for `QuoteFlow-MCP-Claude` and the connector, using MCP-07's names
 - [ ] `12` §1 and §2 corrected; nothing in Entra, Azure or any app setting was changed; the script was not run against any real host
 - [ ] `pnpm verify` passes; close-out done (ground rules)

@@ -35,8 +35,8 @@ Then read the "Stop check", "What to build" and "Done when" sections of the thre
 | Step | Builds | Model id · effort | Wave and start condition | Branch (the session creates it from `origin/main`) | Migration · `when` (starting point) | Ports (Postgres · E2E · dev API · web) |
 |---|---|---|---|---|---|---|
 | MCP-06 | the API refuses person-only confirmations from an assistant; `/me` for assistants; no Salesforce amount for assistants | `claude-opus-5-5` · high | **1**, at once | `claude/mcp-06-server-hardening` | none | 5486 · 3370 · 3371 · 4251 |
-| MCP-07 | the hosted `/mcp` route, metadata, 401 challenge, rate limit, tool-call audit | `claude-opus-5-5` · high | **2**: MCP-06 merged and the test site healthy | `claude/mcp-07-hosted-route` | the next free number · floor + 1 (`0073` · 1795150000024 on 2026-12-09, if nothing else has landed) | 5487 · 3380 · 3381 · 4261 (its integration-test API: 3382) |
-| MCP-08 | the sign-in check script, `12` §5 walk-through and undo, `12` §6 connector follow-on | `claude-opus-5-5` · high | **2**, same condition, **started together with MCP-07** | `claude/mcp-08-signin-proof-kit` | none | 5488 · 3390 · 3391 · 4281 (its test fake: 3392) |
+| MCP-07 | the hosted `/mcp` route, metadata, 401 challenge, rate limit, tool-call audit | `claude-opus-5-5` · high | **2**: MCP-06 merged and the test site healthy | `claude/mcp-07-hosted-route` | the next free number · floor + 1 (`0073` · 1795150000024 on 2026-12-09, if nothing else has landed) | 5487 · 3380 · 3381 · 4261 (its integration-test API: 3384) |
+| MCP-08 | the sign-in check script, `12` §5 walk-through and undo, `12` §6 connector follow-on | `claude-opus-5-5` · high | **2**, same condition, **started together with MCP-07** | `claude/mcp-08-signin-proof-kit` | none | 5488 · 3390 · 3391 · 4281 (its test fake: 3394) |
 
 - **What runs at the same time:** only MCP-07 and MCP-08. They share no file:
   - MCP-07 owns `apps/api` (the new `src/mcp/` folder, `app.ts`, `config.ts`, a narrow change in `plugins/auth.ts`), `packages/mcp`, `packages/db` (one migration), `pnpm-lock.yaml`, `01-architecture.md` §3.5 and the threat model;
@@ -227,9 +227,9 @@ Keep it short:
 - **The questions** each PR drafted for Ben, collected. Send nothing yourself.
 - **The actions only Ben can do, in order:**
   1. `12` §0: test has the client check (done); prod is stopped or runs a build with MCP-01, and a stopped prod is restarted only by §0's procedure;
-  2. record D-MCP (b)'s written approval in `04` when it arrives (test only);
+  2. record D-MCP (b)'s written approval in `04` when it arrives (test only). **Default, for Ben to confirm:** step 3 may run on the verbal approval (Ben's laptop and the test site only); step 4 waits for the written record, because it is the first time real data goes to Anthropic's cloud;
   3. `12` §5 with Claude beside him: create `QuoteFlow-MCP-Local`, pre-authorize it, set `ENTRA_MCP_CLIENT_IDS` on **test** only, run `pnpm mcp:signin-check`, confirm the audit rows; then undo or keep;
-  4. `12` §6: the identifier URI, `QuoteFlow-MCP-Claude`, the connector in Claude, one real use; record the four open points;
+  4. `12` §6, only after the written record: the identifier URI, `QuoteFlow-MCP-Claude`, the connector in Claude, one real use; record the four open points;
   5. prod stays closed to assistants until a separate approval.
 - **Anything you handed over that you are not confident in,** with why.
 - **Every foreign commit or PR you saw** that touched a step's files.
