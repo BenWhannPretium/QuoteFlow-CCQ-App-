@@ -119,14 +119,23 @@ function draftView(webUrl: string, draft: IntakeDraft) {
 }
 
 /** The quote without the parts that offer actions (the assistant can take none of them). */
-function quoteView(quote: QuoteDetail) {
+/**
+ * The quote as `get_quote` returns it: everything the API returns the user (MCP-06: an assistant reads
+ * what its user reads, figures included), less what only offers an action no tool has: the gate actions
+ * (`availableActions`, `blockedDecisions`) and, on each overridable field, whether the user may request
+ * an override (`canRequest`). The field's value and any pending or applied override stay.
+ */
+export function quoteView(quote: QuoteDetail) {
   const {
     availableActions: _actions,
     blockedDecisions: _blocked,
-    overridableFields: _overrides,
+    overridableFields,
     ...rest
   } = quote;
-  return rest;
+  return {
+    ...rest,
+    overridableFields: overridableFields.map(({ canRequest: _canRequest, ...field }) => field),
+  };
 }
 
 const FieldsArg = z
@@ -312,7 +321,7 @@ export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
     'get_quote',
     {
       title: 'Read a quote',
-      description: `Read a submitted quote by its number (CCQ-YYYY-NNNNN), for example to reuse what an earlier quote for the customer said. Prices, margins and capital figures are not shown to assistants. ${FIRST}`,
+      description: `Read a submitted quote by its number (CCQ-YYYY-NNNNN), for example to reuse what an earlier quote for the customer said. You see what the user sees in QuoteFlow, figures included; seeing a price is not deciding it. ${FIRST}`,
       inputSchema: { quoteNumber: QuoteNumberParams.shape.quoteNumber },
       annotations: { readOnlyHint: true },
     },
