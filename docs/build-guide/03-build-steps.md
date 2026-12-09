@@ -2959,6 +2959,60 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Verified locally** (Postgres 16 on 5485, API on 3362): `pnpm --filter @ccq/mcp` lint, typecheck, unit (117) and integration (14) pass; `demo:rehearse` runs clean against the seeded local API (output in the PR); one rehearsal draft opened in the web app (Vite on 5495) shows "Your assistant filled 12 answers" and the per-answer "Filled by your assistant" lines, and changing an answer removes its line. The full `pnpm verify` at once ran out of memory on this machine (integrations: heap; mcp: Windows `lstat` errors), so its steps ran apart: lint, typecheck and build pass; unit tests pass except four in `exportReader.test.ts` (the known local `.xlsx` flake); integration tests (concurrency 1): mcp 14, db 54 files, api 67 of 68 files, the one failure being the known `pricing-history.int.test.ts` "refuses a file that is not the export". CI is the arbiter.
   - **Waits on Ben:** connect Claude Desktop and run the live demo once; time one intake by hand and one with the assistant (`demo/timing.md`); then decide D-MCP (a), Claude or Copilot first. Claude Desktop itself was not run here.
 
+## AI assistants over MCP: Phase 1 (MCP-06 to MCP-08, added 2026-12-09)
+
+**Source:** the plan [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md), "Phase 1: what to build" and "Claude's custom connector" (Claude's docs as read on 2026-12-09), and the Phase 0 review findings recorded under MCP-01 and MCP-03 above. These steps build **everything up to, but not including, the live Entra sign-in**, which Ben walks through by hand with Claude afterwards (MCP-08's kit). **No build step changes anything in Entra or Azure, sets an app setting, signs in for real or touches test or prod data:** tests use synthetic data and locally minted tokens. The prompts are in [`prompts/mcp/`](prompts/mcp/); every one follows [`MCP-phase1-ground-rules.md`](prompts/mcp/MCP-phase1-ground-rules.md).
+
+**Decision:** D-MCP (`04` §2). **(a) Claude** first (Ben, 2026-12-09). **(b) Test only, approved verbally** on 2026-12-09 by Oliver Kade (IT) and Brennan Paul (D&A); the written approval is to be recorded in `04`, as D-23 was. **Prod is not approved:** its `ENTRA_MCP_CLIENT_IDS` stays empty, which refuses every assistant's token only on a build with MCP-01, or stopped (`12` §0); on 2026-12-09 prod still ran `c471243c`, which does not read `azp`. Every step must be safe on prod in either state. **(c)** settled by Phase 0. **Written approval:** `12` §5 (Ben's laptop and the test site only) may go ahead on the verbal approval; `12` §6, the first time real data goes to Anthropic's cloud, waits for the written D-MCP (b) record in `04` (default, for Ben to confirm).
+
+### Steps and run order
+
+| Step | Scope | Plan items | Order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **MCP-06** | The API refuses the three person-only intake confirmations from an assistant (only the MCP tool did); `GET /me` says the request is an assistant's and lists only what it can use; the Salesforce `amount`, and the revenue it pre-fills, never reach an assistant (provisional) | Phase 1, MCP-06 | **1** | Opus 5.5 · high | Security: limits that held only in the local tool must hold in the API before any hosted client exists |
+| **MCP-07** | `POST /mcp` on the existing API (no new Azure resource): Streamable HTTP, stateless, the same tools through an in-process `QuoteFlowClient` that passes the caller's own token to the API's routes; RFC 9728 metadata and the 401 `resource_metadata` challenge Claude's connector needs; a web app token refused; per-user rate limit; one `tool_call` audit row per call (migration); the exact connector setup; the four open points recorded | Phase 1, MCP-07 | **2**, after MCP-06, **beside MCP-08** | Opus 5.5 · high | A new public endpoint; sign-in; tokens |
+| **MCP-08** | The sign-in proof kit, built but not run: `pnpm mcp:signin-check` (auth code + PKCE as `QuoteFlow-MCP-Local`, loopback, token in memory only, test site only; checks agent `/me`, a refused decision, no figures; how to see the `client_app` audit row); `12` §5 walk-through and undo; `12` §6 follow-on for `QuoteFlow-MCP-Claude` and the connector | Phase 1, MCP-08 | **2**, after MCP-06, **beside MCP-07** | Opus 5.5 · high | Token handling; the checklists Ben follows on Entra and Azure |
+
+**Order:** MCP-06 alone; then MCP-07 and MCP-08 at the same time (no shared files: MCP-07 owns `apps/api`, `packages/mcp`, `packages/db`; MCP-08 owns `scripts/` and `12`). [`ORCHESTRATOR-MCP-PHASE1.md`](prompts/mcp/ORCHESTRATOR-MCP-PHASE1.md) runs them: it starts the builders, reviews each PR and hands it to Ben, who **merges every PR and gets the builders to fix CI**; it proves the test site after every merge (`scripts/wait-for-deploy.sh`, CLAUDE.md rule 12) and, after MCP-07, reads the metadata and the 401 on test without a token. **Ports** (distinct from Phase 0's 5481 to 5485 and 3320 to 3362, and from FB-45 to FB-47's): MCP-06 5486 · 3370 · 3371 · 4251; MCP-07 5487 · 3380 · 3381 · 4261 (integration API 3384); MCP-08 5488 · 3390 · 3391 · 4281 (test fake 3394). **Migrations:** MCP-07 only, the next free number when built, with a `when` of the largest ever merged to `origin/main` plus 1 (the floor was 1795150000023 on 2026-12-09; FB-45 to FB-47 claim 0073 to 0075).
+
+**Not built (later):** the live sign-in itself (Ben, `12` §5 and §6); attaching files from the chat; Copilot / Cowork; prod (a separate D-MCP (b) approval); engineering and capacity suggestions.
+
+**Open points** (`11`, "Claude's custom connector"), each **[unverified]** until MCP-07 or Ben's walk-through settles it: (1) whether the MCP URL can be an Application ID URI on the shared `QuoteFlow-API`, or needs a custom domain verified in the tenant; (2) the token's `aud`; (3) whether Claude sends the RFC 8707 `resource` parameter and which scope prefix Entra then accepts (AADSTS9010010); (4) what Entra's OIDC discovery document advertises.
+
+**Actions outside the code:**
+- **Ben:** `12` §0 first (test has the client check; prod stopped or on a build with MCP-01, merged in PR #171); record D-MCP (b)'s written approval when it arrives; after MCP-06, the `12` §5 walk-through with Claude (`QuoteFlow-MCP-Local`, `ENTRA_MCP_CLIENT_IDS` on test only; the verbal approval is enough); after MCP-07 **and the written approval**, `12` §6 (the identifier URI, `QuoteFlow-MCP-Claude`, the connector). Prod stays closed to assistants.
+
+### MCP-06 · Server-side hardening before hosting · Ben (Opus 5.5 · high)
+- **Why:** three limits held only in the local tool, or not at all; an assistant's Entra token reaches the API directly, so each must hold in the API.
+- **Done when:**
+  - [ ] the API refuses each person-only confirmation from an assistant (create and patch, request and item level) with 422 `person_only_confirmation`, for both sign-in paths and every role; the web app is unchanged; one list in contracts, used by `packages/mcp`
+  - [ ] an assistant's `GET /me` says it is an assistant (`client`) and lists only permissions it can use; the web app's `/me` is unchanged apart from `client`
+  - [ ] the Salesforce amount and the revenue derived from it (score breakdown and qualification warning included) reach no assistant on any allow-listed route, enforced by one domain rule and proven by a value walk of all ten routes; an assistant cannot write them; marked provisional; the web app is unchanged
+  - [ ] `get_opportunity`, `get_intake_schema`, `instructions.md` and `SKILL.md` match; `pnpm verify` passes; the agent allow-list is unchanged
+  - [ ] `01-architecture.md` §3.5 updated; close-out done
+- **Prompt:** `prompts/mcp/MCP-06-server-side-hardening.md`
+
+### MCP-07 · The hosted `/mcp` route · Ben (Opus 5.5 · high)
+- **Why:** Claude.ai's custom connector calls QuoteFlow from Anthropic's cloud; everything on QuoteFlow's side of that, safe to deploy to test, and to prod on a build with MCP-01, or stopped (`12` §0), while no client is listed.
+- **Done when:**
+  - [ ] `POST /mcp` serves the tools and prompt over Streamable HTTP (stateless) on the existing API, under `AUTH_MODE=entra` only, through an in-process client that passes the caller's own token; the carry-over of actor, RLS and audit is proven by tests (or the fallback is used and explained)
+  - [ ] the metadata is served at both paths exactly as Claude's docs ask; every unauthenticated or refused request gets 401 with `resource_metadata`; a web app token gets 403; with `ENTRA_MCP_CLIENT_IDS` empty every token is refused
+  - [ ] a per-user rate limit on `/mcp`; one `tool_call` audit row per call with no argument values; the migration passes `release:upgrade-check` and its own test
+  - [ ] the agent allow-list and `/api` behaviour are unchanged; no setting was added to `infra/` or set anywhere; `/.well-known/*` neighbours and `/mcp/` answer 404, not the SPA
+  - [ ] the SDK's place in the deployed API is stated and the API packaged by `scripts/package-azure.sh` boots and serves `/mcp`; the hosted server's instructions do not claim synthetic data
+  - [ ] `route-inventory.md` has a "Routes outside `/api`" section; `01` §3.5 records `/mcp`'s departure from the per-route permission rule
+  - [ ] the README has the exact connector setup; `11` records the four open points; `01` §3.5 and the threat model are updated; `pnpm verify` passes; close-out done
+- **Prompt:** `prompts/mcp/MCP-07-hosted-mcp-route.md`
+
+### MCP-08 · The Entra sign-in proof kit · Ben (Opus 5.5 · high)
+- **Why:** Ben proves the first real sign-in by hand; the script and checklists must be ready and reviewed before that session.
+- **Done when:**
+  - [ ] `pnpm mcp:signin-check` signs in with auth code + PKCE as a public client, keeps the token in memory only, refuses any host but the test site, makes only the five read or refused API requests, follows no redirect, and prints no token and no customer value; its tests prove each of these without the internet
+  - [ ] `12` §5 is a walk-through Ben can follow at the keyboard, with expected results, stop points and an undo list (the client's own "Assignment required", Ben only); §6 is the same for `QuoteFlow-MCP-Claude` and the connector, using MCP-07's names, and starts only after the written D-MCP (b) record
+  - [ ] `12` §1 and §2 corrected; nothing in Entra, Azure or any app setting was changed; the script was not run against any real host
+  - [ ] `pnpm verify` passes; close-out done
+- **Prompt:** `prompts/mcp/MCP-08-signin-proof-kit.md`
+
 ## Dec 8 feedback (FB-45 to FB-47, added 2026-12-09)
 
 **Source:** the Tue Dec 8 walkthrough sessions with end users ("QuoteFlow Walkthrough | KAM & Sales Leadership" and "| Engineering & Capacity") and the wrap-up with Bailey Schmitt, plus Ben's own decision of 2026-12-09 (N1208-01, no transcript). Each item has an **N1208** ID, its triage and what the code did on 2026-12-09 in [`feedback/inputs/feedback-2026-12-08.md`](feedback/inputs/feedback-2026-12-08.md). That record was written from the Teams **auto-generated transcripts**; nobody has watched the recordings, and one item (N1208-03, which mold cost field) is unsettled in them. The prompts are in [`prompts/feedback/`](prompts/feedback/) and every one follows [`FB-45-to-47-ground-rules.md`](prompts/feedback/FB-45-to-47-ground-rules.md).
@@ -3030,7 +3084,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 | Ranger AI assist (suggested score, missing fields, drawing inference, similar quotes) | P1 | Contract execution (X-86); D-22 |
 | Guided onboarding walkthrough per role | P1 | — |
 | D&A-certified analytics on the Fabric mirror (the mirror itself moved into MVP as B-27, L-8) | P1 | Brennan Paul |
-| MCP / API for Copilot and Cowork agents, user-scoped. **Plan written 2026-12-07:** [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md); Phase 0 (local, synthetic, no IT change) needs nothing below and is the build steps MCP-01 to MCP-05 above | P2 (Ben to decide whether Phase 0 runs now, D-MCP) | Phase 1 only: one client app registration per assistant ([`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md)) and D-MCP's data approval. User-delegated sign-in replaces the "IT agent-identity pattern" |
+| MCP / API for Copilot and Cowork agents, user-scoped. **Plan written 2026-12-07:** [`11-mcp-agents-plan.md`](11-mcp-agents-plan.md). Phase 0 (local, synthetic, no IT change) **built** as MCP-01 to MCP-05; Phase 1 up to the live sign-in is the build steps MCP-06 to MCP-08 above (written 2026-12-09). Claude first (D-MCP (a), 2026-12-09) | P2 (Ben may move it; D-MCP (c) settled by Phase 0) | Phase 1 live use: one client app registration per assistant ([`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md)) after `12` §0; D-MCP (b) approved **verbally for test** on 2026-12-09 (written record to follow; prod not approved). User-delegated sign-in replaces the "IT agent-identity pattern" |
 | Full decision log and corrections ledger | P2 | Knowledge Steward |
 | Post-award hand-off view (Nicole, Anne) | P2 | D-14 |
 | Visit-to-win analysis | P2 | — |

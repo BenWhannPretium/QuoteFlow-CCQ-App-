@@ -1,6 +1,6 @@
 # 11 · QuoteFlow for AI assistants (MCP): plan
 
-**Written:** 2026-12-07 (Ben, with Claude Code). **Status:** plan only, nothing built. **Backlog row:** "MCP / API for Copilot and Cowork agents, user-scoped" (`03-build-steps.md`, post-MVP backlog), still **P2** until Ben moves it. **Decision:** D-MCP (`04-decisions-and-risks.md` §2). **IT request:** [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md). **Build steps for Phase 0:** MCP-01 to MCP-05 (`03-build-steps.md`, prompts in [`prompts/mcp/`](prompts/mcp/)).
+**Written:** 2026-12-07 (Ben, with Claude Code). **Status (2026-12-09):** **Phase 0 built** (MCP-01 to MCP-05, PRs #162 to #167, 2026-12-07 and 12-08; Ben's live Claude Desktop demo and timing sheet still to do). **Phase 1 build steps written, not built:** MCP-06 to MCP-08 (below, "Phase 1: what to build"). Nothing is hosted yet, and no Entra registration exists. **Backlog row:** "MCP / API for Copilot and Cowork agents, user-scoped" (`03-build-steps.md`, post-MVP backlog), still **P2** until Ben moves it. **Decision:** D-MCP (`04-decisions-and-risks.md` §2): (a) **Claude** first (Ben, 2026-12-09); (b) **test only, approved verbally** on 2026-12-09 by IT (Oliver Kade) and D&A (Brennan Paul), written record to follow, **prod not approved**; (c) settled by Phase 0. **IT request:** [`12-mcp-entra-it-request.md`](12-mcp-entra-it-request.md). **Build steps:** Phase 0 MCP-01 to MCP-05, Phase 1 MCP-06 to MCP-08 (`03-build-steps.md`, prompts in [`prompts/mcp/`](prompts/mcp/)).
 
 Every statement below is marked **[verified]** (checked in this repository on 2026-12-07) or **[unverified]** (an assumption about a client, Microsoft or Pretium that someone must confirm).
 
@@ -49,9 +49,9 @@ packages/mcp  (tools, instructions)   ── same code ──►  /mcp route on 
 | Phase | Where | Sign-in | Data | Needs from others |
 |---|---|---|---|---|
 | **0. Local** | Ben's machine: stdio server in Claude Desktop or Claude Code, against the local stack | `AUTH_MODE=dev` personas | **Synthetic only** (`pnpm db:seed --synthetic`) | Nothing |
-| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first | First the `azp` check live on test (`12` §0; prod runs the check or is stopped). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
+| **1. Sign-in spike, then test** | `/mcp` on the **test** App Service | Entra OAuth, user-delegated | Test runs on **production Salesforce data** (D-23, 2026-10-23) **[verified in `04`]**, so this needs D-MCP's data approval first: **approved verbally for test on 2026-12-09** (IT and D&A; written record to follow), for Claude only | First the `azp` check live on test (`12` §0; prod runs the check or is stopped). Then one client app registration per assistant ([`12`](12-mcp-entra-it-request.md)): Ben may do it himself as owner of `QuoteFlow-API` if the tenant lets him register apps (`12` §0a), otherwise IT. IT + D&A: which assistant may see customer and commercial data |
 | **2. Pilot** | test, a few named KAMs and engineers | as Phase 1 | as Phase 1 | Pilot users with the assistant licensed **[unverified: who holds Claude or M365 Copilot seats]** |
-| **3. Production** | `/mcp` on prod | as Phase 1 | Production | No new Entra change (test and prod share `QuoteFlow-API`, `12` §4): set `ENTRA_MCP_CLIENT_IDS` on the prod App Service after D-MCP |
+| **3. Production** | `/mcp` on prod | as Phase 1 | Production | No new Entra change (test and prod share `QuoteFlow-API`, `12` §4): set `ENTRA_MCP_CLIENT_IDS` on the prod App Service after D-MCP (b) approves prod, a separate approval from test's (**not given**) |
 
 **Phase 0 needs no admin access, no hosting and no approvals**, and it is most of the work. Phase 1 changes only how the tools sign in.
 
@@ -122,6 +122,35 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
 - **Built in MCP-05 (`packages/mcp/demo/`):** a made-up RFQ email and a one-page sample drawing that match a seeded opportunity, a scripted rehearsal (`pnpm --filter @ccq/mcp demo:rehearse`) that runs the whole flow through the stdio server against a local API **[verified]**, the demo script and an empty timing sheet. The build found two things: **cycle time is not an intake field**, so the draft's check never asks for it (the instructions still tell the assistant never to invent it), and the **review warns when the opportunity already has an open quote**, which the KAM confirms (the assistant cannot). Claude Desktop cannot read a file from the files folder, only attach it, so the demo has the PDF dragged into the chat too.
 - **Done when:** run end to end once in Claude Desktop, and timed against filling the same draft by hand. **Ben's live run and the timing sheet are still to do [unverified].**
 
+## Phase 1: what to build (steps written 2026-12-09, not built)
+
+Everything up to, but **not** including, the live Entra sign-in. Ben walks through that sign-in by hand with Claude (MCP-08's kit). No build step changes anything in Entra or Azure. The steps are in `03-build-steps.md` → "AI assistants over MCP: Phase 1 (MCP-06 to MCP-08)", with prompts in [`prompts/mcp/`](prompts/mcp/).
+
+| Step | What | Why first or after |
+|---|---|---|
+| **MCP-06** | Server-side hardening found in the Phase 0 reviews: the API itself refuses the three person-only intake confirmations from an assistant; `GET /me` tells an assistant what it can really do (and says it is one); the Salesforce `amount`, and the revenue it pre-fills (score breakdown and qualification warning included), never reach an assistant, by one rule in the domain | Before anything is hosted: Phase 0 relies on the local tool for the first, and the other two leak or overstate through any client |
+| **MCP-07** | The hosted `/mcp` route on the existing API (no new Azure resource): Streamable HTTP, the same tools through an in-process `QuoteFlowClient` that passes the caller's own token to the API's routes, the OAuth protected-resource metadata Claude's custom connector needs, per-user rate limits, and an audit row per tool call; the MCP SDK becomes a runtime dependency of the deployed API | After MCP-06 |
+| **MCP-08** | The Entra sign-in proof kit, built but not run: a local script that signs in as Ben through `QuoteFlow-MCP-Local` (auth code + PKCE, loopback) and checks the API treats it as an assistant; the walk-through and undo checklists in `12`; the follow-on checklist for `QuoteFlow-MCP-Claude` and the connector | Beside MCP-07 (no shared files) |
+
+### Claude's custom connector (Claude's docs as read on 2026-12-09)
+
+Source: `https://claude.com/docs/connectors/building` and its `authentication.md`, and Claude support article 11175166. What the hosted route must meet:
+- An unauthenticated `/mcp` request gets **401** with `WWW-Authenticate: Bearer resource_metadata="<url>"`. Claude ignores the header on a 200.
+- **OAuth Protected Resource Metadata** (RFC 9728) at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`:
+  - `resource` exactly equals the MCP URL as entered in Claude (on test, `https://quoteflow-test.azurewebsites.net/mcp`);
+  - `authorization_servers` has a **single** entry, the Entra tenant's v2.0 issuer (`https://login.microsoftonline.com/<tenant>/v2.0`), whose OIDC discovery Claude accepts;
+  - `scopes_supported` holds the existing `access_as_user` scope (Claude adds `offline_access` itself).
+- Claude signs in with **PKCE S256**, the redirect URI `https://claude.ai/api/mcp/auth_callback`, and a **static client** ("Your own OAuth client": client id and secret), because Entra has no dynamic client registration. That client is `QuoteFlow-MCP-Claude` (`12` §2).
+- Calls come from Anthropic's cloud, egress range `160.79.104.0/21`, on HTTPS port 443. Nothing in `infra/` restricts callers of the test App Service by address **[verified: no `ipSecurityRestrictions`]**; a restriction set by hand in the portal would not show there **[unverified]**.
+- Entra needs the MCP server URL registered as an **Application ID URI**, or the token request fails with **AADSTS9010010**.
+- Connector setup: Claude › Settings › Connectors › Add custom connector, the URL above, "Your own OAuth client". On Team or Enterprise plans, the organization's Owner adds it under **Organization settings › Connectors**.
+
+**Open points, to settle in MCP-07 and Ben's walk-through:**
+1. **[unverified]** Whether that identifier URI belongs on `QuoteFlow-API` (shared by test and prod), and whether Entra refuses `https://quoteflow-test.azurewebsites.net/mcp` as an identifier URI because `azurewebsites.net` is not a verified domain of the tenant. If it does, the option is a **custom domain on the test App Service** (IT DNS work and a certificate), which changes the MCP URL. Not assumed: MCP-07 writes it up as an option.
+2. **[unverified]** Which `aud` the resulting token carries (a v2 access token's `aud` is expected to be the API's client id, which `entra.ts` already accepts), and whether `entra.ts` must accept another. Every other check stays: issuer, scope, `azp` against `ENTRA_MCP_CLIENT_IDS`.
+3. **[unverified]** Whether Claude sends the RFC 8707 `resource` parameter, and how Entra treats it next to a scope whose prefix is `api://<client id>` (AADSTS9010010 is Entra's "resource does not match the scopes").
+4. **[unverified]** Whether Entra's OIDC discovery document advertises what Claude checks before it signs in (for example `code_challenge_methods_supported`). Claude's docs say it accepts Entra's discovery; MCP-07 records what the document holds.
+
 ## Later (not Phase 0)
 
 - **Engineering and capacity evidence.** These are edited live on assigned quotes, not in a draft, so AI values must land as **suggestions** the engineer accepts in the app, not as direct writes. Needs a suggestion table and UI. The `capacity.edit` permission and the assignee rules are unchanged.
@@ -130,14 +159,16 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
 
 ## Data and safety
 
-- **Synthetic only until D-MCP is decided.** Phase 0 never touches test or prod (P0-1 enforces it). Rule 8 applies.
+- **Synthetic only in Phase 0.** Phase 0 never touches test or prod (P0-1 enforces it). Rule 8 applies. **Phase 1 runs on test** under D-MCP (b)'s verbal approval of 2026-12-09 (Claude only; written record to follow). Every Phase 1 build step still tests on synthetic data and locally minted tokens only; the only real sign-in is Ben's walk-through (MCP-08). Prod stays closed to assistants until a separate approval: it refuses an assistant's token only on a build with MCP-01, so until then it stays stopped (`12` §0). **Written before cloud use** (default, for Ben to confirm): Ben's local proof (`12` §5) may run on the verbal approval; the Claude connector (`12` §6), the first time real data goes to Anthropic's cloud, waits for the written record.
+- **The Salesforce amount.** The opportunity's `amount` is a commercial figure that the commercial-field registry does not catch (it is not `price…`, `margin…` or a listed key) **[verified, `packages/domain/src/policy/sensitivity.ts`]**, so MCP-01's stripping does not remove it, and `get_opportunity` even pre-fills it as the estimated revenue **[verified, `packages/mcp/src/opportunity.ts`]**. The revenue also shows in a quote's score breakdown and its `below_min_value` warning **[verified, `packages/domain/src/scoring/`]**. MCP-06 withholds all of it from assistants by one domain rule (provisional; for Ben, IT and D&A to confirm, D-MCP).
 - **The assistant's vendor sees what the API returns to it.** Every role but Finance reads commercial figures (rule 2), so the API strips them from agent requests (P0-3), and the tools return only what filling a form needs, never pricing-history records. Which assistant may see customer names and commercial figures is an IT and D&A decision (D-MCP). **[unverified]** whether Microsoft 365 Copilot's tenant boundary and Pretium's Claude agreement are treated differently.
 - **Prompt injection.** The assistant reads customer emails and then writes to QuoteFlow. Drafts only, the agent route allow-list, human submit and visible provenance together keep a bad email from doing more than putting a wrong value in a draft someone reviews.
 - **Rate limits** on `/mcp` per user, and every tool call audited like any other request (rule 3).
 
 ## Open questions (in D-MCP)
 
-1. Which assistant first: Claude or Copilot / Cowork? Depends on who holds seats.
-2. Data approval: may the chosen assistant see test data (production Salesforce data) in Phase 1?
-3. Priority: stays P2, or a time-boxed Phase 0 now? (Ben)
+1. ~~Which assistant first: Claude or Copilot / Cowork?~~ **Decided 2026-12-09 (Ben): Claude.**
+2. ~~Data approval: may the chosen assistant see test data (production Salesforce data) in Phase 1?~~ **Test: approved verbally on 2026-12-09** by Oliver Kade (IT) and Brennan Paul (D&A); the written approval is to be recorded in `04` (D-MCP), as D-23 was. **Prod: still open**, a separate approval.
+3. ~~Priority: stays P2, or a time-boxed Phase 0 now?~~ **Settled:** Phase 0 was built (MCP-01 to MCP-05).
 4. Which section saves the most time: intake (33 KAM fields at intake is Copilot's count, **[unverified]**) or capacity evidence? Ask two KAMs and Jim's team before building past intake.
+5. **Phase 1 (2026-12-09):** the four open points under "Claude's custom connector" above; whether the Salesforce amount (and the estimated revenue it pre-fills) stays withheld from assistants, MCP-06's provisional default (IT's and D&A's as well as Ben's); whether the written D-MCP (b) record is required before `12` §6 only (the default) or before §5 too; whether the hosted server should take a file from the chat for `attach_to_draft` (MCP-07 leaves attaching to the app); and who in Pretium's Claude organization is its Owner, who adds the connector (Team or Enterprise plans).
