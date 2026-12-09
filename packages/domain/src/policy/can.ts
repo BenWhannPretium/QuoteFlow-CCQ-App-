@@ -99,33 +99,23 @@ export function inScope(actor: Actor, resource: PolicyResource): boolean {
   }
 }
 
-/**
- * MCP-01 (plan P0-3): the permissions that read figures (price, margin, capital, payback, the offer
- * letter's piece prices). An AI assistant's request never holds them, whatever the user's roles, so every
- * service that hides figures from a role without them (Finance, FB-42) hides them from an assistant the
- * same way. Resource checks only (`hasPermission`, `can`): the route gate (`holdsPermission`) is
- * unchanged, and an assistant cannot reach the routes behind these permissions anyway (the agent
- * allow-list in the API's auth hook).
+/*
+ * MCP-01's stripping for assistants, superseded 2026-12-09 (D-MCP; Ben, IT and D&A aware). MCP-01 kept a
+ * list, `AGENT_WITHHELD_PERMISSIONS` (`quote.read.commercialFields`, `roi.read`, `offer.read`), that
+ * `hasPermission` and `can` refused to an assistant's request whatever the user's roles, so every
+ * service that hides figures from Finance hid them from an assistant too. It went because an assistant
+ * now reads exactly what its user reads in the web app; only actions are limited, by the agent route
+ * allow-list (`agentAllowed`, default deny, in the API's auth hook), the person-only intake
+ * confirmations (MCP-06) and rule 9. The list held only read permissions, so MCP-06 deleted it rather
+ * than keep it empty: every check below is now the same for an assistant as for a person.
  */
-export const AGENT_WITHHELD_PERMISSIONS: readonly Permission[] = [
-  'quote.read.commercialFields',
-  'roi.read',
-  'offer.read',
-];
 
-const withheldFromAgent = (actor: Actor, permission: Permission): boolean =>
-  isAgent(actor) && AGENT_WITHHELD_PERMISSIONS.includes(permission);
-
-/**
- * True if any of the actor's roles grants the permission (union of roles), ignoring data scope. MCP-01:
- * never one of `AGENT_WITHHELD_PERMISSIONS` for an assistant's request.
- */
+/** True if any of the actor's roles grants the permission (union of roles), ignoring data scope. */
 export function hasPermission(
   actor: Actor,
   permission: Permission,
   resource?: PolicyResource,
 ): boolean {
-  if (withheldFromAgent(actor, permission)) return false;
   const grants = PERMISSION_MATRIX[permission];
   return actor.roles.some((role) => {
     const grant = grants[role];
@@ -155,7 +145,6 @@ function roleInScope(actor: Actor, role: Role, resource: PolicyResource): boolea
  */
 export function can(actor: Actor, permission: Permission, resource?: PolicyResource): boolean {
   if (resource === undefined) return hasPermission(actor, permission);
-  if (withheldFromAgent(actor, permission)) return false;
   const grants = PERMISSION_MATRIX[permission];
   return actor.roles.some((role) => {
     const grant = grants[role];
@@ -176,11 +165,11 @@ export function canSeeOverrideLog(actor: Actor): boolean {
 }
 
 /**
- * Price, margin and capital figures. FB-42: every role but Finance. MCP-01: never an AI assistant's
- * request, whatever its roles (the plan's P0-3: the assistant's vendor never receives a figure).
+ * Price, margin and capital figures. FB-42: every role but Finance. The same for an AI assistant's
+ * request as for its user (MCP-06; MCP-01's "never an assistant" superseded 2026-12-09, D-MCP).
  */
 export function canSeeCommercialFields(actor: Actor): boolean {
-  return !isAgent(actor) && hasPermission(actor, 'quote.read.commercialFields');
+  return hasPermission(actor, 'quote.read.commercialFields');
 }
 
 /**
@@ -197,7 +186,41 @@ export function assertHoldsPermission(actor: Pick<Actor, 'roles'>, permission: P
   if (!holdsPermission(actor, permission)) throw new ForbiddenError(permission);
 }
 
-/** Every permission the roles hold in any form (what `GET /me` reports to the UI). */
+/** Every permission the roles hold in any form (what `GET /me` reports to the web app). */
 export function permissionsForRoles(roles: readonly Role[]): Permission[] {
   return PERMISSIONS.filter((p) => holdsPermission({ roles }, p));
+}
+
+/**
+ * MCP-06: the read permissions the services behind the routes open to assistants consult, beyond the
+ * routes' own (`quote.read`, `quote.create`). Found by reading those services on 2026-12-09:
+ * - `quote.read.commercialFields`: `GET /quotes/:quoteNumber`'s figures (`canSeeCommercialFields`,
+ *   `redact`, `redactScore`, the item and Quoting views) and its file and summary lists
+ *   (`canReadAttachmentKind`, `canReadModelSummaryKind`);
+ * - `roi.read`: the same read's payback model files and payback summary;
+ * - `offer.read`: no open route consults it today; listed because the read decision (D-MCP) names the
+ *   offer letter among what an assistant sees, so `/me` does not understate it when a read route opens.
+ * An action permission the same services consult only to say what the user could do (a gate's decider,
+ * `quoting.edit`…) is not here: its routes are closed to assistants.
+ */
+export const AGENT_READ_PERMISSIONS: readonly Permission[] = [
+  'quote.read.commercialFields',
+  'roi.read',
+  'offer.read',
+];
+
+/**
+ * MCP-06: what `GET /me` reports for the actor. A person's request: `permissionsForRoles`, unchanged. An
+ * AI assistant's request: only what it can use, i.e. the permissions its user's roles hold that a route
+ * open to assistants requires (`agentRoutePermissions`, from the API's route list where `agentAllowed`)
+ * or that are `AGENT_READ_PERMISSIONS`. An action permission whose routes are all closed to assistants
+ * is not listed, however the roles grant it.
+ */
+export function permissionsForActor(
+  actor: Pick<Actor, 'roles' | 'channel'>,
+  agentRoutePermissions: readonly Permission[],
+): Permission[] {
+  const all = permissionsForRoles(actor.roles);
+  if (!isAgent(actor)) return all;
+  return all.filter((p) => agentRoutePermissions.includes(p) || AGENT_READ_PERMISSIONS.includes(p));
 }
