@@ -642,8 +642,9 @@ export const INTAKE_PROBLEM_CODES = {
 
 /**
  * MCP-06 (rule 9): the intake confirmations only a person gives, in the wizard. An AI assistant's create
- * or save that sets one to `true` is refused (422 `person_only_confirmation`); `false`, `null` or absent
- * is accepted. `level` is where the wizard asks it: the request (`separateQuoteConfirmed`, FB-19) or each
+ * or save that sets one to `true` is refused (422 `person_only_confirmation`). Anything else the contract
+ * accepts passes: `false` or absent for all three, and `null` for `noChannelConflictConfirmed` (the
+ * contract refuses `null` for the other two with a 400, from the web app too). `level` is where the wizard asks it: the request (`separateQuoteConfirmed`, FB-19) or each
  * item (`estAnnualVolumeConfirmed`, "this round volume is real"; `noChannelConflictConfirmed`, FB-34).
  * The item-level ones are also accepted at the top level from an older client (item 1, FB-19), so the
  * API checks every one at the top level too. The local MCP server's tools refuse the same list.

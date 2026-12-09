@@ -53,8 +53,17 @@ beforeEach(async () => {
         ],
         description: 'Northwind sauce bottle',
         estAnnualRevenue: 125_000,
-        engineering: { prelimCapitalUsd: 250_000 },
-        quoting: { commercialRedacted: false, priceApproval: { priceRange: '0.40 to 0.45' } },
+        engineering: { prelimCapitalUsd: 250_000, canEdit: true },
+        quoting: {
+          commercialRedacted: false,
+          canAssign: true,
+          priceApproval: { priceRange: '0.40 to 0.45' },
+        },
+        commercial: {
+          canEdit: true,
+          canEscalate: false,
+          margin: { canEditNote: 'kept: not a flag' },
+        },
       } as unknown as QuoteDetail,
     ],
   });
@@ -478,6 +487,18 @@ describe('get_quote', () => {
       ],
     });
     expect((result.overridableFields as object[])[0]).not.toHaveProperty('canRequest');
+  });
+
+  it('drops every can* flag, at any depth, and keeps every other value', async () => {
+    const result = body(await call('get_quote', { quoteNumber: 'CCQ-2026-00001' }));
+    expect(result.engineering).toEqual({ prelimCapitalUsd: 250_000 });
+    expect(result.quoting).toEqual({
+      commercialRedacted: false,
+      priceApproval: { priceRange: '0.40 to 0.45' },
+    });
+    // Only booleans are flags: a value that happens to start with "can" stays.
+    expect(result.commercial).toEqual({ margin: { canEditNote: 'kept: not a flag' } });
+    expect(JSON.stringify(result)).not.toMatch(/"can[A-Z]\w*":(true|false)/);
   });
 
   it("returns the API's 404", async () => {

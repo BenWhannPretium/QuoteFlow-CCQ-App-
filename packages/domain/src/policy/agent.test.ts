@@ -72,6 +72,12 @@ describe('permissions (MCP-06: no permission is withheld from an assistant)', ()
     }
   });
 
+  it.each(ROLES)('a person acting as %s holds what the matrix grants outright', (role) => {
+    for (const p of PERMISSIONS) {
+      expect(hasPermission(web(role), p), p).toBe(PERMISSION_MATRIX[p][role] === true);
+    }
+  });
+
   it.each(ROLES)('an assistant acting as %s holds the figure reads its role grants', (role) => {
     for (const p of ['quote.read.commercialFields', 'roi.read', 'offer.read'] as const) {
       expect(hasPermission(agent(role), p), p).toBe(PERMISSION_MATRIX[p][role] === true);

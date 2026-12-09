@@ -78,7 +78,7 @@ Task-shaped, few, and built on routes that exist. Every tool maps to **one route
 | `update_intake_draft` | `PATCH /quotes/drafts/:id` | `quote.create` | Partial updates, one section at a time |
 | `check_intake_draft` | `GET /quotes/drafts/:id` | `quote.create` | Returns the blocking and warning evaluation (`evaluateIntake`, `packages/domain/src/intake/intake.ts`) **[verified]**: the "what is still missing" list |
 | `attach_to_draft` | `POST /quotes/drafts/:id/attachments` | `quote.create` | Only the intake kinds in `attachment_kinds_by_place.intake` **[verified]** |
-| `get_quote` | `GET /quotes/:quoteNumber` | `quote.read` | Read only. Phase 0 returned it without the figures; since D-MCP's read decision (2026-12-09, MCP-06) it returns what the user's web read returns, less the gate actions and each overridable field's `canRequest` (see "Data and safety") **[verified in MCP-06: `mcp.int.test.ts` step 7]** |
+| `get_quote` | `GET /quotes/:quoteNumber` | `quote.read` | Read only. Phase 0 returned it without the figures; since D-MCP's read decision (2026-12-09, MCP-06) it returns what the user's web read returns, less the gate actions and every boolean `can*` flag (what the user may do; see "Data and safety") **[verified in MCP-06: `mcp.int.test.ts` step 7]** |
 
 **Never exposed:** submitting or discarding a draft, gate decisions, lead review, overrides, outcomes, offer letters, config, admin, exports.
 

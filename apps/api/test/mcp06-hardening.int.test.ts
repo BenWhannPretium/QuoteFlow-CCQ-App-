@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   DEV_CLIENT_HEADER,
   DEV_USER_HEADER,
+  INTAKE_ITEM_FIELDS,
   INTAKE_PERSON_ONLY_FIELDS,
   INTAKE_PROBLEM_CODES,
   IntakeDraft,
@@ -150,20 +151,21 @@ async function upload(how: SignIn, role: Role, agent: boolean, draftId: string) 
  * What may differ between the two responses, and why:
  * - `traceId` on a problem: the request's own id (every request has a new one);
  * - only where the two requests made two things (`POST /quotes/drafts`, `PATCH` and the upload, each
- *   on its own one of two identical drafts): ids, times and a file's stored name (the store numbers a
- *   repeated name). Reads of the same thing are compared with nothing masked but `traceId`.
+ *   on its own one of two identical drafts): the made thing's own `id`, `createdAt`, `updatedAt` and a
+ *   file's `storedName` (the store numbers a repeated name), by key, wherever they sit in the body.
+ *   Every other value, the drafts' data and the item keys included, is compared as it is. Reads of the
+ *   same thing are compared with nothing masked but `traceId`.
  * `GET /me`'s `client` and `permissions` differ by design and are checked on their own below.
  */
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g;
+/** The item key both drafts of a "made two things" comparison carry (the drafts are separate rows). */
+const DRAFT_ITEM_KEY = '0192f0c0-0000-7000-8000-00000000a6c1';
+const MADE_KEYS: ReadonlySet<string> = new Set(['id', 'createdAt', 'updatedAt', 'storedName']);
 function comparable(res: LightMyRequestResponse, twoThings = false): unknown {
-  let text = res.body;
-  if (twoThings) text = text.replace(UUID, '<uuid>').replace(ISO, '<time>');
   const parse = (): unknown => {
     try {
-      return JSON.parse(text) as unknown;
+      return JSON.parse(res.body) as unknown;
     } catch {
-      return text;
+      return res.body;
     }
   };
   const drop = (v: unknown): unknown =>
@@ -173,7 +175,7 @@ function comparable(res: LightMyRequestResponse, twoThings = false): unknown {
         ? Object.fromEntries(
             Object.entries(v)
               .filter(([k]) => k !== 'traceId')
-              .map(([k, c]) => [k, twoThings && k === 'storedName' ? '<stored>' : drop(c)]),
+              .map(([k, c]) => [k, twoThings && MADE_KEYS.has(k) ? `<${k}>` : drop(c)]),
           )
         : v;
   return { status: res.statusCode, body: drop(parse()) };
@@ -500,15 +502,28 @@ describe.each(SIGN_INS)("a person's stored confirmation and an assistant's save:
     estAnnualVolume: 1_000_000,
     ...over,
   });
-  /** A draft a person started with both item boxes and the separate-quote box ticked. */
+  /** Who the items reach, as the person confirmed them. */
+  const channel = {
+    customer: { status: 'not_yet_established', name: 'Synthetic Bottling Co' },
+    endUserName: 'Sample End User (synthetic)',
+    distributorOrFillerName: 'Sample Filler (synthetic)',
+  } as const;
+  /** A draft a person started with every item box and the separate-quote box ticked. */
   async function confirmedByPerson() {
     const res = await send(how, role, false, 'POST', '/api/v1/quotes/drafts', {
       data: {
         sfOpportunityId: draftOpportunity,
         separateQuoteConfirmed: true,
+        ...channel,
         items: [
           item({ estAnnualVolumeConfirmed: true, noChannelConflictConfirmed: true }),
-          { key: KEY2, label: 'Cap', estAnnualVolume: 2_000_000, estAnnualVolumeConfirmed: true },
+          {
+            key: KEY2,
+            label: 'Cap',
+            estAnnualVolume: 2_000_000,
+            estAnnualVolumeConfirmed: true,
+            noChannelConflictConfirmed: true,
+          },
         ],
       },
     });
@@ -532,7 +547,58 @@ describe.each(SIGN_INS)("a person's stored confirmation and an assistant's save:
       estAnnualVolumeConfirmed: true,
       noChannelConflictConfirmed: true,
     });
-    expect(data.items?.[1]).toMatchObject({ estAnnualVolumeConfirmed: true });
+    expect(data.items?.[1]).toMatchObject({
+      estAnnualVolumeConfirmed: true,
+      noChannelConflictConfirmed: true,
+    });
+  });
+
+  it('an assistant save that sends the opportunity and who the items reach as they were keeps every box', async () => {
+    const id = await confirmedByPerson();
+    const data = await patch(id, true, {
+      sfOpportunityId: draftOpportunity,
+      // The same customer, its keys in another order.
+      customer: { name: channel.customer.name, status: channel.customer.status },
+      endUserName: channel.endUserName,
+      distributorOrFillerName: channel.distributorOrFillerName,
+    });
+    expect(data.separateQuoteConfirmed).toBe(true);
+    for (const i of data.items ?? []) {
+      expect(i).toMatchObject({ estAnnualVolumeConfirmed: true, noChannelConflictConfirmed: true });
+    }
+  });
+
+  it.each([
+    [
+      'the customer',
+      { customer: { status: 'not_yet_established', name: 'Another Co (synthetic)' } },
+    ],
+    ['the end user', { endUserName: 'Another End User (synthetic)' }],
+    ['the distributor or filler', { distributorOrFillerName: 'Another Filler (synthetic)' }],
+    ['the end user, cleared', { endUserName: null }],
+  ])(
+    "an assistant's change to %s drops every item's channel box, and nothing else",
+    async (_what, change) => {
+      const id = await confirmedByPerson();
+      const data = await patch(id, true, change);
+      for (const i of data.items ?? []) {
+        expect(i.noChannelConflictConfirmed).toBeUndefined();
+        expect(i.estAnnualVolumeConfirmed).toBe(true);
+      }
+      expect(data.separateQuoteConfirmed).toBe(true);
+    },
+  );
+
+  it("an assistant's change to an item's product through an older client's top-level field drops that item's channel box only", async () => {
+    const id = await confirmedByPerson();
+    const data = await patch(id, true, { resin: 'PP' });
+    expect(data.items?.[0]).toMatchObject({ resin: 'PP', estAnnualVolumeConfirmed: true });
+    expect(data.items?.[0]?.noChannelConflictConfirmed).toBeUndefined();
+    expect(data.items?.[1]).toMatchObject({
+      estAnnualVolumeConfirmed: true,
+      noChannelConflictConfirmed: true,
+    });
+    expect(data.separateQuoteConfirmed).toBe(true);
   });
 
   it("an assistant's items without the boxes drop them (PATCH replaces items; the person confirms again)", async () => {
@@ -543,6 +609,7 @@ describe.each(SIGN_INS)("a person's stored confirmation and an assistant's save:
     expect(data.items?.[0]?.estAnnualVolumeConfirmed).toBeUndefined();
     expect(data.items?.[0]?.noChannelConflictConfirmed).toBeUndefined();
     expect(data.items?.[1]?.estAnnualVolumeConfirmed).toBeUndefined();
+    expect(data.items?.[1]?.noChannelConflictConfirmed).toBeUndefined();
   });
 
   it("an assistant's change to an item's volume through an older client's top-level field drops that item's volume box", async () => {
@@ -551,24 +618,35 @@ describe.each(SIGN_INS)("a person's stored confirmation and an assistant's save:
     const data = await patch(id, true, { estAnnualVolume: 1_500_000 });
     expect(data.items?.[0]).toMatchObject({ estAnnualVolume: 1_500_000 });
     expect(data.items?.[0]?.estAnnualVolumeConfirmed).toBeUndefined();
-    // The same item's other box, and the other item's, confirmed nothing that changed.
-    expect(data.items?.[0]?.noChannelConflictConfirmed).toBe(true);
-    expect(data.items?.[1]?.estAnnualVolumeConfirmed).toBe(true);
+    // The volume is part of the item's product, so its channel box goes too.
+    expect(data.items?.[0]?.noChannelConflictConfirmed).toBeUndefined();
+    // The other item's boxes, and the separate-quote box, confirmed nothing that changed.
+    expect(data.items?.[1]).toMatchObject({
+      estAnnualVolumeConfirmed: true,
+      noChannelConflictConfirmed: true,
+    });
     expect(data.separateQuoteConfirmed).toBe(true);
   });
 
-  it("an assistant's top-level save that leaves the volume as it was keeps the box", async () => {
+  it("an assistant's top-level save that leaves the item's product as it was keeps both its boxes", async () => {
     const id = await confirmedByPerson();
-    const data = await patch(id, true, { estAnnualVolume: 1_000_000, resin: 'HDPE' });
-    expect(data.items?.[0]).toMatchObject({ estAnnualVolumeConfirmed: true, resin: 'HDPE' });
+    const data = await patch(id, true, { estAnnualVolume: 1_000_000 });
+    expect(data.items?.[0]).toMatchObject({
+      estAnnualVolumeConfirmed: true,
+      noChannelConflictConfirmed: true,
+    });
   });
 
-  it("an assistant's change of opportunity drops the separate-quote box", async () => {
+  it("an assistant's change of opportunity drops the separate-quote box and every channel box", async () => {
     const id = await confirmedByPerson();
     const other = free.find((x) => x !== draftOpportunity)!;
     const data = await patch(id, true, { sfOpportunityId: other });
     expect(data.separateQuoteConfirmed).toBeUndefined();
-    expect(data.items?.[0]?.estAnnualVolumeConfirmed).toBe(true);
+    // The opportunity is part of the channel the items' boxes confirmed; the volumes are not.
+    for (const i of data.items ?? []) {
+      expect(i.noChannelConflictConfirmed).toBeUndefined();
+      expect(i.estAnnualVolumeConfirmed).toBe(true);
+    }
   });
 
   it('the other way round: a person confirms after the assistant filled the volume, and the box stays', async () => {
@@ -657,8 +735,18 @@ describe.each(SIGN_INS)('an assistant reads what its user reads: $name', (how) =
     });
 
     it('the draft routes: create, read, patch, upload and list (the Salesforce amount pre-filled)', async () => {
-      const data = await prefill(draftOpportunity);
-      // Two identical drafts: the web app makes one, the assistant the other.
+      // Two identical drafts: the web app makes one, the assistant the other. The item carries its own
+      // key, so the server mints none and the two drafts' data compare as they are.
+      const flat: Record<string, unknown> = await prefill(draftOpportunity);
+      const product = Object.fromEntries(
+        Object.entries(flat).filter(([k]) => (INTAKE_ITEM_FIELDS as string[]).includes(k)),
+      );
+      const data = {
+        ...Object.fromEntries(
+          Object.entries(flat).filter(([k]) => !(INTAKE_ITEM_FIELDS as string[]).includes(k)),
+        ),
+        items: [{ key: DRAFT_ITEM_KEY, label: 'Bottle', ...product }],
+      };
       const webMade = await send(how, role, false, 'POST', '/api/v1/quotes/drafts', { data });
       const agentMade = await send(how, role, true, 'POST', '/api/v1/quotes/drafts', { data });
       expectSameMade(webMade, agentMade, 'POST /quotes/drafts');
@@ -672,8 +760,8 @@ describe.each(SIGN_INS)('an assistant reads what its user reads: $name', (how) =
       if (webMade.statusCode === 201) {
         expect(IntakeDraft.parse(agentMade.json()).data).toMatchObject({
           estAnnualRevenue: 150_000,
-          ...(data.estAnnualRevenueSf !== undefined
-            ? { estAnnualRevenueSf: data.estAnnualRevenueSf }
+          ...(flat.estAnnualRevenueSf !== undefined
+            ? { estAnnualRevenueSf: flat.estAnnualRevenueSf }
             : {}),
         });
       }

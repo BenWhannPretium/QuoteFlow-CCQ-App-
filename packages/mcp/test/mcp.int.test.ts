@@ -347,7 +347,7 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
 
   // MCP-06 (D-MCP, 2026-12-09): an assistant reads what its user reads. Before MCP-06 this step asserted
   // the opposite (no figures, `commercialRedacted: true`), MCP-01's stripping, now superseded.
-  it("7. get_quote on a seeded quote: the web app's figures, less only the action offers", async () => {
+  it("7. get_quote on a seeded quote: the web app's figures, less only the action offers and flags", async () => {
     const list = await asWeb(
       '/api/v1/quotes?stage=FINAL_REVIEW&stage=CUSTOMER_DECISION&stage=COMMIT_HANDOFF&stage=AWARDED&pageSize=40',
     );
@@ -363,17 +363,24 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
       expect(quote.quoteNumber).toBe(quoteNumber);
       expect(figurePaths(quote), quoteNumber).toEqual(figurePaths(web));
       expect((quote.quoting as { commercialRedacted: boolean }).commercialRedacted).toBe(false);
-      // Everything the web app read, less the gate actions and whether an override may be requested.
+      // Everything the web app read, less the gate actions and every boolean can* flag (what the user
+      // may do, which no tool does).
       const {
         availableActions: _actions,
         blockedDecisions: _blocked,
-        overridableFields,
         ...rest
-      } = web as Record<string, unknown> & { overridableFields: Record<string, unknown>[] };
-      expect(quote).toEqual({
-        ...rest,
-        overridableFields: overridableFields.map(({ canRequest: _c, ...f }) => f),
-      });
+      } = web as Record<string, unknown>;
+      const noFlags = (v: unknown): unknown =>
+        Array.isArray(v)
+          ? v.map(noFlags)
+          : v && typeof v === 'object'
+            ? Object.fromEntries(
+                Object.entries(v)
+                  .filter(([k, c]) => !(/^can[A-Z]/.test(k) && typeof c === 'boolean'))
+                  .map(([k, c]) => [k, noFlags(c)]),
+              )
+            : v;
+      expect(quote).toEqual(noFlags(rest));
       if (++checked === 3) break;
     }
     expect(checked, 'the synthetic seed has quotes with figures').toBeGreaterThan(0);
