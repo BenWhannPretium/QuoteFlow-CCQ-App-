@@ -1,5 +1,7 @@
 # FB-46 · Engineering and intake fields from the Dec 8 walkthroughs: colour letdown %, MDPE, round-item depth, like item, and the redundant mold cost field
 
+> **Bundled (2026-12-09): this step is built in bundle A · Engineering (FB-45, then FB-46), in ONE draft PR on branch `claude/fb-45-46-engineering`, ports 5481 · 3320 · 3321 · 4202, with ONE migration for the whole bundle.** Read `FB-45-to-51-bundles.md` after the ground rules. Where the lines below say "one draft PR", name a different branch or ports, or say "starts after another step has merged", the bundle file wins.
+
 **Run with:** Claude Code · **Opus 5.5** · **high** effort · **second of three, starts after FB-45 has merged** · one draft PR · branch `claude/fb-46-engineering-intake-fields`
 **Ports:** Postgres `5482` · `E2E_PORT=3330` `E2E_DEV_API_PORT=3331` `E2E_WEB_PORT=4203` · **Migration:** the next free number after `origin/main`'s last journal entry (0074 if FB-45 added 0073); journal `when` = the largest ever merged to `origin/main` plus 1 (starting point 1795150000025; recompute per the ground rules).
 **Feedback items:** N1208-02 to N1208-06 (`docs/build-guide/feedback/inputs/feedback-2026-12-08.md`) · **Tracker rows it follows:** FB-02 and FB-09 (intake fields and value lists), FB-22 and FB-23 (the Engineering tab and cost lines)
@@ -29,13 +31,13 @@
 - Spell the label as the rest of the app does (look at how "color" is spelled in existing labels and match it).
 
 ### B. MDPE (N1208-04)
-- Add **"MDPE (HDPE / LDPE blend)"** to the Resin list **as config**: the seed and a guarded data migration that adds it only where it is absent and the list is not approved or Admin-edited (the 0058/0060 pattern). **Read every place that keys on a resin value first** (process or machine routing, scoring inputs, the offer letter's specification rows, the Salesforce prefill and the Salesforce reader's resin mapping, the analytics view) and make sure a new value is not misread; list what you found in the PR. Do **not** add percentage fields for blends.
+- Add **"MDPE (HDPE / LDPE blend)"** to the Resin list **as config**: the seed and a guarded data migration that adds it only where it is absent and the list is not approved or Admin-edited (the 0058/0060 pattern). **Read every place that keys on a resin value first** (process or machine routing, scoring inputs, the offer letter's specification rows, the Salesforce prefill and the Salesforce reader's resin mapping, the analytics view) and make sure a new value is not misread; list what you found in the PR. Do **not** add percentage fields for blends. (**Update 2026-12-09, N1209-06:** FB-51 adds a structured blend, rows of a percent and a resin, beside this entry. MDPE stays as written here.)
 
 ### C. Depth for round items (N1208-05)
 - Change the **help text** for `depth_mm` (seed and guarded update): "For a round item, enter the diameter." Nothing else about the field.
 
 ### D. Like item (N1208-06), small and provisional
-- `eng_review.like_item_note`: nullable text, **optional**, at most 300 characters (a setting, `eng_like_item_max_length`, seeded 300, provisional), on the Engineering tab as "Like item reviewed" with a hint ("The existing item number or description you compared this to, or leave blank if there is none."). Read-only on the summary Pricing and Final Review read. **No gate rule, no required marker, no checkbox.** Copied by a re-quote. Not on the KAM's intake in this step.
+- `eng_review.like_item_note`: nullable text, **optional**, at most 300 characters (a setting, `eng_like_item_max_length`, seeded 300, provisional), on the Engineering tab as "Like item reviewed" with a hint ("The existing item number or description you compared this to, or leave blank if there is none."). Read-only on the summary Pricing and Final Review read. **No gate rule, no required marker, no checkbox.** Copied by a re-quote. Not on the KAM's intake in this step. **Update 2026-12-09 (feedback-2026-12-09.md, N1209-03):** FB-48 now adds the KAM's own like item on intake and shows it read-only above this note; this note is where Engineering records a different, closer item. Build this note as written; do not add a KAM field here.
 - Waiting on Bailey and the sales-operations lead's session: who owns it, whether KAMs fill it, whether it is an item number lookup against Salesforce products. Do not build that.
 
 ### E. The redundant mold cost field (N1208-03)

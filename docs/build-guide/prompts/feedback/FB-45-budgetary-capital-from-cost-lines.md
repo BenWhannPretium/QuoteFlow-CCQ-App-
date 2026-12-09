@@ -1,5 +1,7 @@
 # FB-45 · The budgetary capital estimate is no longer typed: it comes from the cost lines
 
+> **Bundled (2026-12-09): this step is built in bundle A · Engineering (FB-45, then FB-46), in ONE draft PR on branch `claude/fb-45-46-engineering`, ports 5481 · 3320 · 3321 · 4202, with ONE migration for the whole bundle.** Read `FB-45-to-51-bundles.md` after the ground rules. Where the lines below say "one draft PR", name a different branch or ports, or say "starts after another step has merged", the bundle file wins.
+
 **Run with:** Claude Code · **Opus 5.5** · **high** effort · **first of three; FB-46 starts after it merges** · one draft PR · branch `claude/fb-45-budgetary-capital-from-cost-lines`
 **Ports:** Postgres `5481` · `E2E_PORT=3320` `E2E_DEV_API_PORT=3321` `E2E_WEB_PORT=4202` · **Migration:** the next free number after `origin/main`'s last journal entry (0073 on 2026-12-09, after `0072_mcp_field_provenance`); journal `when` = the largest ever merged to `origin/main` plus 1 (1795150000024 on 2026-12-09; recompute per the ground rules).
 **Feedback items:** N1208-01, N1208-21 (`docs/build-guide/feedback/inputs/feedback-2026-12-08.md`); it also settles the "calculate it" half of N1204-22 (`feedback-2026-12-04.md`), which FB-43 left waiting on Jim Zweifel · **Tracker rows it follows:** FB-03 (the figure's name), FB-17 (G2 needs it), FB-21 (capital readiness), FB-23 (the cost lines and "Use the project total"), FB-43 (copy from item)

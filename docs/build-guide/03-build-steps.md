@@ -3030,9 +3030,9 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 | **FB-46** | Engineering and intake fields: colour letdown % and an optional like-item note on the Engineering tab (read-only to Pricing and Final Review); "MDPE (HDPE / LDPE blend)" in the Resin list as config; "enter the diameter" in the depth help; identify the redundant mold cost field and remove it only if it is clearly one | N1208-02 to N1208-06 | **2**, after FB-45 merges | Opus 5.5 · high | New columns and a value-list change that other code keys on; shares `engineering.ts` and the Engineering tab with FB-45 |
 | **FB-47** | Reminders for stalled items: a daily job and a pure rule that send one in-app reminder per due quote per interval to the person whose move it is; all settings provisional; **switched off** | N1208-07 | **3**, independent: may run beside FB-45 or FB-46 | Opus 5.5 · high | A scheduled job that messages people; must change nothing while the switch is off |
 
-**Order:** FB-45 then FB-46 (both change the Engineering tab and `engineering.ts`); FB-47 shares only the append-only files and may run beside either. After **every** merge wait for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before the next merge (CLAUDE.md rule 12). No orchestrator file is written for these: `ORCHESTRATOR-FB-37-to-39.md` is the template if one is wanted.
+**Order:** FB-45 then FB-46 (both change the Engineering tab and `engineering.ts`); FB-47 shares only the append-only files and may run beside either. After **every** merge wait for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before the next merge (CLAUDE.md rule 12). **Bundled (2026-12-09 evening):** to save CI time the seven steps of the Dec 8 and Dec 9 feedback are built as **three bundles, three pull requests** (see the Dec 9 section below and [`prompts/feedback/FB-45-to-51-bundles.md`](prompts/feedback/FB-45-to-51-bundles.md)); FB-45 and FB-46 are bundle A and FB-47 is bundle C. One orchestrator runs all of them: [`prompts/feedback/ORCHESTRATOR-FB-45-to-51.md`](prompts/feedback/ORCHESTRATOR-FB-45-to-51.md).
 
-**Migrations:** starting points 0073 (FB-45), 0074 (FB-46), 0075 (FB-47, if needed), `when` 1795150000024 to 1795150000026 on 2026-12-09. Each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
+**Migrations:** one per bundle, not one per step: starting points 0073 (bundle A, FB-45 and FB-46 together), 0074 (bundle B, below), 0075 (bundle C, FB-47, if needed), `when` 1795150000024 to 1795150000026 on 2026-12-09. Each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
 
 **Not built (waiting on a decision, later, or not code):**
 - regrind, layer structure and green and trim weight (N1208-08; Paul asked, Jim agreed only in principle; ask what finance needs);
@@ -3075,6 +3075,77 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - [ ] no email, no new permission, no gate or stage change
   - [ ] `pnpm verify` passes; a migration only if needed and then it passes `pnpm release:upgrade-check` and its own test; close-out file written (ground rules)
 - **Prompt:** `prompts/feedback/FB-47-stalled-item-reminders.md`
+
+## Dec 9 feedback (FB-48 to FB-51, added 2026-12-09)
+
+**Source:** three Dec 9 sessions: "Identifying Similar Items for Quoting | CCQ" (Bailey Schmitt, Ben Whann and Lawrence Monroe, who had not seen QuoteFlow), "QuoteFlow Walkthrough | Pricing" (Michael Ciccarelli, Kyle Arnold, Cait Catanzaro) and the "QuoteFlow Wrap-Up" (Bailey and Ben). Each item has an **N1209** ID, its triage and what the code did on 2026-12-09 in [`feedback/inputs/feedback-2026-12-09.md`](feedback/inputs/feedback-2026-12-09.md). Like the Dec 8 record it was written from the Teams **auto-generated transcripts**; nobody has watched the recordings. The prompts are in [`prompts/feedback/`](prompts/feedback/) and every one follows [`FB-48-to-51-ground-rules.md`](prompts/feedback/FB-48-to-51-ground-rules.md).
+
+**Agreed (Bailey and Ben, with the users):** a "colour is added to the resin" checkbox; the colour list becomes in-house or custom, with no "Other"; an in-house colour needs a like item (engineering may override it); a custom colour links to the colour match form; a distributor customer needs an end user; a quoting overview laid out like the old ECE summary (not called that); the preform shown every time; a structured resin blend (a percent and a resin for each part).
+
+### Steps and run order
+
+| Step | Scope | Items | Order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-48** | Intake colour block: "colour is added to the resin"; the colour list becomes in-house colour or custom colour (the old values stay readable); a **like item** field, required for an in-house colour, shown read-only to Engineering and Pricing; the colour match form link as a setting (empty until Cait Catanzaro sends it) | N1209-01 to N1209-04 | **1** | Opus 5.5 · high | New item fields and a value-list change that other code keys on (Salesforce hint, offer letter, MCP schema) |
+| **FB-49** | A distributor customer must give an end user. The flag comes from an Admin list of account ids plus a KAM checkbox (nothing in the Salesforce read says "distributor"); the rule applies at submit | N1209-05 | 2, independent | Opus 5.5 · medium | One quote column and one rule; the source of the flag needs Ben's and Lawrence's answers |
+| **FB-50** | Pricing's **Engineering summary**: one read-only column per item (plant, machine, cavitation, cycle time, OEE, utilization after, resin, PCR, colour, preform); the preform always shown (Not used, Used, Not entered yet); the OEE and the utilization after labelled apart. No new data or permission | N1209-07 to N1209-09 | 3, independent | Opus 5.5 · medium | A read-only card; the care is Finance redaction and the narrow-screen layout |
+| **FB-51** | A structured resin blend: a "Blend of resins" choice with rows of a whole-number percent and a resin that must total 100; MDPE (FB-46) unchanged | N1209-06 | **4**, after FB-48 merges; **drop first if time runs out** (pricing says blends are very rare) | Opus 5.5 · high | New storage (Fabric-safe) and everything that reads the resin must not mistake the blend for a resin |
+
+**Bundled into three pull requests (2026-12-09 evening).** CI takes 25 to 32 minutes on every PR and again on `main`, plus a proved deploy before the next merge, so the seven steps (FB-45 to FB-51) are packaged as **A · Engineering** (FB-45 then FB-46), **B · Intake and Pricing view** (FB-48, FB-49, FB-50, then FB-51) and **C · Reminders** (FB-47): one branch, one draft PR and one migration each, built at the same time. [`FB-45-to-51-bundles.md`](prompts/feedback/FB-45-to-51-bundles.md) says how a bundle builder works (steps in order, each in its own commits, one full `pnpm verify` at the end, a cut rule: **FB-51 is the first step to cut**, never silently), and [`ORCHESTRATOR-FB-45-to-51.md`](prompts/feedback/ORCHESTRATOR-FB-45-to-51.md) starts the three builders, merges one PR at a time (A, then B, then C, or whichever is ready), asks for a rebase only when a PR is otherwise ready so no CI run is wasted, and puts the docs consolidation in a code PR instead of a fourth one. After **every** merge wait for CI on `main`, Deploy (test) and a health body reporting the merged commit (`scripts/wait-for-deploy.sh`) before the next merge (CLAUDE.md rule 12).
+
+**Capacity:** if the code freeze is this Friday (below), the steps that remove a KAM or pricing gap before January are FB-45, FB-48, FB-49 and FB-50 (all in bundles A and B); FB-46, FB-47 and FB-51 can follow in the freeze exception or after launch. That is Ben's and Bailey's call.
+
+**Migrations:** one for bundle B (FB-48, FB-49 and FB-51 together; FB-50 needs none): starting point 0074, `when` 1795150000025, assuming bundle A is not yet merged (it takes 0073); if the others land first, B takes the next free number. Each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
+
+**Not built (waiting on a decision, an example, or not code):**
+- quote variance as a structured input (N1209-10; Bailey, Michael and Ben need real examples; Michael sent one and will look for another);
+- a like-item search or recommendation (N1209-11; what the Salesforce read may return is unchecked; Ranger is later);
+- standard custom-colour costs (N1209-12; pricing's decision with Kyle and Gemma);
+- delivered pricing defaulting to FOB and a big flag (N1209-13; Bailey's list of flagged fields), the request classes (N1209-14), "Net 15" terms (N1209-15; pricing);
+- time limits per step (N1209-16; launch data is the baseline; Lawrence's history is an input to FB-47's placeholders);
+- capacity cover (N1209-17; Lawrence and a colleague need the production scheduler role, the engineering lead can reassign: no code unless a gap shows);
+- ship-to addresses (N1209-18), the PTF form and a freight figure (N1209-19, N1209-20), Salesforce product types for write-back (N1209-23);
+- email notice to Pricing (N1209-21; waits on the service mailbox).
+
+**Actions outside the code:**
+- **Ben:** give Michael Ciccarelli (and Kyle Arnold and Cait Catanzaro) access to the test site; tell Michael the 84.5% he read as OEE is the *utilization after* and the OEE is the row's "Assumed effectiveness" figure; confirm whether his new admin account unblocks the service mailbox; **confirm the code-freeze date** (the wrap-up says this Friday, Dec 11; the Dec 8 record says the end of the week of Dec 14); ask the Salesforce owner whether the account carries a distributor type; start the interactive demo and the build steps for these items.
+- **Bailey:** the questions each PR lists (when a missing like item should stop a KAM; whether MDPE stays beside the blend rows; the delivered flag and the request classes); set up time with Stacy Slocum on the payback calculator; take the standard custom-colour costs and "Net 15" to Kyle, Gemma and the pricing team; book the hour to an hour and a half to run through everything and plan the training materials.
+- **Cait Catanzaro:** the link to the colour match form. **Michael Ciccarelli:** a second ERF example with different PCR percentages; what the "PTF form" is. **Lawrence Monroe:** the list of distributor accounts (with Bailey).
+- **Dates (not code):** soft launch the week of Jan 4, training from about Jan 6 (Bailey and Ben, with Zachary Cairns as backup).
+
+### FB-48: Colour and a like item at intake · Ben (Opus 5.5 · high)
+- **Why:** pricing cannot tell whether "white" adds a colorant or is already in the resin; costing needs an existing item that carries the colour to read its colour cost and letdown ratio; Lawrence Monroe asked for a like-item field the ERF already has; a custom colour already has a form.
+- **Done when:**
+  - [ ] "Colour is added to the resin" and the two-choice colour list exist; old quotes keep their labels; nothing that reads a colour value breaks (listed)
+  - [ ] the like item is on intake, required only for an in-house colour, shown read-only to Engineering and Pricing, audited and copied by a re-quote
+  - [ ] the colour match form link is a setting, shown for a custom colour when set
+  - [ ] migration passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-48-intake-colour-and-like-item.md`
+
+### FB-49: A distributor customer needs an end user · Ben (Opus 5.5 · medium)
+- **Why:** before quoting a distributor the first question is who the end user is, so Pretium does not quote its own business through a distributor; Lawrence Monroe asked, Bailey agreed as a standard rule.
+- **Done when:**
+  - [ ] a distributor flag exists (Admin list of accounts plus the KAM's checkbox) and a distributor customer cannot submit without an end user; everything else submits as before
+  - [ ] the source of the flag is recorded in the PR (what was checked, what waits on Lawrence, Bailey and Ben)
+  - [ ] migration passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-49-distributor-end-user.md`
+
+### FB-50: Pricing's engineering summary · Ben (Opus 5.5 · medium)
+- **Why:** the ERF's ECE summary put each item in a column with the numbers costing reads; the preform shows only for a two-step item; Michael Ciccarelli took "utilization after" for the OEE.
+- **Done when:**
+  - [ ] the Quoting tab has an "Engineering summary" card, one column per item, read-only, from data Pricing already reads, stacked on narrow screens
+  - [ ] the preform shows as Not used, Used (plants, number) or Not entered yet; the OEE and the utilization after are labelled apart
+  - [ ] no new permission, no gate change; Finance sees no more than before (tested for every role)
+  - [ ] `pnpm verify` passes; a migration only if one was needed; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-50-pricing-engineering-summary.md`
+
+### FB-51: A structured resin blend · Ben (Opus 5.5 · high)
+- **Why:** a KAM asked for 50% HDPE and 50% LDPE with 30% PCR and typed it in the wrong field; Bailey wants a percent and a resin for each part so it is forced; pricing says it is rare, so this goes last.
+- **Done when:**
+  - [ ] the Resin list has a blend choice with percent-and-resin rows that must total 100, stored Fabric-safely, audited and copied by a re-quote
+  - [ ] nothing that reads a resin value treats the blend as a real resin (listed); MDPE is unchanged
+  - [ ] migration passes `pnpm release:upgrade-check` and its own migration test; `pnpm db:dictionary` run; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-51-resin-blend-rows.md`
 
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
