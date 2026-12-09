@@ -101,6 +101,6 @@ Users are then not asked to consent to QuoteFlow, as with the web app (A7 step 1
 
 - **Delegated only.** The assistant never has its own access; it acts as the user, with the user's roles and data scope (row-level security), and is audited as the user, marked with the client app.
 - **No decisions.** The API refuses agent requests on every route not on an explicit allow-list (drafts, Salesforce lookup and reads). Submitting a draft, gate decisions, outcomes, overrides and config are not on it. The API knows a request is an agent's from the token's client (`azp`), so this holds wherever the token is sent.
-- **No figures.** For an agent request the API strips price, margin and capital figures from what it returns.
+- **Sees what the user sees, nothing more.** An assistant's request reads exactly what the same user reads in the web app, figures included (decided by Ben on 2026-12-09; Oliver Kade and Brennan Paul aware; MCP-01's figure stripping superseded). It can never read more: the same roles, row-level security and ten allow-listed read routes apply, and Finance's assistant sees what Finance sees.
 - **Same sign-in rules.** "Assignment required" stays on, so only people in a `SG-CCQ-*` group can get a token. Conditional Access policies that apply to `QuoteFlow-API` apply here too **[unverified: confirm no policy blocks sign-in from Claude's servers]**.
 - **Easy to switch off:** remove a client id from the app setting, or delete the client registration.

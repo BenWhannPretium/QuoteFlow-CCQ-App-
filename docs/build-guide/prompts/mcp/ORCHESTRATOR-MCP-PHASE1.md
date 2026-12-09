@@ -34,7 +34,7 @@ Then read the "Stop check", "What to build" and "Done when" sections of the thre
 
 | Step | Builds | Model id · effort | Wave and start condition | Branch (the session creates it from `origin/main`) | Migration · `when` (starting point) | Ports (Postgres · E2E · dev API · web) |
 |---|---|---|---|---|---|---|
-| MCP-06 | the API refuses person-only confirmations from an assistant; `/me` for assistants; no Salesforce amount for assistants | `claude-opus-5-5` · high | **1**, at once | `claude/mcp-06-server-hardening` | none | 5486 · 3370 · 3371 · 4251 |
+| MCP-06 | the API refuses person-only confirmations from an assistant; `/me` for assistants; an assistant reads what its user reads (MCP-01's stripping superseded) | `claude-opus-5-5` · high | **1**, at once | `claude/mcp-06-server-hardening` | none | 5486 · 3370 · 3371 · 4251 |
 | MCP-07 | the hosted `/mcp` route, metadata, 401 challenge, rate limit, tool-call audit | `claude-opus-5-5` · high | **2**: MCP-06 merged and the test site healthy | `claude/mcp-07-hosted-route` | the next free number · floor + 1 (`0073` · 1795150000024 on 2026-12-09, if nothing else has landed) | 5487 · 3380 · 3381 · 4261 (its integration-test API: 3384) |
 | MCP-08 | the sign-in check script, `12` §5 walk-through and undo, `12` §6 connector follow-on | `claude-opus-5-5` · high | **2**, same condition, **started together with MCP-07** | `claude/mcp-08-signin-proof-kit` | none | 5488 · 3390 · 3391 · 4281 (its test fake: 3394) |
 
@@ -44,7 +44,7 @@ Then read the "Stop check", "What to build" and "Done when" sections of the thre
 
   Both add their own entry to `03-build-steps.md` and may correct `11` (shared append-only files: keep both sides on a rebase). **Never run more than two builders at once.** Before each start, count this build's running builders (`mcp__ccd_session_mgmt__list_sessions`).
 - **Why the others wait:**
-  - MCP-06 goes first because hosting must not start while a limit holds only in the local tool, and because MCP-07's end-to-end test and MCP-08's checks read MCP-06's `/me` `client` field and expect no amount.
+  - MCP-06 goes first because hosting must not start while a limit holds only in the local tool, and because MCP-07's end-to-end test and MCP-08's checks read MCP-06's `/me` `client` field and its narrowed permission list.
   - MCP-07 and MCP-08 need nothing from each other except names: MCP-08's follow-on checklist uses MCP-07's route, settings and README section **as MCP-07's prompt names them**. If MCP-07 renames any of them, tell MCP-08 (section 4).
 - **The FB-45 to FB-47 builds may run at the same time** (their own orchestrator; Postgres 5481 to 5483, E2E 3320 to 3341, web 4202 to 4204). They are foreign (section 1b). They claim migrations `0073` to `0075`; MCP-07's number is whatever is free when it is built.
 - **Model and effort:** Opus 5.5 at high for all three (security: sign-in, tokens, a public endpoint). **Nothing higher. No Fable. Never `xhigh` or `max`.**
@@ -134,9 +134,9 @@ Read the session's last messages in full (`list_events` or `get_session`; the wa
    - **MCP-06:**
      - Is each person-only confirmation refused **in the API** for an assistant on create **and** patch, at request **and** item level, through **both** sign-in paths, for every role? Is the web app unchanged? Is there one list, in contracts, used by `packages/mcp`?
      - What happens to a person's stored confirmation when an assistant replaces the items? Can an assistant ever cause a confirmation to be `true`?
-     - Does an assistant's `/me` list any withheld permission, or any permission only closed routes need? Is the web `/me` unchanged apart from `client`?
-     - Can the Salesforce amount, or the revenue it pre-fills, reach an assistant on **any** allow-listed route (search, detail, draft reads and writes, quote detail, nested items, messages)? Can an assistant write a field it then cannot read back? Is the rule marked provisional?
-     - Does the web app still see the amount and the revenue?
+     - Does an assistant's `/me` list the read permissions its user holds and no permission only closed routes need? Is the web `/me` unchanged apart from `client`?
+     - Does an assistant's response equal the web response for the same user and data on **all ten** allow-listed routes, for every role (commercial fields, amount, revenue, score breakdown, warnings, files), with only client markers excluded? Is Finance's redaction unchanged, for Finance's assistant too?
+     - Does MCP-01's route walk still pass unchanged (every action refused)? Is every test changed because the decision changed listed in the PR, and none weakened beyond it? Is MCP-01's stripping marked superseded, not erased?
      - Do `SKILL.md` and `instructions.md` still match, and does the demo rehearsal still pass?
    - **MCP-07:**
      - Does `/mcp` sign the caller in with the **same** verifier and identity code as `/api`, with no new audience, issuer or client accepted? With `ENTRA_MCP_CLIENT_IDS` empty, is every token refused? Is a web app token refused (403)?
@@ -202,7 +202,7 @@ Read the session's last messages in full (`list_events` or `get_session`; the wa
 
 ## 7. Stop and ask the user (do not guess) when
 - **A builder cannot proceed without a decision** the prompts leave open. For example:
-  - MCP-06 finds a path where the amount reaches an assistant that cannot be closed without changing what the web app sees;
+  - MCP-06 finds an action an assistant could take through an allow-listed route, or a read where the assistant and the web app differ that cannot be made equal without changing what the web app sees;
   - MCP-07 finds the actor, RLS or audit metadata does not carry over through `app.inject` and the service fallback is large;
   - MCP-07 finds the SDK's stateless Streamable HTTP mode does not fit Fastify without a new dependency;
   - MCP-08 finds no read-only way for Ben to reach the test database's audit rows.
