@@ -2980,7 +2980,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 **Open points** (`11`, "Claude's custom connector"), each **[unverified]** until MCP-07 or Ben's walk-through settles it: (1) whether the MCP URL can be an Application ID URI on the shared `QuoteFlow-API`, or needs a custom domain verified in the tenant; (2) the token's `aud`; (3) whether Claude sends the RFC 8707 `resource` parameter and which scope prefix Entra then accepts (AADSTS9010010); (4) what Entra's OIDC discovery document advertises.
 
 **Actions outside the code:**
-- **Ben:** `12` §0 first (test has the client check; prod stopped or on a build with MCP-01, open PR #171); record D-MCP (b)'s written approval when it arrives; after MCP-06, the `12` §5 walk-through with Claude (`QuoteFlow-MCP-Local`, `ENTRA_MCP_CLIENT_IDS` on test only); after MCP-07, `12` §6 (the identifier URI, `QuoteFlow-MCP-Claude`, the connector). Prod stays closed to assistants.
+- **Ben:** `12` §0 first (test has the client check; prod stopped or on a build with MCP-01, merged in PR #171); record D-MCP (b)'s written approval when it arrives; after MCP-06, the `12` §5 walk-through with Claude (`QuoteFlow-MCP-Local`, `ENTRA_MCP_CLIENT_IDS` on test only); after MCP-07, `12` §6 (the identifier URI, `QuoteFlow-MCP-Claude`, the connector). Prod stays closed to assistants.
 
 ### MCP-06 · Server-side hardening before hosting · Ben (Opus 5.5 · high)
 - **Why:** three limits held only in the local tool, or not at all; an assistant's Entra token reaches the API directly, so each must hold in the API.

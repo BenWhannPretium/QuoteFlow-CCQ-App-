@@ -26,7 +26,7 @@
 
 - **`12` §1** describes `QuoteFlow-MCP-Local`: single tenant, **Mobile and desktop applications** platform with redirect `http://localhost`, **"Allow public client flows: No"** (no device code; auth code with PKCE only), no secret, delegated `access_as_user` on `QuoteFlow-API` plus `openid`, `profile`, `offline_access`. Whether Entra issues a token to a "Mobile and desktop" client with that toggle at No, for auth code + PKCE without a secret, is **[unverified]** (the toggle is documented for device code and similar flows). Record what Microsoft's docs say, with the date read, and give Ben the fallback if the token request is refused.
 - **`12` §2** describes `QuoteFlow-MCP-Claude`, with the redirect URI marked **[unverified]**. Claude's docs as read on 2026-12-09 give it as `https://claude.ai/api/mcp/auth_callback` (`11`, "Claude's custom connector"): update §2 to cite that, with the date.
-- **`12` §0 and §0a** (and open PR #171, which rewrites §0): before any registration, the `azp` check is live on test (done 2026-12-08), and prod runs a build with MCP-01 **or is stopped**. Do not edit §0's lines; your checklists start by **checking** it.
+- **`12` §0 and §0a** (§0 as rewritten by PR #171, merged 2026-12-09): before any registration, the `azp` check is live on test (done 2026-12-08), and prod runs a build with MCP-01 **or is stopped**. §0 also says how to bring a stopped prod back once an MCP registration exists (disable sign-in on each MCP client's enterprise app, wait out issued tokens, Start, deploy `main`). Do not edit §0's lines; your checklists start by **checking** it and point to its restart procedure.
 - **`12` §3:** pre-authorize each client on `QuoteFlow-API` (Ben, as owner). **§4:** `ENTRA_MCP_CLIENT_IDS` on **test** only; prod stays empty.
 - **The API** (after MCP-06):
   - `GET /api/v1/me` returns `client: { channel, clientApp }` and, for an assistant, only the permissions it can use;
@@ -80,7 +80,7 @@ Against a local fake on **3392** that plays the Entra authorize and token endpoi
 
 ### 3. `12` §5: the walk-through with `QuoteFlow-MCP-Local` (Ben and Claude, together)
 A numbered checklist Ben can follow at the keyboard, each step with **what to do**, **what you should see** and **if not, stop and…**:
-1. **Before:** `12` §0 holds (test reports a commit with MCP-01; prod runs a build with MCP-01 or is **stopped**: check its `/api/v1/health` or its state); MCP-06 is deployed on test (`/api/v1/health` reports a commit containing it); D-MCP (b) covers test (it does, verbally, 2026-12-09; prod is not approved).
+1. **Before:** `12` §0 holds (test reports a commit with MCP-01; prod runs a build with MCP-01 or is **stopped**: check its `/api/v1/health` or its state); MCP-06 is deployed on test (`/api/v1/health` reports a commit containing it); D-MCP (b) covers test (it does, verbally, 2026-12-09; prod is not approved). If prod is stopped, it stays stopped for the whole session; restarting it while an MCP registration exists follows §0's procedure, never a plain Start.
 2. **Create `QuoteFlow-MCP-Local`** as §1 says (Ben if the tenant lets him register apps, §0a; otherwise IT). Write down its client id (an identifier, not a secret).
 3. **Pre-authorize it on `QuoteFlow-API`** (§3) for `access_as_user`.
 4. **List it on test only:** set `ENTRA_MCP_CLIENT_IDS` to that client id on the `quoteflow-test` App Service (portal: **Settings › Environment variables**, or the equivalent `az webapp config appsettings set` line for `rg-ccq-test` / `quoteflow-test`, written out). The app restarts; wait for `/api/v1/health` to answer ok. **Check prod has no such setting.** A later Bicep deploy of `infra/` removes it (safe: assistants are then refused again).
@@ -113,7 +113,7 @@ The same format, after §5 has passed:
 - §1: the **[unverified]** public-client point, with what you found and the date.
 - §2: the redirect URI from Claude's docs (2026-12-09), no longer a guess; note that the secret is typed into Claude's "Your own OAuth client".
 - The header's "Not urgent" line: Phase 1's builds are done up to the walk-through (say it as a fact only once MCP-06 has merged; otherwise "MCP-06 to MCP-08").
-- Leave §0 and §4 to PR #171 if it is still open; if it merged, keep its text.
+- Leave §0 and §4 as PR #171 wrote them.
 
 ## Tests
 - `scripts/mcp-signin-check.test.ts` as section 2; `pnpm test:scripts` passes.

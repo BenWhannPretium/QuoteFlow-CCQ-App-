@@ -48,7 +48,7 @@ Read [`../feedback/FB-45-to-47-ground-rules.md`](../feedback/FB-45-to-47-ground-
 - **Migrations:** the last is `0072_mcp_field_provenance.sql`; the largest `when` ever merged is **1795150000023**. The FB-45 to FB-47 prompts (merged in PR #170) claim `0073` to `0075` when they are built. Only MCP-07 adds a migration; its number is a starting point: recompute from `origin/main` (FB ground rules, "Migrations").
 - **`@modelcontextprotocol/sdk` is 1.32.2** (MCP-03), MIT. `packages/mcp` depends on `@ccq/contracts` and the SDK only.
 - **`ENTRA_MCP_CLIENT_IDS` is empty on every environment** and is not in `infra/`. No MCP client registration exists in Entra.
-- **Open PR #171** (docs) changes `12` §0: before any client registration, the `azp` check must be live on test (done 2026-12-08) and prod must either run a build containing MCP-01 or be stopped (on 2026-12-09 prod still ran `c471243c`, before MCP-01, and holds the production Salesforce sync). Check whether it has merged; do not edit its lines yourself.
+- **`12` §0** (rewritten by PR #171, merged 2026-12-09): before any client registration, the `azp` check must be live on test (done 2026-12-08) and prod must either run a build containing MCP-01 or be stopped (on 2026-12-09 prod still ran `c471243c`, before MCP-01, and holds the production Salesforce sync); it also says how to restart a stopped prod safely. Do not edit its lines.
 - **The test site** is `https://quoteflow-test.azurewebsites.net` (resource group `rg-ccq-test`, app `quoteflow-test`); `APP_BASE_URL` is set to it.
 
 ## Close-out (do this last, in the same PR)

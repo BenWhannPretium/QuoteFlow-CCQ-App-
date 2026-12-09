@@ -59,7 +59,7 @@ Then read the "Stop check", "What to build" and "Done when" sections of the thre
 ## 1b. Ben's other sessions, and everything else that touches `main`
 - **Ben runs other Claude sessions** that merge fixes and docs, and he merges this build's PRs himself. Commits on `main` that are not a merge of an MCP step are **foreign**; that is normal.
 - **Do not touch what is not yours.**
-  - Never edit, review, merge, close, comment on or push to a pull request or branch that is not one of the three step PRs. That includes **PR #171** (`12` §0) if it is still open.
+  - Never edit, review, merge, close, comment on or push to a pull request or branch that is not one of the three step PRs.
   - Never message a session you did not start.
   - Never run anything that changes the user's own checkout. If this session was started in Ben's main checkout, it may hold uncommitted files. Use only read-only git commands there, plus `git fetch origin`. **Never** `checkout`, `switch`, `stash`, `reset`, `clean` or `pull` in it.
 - **A foreign pull request that touches a file a builder owns** (each step's "You own" list) is not yours to stop. Tell that builder once, with the PR number and the paths, tell the user in your next message, and carry on.
@@ -72,7 +72,7 @@ Then read the "Stop check", "What to build" and "Done when" sections of the thre
    - `https://quoteflow-test.azurewebsites.net/api/v1/health` reports `"status":"ok"`, `"db":"up"` and the version of `origin/main`'s head, or of a commit whose only later changes are docs. `scripts/wait-for-deploy.sh <head sha>` exits 0 when all of this holds.
 
    If not, **stop**.
-3. **`12` §0, for information only.** Read `origin/main`'s `12` §0 and whether PR #171 has merged (`gh pr view 171 --json state`). Building does not depend on it (nothing here registers a client), but Ben's walk-through does. Tell the user in your first message what §0 says today and that Ben's walk-through needs it done first. Do nothing about it, and send no request to prod.
+3. **`12` §0, for information only.** Read `origin/main`'s `12` §0 (rewritten by PR #171). Building does not depend on it (nothing here registers a client), but Ben's walk-through does. Tell the user in your first message what §0 says today and that Ben's walk-through needs it done first. Do nothing about it, and send no request to prod.
 4. **The machine is ready.**
    - `gh auth status` is logged in for `BenWhannPretium/QuoteFlow-CCQ-App-`.
    - The local Postgres 16 install (`C:\Program Files\PostgreSQL\16\bin`) or `docker ps` is available.
@@ -226,7 +226,7 @@ Keep it short:
 - **What is waiting on whom,** from each step's "Notes and deviations" in `03-build-steps.md`.
 - **The questions** each PR drafted for Ben, collected. Send nothing yourself.
 - **The actions only Ben can do, in order:**
-  1. `12` §0: test has the client check (done); prod is stopped or runs a build with MCP-01 (PR #171's text);
+  1. `12` §0: test has the client check (done); prod is stopped or runs a build with MCP-01, and a stopped prod is restarted only by §0's procedure;
   2. record D-MCP (b)'s written approval in `04` when it arrives (test only);
   3. `12` §5 with Claude beside him: create `QuoteFlow-MCP-Local`, pre-authorize it, set `ENTRA_MCP_CLIENT_IDS` on **test** only, run `pnpm mcp:signin-check`, confirm the audit rows; then undo or keep;
   4. `12` §6: the identifier URI, `QuoteFlow-MCP-Claude`, the connector in Claude, one real use; record the four open points;
