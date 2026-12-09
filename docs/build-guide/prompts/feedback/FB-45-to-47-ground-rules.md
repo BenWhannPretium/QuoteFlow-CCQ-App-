@@ -2,6 +2,8 @@
 
 Each FB-45 to FB-47 prompt says "Follow `FB-45-to-47-ground-rules.md`". Read this file in full before you plan. Where a prompt and this file disagree, the prompt wins for its own step. These rules replace `FB-40-to-44-ground-rules.md` for these steps and keep it almost whole. What changed: the facts about the repo (migrations up to 0072 on `main`; FB-40 to FB-44 and MCP-01 to MCP-05 have merged), the feedback record you read (`feedback-2026-12-08.md`), **FB-45 and FB-46 run one after the other (both change the Engineering tab and `engineering.ts`); FB-47 is independent and may run beside either**, and **Ben's other session may still change `main` while you work**.
 
+> **Bundles (2026-12-09).** FB-45 and FB-46 are built together as bundle A, and FB-47 is bundle C, each in one PR with one migration. Read `FB-45-to-51-bundles.md` after this file; where it differs from "one step, one PR" below, it wins.
+
 ## Who does what
 - **You build one step and open one draft PR.** You do **not** merge it and you do **not** mark it ready unless your prompt says so. An orchestrator session merges it after it has read your report and CI is green.
 - You were started by an orchestrator. You may be sent follow-up messages (a CI failure to fix, a rebase, a question). Do what the message says for your own branch only.
