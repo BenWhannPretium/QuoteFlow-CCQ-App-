@@ -14,7 +14,13 @@ Every statement is marked **[verified]** (checked in this repository) or **[unve
 
 ## 0. Before anything: the API's client check is live (Ben)
 
-**Do none of steps 1 to 3 until this is done.** An Entra registration can get tokens for `QuoteFlow-API` as soon as it is created and consented, and before MCP-01 the API accepted a token from any client app **[verified: `apps/api/src/auth/entra.ts` did not read `azp`]**. MCP-01 builds the check (`01-architecture.md` §3.5); this step is deploying it. Test and prod share `QuoteFlow-API` **[verified]**. So Ben first deploys the client check from `11-mcp-agents-plan.md` ("How it fits together") to **test and prod**: a token from an MCP client is treated as an agent request on every route, and a token from any client that is neither the web app nor listed is refused. Ben confirms it by `/api/v1/health` on both sites reporting a commit that contains it.
+**Do none of steps 1 to 3 until this is done.** An Entra registration can get tokens for `QuoteFlow-API` as soon as it is created and consented, and before MCP-01 the API accepted a token from any client app **[verified: `apps/api/src/auth/entra.ts` did not read `azp`]**. MCP-01 builds the check (`01-architecture.md` §3.5); this step is deploying it. With the check, a token from an MCP client is treated as an agent request on every route, and a token from any client that is neither the web app nor listed is refused.
+
+**Test (required).** Ben confirms the check is live on test: `/api/v1/health` on the test site reports a commit that contains MCP-01 (`d4a14e2b`). **Done 2026-12-08** (test reports `beb445d7` and later).
+
+**Prod (not required while prod is not in use; decided by Ben, 2026-12-09).** Test and prod share `QuoteFlow-API` **[verified]**, so a token from a new MCP registration is also good for prod. Prod is not in use, so the registrations may be made before prod has the check. What that leaves open, and the condition that closes it:
+- On 2026-12-09 the prod App Service still answers on an old build (`c471243c`, 2026-11-12, before MCP-01) **[verified by its `/api/v1/health`]**. That build does not read `azp`: someone in an `SG-CCQ-*` group who signs in through an MCP registration could call prod's API with their full roles, decision routes included. Accepted because prod holds no data in use and nobody works in it.
+- **Before anyone uses prod** (UAT, go-live, any real data), prod must be deployed from a `main` that contains MCP-01 and its `/api/v1/health` must show that commit. Any deploy of current `main` does this; no extra step is needed. Until then, stopping the prod App Service closes the gap completely if Ben wants that.
 
 ## 0a. Ben checks next: can he do it himself?
 
@@ -85,7 +91,7 @@ Users are then not asked to consent to QuoteFlow, as with the web app (A7 step 1
 ## 4. What Ben sends back to the repo (not IT)
 
 - The new client ids go into an app setting on test (`ENTRA_MCP_CLIENT_IDS`, comma-separated, empty by default; built in MCP-01 **[verified]**). The API then treats a token from these clients as an **agent** request on every route, whether it comes through `/mcp` or straight to `/api/v1`, and records which client in `audit_event.client_app`.
-- Test and prod share `QuoteFlow-API` (decided 2026-11-02) **[verified]**, so these registrations will serve prod too, and prod needs **no further Entra change**. Prod stays off until D-MCP is decided (`04-decisions-and-risks.md`): its app setting stays empty, so prod refuses every MCP client's token on every route (§0). Opening prod later is setting that value on the prod App Service.
+- Test and prod share `QuoteFlow-API` (decided 2026-11-02) **[verified]**, so these registrations will serve prod too, and prod needs **no further Entra change**. Prod stays off until D-MCP is decided (`04-decisions-and-risks.md`): its app setting stays empty, so once prod runs a build with the client check (required before anyone uses prod, §0) it refuses every MCP client's token on every route. Opening prod later is setting that value on the prod App Service.
 
 ## Why this is safe (for IT's review)
 
