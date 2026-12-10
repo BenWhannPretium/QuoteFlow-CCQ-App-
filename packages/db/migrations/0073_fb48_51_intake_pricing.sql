@@ -5,7 +5,8 @@
 -- Config follows 0056 / 0059 / 0060: a row the business approved (approved_at set) or an Admin edited (it
 -- no longer holds the seeded value) is left alone. On a fresh database the config tables are empty here:
 -- each config statement is a no-op and the seed inserts the same rows. Every statement is safe to re-run.
--- Synthetic data only. No jsonb or array column is added; nothing is dropped or truncated.
+-- Synthetic data only. One jsonb column is added (FB-51 resin_blend, on quote and quote_item), each with its
+-- resin_blend_json text companion for Fabric (rule 10); no array column; nothing is dropped or truncated.
 --
 -- ── FB-48 (N1209-02 to N1209-04, Bailey Schmitt; provisional): colour added, two colour choices, like item.
 -- Two new item columns on quote and quote_item (quote mirrors item 1, as every product field does):
@@ -16,39 +17,37 @@ ALTER TABLE "quote" ADD COLUMN IF NOT EXISTS "like_item_ref" text;--> statement-
 ALTER TABLE "quote_item" ADD COLUMN IF NOT EXISTS "color_added" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "quote_item" ADD COLUMN IF NOT EXISTS "like_item_ref" text;--> statement-breakpoint
 -- FB-48: data.
--- 1. A quote or item that already holds a colorant (any colour but Natural) gets the box ticked, so a
---    rework keeps its colour and Engineering does not read "Colour added: No" beside a custom colour. The
---    colour code itself is not touched (a retired code stays as it is). Only rows still false.
-UPDATE "quote" SET "color_added" = true
-  WHERE "color_type" IS NOT NULL AND "color_type" <> 'NATURAL' AND NOT "color_added";--> statement-breakpoint
-UPDATE "quote_item" SET "color_added" = true
-  WHERE "color_type" IS NOT NULL AND "color_type" <> 'NATURAL' AND NOT "color_added";--> statement-breakpoint
+-- color_added is not inferred for an old quote or item (it reads false): one that holds a colour keeps it,
+-- shown read-only, and its KAM is asked on a rework.
 --
--- 2. The colour list: In-house colour (new, needs the like item) and Custom colour. Natural, Stock white and
+-- 1. The colour list: In-house colour (new, needs the like item) and Custom colour. Natural, Stock white and
 --    Stock black are kept inactive (old quotes keep their label; an Admin can reactivate them) and lose the
---    HDPE / PP restriction. Each entry only while unapproved and still as seeded (label and meta).
-UPDATE "value_list"
-  SET "label" = 'Custom colour', "sort" = 20, "version" = "version" + 1, "updated_at" = now()
-  WHERE "list_key" = 'color_type' AND "code" = 'CUSTOM' AND "approved_at" IS NULL
-    AND "label" = 'Custom color';--> statement-breakpoint
-UPDATE "value_list" AS vl
-  SET "active" = false, "meta" = vl."meta" - 'resins', "sort" = v.sort,
-      "version" = vl."version" + 1, "updated_at" = now()
-  FROM (VALUES
-    ('NATURAL', 'Natural', '{}', 30),
-    ('STOCK_WHITE', 'Stock white', '{"resins":["HDPE","PP"]}', 40),
-    ('STOCK_BLACK', 'Stock black', '{"resins":["HDPE","PP"]}', 50)
-  ) AS v(code, label, meta, sort)
-  WHERE vl."list_key" = 'color_type' AND vl."code" = v.code AND vl."approved_at" IS NULL
-    AND vl."active" AND vl."label" = v.label AND vl."meta" = v.meta::jsonb;--> statement-breakpoint
+--    HDPE / PP restriction. Only where the list is neither approved nor Admin-edited (no entry approved,
+--    none past version 1), so a list is never left half changed. The insert runs first and the updates are
+--    one statement, so each reads the list as it stood before this migration; a re-run is a no-op.
 INSERT INTO "value_list" ("id", "list_key", "code", "label", "sort", "active", "meta", "provisional")
 SELECT
   encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
   'color_type', 'IN_HOUSE', 'In-house colour', 10, true, '{"likeItem":true}'::jsonb, true
 WHERE EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'color_type')
+  AND NOT EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'color_type'
+    AND ("approved_at" IS NOT NULL OR "version" > 1))
 ON CONFLICT ("list_key", "code") DO NOTHING;--> statement-breakpoint
+UPDATE "value_list" AS vl
+  SET "label" = v.new_label, "active" = v.active, "meta" = vl."meta" - 'resins', "sort" = v.sort,
+      "version" = vl."version" + 1, "updated_at" = now()
+  FROM (VALUES
+    ('CUSTOM', 'Custom color', 'Custom colour', '{"freeText":true}', true, 20),
+    ('NATURAL', 'Natural', 'Natural', '{}', false, 30),
+    ('STOCK_WHITE', 'Stock white', 'Stock white', '{"resins":["HDPE","PP"]}', false, 40),
+    ('STOCK_BLACK', 'Stock black', 'Stock black', '{"resins":["HDPE","PP"]}', false, 50)
+  ) AS v(code, label, new_label, meta, active, sort)
+  WHERE vl."list_key" = 'color_type' AND vl."code" = v.code AND vl."active"
+    AND vl."label" = v.label AND vl."meta" = v.meta::jsonb
+    AND NOT EXISTS (SELECT 1 FROM "value_list" o WHERE o."list_key" = 'color_type'
+      AND (o."approved_at" IS NOT NULL OR o."version" > 1));--> statement-breakpoint
 --
--- 3. The help: color_type is reworded only while it holds the seeded words; color_added and like_item_ref
+-- 2. The help: color_type is reworded only while it holds the seeded words; color_added and like_item_ref
 --    are added only where the key is absent (new entries on the left of `||`, so a key the row holds wins).
 UPDATE "app_setting"
   SET "value" = jsonb_set("value", '{color_type}', to_jsonb('In-house colour: a colour Pretium already runs; give the like item so Pricing can read its colour cost. Custom colour: describe it and fill in the colour match form.'::text)),
@@ -64,7 +63,7 @@ UPDATE "app_setting"
   WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
     AND (("value" -> 'color_added') IS NULL OR ("value" -> 'like_item_ref') IS NULL);--> statement-breakpoint
 --
--- 4. The colour match form link (N1209-04): empty until Cait Catanzaro sends it. Inserted only where absent.
+-- 3. The colour match form link (N1209-04): empty until Cait Catanzaro sends it. Inserted only where absent.
 INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
 SELECT encode(
     set_bit(set_bit(overlay(uuid_send(gen_random_uuid())

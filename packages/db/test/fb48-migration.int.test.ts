@@ -11,10 +11,10 @@ import type { Tx } from '../src/client';
  * FB-48 (N1209-02 to N1209-04, provisional) in existing environments.
  *
  * - Two item columns on quote and quote_item: color_added (NOT NULL, false) and like_item_ref.
- * - A quote or item already holding a colorant (any colour but Natural) gets color_added; its colour code,
- *   retired or not, is not touched.
+ * - color_added is never inferred: an old quote or item reads false and keeps its colour code.
  * - The colour list becomes In-house colour and Custom colour; Natural, Stock white and Stock black go
- *   inactive without their resin restriction; only where the entry is unapproved and as seeded.
+ *   inactive without their resin restriction; only where the list is neither approved nor Admin-edited
+ *   (no entry approved, none past version 1), so a list is never left half changed.
  * - The help (color_type reworded, color_added and like_item_ref added) and the colour match form link
  *   (empty, provisional) as the seed; an approved or Admin-edited row is left alone.
  * - A re-run changes nothing; a database with no config is untouched.
@@ -67,7 +67,8 @@ const OLD_HELP =
 async function preFb48(tx: Tx) {
   await tx.execute(sql`delete from value_list where list_key = 'color_type' and code = 'IN_HOUSE'`);
   await tx.execute(sql`
-    update value_list as vl set label = v.label, sort = v.sort, active = true, meta = v.meta::jsonb
+    update value_list as vl set label = v.label, sort = v.sort, active = true, meta = v.meta::jsonb,
+      version = 1, approved_at = null
     from (values
       ('NATURAL', 'Natural', 10, '{}'),
       ('STOCK_WHITE', 'Stock white', 20, '{"resins":["HDPE","PP"]}'),
@@ -101,8 +102,9 @@ const firstItem = async (tx: Tx) =>
   (await raw<{ id: string }>(tx, sql`select id from quote_item order by id limit 1`))[0]!.id;
 
 describe('FB-48 migration (colour added, two colour choices, like item)', () => {
-  it('has two backfills, three colour-list, two help and one setting statement to run', () => {
-    expect(statements).toHaveLength(8);
+  it('has two colour-list, two help and one setting statement to run (no backfill)', () => {
+    expect(statements).toHaveLength(5);
+    expect(DATA).not.toMatch(/SET\s+"color_added"/i);
   });
 
   it('adds the two columns on quote and quote_item', async () => {
@@ -205,31 +207,29 @@ describe('FB-48 migration (colour added, two colour choices, like item)', () => 
     });
   });
 
-  it('leaves an approved or Admin-edited colour entry alone', async () => {
+  it('leaves an approved colour list alone: no In-house colour, nothing retired or renamed', async () => {
     await rolledBack(async (tx) => {
       await preFb48(tx);
-      // Approved: Stock white stays offered with its restriction.
       await tx.execute(sql`
         update value_list set approved_at = now()
         where list_key = 'color_type' and code = 'STOCK_WHITE'`);
-      // Admin-edited: the Admin renamed Custom and Natural.
-      await tx.execute(sql`
-        update value_list set label = 'Custom (describe)', version = version + 1
-        where list_key = 'color_type' and code = 'CUSTOM'`);
+      const before = await colours(tx);
+      await runMigration(tx);
+      expect(await colours(tx)).toEqual(before);
+    });
+  });
+
+  it('leaves an Admin-edited colour list alone: no In-house colour, nothing retired or renamed', async () => {
+    await rolledBack(async (tx) => {
+      await preFb48(tx);
+      // The Admin renamed Natural only; the list is no longer as seeded, so none of it changes.
       await tx.execute(sql`
         update value_list set label = 'Natural (no colorant)', version = version + 1
         where list_key = 'color_type' and code = 'NATURAL'`);
+      const before = await colours(tx);
       await runMigration(tx);
-      const byCode = Object.fromEntries((await colours(tx)).map((e) => [e.code, e]));
-      expect(byCode.STOCK_WHITE).toMatchObject({
-        label: 'Stock white',
-        active: true,
-        meta: { resins: ['HDPE', 'PP'] },
-      });
-      expect(byCode.CUSTOM).toMatchObject({ label: 'Custom (describe)', sort: 40 });
-      expect(byCode.NATURAL).toMatchObject({ label: 'Natural (no colorant)', active: true });
-      expect(byCode.STOCK_BLACK).toMatchObject({ active: false, meta: {} });
-      expect(byCode.IN_HOUSE).toMatchObject({ label: 'In-house colour', active: true });
+      expect(await colours(tx)).toEqual(before);
+      expect((await colours(tx)).map((e) => e.code)).not.toContain('IN_HOUSE');
     });
   });
 
@@ -262,43 +262,23 @@ describe('FB-48 migration (colour added, two colour choices, like item)', () => 
     });
   });
 
-  it('ticks "colour added" on a quote or item holding a colorant, and keeps every colour code', async () => {
+  it('never infers "colour added": an old quote or item keeps false and its colour code', async () => {
     await rolledBack(async (tx) => {
       const q = await firstQuote(tx);
       const i = await firstItem(tx);
-      const others = await raw<{ id: string }>(
-        tx,
-        sql`select id from quote where id <> ${q} order by quote_number limit 3`,
-      );
-      const [natural, retired, none] = others.map((o) => o.id);
       await tx.execute(
         sql`update quote set color_added = false, color_type = 'CUSTOM' where id = ${q}`,
-      );
-      await tx.execute(
-        sql`update quote set color_added = false, color_type = 'NATURAL' where id = ${natural}`,
-      );
-      await tx.execute(
-        sql`update quote set color_added = false, color_type = 'STOCK_BLACK' where id = ${retired}`,
-      );
-      await tx.execute(
-        sql`update quote set color_added = false, color_type = null where id = ${none}`,
       );
       await tx.execute(
         sql`update quote_item set color_added = false, color_type = 'STOCK_WHITE' where id = ${i}`,
       );
       await runMigration(tx);
-      const rows = await raw<{ id: string; color_type: string | null; color_added: boolean }>(
-        tx,
-        sql`select id, color_type, color_added from quote where id in (${q}, ${natural}, ${retired}, ${none})`,
+      expect(await raw(tx, sql`select color_type, color_added from quote where id = ${q}`)).toEqual(
+        [{ color_type: 'CUSTOM', color_added: false }],
       );
-      const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-      expect(byId[q]).toMatchObject({ color_type: 'CUSTOM', color_added: true });
-      expect(byId[natural!]).toMatchObject({ color_type: 'NATURAL', color_added: false });
-      expect(byId[retired!]).toMatchObject({ color_type: 'STOCK_BLACK', color_added: true });
-      expect(byId[none!]).toMatchObject({ color_type: null, color_added: false });
       expect(
         await raw(tx, sql`select color_type, color_added from quote_item where id = ${i}`),
-      ).toEqual([{ color_type: 'STOCK_WHITE', color_added: true }]);
+      ).toEqual([{ color_type: 'STOCK_WHITE', color_added: false }]);
     });
   });
 

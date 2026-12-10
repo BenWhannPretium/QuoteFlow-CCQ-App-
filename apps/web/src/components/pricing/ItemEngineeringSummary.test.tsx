@@ -183,6 +183,15 @@ describe('the rows', () => {
     ]);
   });
 
+  it('an item from before FB-48 that keeps its colour reads its colour, not "Colour added: No"', () => {
+    const q = quote(
+      [item(1, { colorAdded: false, colorLabel: 'Custom colour' }), item(2, { colorAdded: false })],
+      [{ review: null }, { review: null }],
+    );
+    expect(row(q, 'colour')!.cells).toEqual(['Custom colour', null]);
+    expect(row(q, 'colour-added')!.cells).toEqual([null, 'No']);
+  });
+
   it('a row with no value on any item is left out; Preform always shows', () => {
     const q = quote([item(1)], [{ review: null }]);
     const keys = engineeringSummaryRows(q, config).map((r) => r.key);

@@ -146,8 +146,16 @@ export function engineeringSummaryRows(quote: QuoteDetail, config: Config): Summ
     {
       key: 'colour-added',
       label: 'Colour added',
+      // FB-48: "No" only when no colour is held. An item from before FB-48 that keeps its colour was never
+      // asked (color_added is not inferred), so its colour shows and this cell is left empty.
       cells: quote.items.map((item) =>
-        item.colorAdded === undefined ? null : item.colorAdded ? 'Yes' : 'No',
+        item.colorAdded === undefined
+          ? null
+          : item.colorAdded
+            ? 'Yes'
+            : item.colorLabel
+              ? null
+              : 'No',
       ),
     },
     {
