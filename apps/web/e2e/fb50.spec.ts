@@ -8,7 +8,7 @@ import { freeOpportunities, isoDaysFromNow, signOffCapacity, submitQuote } from 
 // FB-50 (Dec 9 pricing walkthrough, N1209-07 to N1209-09): Pricing's "Engineering summary" on the Quoting
 // tab, one column per item: plant, machine, cavitation, cycle time, Assumed effectiveness (OEE) %,
 // Utilization after (%), resin, PCR, colour and the preform line (Not used, Used …, Not entered yet).
-// Checked at 1366 × 768 and 390 px, light and dark, axe. Synthetic data only (SF_MODE=fake).
+// Checked at 1366 × 768 and 390 px, light and dark, axe; and at 320 px, no sideways scroll. Synthetic data only (SF_MODE=fake).
 
 const item = (key: string, label: string, over: Record<string, unknown> = {}) => ({
   key,
@@ -144,6 +144,14 @@ test('Pricing reads every item side by side, with the preform line and the OEE n
   await expect(stacked).toContainText('Not used');
   // The stacked layout is checked by axe too (checkLayouts runs axe at the wide size).
   expect(await seriousViolations(page)).toEqual([]);
+
+  // 320 px (ground rules): the stacked card still shows and nothing scrolls sideways.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(stacked).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    'no sideways scroll at 320 px',
+  ).toBe(true);
 });
 
 test('Finance does not see the card', async ({ page, request }) => {
