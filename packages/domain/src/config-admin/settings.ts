@@ -64,6 +64,18 @@ import {
 } from '../model-summary';
 import { COMMENT_EMAIL_COLLAPSE_MINUTES_MAX } from '../notifications/events';
 import {
+  STALLED_REMINDER_AFTER_DAYS_SETTING,
+  STALLED_REMINDER_HOUR_SETTING,
+  STALLED_REMINDER_MAX_SETTING,
+  STALLED_REMINDER_REPEAT_DAYS_SETTING,
+  STALLED_REMINDERS_ENABLED_SETTING,
+  parseStalledReminderAfterDays,
+  parseStalledReminderHour,
+  parseStalledReminderMax,
+  parseStalledReminderRepeatDays,
+  parseStalledRemindersEnabled,
+} from '../notifications/stalled';
+import {
   OFFER_MOLD_CHARGE_SOURCES,
   parseOfferMoldChargeSource,
   parseOfferLetterBlockIfCostingChanged,
@@ -1065,6 +1077,42 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Capacity evidence rows each item needs before capacity can be approved (0 = no check)',
     'integer',
     notNull('capacity_signoff_min_evidence_per_item', parseCapacitySignoffMinEvidence),
+  ),
+  // FB-47 (N1208-07; provisional, seeded off): reminders for stalled items, in-app only.
+  spec(
+    STALLED_REMINDERS_ENABLED_SETTING,
+    'notifications',
+    'Remind whoever has the move when a quote has sat in its stage too long (in-app only; off = no reminders)',
+    'boolean',
+    notNull(STALLED_REMINDERS_ENABLED_SETTING, parseStalledRemindersEnabled),
+  ),
+  spec(
+    STALLED_REMINDER_AFTER_DAYS_SETTING,
+    'notifications',
+    'Business days in a stage before the first reminder, by stage key (a stage not listed is never reminded)',
+    'numberMap',
+    notNull(STALLED_REMINDER_AFTER_DAYS_SETTING, parseStalledReminderAfterDays),
+  ),
+  spec(
+    STALLED_REMINDER_REPEAT_DAYS_SETTING,
+    'notifications',
+    'Business days between reminders for the same quote and stage',
+    'integer',
+    notNull(STALLED_REMINDER_REPEAT_DAYS_SETTING, parseStalledReminderRepeatDays),
+  ),
+  spec(
+    STALLED_REMINDER_MAX_SETTING,
+    'notifications',
+    'Most reminders for one quote in one stage',
+    'integer',
+    notNull(STALLED_REMINDER_MAX_SETTING, parseStalledReminderMax),
+  ),
+  spec(
+    STALLED_REMINDER_HOUR_SETTING,
+    'notifications',
+    'Hour of the day (US Central, 0 to 23) the daily reminder run starts',
+    'integer',
+    notNull(STALLED_REMINDER_HOUR_SETTING, parseStalledReminderHour),
   ),
 ];
 

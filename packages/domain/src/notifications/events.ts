@@ -296,6 +296,14 @@ export const NOTIFICATION_EVENTS: readonly NotificationEventDef[] = [
     email: 'none',
   },
   {
+    // FB-47 (N1208-07; provisional, `stalled_reminders_enabled` seeded off): in-app only, never emailed.
+    type: 'quote.stalled_reminder',
+    label: 'A quote has waited on you too long',
+    description:
+      'Whoever has the move on a quote (the assigned engineer, production scheduler or pricer, the KAM, or the role that assigns or decides): the quote has been in its stage longer than the configured number of business days. In-app only.',
+    email: 'none',
+  },
+  {
     // FB-29: one notice per Admin per failed outbox row (its dedupe key is the row id).
     type: 'sf_writeback.failed',
     label: 'A Salesforce write-back failed',

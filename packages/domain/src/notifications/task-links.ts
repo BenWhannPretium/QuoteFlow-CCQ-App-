@@ -157,6 +157,8 @@ export const NOTIFICATION_TASK_TARGETS: Readonly<Record<string, TargetRule>> = {
   'integration.failed': BARE,
   'notification.delivery_failed': BARE,
   'sf_writeback.failed': BARE,
+  // FB-47: a reminder that the quote has waited too long: the quote, on the reader's own tab.
+  'quote.stalled_reminder': BARE,
 };
 
 /**
@@ -186,6 +188,8 @@ export const BARE_QUOTE_NOTIFICATION_TYPES: Readonly<Record<string, string>> = {
   'integration.failed': 'Not about one quote.',
   'notification.delivery_failed': 'Not about one quote.',
   'sf_writeback.failed': 'Not about one quote.',
+  'quote.stalled_reminder':
+    'A reminder for whoever has the move; the quote opens on their own tab, where the next step is.',
 };
 
 /** Where a notification of `type` opens (a type not in the table opens the bare quote). */
