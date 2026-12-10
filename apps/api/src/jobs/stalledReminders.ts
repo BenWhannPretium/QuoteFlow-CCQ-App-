@@ -263,12 +263,12 @@ export interface StalledRemindersScheduler {
 }
 
 /**
- * In-process schedule: every `checkMinutes` it asks whether today's run is due (from the configured hour,
- * US Central) and runs it once per day. `checkMinutes` 0 = no schedule.
+ * In-process schedule: every `checkSeconds` it asks whether today's run is due (from the configured hour,
+ * US Central) and runs it once per day. `checkSeconds` 0 = no schedule.
  */
 export function createStalledRemindersScheduler(
   deps: StalledRemindersDeps,
-  checkMinutes: number,
+  checkSeconds: number,
 ): StalledRemindersScheduler {
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<StalledRemindersResult> | null = null;
@@ -300,8 +300,8 @@ export function createStalledRemindersScheduler(
     runNow,
     tick,
     start() {
-      if (checkMinutes <= 0 || timer) return;
-      timer = setInterval(() => void tick(), checkMinutes * 60_000);
+      if (checkSeconds <= 0 || timer) return;
+      timer = setInterval(() => void tick(), checkSeconds * 1000);
       timer.unref();
     },
     async stop() {

@@ -678,7 +678,7 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
             },
             ...(deps.now ? { now: deps.now } : {}),
           },
-          config.STALLED_REMINDER_CHECK_MINUTES,
+          config.STALLED_REMINDER_CHECK_SECONDS,
         )
       : null;
   app.decorate('stalledReminders', stalledReminders);

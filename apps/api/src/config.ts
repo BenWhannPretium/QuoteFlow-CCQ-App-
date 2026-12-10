@@ -149,11 +149,11 @@ const EnvSchema = z
      */
     VALIDITY_EXPIRY_INTERVAL_HOURS: z.coerce.number().int().min(0).max(168).default(24),
     /**
-     * FB-47: minutes between checks for the daily stalled-item reminder run (it runs once a day from
+     * FB-47: seconds between checks for the daily stalled-item reminder run (it runs once a day from
      * `stalled_reminder_hour_central`, and only while `stalled_reminders_enabled` is on); 0 disables the
      * schedule (tests run it by hand).
      */
-    STALLED_REMINDER_CHECK_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
+    STALLED_REMINDER_CHECK_SECONDS: z.coerce.number().int().min(0).max(86_400).default(900),
 
     /**
      * B-16 attachments. sharepoint = Graph, app-only, Sites.Selected on the CCQ site (the target, M7);
