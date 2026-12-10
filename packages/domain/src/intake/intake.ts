@@ -6,6 +6,7 @@ import {
   inapplicableStockHoldFields,
   isSharedFunding,
 } from './commercial-inputs';
+import { distributorIssues } from './distributor';
 import { guardrailWarning, INTAKE_GUARDRAILS_OFF, intakeGuardrailsSchema } from './guardrails';
 import { isItemField, itemName } from './items';
 import {
@@ -138,6 +139,12 @@ export const intakeConfigSchema = z
      * optional, unticked box). Off: the answer is not shown and not stored (cleared at submit).
      */
     channelConflictCheckEnabled: z.boolean().default(false),
+    /**
+     * FB-49 (N1209-05, provisional): the Salesforce account ids Pretium treats as distributors (app_setting
+     * `intake_distributor_account_ids`, seeded empty), in their 15-character form. A listed account is a
+     * distributor whatever the KAM's box says; the end user is then required.
+     */
+    distributorAccountIds: z.array(z.string()).default([]),
     /**
      * FB-09 (F-019, D-016 default, provisional): longest packaging note (characters) for a NEW edit
      * (app_setting `intake_free_text_max_length`). An older, longer value stays readable.
@@ -962,6 +969,8 @@ function evaluateIntakeFlat(
 
   blocking.push(...needByDateIssues(values, now));
   blocking.push(...productFactIssues(values, config));
+  // FB-49 (N1209-05): a distributor customer needs the end user.
+  blocking.push(...distributorIssues(values, config));
   blocking.push(...subMarketIssues(values, config));
   blocking.push(...listValueIssues(values, config, keep));
   blocking.push(...moldAndLinkIssues(values));

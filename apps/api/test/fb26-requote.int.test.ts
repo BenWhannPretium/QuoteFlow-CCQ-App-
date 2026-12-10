@@ -111,6 +111,9 @@ async function request(sfOpportunityId: string): Promise<IntakeDraftData> {
     quoteNeededBy: addCalendarDays(today(), 60),
     description: 'Synthetic re-quote test',
     commentsForEngineering: 'Same tooling as the last quote',
+    // FB-49: the distributor flag and the end user are copied by a re-quote.
+    customerIsDistributor: true,
+    endUserName: 'Synthetic Retail Brand',
   };
 }
 
@@ -354,6 +357,8 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       subMarket: 'FOOD_SNACKS',
       description: 'Synthetic re-quote test',
       commentsForEngineering: 'Same tooling as the last quote',
+      customerIsDistributor: true,
+      endUserName: 'Synthetic Retail Brand',
     });
     expect(draft.data.quoteNeededBy).toBeUndefined();
     expect(draft.data.items).toHaveLength(1);

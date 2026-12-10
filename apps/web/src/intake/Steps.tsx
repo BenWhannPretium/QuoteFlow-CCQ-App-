@@ -7,6 +7,8 @@ import {
 } from '@ccq/contracts';
 import {
   activeFollowUps,
+  customerIsDistributor,
+  distributorForcedByList,
   INTAKE_TEXT_LIMITS,
   isDeliveredPrice,
   isNonStandardPaymentTerms,
@@ -210,6 +212,13 @@ const ADDRESS_PARTS: { key: keyof IntakeAddress; label: string; autoComplete: st
 export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
   const customer = data.customer ?? { status: 'existing' as const };
   const notYetCustomer = customer.status === 'not_yet_established';
+  // FB-49 (N1209-05): a listed account is a distributor whatever the box says (ticked and locked).
+  const distributorValues = {
+    customer_is_distributor: data.customerIsDistributor,
+    customer: { sf_account_id: customer.sfAccountId },
+  };
+  const distributorListed = distributorForcedByList(distributorValues, cfg.intake);
+  const distributor = customerIsDistributor(distributorValues, cfg.intake);
   const hasDefault = Boolean(formatAddress(data.shipToDefault));
   // FB-15 (W13-01 d): a changed destination opens with its reason box, so "Fix" has a field to land on.
   const [editingShipTo, setEditingShipTo] = useState(
@@ -278,6 +287,43 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             {cfg.help.customer}
           </p>
         )}
+        {/* FB-49 (N1209-05, provisional): a distributor needs the end user. A listed account is one. */}
+        <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
+          <input
+            id={fid('customer_is_distributor')}
+            type="checkbox"
+            className="size-5"
+            aria-describedby={
+              [
+                cfg.help.customer_is_distributor ? `${fid('customer_is_distributor')}-help` : '',
+                distributorListed ? `${fid('customer_is_distributor')}-listed` : '',
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            checked={distributor}
+            disabled={distributorListed}
+            onChange={(e) => update({ customerIsDistributor: e.target.checked })}
+          />
+          {FIELD_META.customer_is_distributor!.label}
+        </label>
+        {distributorListed && (
+          <p
+            id={`${fid('customer_is_distributor')}-listed`}
+            className="-mt-3 pl-8 text-sm"
+            data-testid="distributor-listed"
+          >
+            Pretium treats this customer as a distributor.
+          </p>
+        )}
+        {cfg.help.customer_is_distributor && (
+          <p
+            id={`${fid('customer_is_distributor')}-help`}
+            className="text-muted-foreground -mt-3 pl-8 text-xs"
+          >
+            {cfg.help.customer_is_distributor}
+          </p>
+        )}
         {/* FB-34 (N1201-02, provisional): optional free text; not read from or written to Salesforce. */}
         <div className="grid gap-4 sm:grid-cols-2">
           {(
@@ -289,11 +335,14 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             const invalid = evaluation.blocking.find(
               (b) => b.code === 'INVALID_VALUE' && b.field === field,
             );
+            // FB-49: the end user is required while the customer is a distributor.
+            const required = field === 'end_user_name' && distributor;
             return (
-              <Field key={field} {...meta(cfg, field)}>
+              <Field key={field} {...meta(cfg, field)} required={required}>
                 <Input
                   id={fid(field)}
                   data-testid={`intake-${field.replaceAll('_', '-')}`}
+                  aria-required={required || undefined}
                   aria-describedby={cfg.help[field] ? `${fid(field)}-help` : undefined}
                   aria-invalid={Boolean(invalid) || undefined}
                   maxLength={cfg.intake.endUserDistributorMaxLength}
@@ -2698,6 +2747,16 @@ export function ReviewStep({
             ? `${data.customer.name} (${data.customer.status === 'existing' ? 'Pretium customer' : 'not yet a Pretium customer'})`
             : null,
         ],
+        // FB-49 (N1209-05): a distributor (the KAM's box, or a listed account).
+        ...(customerIsDistributor(
+          {
+            customer_is_distributor: data.customerIsDistributor,
+            customer: { sf_account_id: data.customer?.sfAccountId },
+          },
+          cfg.intake,
+        )
+          ? ([['Distributor', 'Yes']] as ReviewRow[])
+          : []),
         // FB-34 (N1201-02).
         ['End user', data.endUserName],
         ['Distributor or filler', data.distributorOrFillerName],

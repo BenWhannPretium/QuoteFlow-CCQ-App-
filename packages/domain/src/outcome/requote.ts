@@ -120,6 +120,8 @@ export const REQUOTE_COPIED_FIELDS = [
   // FB-34 (N1201-02): the end user and the distributor or filler.
   'endUserName',
   'distributorOrFillerName',
+  // FB-49 (N1209-05): whether the customer is a distributor (a listed account is one anyway).
+  'customerIsDistributor',
   'market',
   'subMarket',
   'description',

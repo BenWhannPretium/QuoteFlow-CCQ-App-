@@ -169,4 +169,6 @@ export const PUBLIC_SETTING_KEYS = [
   'eng_like_item_max_length',
   // FB-48 (N1209-04; provisional, empty): the colour match form link beside a custom colour.
   'color_match_form_url',
+  // FB-49 (N1209-05): the accounts treated as distributors (the wizard ticks and locks the box).
+  'intake_distributor_account_ids',
 ] as const;

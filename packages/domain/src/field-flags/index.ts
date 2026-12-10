@@ -45,6 +45,7 @@ export const FLAGGABLE_INTAKE_FIELDS: Readonly<Record<string, FieldFlagLevel>> =
   market: 'request',
   end_user_name: 'request',
   distributor_or_filler_name: 'request',
+  customer_is_distributor: 'request',
   ship_to: 'request',
   requested_payment_terms: 'request',
   tooling_funding_model: 'request',

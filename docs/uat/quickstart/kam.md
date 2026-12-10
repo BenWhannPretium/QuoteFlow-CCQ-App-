@@ -24,7 +24,7 @@
 
 - Every quote starts from a Salesforce opportunity. Put everything quoted together in one quote, as items. If the opportunity already has an active quote, you are warned and can still start a separate one.
 - You no longer pick the plant, the engineer or the priority. Engineering decides the plant and engineer. The priority score is calculated and advisory.
-- The customer is the Salesforce Account on the opportunity. You don't create customer accounts: tick **Not yet a Pretium customer (no ERP account)** if that applies. Beside it, **End user** (the brand the product is for) and **Distributor or filler** are optional.
+- The customer is the Salesforce Account on the opportunity. You don't create customer accounts: tick **Not yet a Pretium customer (no ERP account)** if that applies. Beside it, **End user** (the brand the product is for) and **Distributor or filler** are optional, except that a distributor customer needs the end user: tick **The customer is a distributor** when the customer resells (an account Pretium lists as a distributor is ticked for you and cannot be unticked).
 - You give **Quote needed by** and **Product needed by** dates. The Salesforce close date is shown but not typed.
 - You can't change the priority tier. Ask your sales leader to override it.
 - The customer's offer letter comes from the approved quote: no retyping, and no price typed by hand.

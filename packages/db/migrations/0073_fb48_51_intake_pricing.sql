@@ -76,4 +76,39 @@ FROM (VALUES
    'FB-48 (N1209-04): the colour match form a KAM fills in for a custom colour: the Power Portal link Salesforce already shows when its custom-colour box is ticked. Empty or an https URL. While set, the intake shows "Fill in the colour match form" (opens in a new tab) beside a custom colour; while empty it shows only "Pricing uses it to cost the custom colour." The link is never put in a notification or a PDF. Provisional and empty: waits on Cait Catanzaro to send the link.')
 ) AS s(key, value, description)
 WHERE EXISTS (SELECT 1 FROM "app_setting")
-ON CONFLICT ("key") DO NOTHING;
+ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
+--
+-- ── FB-49 (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt; provisional): a distributor needs the end user.
+-- quote.customer_is_distributor boolean NOT NULL DEFAULT false: the KAM's "The customer is a distributor",
+-- or an account on intake_distributor_account_ids (then always true). Existing quotes read false; the rule
+-- bites only on an intake submitted from now on.
+ALTER TABLE "quote" ADD COLUMN IF NOT EXISTS "customer_is_distributor" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+-- FB-49: data.
+-- 1. The distributor account list: empty until Lawrence Monroe and Bailey Schmitt supply it. Only where absent.
+INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
+SELECT encode(
+    set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+      placing substring(int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3)
+      FROM 1 FOR 6), 52, 1), 53, 1),
+    'hex')::uuid, s.key, s.value::jsonb, s.description, true
+FROM (VALUES
+  ('intake_distributor_account_ids', '[]',
+   'FB-49 (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt): the Salesforce account ids (15 or 18 characters) Pretium treats as distributors. For a listed account the intake ticks "The customer is a distributor" and the KAM cannot untick it; while a customer is a distributor the end user is required at submit, so Pretium does not quote its own direct business, or another distributor''s, through a distributor. Any other customer can be marked by the KAM. Empty = no account listed (only the KAM''s box). Provisional and empty: waits on Lawrence Monroe and Bailey Schmitt for the list; later this may come from Salesforce (an account type), if the Salesforce owner confirms one exists.')
+) AS s(key, value, description)
+WHERE EXISTS (SELECT 1 FROM "app_setting")
+ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
+--
+-- 2. The help: end_user_name says when it is required (only while it holds 0060's words); the box's help
+--    is added where the key is absent.
+UPDATE "app_setting"
+  SET "value" = jsonb_set("value", '{end_user_name}', to_jsonb('The brand or company the product is for, when that is not the customer (for example a retail brand). Required when the customer is a distributor.'::text)),
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND "value" ->> 'end_user_name' = 'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.';--> statement-breakpoint
+UPDATE "app_setting"
+  SET "value" = jsonb_build_object(
+        'customer_is_distributor', 'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.'
+      ) || "value",
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND ("value" -> 'customer_is_distributor') IS NULL;

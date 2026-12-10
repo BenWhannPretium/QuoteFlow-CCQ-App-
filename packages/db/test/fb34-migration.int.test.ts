@@ -61,6 +61,12 @@ const SETTINGS = {
   },
 } as const;
 const HELP_KEYS = ['end_user_name', 'distributor_or_filler_name'] as const;
+/** What 0060 writes. FB-49 (migration 0073) later rewords end_user_name ("Required when … a distributor"). */
+const FB34_HELP: Record<(typeof HELP_KEYS)[number], string> = {
+  end_user_name:
+    'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+  distributor_or_filler_name: INTAKE_FIELD_HELP.distributor_or_filler_name!,
+};
 
 const setting = async (tx: Tx, key: string) =>
   (
@@ -237,7 +243,7 @@ describe('0060 FB-34', () => {
       }
       expect(INTAKE_CHANNEL_CONFLICT_CHECK_ENABLED).toBe(false);
       const h = await help(tx);
-      for (const k of HELP_KEYS) expect(h[k]).toBe(INTAKE_FIELD_HELP[k]);
+      for (const k of HELP_KEYS) expect(h[k]).toBe(FB34_HELP[k]);
       // Running it again changes nothing.
       const before = await raw(tx, sql`select key, value, version from app_setting order by key`);
       await runMigration(tx);

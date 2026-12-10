@@ -258,6 +258,8 @@ export const QuoteIntakeFacts = z.object({
   /** FB-34 (N1201-02, provisional): the end user and the distributor or filler (optional free text). */
   endUserName: z.string().nullable(),
   distributorOrFillerName: z.string().nullable(),
+  /** FB-49 (N1209-05): the customer is a distributor (the KAM's box, or a listed account). */
+  customerIsDistributor: z.boolean().default(false),
   /**
    * FB-34 (N1201-04, provisional): each item's "No channel conflict confirmed" answer, only while
    * `intake_channel_conflict_check_enabled` is on and only for an item that has one (true or false).

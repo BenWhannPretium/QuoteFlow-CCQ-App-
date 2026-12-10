@@ -176,7 +176,7 @@ export function intakeSchemaView(config: PublicConfigResponse) {
       : [];
   return {
     howToRead:
-      'draftFields is the JSON Schema of the fields you may set. A field listed in lists takes only one of its codes (an array of codes when many is true); a code with meta.freeText needs the matching "…Custom" or "…Other" description; subMarket codes belong to the market in their meta.market. colorType is set only with colorAdded true (custom colour: colorDescription), and a colour code with meta.likeItem needs likeItemRef. Fields with where "item" go on an item in items.',
+      'draftFields is the JSON Schema of the fields you may set. A field listed in lists takes only one of its codes (an array of codes when many is true); a code with meta.freeText needs the matching "…Custom" or "…Other" description; subMarket codes belong to the market in their meta.market. colorType is set only with colorAdded true (custom colour: colorDescription), and a colour code with meta.likeItem needs likeItemRef. With customerIsDistributor true (or an account on intake_distributor_account_ids) endUserName is required. Fields with where "item" go on an item in items.',
     draftFields: draftJsonSchema(),
     lists,
     settings,

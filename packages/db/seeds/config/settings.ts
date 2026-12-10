@@ -90,6 +90,8 @@ import {
   STALLED_REMINDER_REPEAT_DAYS_SETTING,
   STALLED_REMINDERS_ENABLED_SETTING,
   COLOR_MATCH_FORM_URL_SEED,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
   COLOR_MATCH_FORM_URL_SETTING,
 } from '@ccq/domain';
 
@@ -344,10 +346,14 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
   // FB-34 (N1201-02, provisional): migration 0060 adds these where the key is absent.
+  // FB-49 (N1209-05): "Optional." became "Required when the customer is a distributor." (migration 0073).
   end_user_name:
-    'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+    'The brand or company the product is for, when that is not the customer (for example a retail brand). Required when the customer is a distributor.',
   distributor_or_filler_name:
     'Who the customer buys through, or who fills the product, when that applies. Optional.',
+  // FB-49 (N1209-05, provisional): migration 0073 adds it where the key is absent.
+  customer_is_distributor:
+    'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
   packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
@@ -646,6 +652,16 @@ export const FB48_SETTINGS: readonly { key: string; value: unknown; description:
     key: COLOR_MATCH_FORM_URL_SETTING,
     value: COLOR_MATCH_FORM_URL_SEED,
     description: COLOR_MATCH_FORM_URL_DESCRIPTION,
+  },
+];
+
+export const INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION =
+  'FB-49 (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt): the Salesforce account ids (15 or 18 characters) Pretium treats as distributors. For a listed account the intake ticks "The customer is a distributor" and the KAM cannot untick it; while a customer is a distributor the end user is required at submit, so Pretium does not quote its own direct business, or another distributor\'s, through a distributor. Any other customer can be marked by the KAM. Empty = no account listed (only the KAM\'s box). Provisional and empty: waits on Lawrence Monroe and Bailey Schmitt for the list; later this may come from Salesforce (an account type), if the Salesforce owner confirms one exists.';
+export const FB49_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+    value: [...INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED],
+    description: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION,
   },
 ];
 
@@ -1225,6 +1241,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB47_SETTINGS,
   // ── FB-48 (N1209-04): the colour match form link. Provisional, empty; the FB-48 to FB-51 migration.
   ...FB48_SETTINGS,
+  ...FB49_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

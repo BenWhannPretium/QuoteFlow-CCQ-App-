@@ -45,6 +45,10 @@ import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
 import { parseFinalReviewHiddenWarnings } from '../final-review/warnings';
 import { COLOR_MATCH_FORM_URL_SETTING, parseColorMatchFormUrl } from '../intake/colour';
+import {
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+  intakeDistributorAccountIdsSchema,
+} from '../intake/distributor';
 import { intakeGuardrailsSchema } from '../intake/guardrails';
 import { intakeConfigSchema } from '../intake/intake';
 import {
@@ -524,6 +528,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Colour match form link shown beside a custom colour (blank = not shown; https only)',
     'text',
     parseColorMatchFormUrl,
+  ),
+  // FB-49 (N1209-05; provisional, seeded []): the accounts treated as distributors (end user required).
+  spec(
+    INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+    'intake',
+    'Salesforce account ids Pretium treats as distributors: the intake then requires the end user, and the KAM cannot untick "The customer is a distributor" (empty = none listed)',
+    'json',
+    z_(INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING, intakeDistributorAccountIdsSchema),
   ),
   // FB-09 (F-019, D-016 default, provisional): cap for new edits of the packaging note.
   spec(

@@ -68,6 +68,8 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   // FB-34 (N1201-02, N1201-04).
   end_user_name: { label: 'End user', step: 2 },
   distributor_or_filler_name: { label: 'Distributor or filler', step: 2 },
+  // FB-49 (N1209-05).
+  customer_is_distributor: { label: 'The customer is a distributor', step: 2 },
   no_channel_conflict_confirmed: {
     label: 'No conflict with existing sales channels or distribution agreements for this product',
     step: 3,

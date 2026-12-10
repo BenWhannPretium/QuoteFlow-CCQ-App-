@@ -200,6 +200,16 @@ export function intakeFactItems(
         </span>
       ) : null,
     },
+    // FB-49 (N1209-05): shown only for a distributor customer (the end user is then required).
+    ...(f.customerIsDistributor
+      ? [
+          {
+            id: 'customer-is-distributor',
+            label: 'Distributor',
+            value: <span data-testid="fact-customer-is-distributor">Yes</span>,
+          },
+        ]
+      : []),
     // FB-34 (N1201-02): who the product is for, and the distributor or filler (optional free text).
     {
       id: 'end-user',
@@ -278,6 +288,7 @@ export const INTAKE_FACT_FLAG_KEYS: Readonly<Record<string, string>> = {
   'quote-needed-by': 'quote_needed_by',
   'product-needed-by': 'product_needed_by',
   variants: 'quote_variants_note',
+  'customer-is-distributor': 'customer_is_distributor',
   'end-user': 'end_user_name',
   'distributor-or-filler': 'distributor_or_filler_name',
   'channel-conflict': 'no_channel_conflict_confirmed',

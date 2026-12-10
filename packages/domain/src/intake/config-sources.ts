@@ -1,3 +1,4 @@
+import { parseIntakeDistributorAccountIds } from './distributor';
 import { parseIntakeGuardrails } from './guardrails';
 import { INTAKE_LIST_FIELDS, parseIntakeConfig, type IntakeConfig } from './intake';
 import { CUSTOM_LIST_FIELDS, LEGACY_FOLLOW_UP_NAMES } from './product-facts';
@@ -30,6 +31,8 @@ export const INTAKE_SETTING_KEYS = [
   // FB-34 (N1201-02, N1201-04; provisional): the end user / distributor limit, the channel check (off).
   'intake_end_user_distributor_max_length',
   'intake_channel_conflict_check_enabled',
+  // FB-49 (N1209-05, provisional, seeded []): the accounts treated as distributors.
+  'intake_distributor_account_ids',
 ] as const;
 
 export interface IntakeListEntry {
@@ -68,6 +71,8 @@ export function intakeConfigFromSources({ settings: s, lists }: IntakeConfigSour
     ...optional('endUserDistributorMaxLength', num('intake_end_user_distributor_max_length')),
     // FB-34 (N1201-04): only a stored `true` turns the check on; anything else leaves it off.
     channelConflictCheckEnabled: s.intake_channel_conflict_check_enabled === true,
+    // FB-49 (N1209-05): the listed distributor accounts (an unreadable value lists none).
+    distributorAccountIds: parseIntakeDistributorAccountIds(s.intake_distributor_account_ids),
     ...optional(
       'minSpecExemptClasses',
       Array.isArray(s.intake_min_spec_exempt_classes)

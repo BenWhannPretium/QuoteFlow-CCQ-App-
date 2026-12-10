@@ -59,6 +59,7 @@ import {
   activeQuoteWarning,
   asksScopeChange,
   availableActions,
+  customerIsDistributor,
   decideActiveQuotes,
   evaluateIntake,
   intakeListValueIssues,
@@ -940,6 +941,8 @@ export class IntakeService {
       // FB-34 (N1201-02): optional free text (length checked by the domain).
       endUserName: values.end_user_name,
       distributorOrFillerName: values.distributor_or_filler_name,
+      // FB-49 (N1209-05): the KAM's box, or a listed distributor account (always true then).
+      customerIsDistributor: customerIsDistributor(values, config),
       rfpLink: values.rfp_link,
       // FB-11 (D-032): commercial inputs. Freight is kept only for a delivered price; the "Other"
       // description only for Other. The funding answer defaults to the list's default ("Not discussed"),
@@ -1031,6 +1034,7 @@ export class IntakeService {
           version: reworkOf.version,
           market: reworkOf.market,
           subMarket: reworkOf.subMarket,
+          customerIsDistributor: reworkOf.customerIsDistributor,
         },
         after: {
           event: 'quote.resubmitted',
@@ -1038,6 +1042,8 @@ export class IntakeService {
           draftId: draft.id,
           market: quote.market,
           subMarket: quote.subMarket,
+          // FB-49 (N1209-05): the distributor flag the end-user rule read.
+          customerIsDistributor: quote.customerIsDistributor,
           shipToOverridden,
           commercialInputs: commercialInputsAudit(fields),
           scopeChanged: scopeAnswer,
@@ -1098,6 +1104,8 @@ export class IntakeService {
           // FB-12 (F-073): the market and the sub-market that sets the strategic-fit score.
           market: quote.market,
           subMarket: quote.subMarket,
+          // FB-49 (N1209-05): the distributor flag the end-user rule read.
+          customerIsDistributor: quote.customerIsDistributor,
           shipToOverridden,
           commercialInputs: commercialInputsAudit(fields),
           items: itemsData.length,
@@ -1510,6 +1518,7 @@ export function dataFromQuote(q: Quote): IntakeDraftData {
     quoteVariantsNote: q.quoteVariantsNote,
     endUserName: q.endUserName,
     distributorOrFillerName: q.distributorOrFillerName,
+    customerIsDistributor: q.customerIsDistributor,
     rfpLink: q.rfpLink,
     requestedPaymentTerms: q.requestedPaymentTerms,
     requestedPaymentTermsOther: q.requestedPaymentTermsOther,

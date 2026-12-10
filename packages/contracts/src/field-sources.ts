@@ -33,6 +33,7 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
   sub_market: { level: 'request', fields: ['subMarket'] },
   end_user_name: { level: 'request', fields: ['endUserName'] },
   distributor_or_filler_name: { level: 'request', fields: ['distributorOrFillerName'] },
+  customer_is_distributor: { level: 'request', fields: ['customerIsDistributor'] },
   ship_to: { level: 'request', fields: ['shipTo'] },
   requested_payment_terms: {
     level: 'request',

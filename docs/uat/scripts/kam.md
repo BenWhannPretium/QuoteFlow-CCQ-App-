@@ -57,7 +57,7 @@ Stage, gate, outcome and reason-code labels are configuration and still provisio
 |---|---|---|---|---|
 | 5 | Click **New intake**. | Page **New intake**. Step 1 of 4, **Opportunity**. A search box **Find the Salesforce opportunity**, with **Mine** selected. | | |
 | 6 | Type part of the name of `<SF-OPP-1 chosen by Bailey>`. | Its card shows the name, account, **Amount**, **Close**, **SF stage** and **Owner**. They match Salesforce. | | |
-| 7 | Click **Use this opportunity**. | Step 2, **Customer & destination**. The customer is the Salesforce Account on the opportunity, shown read-only. There is no new-customer form and nothing to type about the customer. One checkbox: **Not yet a Pretium customer (no ERP account)**, unticked for an existing customer. FB-34: two optional fields, **End user** and **Distributor or filler**, each with a short help line; leaving them blank is fine. | | |
+| 7 | Click **Use this opportunity**. | Step 2, **Customer & destination**. The customer is the Salesforce Account on the opportunity, shown read-only. There is no new-customer form and nothing to type about the customer. One checkbox: **Not yet a Pretium customer (no ERP account)**, unticked for an existing customer. FB-34: two optional fields, **End user** and **Distributor or filler**, each with a short help line; leaving them blank is fine. FB-49: a box **The customer is a distributor**, unticked for this customer. | | |
 | 8 | Look at **Ship / fill destination**. Read the line under the stepper. | It shows the default address with the label from Salesforce. **City** and **State** are required. A **Change destination** button is there. FB-15: the line reads "\* Required to submit", and required fields have a red **\*** before their label. If Salesforce has no city or state for this address, a **City** or **State / region** box shows under it: fill it; no reason is asked for filling a blank. | | |
 | 9 | Click **Next**. On step 3 (**Request & items**) read **Request**, **Items**, **Product** and **Packaging**. Fill **Request class**, **Product family**, **Container size**, **Market**, **Components** and **Packaging type**. | FB-19: **Items** shows one item ("1 item"); this quote stays a one-item quote, and the item fields below it are the product's. **Request class** lists **Commercial Capital Quote (CCQ): new business that needs engineering or capital**, **Concept / innovation**, and three classes that are handled elsewhere (**Stock / stock-plus**, **Price inquiry / RFP check**, **Other capital**): only the first two can be submitted (step 29). Each field has a one-line "why we ask" help. Nothing asks you to pick a plant, an engineer or a priority. | | |
 | 9a | Open the **Market** list. | Eight markets: Food, Beverage, Nutrition & Wellness, OTC Health, Clinical, Personal Care, Home Care, Auto & Commercial Chemical. The five old ones (Nutrition/Supplements, Household Chemical, Pharma/Health, Industrial/Chemical, Pet) are not offered. | | |
@@ -412,6 +412,18 @@ Added for the Dec 9 QuoteFlow sessions (N1209-01 to N1209-04, Bailey Schmitt; pr
 | 176 | Go back, type a like item (an item number from Salesforce, or the name), and submit. | The quote submits. The review and the quote's **Overview** show **Colour added to the resin: Yes**, **In-house colour** and **Like item (from the KAM)**. | | |
 | 177 | On another intake, tick the box and pick **Custom colour**. | A description is required. Under it: "Pricing uses it to cost the custom colour." When an Admin has set the colour match form link, **Fill in the colour match form** is shown too and opens in a new tab. | | |
 | 178 | Untick the box. | The colour and its description are cleared; the like item stays. | | |
+
+## FB-49: a distributor customer needs the end user (2026-12-10)
+
+Added for the Dec 9 QuoteFlow sessions (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt; provisional). The list of distributor accounts (`intake_distributor_account_ids`) is empty until Lawrence Monroe and Bailey Schmitt supply it; for rows 181 and 182 an Admin first adds the test opportunity's Salesforce account id to it.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 179 | On step 2 of a new intake, tick **The customer is a distributor**. | **End user** now carries the red **\***. | | |
+| 180 | Leave **End user** empty (or type only spaces), go to step 4 and press **Submit to CCQ**. | The submit is refused and the list names the end user ("The customer is a distributor: give the end user…"). Type an end user and submit: the quote submits and its **Overview** shows **Distributor: Yes** and the end user. | | |
+| 181 | (Admin adds the account first.) Start an intake on an opportunity whose account is listed. | **The customer is a distributor** is ticked and cannot be unticked; under it: "Pretium treats this customer as a distributor." **End user** is required. | | |
+| 182 | Give an end user and submit. | The quote submits, with **Distributor: Yes**. | | |
+| 183 | On an intake for a customer that is not listed, leave the box clear and **End user** empty, and submit. | It submits exactly as before; the **Overview** shows no **Distributor** line. | | |
 
 ## Sign-off
 

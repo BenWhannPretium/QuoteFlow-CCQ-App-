@@ -488,6 +488,11 @@ export const quote = documented(
         'FB-34 (N1201-02, provisional): the distributor the customer buys through, or the filler who fills the product, when that applies. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce.',
         KAM,
       ),
+      customerIsDistributor: c(
+        boolean('customer_is_distributor').notNull().default(false),
+        'FB-49 (N1209-05, provisional): the customer is a distributor: the KAM ticked "The customer is a distributor", or its Salesforce account is on app_setting intake_distributor_account_ids (then always true). While true the end user is required at submit. Copied by a re-quote. Not read from or written to Salesforce.',
+        KAM,
+      ),
       // FB-11 (D-032, F-080, F-063 dunnage only, F-085): commercial inputs at intake. All optional.
       // The customer-funding answer is the existing tooling_funding_model column (the Commercial panel edits it too).
       requestedPaymentTerms: c(
