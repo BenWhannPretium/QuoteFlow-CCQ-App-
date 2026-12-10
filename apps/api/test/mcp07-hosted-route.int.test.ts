@@ -10,10 +10,12 @@ import { HOSTED_SERVER_NAME, LOCAL_INITIALIZE_INSTRUCTIONS } from '@ccq/mcp';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 // eslint-disable-next-line import-x/no-unresolved -- the SDK's "./*" export map (as in packages/mcp/eslint.config.js): TypeScript and Node resolve it
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+// eslint-disable-next-line import-x/no-unresolved -- the SDK's "./*" export map (as in packages/mcp/eslint.config.js): TypeScript and Node resolve it
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
@@ -527,6 +529,57 @@ describe('the tool_call audit rows', () => {
     expect(rows.map((r) => [r.entityId, r.after])).toEqual([
       ['fill_intake_from_rfq', { ok: true, innerRequestIds: [], argumentKeys: [] }],
     ]);
+  });
+
+  it('keeps only the argument names the tool declares, capped, and counts the others', async () => {
+    const ua = 'MCP07-Keys/1.0';
+    const freeText = 'MCP07 customer free text in a key name';
+    const args: Record<string, unknown> = { q: 'a', [freeText]: 1 };
+    for (let i = 0; i < 200; i++) args[`extra_${i}_${'k'.repeat(500)}`] = i;
+    await rpc(app, 'tools/call', { name: 'find_opportunity', arguments: args }, { userAgent: ua });
+    const [row] = await toolCallRows(ua);
+    expect(row).toBeDefined();
+    const after = row!.after as { argumentKeys: string[]; undeclaredArgumentCount?: number };
+    expect(after.argumentKeys).toEqual(['q']);
+    expect(after.undeclaredArgumentCount).toBe(201);
+    expect(JSON.stringify(row)).not.toContain(freeText);
+    expect(JSON.stringify(row).length).toBeLessThan(4000);
+  });
+
+  it('a handler that throws after the tool ran still writes the row: not_answered, 500', async () => {
+    const ua = 'MCP07-Throw/1.0';
+    const proto = WebStandardStreamableHTTPServerTransport.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with the transport as `this` below
+    const original = proto.handleRequest;
+    const spy = vi.spyOn(proto, 'handleRequest').mockImplementationOnce(async function (
+      this: WebStandardStreamableHTTPServerTransport,
+      ...args: Parameters<typeof original>
+    ) {
+      await original.apply(this, args);
+      throw new Error('the transport failed after the call');
+    });
+    try {
+      const res = await rpc(
+        app,
+        'tools/call',
+        { name: 'find_opportunity', arguments: { q: 'a' } },
+        { userAgent: ua },
+      );
+      expect(res.statusCode).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    const rows = await toolCallRows(ua);
+    expect(rows).toHaveLength(1);
+    const after = rows[0]!.after as Record<string, unknown> & { innerRequestIds: string[] };
+    expect(after).toMatchObject({
+      ok: false,
+      code: 'not_answered',
+      status: 500,
+      argumentKeys: ['q'],
+    });
+    // The tool's inner request had run before the throw, and the row names it.
+    expect(after.innerRequestIds.length).toBeGreaterThan(0);
   });
 
   it('a batch: one row per call, each with its own inner request ids', async () => {

@@ -33,14 +33,15 @@ export function protectedResourceMetadata(
 
 /**
  * The `WWW-Authenticate` challenge of a 401 from `/mcp` (Claude ignores it on a 200): where the metadata is,
- * the scope to ask for (the MCP authorization spec's suggestion), and `error="invalid_token"` when a token was
- * sent and refused (RFC 6750 §3: none when the request had no token).
+ * and `error="invalid_token"` when a token was sent and refused (RFC 6750 §3: none when the request had no
+ * token). **No `scope=`**, though the MCP authorization spec suggests one: Claude's docs (read 2026-12-10)
+ * say Claude requests a challenge's scope as given, but without one requests `scopes_supported` plus
+ * `offline_access` when the authorization server lists it (Entra does), which is what keeps a refresh token.
  */
 export function mcpChallenge(settings: McpHostedSettings, tokenRefused: boolean): string {
   const params = [
     ...(tokenRefused ? ['error="invalid_token"'] : []),
     `resource_metadata="${settings.metadataUrl}"`,
-    `scope="${settings.scopes.join(' ')}"`,
   ];
   return `Bearer ${params.join(', ')}`;
 }

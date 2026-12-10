@@ -16,7 +16,7 @@ import {
 } from '../auth/test-jwt';
 import { loadConfig, mcpHostedSettings } from '../config';
 import { fakeDb, memoryDirectory, testConfig } from '../test-utils';
-import { MCP_ROUTES } from './plugin';
+import { MCP_BODY_LIMIT, MCP_ROUTES } from './plugin';
 
 /**
  * MCP-07, without a database: the hosted route's settings, its RFC 9728 metadata, the 401 challenge Claude's
@@ -137,6 +137,11 @@ describe('settings (config.ts)', () => {
     ['a scope for another permission', { MCP_OAUTH_SCOPES: 'api://quoteflow-test/Admin.All' }],
     ['a bare scope', { MCP_OAUTH_SCOPES: '/access_as_user' }],
     ['a scope list with one bad entry', { MCP_OAUTH_SCOPES: `${TEST_AUDIENCE}/access_as_user,x` }],
+    ['a scope with a quote', { MCP_OAUTH_SCOPES: 'api://x"y/access_as_user' }],
+    ['a scope with a space', { MCP_OAUTH_SCOPES: 'api://x y/access_as_user' }],
+    ['an upper-case host (not canonical)', { MCP_RESOURCE_URL: 'https://QuoteFlow.example/mcp' }],
+    ['the default port written out', { MCP_RESOURCE_URL: 'https://quoteflow.example:443/mcp' }],
+    ['an upper-case scheme', { MCP_RESOURCE_URL: 'HTTPS://quoteflow.example/mcp' }],
   ])('fails boot on %s', (_label, bad) => {
     expect(() => loadConfig({ ...entra, ...bad })).toThrow(/MCP_RESOURCE_URL|MCP_OAUTH_SCOPES/);
   });
@@ -197,7 +202,8 @@ describe('the protected-resource metadata (RFC 9728)', () => {
 });
 
 describe('POST /mcp refuses every request without a usable token with the challenge', () => {
-  const challenge = `resource_metadata="https://quoteflow.example/.well-known/oauth-protected-resource/mcp", scope="${TEST_AUDIENCE}/access_as_user"`;
+  // No `scope=`: without one Claude asks for `scopes_supported` plus `offline_access` (a refresh token).
+  const challenge = `resource_metadata="https://quoteflow.example/.well-known/oauth-protected-resource/mcp"`;
 
   it('no token: 401, the challenge without an error code, problem+json', async () => {
     const res = await post(listed);
@@ -288,6 +294,61 @@ async function signedByAnotherKey(): Promise<string> {
   const other = await testKeys();
   return other.sign({ azp: TEST_MCP_CLIENT_ID });
 }
+
+describe('the body', () => {
+  it('a batch whose requests share an id: 400 mcp_duplicate_id, before the rate limit or any tool', async () => {
+    const res = await listed.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: `Bearer ${await agentToken()}`,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+      },
+      payload: [
+        { jsonrpc: '2.0', id: 7, method: 'tools/list', params: {} },
+        { jsonrpc: '2.0', id: 7, method: 'prompts/list', params: {} },
+      ],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ code: string }>().code).toBe('mcp_duplicate_id');
+  });
+
+  it('ids 7 and "7" are different ids', async () => {
+    const res = await listed.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: `Bearer ${await agentToken()}`,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2025-06-18',
+      },
+      payload: [
+        { jsonrpc: '2.0', id: 7, method: 'tools/list', params: {} },
+        { jsonrpc: '2.0', id: '7', method: 'prompts/list', params: {} },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  });
+
+  it(`a body over ${MCP_BODY_LIMIT} bytes: 413, and an unsigned one is still the 401`, async () => {
+    const big = JSON.stringify({ ...INITIALIZE, params: { pad: 'x'.repeat(MCP_BODY_LIMIT) } });
+    const headers = {
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+    };
+    const signed = await listed.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: { ...headers, authorization: `Bearer ${await agentToken()}` },
+      payload: big,
+    });
+    expect(signed.statusCode).toBe(413);
+    const unsigned = await listed.inject({ method: 'POST', url: '/mcp', headers, payload: big });
+    expect(unsigned.statusCode).toBe(401);
+  });
+});
 
 describe('routing', () => {
   it('GET and DELETE /mcp: 405 with Allow: POST (stateless)', async () => {

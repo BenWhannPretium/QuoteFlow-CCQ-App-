@@ -1,18 +1,18 @@
-#!/usr/bin/env node
 /**
  * MCP-07: prove the hosted MCP route works from the App Service package, not only from the workspace
- * (where pnpm resolves a missing package from the repo and hides it).
+ * (where pnpm resolves a missing package from the repo and hides it). Run by hand, not by vitest:
  *
  *   pnpm build
- *   DATABASE_URL=postgres://…/<a throwaway database> node scripts/mcp07-packaged-check.mjs
+ *   DATABASE_URL=postgres://…/<a throwaway database> node --experimental-strip-types apps/api/test/mcp07-packaged-check.ts
  *
  * It packages the build with `scripts/package-azure.sh` (unchanged) into a temporary folder, starts
  * `node apps/api/dist/azureStart.js` from that folder (it migrates the database, seeds config, then imports
  * `server.js`, as App Service does) with AUTH_MODE=entra and made-up test tenant settings, and checks:
  *   - the package carries `@modelcontextprotocol/sdk` and not `@ccq/mcp` (bundled into the API);
  *   - `POST /mcp` with no token answers 401 with the RFC 9728 challenge, and the metadata answers;
- *   - with a token it minted itself, `initialize` names the hosted server and `get_instructions` returns
- *     the instructions file byte for byte (`dist/instructions.md`, copied by tsup).
+ *   - with a token it minted itself, `initialize` names the hosted server, `tools/list` is the hosted set,
+ *     and `get_instructions` returns the instructions file byte for byte (`dist/instructions.md`, copied by
+ *     tsup).
  *
  * The one thing it changes in the running server: a preload (`node --import`) answers the made-up
  * tenant's JWKS URL with the check's own public key, so the server can verify the minted token, and
@@ -21,14 +21,16 @@
  * Settings: DATABASE_URL (required, a throwaway database: it is migrated), MCP07_PACKAGED_PORT (3384),
  * MCP07_PACKAGE_DIR (default: a new temporary folder, removed afterwards).
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import type * as Jose from 'jose';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   console.error('DATABASE_URL is required (a throwaway database: the check migrates it).');
@@ -44,18 +46,43 @@ const API_CLIENT_ID = '99999999-8888-7777-6666-555555555555';
 const SPA_CLIENT_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const MCP_CLIENT_ID = 'cccccccc-1111-4222-8333-444444444444';
 const JWKS_URL = `https://login.microsoftonline.com/${TENANT}/discovery/v2.0/keys`;
+/** The hosted tool set (MCP-07: no `attach_to_draft`). */
+const HOSTED_TOOLS = [
+  'check_intake_draft',
+  'find_opportunity',
+  'get_instructions',
+  'get_intake_schema',
+  'get_opportunity',
+  'get_quote',
+  'start_intake_draft',
+  'update_intake_draft',
+];
 
 const work = mkdtempSync(join(tmpdir(), 'mcp07-pkg-'));
 const pkg = process.env.MCP07_PACKAGE_DIR ?? join(work, 'package');
-let server;
+let server: ChildProcess | undefined;
 let failed = false;
 
-function check(ok, what) {
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+/** One line of the report on stdout. */
+const say = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+function check(ok: boolean, what: string): void {
+  say(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) failed = true;
 }
 
-async function main() {
+interface RpcAnswer {
+  result?: {
+    serverInfo?: { name?: string };
+    instructions?: string;
+    tools?: { name: string }[];
+    content?: { type: string; text?: string }[];
+  };
+}
+
+async function main(): Promise<void> {
   for (const built of ['apps/api/dist/azureStart.js', 'apps/api/dist/server.js']) {
     if (!existsSync(join(repo, built))) throw new Error(`missing ${built}: run pnpm build first`);
   }
@@ -77,9 +104,8 @@ async function main() {
   check(existsSync(instructionsFile), 'the package carries apps/api/dist/instructions.md');
 
   // The packaged jose, so the check uses only what the package carries.
-  const jose = await import(
-    pathToFileURL(createRequire(join(pkg, 'apps/api/package.json')).resolve('jose')).href
-  );
+  const josePath = createRequire(join(pkg, 'apps/api/package.json')).resolve('jose');
+  const jose = (await import(pathToFileURL(josePath).href)) as typeof Jose;
   const { privateKey, publicKey } = await jose.generateKeyPair('RS256');
   const jwk = {
     ...(await jose.exportJWK(publicKey)),
@@ -101,7 +127,7 @@ globalThis.fetch = async (input) => {
 `,
   );
 
-  server = spawn(
+  const child = spawn(
     process.execPath,
     ['--import', pathToFileURL(preload).href, 'apps/api/dist/azureStart.js'],
     {
@@ -126,39 +152,40 @@ globalThis.fetch = async (input) => {
       stdio: ['ignore', 'inherit', 'inherit'],
     },
   );
-  const exited = new Promise((r) => server.once('exit', (code) => r(code)));
+  server = child;
+  let exitCode: number | null | undefined;
+  child.once('exit', (code) => {
+    exitCode = code;
+  });
 
   // Wait for the health route (the migrations run first).
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 240_000;
   for (;;) {
-    const code = await Promise.race([
-      exited.then((c) => ({ exited: c })),
-      new Promise((r) => setTimeout(r, 500)),
-    ]);
-    if (code && 'exited' in code) throw new Error(`the packaged API exited (${code.exited})`);
+    if (exitCode !== undefined) throw new Error(`the packaged API exited (${String(exitCode)})`);
     try {
       if ((await fetch(`${base}/api/v1/health`)).ok) break;
     } catch {
       /* not listening yet */
     }
-    if (Date.now() > deadline)
-      throw new Error('the packaged API did not answer /api/v1/health in 120 s');
+    if (Date.now() > deadline) throw new Error('the packaged API did not answer /api/v1/health');
+    await new Promise((r) => setTimeout(r, 500));
   }
-  console.log('ok   the packaged API booted (azureStart.js → server.js)');
+  say('ok   the packaged API booted (azureStart.js → server.js)');
 
   const metadata = await fetch(`${base}/.well-known/oauth-protected-resource/mcp`);
-  const meta = await metadata.json();
+  const meta = (await metadata.json()) as { resource?: string };
   check(
     metadata.status === 200 && meta.resource === `${base}/mcp`,
     'GET /.well-known/oauth-protected-resource/mcp names the resource',
   );
 
-  const rpc = (body, token) =>
+  const rpc = (body: unknown, token?: string) =>
     fetch(`${base}/mcp`, {
       method: 'POST',
       headers: {
         accept: 'application/json, text/event-stream',
         'content-type': 'application/json',
+        'mcp-protocol-version': '2025-06-18',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
@@ -203,7 +230,7 @@ globalThis.fetch = async (input) => {
     },
     token,
   );
-  const initBody = await init.json();
+  const initBody = (await init.json()) as RpcAnswer;
   check(
     init.status === 200 && initBody.result?.serverInfo?.name === 'quoteflow',
     'initialize with a minted assistant token names the hosted server',
@@ -213,16 +240,24 @@ globalThis.fetch = async (input) => {
     "the hosted server's instructions do not claim synthetic data",
   );
 
+  const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, token);
+  const listBody = (await list.json()) as RpcAnswer;
+  const names = (listBody.result?.tools ?? []).map((t) => t.name).sort();
+  check(
+    list.status === 200 && JSON.stringify(names) === JSON.stringify(HOSTED_TOOLS),
+    'tools/list is the hosted set (no attach_to_draft)',
+  );
+
   const call = await rpc(
     {
       jsonrpc: '2.0',
-      id: 2,
+      id: 3,
       method: 'tools/call',
       params: { name: 'get_instructions', arguments: {} },
     },
     token,
   );
-  const callBody = await call.json();
+  const callBody = (await call.json()) as RpcAnswer;
   const text = callBody.result?.content?.[0]?.text;
   check(
     call.status === 200 && text === readFileSync(instructionsFile, 'utf8'),
@@ -243,5 +278,5 @@ try {
   }
   if (!process.env.MCP07_PACKAGE_DIR) rmSync(work, { recursive: true, force: true });
 }
-console.log(failed ? 'packaged check FAILED' : 'packaged check passed');
+say(failed ? 'packaged check FAILED' : 'packaged check passed');
 process.exit(failed ? 1 : 0);

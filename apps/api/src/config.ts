@@ -433,8 +433,12 @@ const EnvSchema = z
         });
       }
       if (env.MCP_OAUTH_SCOPES) {
+        // A scope is one token (RFC 6749 §3.3): no space, quote or backslash.
         const bad = env.MCP_OAUTH_SCOPES.filter(
-          (s) => !s.endsWith(`/${env.ENTRA_API_SCOPE}`) || s === `/${env.ENTRA_API_SCOPE}`,
+          (s) =>
+            !s.endsWith(`/${env.ENTRA_API_SCOPE}`) ||
+            s === `/${env.ENTRA_API_SCOPE}` ||
+            /[\s"\\]/.test(s),
         );
         if (env.MCP_OAUTH_SCOPES.length === 0 || bad.length > 0) {
           ctx.addIssue({
@@ -469,6 +473,10 @@ export function mcpResourceUrlProblem(url: string, production: boolean): string 
   if (parsed.search || parsed.hash || parsed.username || parsed.password) {
     return 'must have no query, fragment or user name';
   }
+  // Exactly as Claude sends it (RFC 8707 `resource`, canonical: lower-case scheme and host, no default port),
+  // so the metadata's `resource` matches the URL typed in Claude character for character.
+  if (parsed.toString() !== url)
+    return `must be written in its canonical form, ${parsed.toString()}`;
   return null;
 }
 
