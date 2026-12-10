@@ -266,7 +266,7 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 
 | Value | Where | Seed | Waits on | Who signs off |
 |---|---|---|---|---|
-| "Blend of resins" (`BLEND`, meta `blend`) | `value_list` resin | Provisional entry in the approved Resin list: the migration adds it only where the list is unapproved, and the start-up seed adds it everywhere else (active, provisional; an Admin can deactivate it). Decided by Ben Whann, 2026-12-10 ("Yes, provisional") | Danielle Leu's approval | Danielle Leu |
+| "Blend of resins" (`BLEND`, meta `blend`) | `value_list` resin | Provisional entry in the approved Resin list: the migration adds it only where the list is unapproved, and the start-up seed adds it everywhere else (active, provisional; an Admin can deactivate it). Decided by Ben Whann, 2026-12-10 ("Yes, provisional") | Danielle Leu (list owner), Bailey Schmitt | Danielle Leu |
 | Most resins in a blend | `intake_resin_blend_max_rows` | 4 | Bailey Schmitt | Bailey Schmitt |
 | Resin help | `intake_field_help.resin` | "…Pick Blend of resins only when the resin is a mix of resins." | Bailey Schmitt | Bailey Schmitt |
 | Blend help | `intake_field_help.resin_blend` | "Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below." | Bailey Schmitt | Bailey Schmitt |

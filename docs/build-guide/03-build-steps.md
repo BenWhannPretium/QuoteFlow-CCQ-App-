@@ -3318,7 +3318,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Deviation in the e2e:** the KAM's own submit is checked up to the refusal and the cleared blocker; the submitted quote is made through the API helper, as the other intake specs do (a full UI submit needs every item answer, which the other specs already cover).
   - **Cut:** nothing.
   - **Decided (Ben Whann, 2026-12-10: "Yes, provisional"):** "Blend of resins" stays on the approved Resin list as a provisional entry until Danielle Leu approves it, and an Admin can deactivate it.
-  - **Waiting on:** Danielle Leu to approve "Blend of resins" on her Resin list (until then it shows as Provisional, and an Admin can deactivate it).
+  - **Waiting on:** Danielle Leu to approve "Blend of resins" on her Resin list (until then it shows as Provisional, and an Admin can deactivate it). Bailey Schmitt for the questions below.
 
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
