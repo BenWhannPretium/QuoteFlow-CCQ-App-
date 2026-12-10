@@ -46,7 +46,7 @@ const review = (over: Partial<EngReviewFields> = {}) =>
     ...over,
   }) as EngReviewFields;
 
-const capacity = (over: Partial<CapacityEvidenceRow>) => ({
+const capacity = (over: Partial<CapacityEvidenceRow>): CapacityEvidenceRow => ({
   id: over.site ?? 'r',
   site: 'AURORA',
   lineAsset: null,
@@ -60,7 +60,7 @@ const capacity = (over: Partial<CapacityEvidenceRow>) => ({
   ...over,
 });
 
-const item = (n: number, over: Partial<QuoteItemSummary> = {}) => ({
+const item = (n: number, over: Partial<QuoteItemSummary> = {}): QuoteItemSummary => ({
   id: `item-${n}`,
   itemNo: n,
   label: null,
