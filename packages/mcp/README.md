@@ -2,6 +2,8 @@
 
 A local **MCP server** (Model Context Protocol) that lets an AI assistant on your computer (Claude Desktop or Claude Code) fill a QuoteFlow **intake draft** from a made-up customer request, through the QuoteFlow API. Plan: [`docs/build-guide/11-mcp-agents-plan.md`](../../docs/build-guide/11-mcp-agents-plan.md), step MCP-03.
 
+The same tools are also served **hosted**, by the QuoteFlow API itself at `POST /mcp`, for Claude's custom connector (MCP-07): see [Hosted (Claude custom connector)](#hosted-claude-custom-connector). Everything else on this page is about the local server.
+
 ## What it is and is not
 
 - **Local only.** It talks over stdio to an assistant on this computer, and over HTTP to a QuoteFlow API on `localhost` or `127.0.0.1`. Nothing is hosted, and there is no Entra sign-in: it signs in as a dev persona (`AUTH_MODE=dev`).
@@ -105,6 +107,42 @@ claude mcp add --transport stdio --env QUOTEFLOW_DEV_PERSONA=kam --env QUOTEFLOW
 
 Checked against the Claude Code MCP page (`code.claude.com/docs/en/mcp`) and the MCP "Connect to local MCP servers" page (`modelcontextprotocol.io/docs/develop/connect-local-servers`) on 2026-12-07; neither page shows a version or date.
 
+## Hosted (Claude custom connector)
+
+MCP-07 (2026-12-10). The QuoteFlow API serves these tools itself at **`POST /mcp`** (Streamable HTTP, stateless, JSON responses), so Claude in the browser, the desktop app or a phone can fill a draft as the signed-in user. No new Azure resource: it is a route on the existing App Service (`apps/api/src/mcp/`). It exists only under `AUTH_MODE=entra`.
+
+**Nothing works until Ben acts** (`docs/build-guide/12-mcp-entra-it-request.md` §2 and §6): IT registers `QuoteFlow-MCP-Claude`, Ben pre-authorizes it on `QuoteFlow-API` and lists its client id in `ENTRA_MCP_CLIENT_IDS` on **test**. With that setting empty (the default, and today on every environment), `/mcp` refuses every token. The Entra side has open points (the identifier URI, the RFC 8707 `resource`, below and in `11` "Claude's custom connector"), so the first sign-in is Ben's walk-through, not a user's.
+
+### Set it up in Claude
+
+Checked against Claude's docs on **2026-12-10** (`claude.com/docs/connectors/building`, its `authentication` and `troubleshooting` pages, and Claude support article 11175166; no version or date shown).
+
+- **The MCP URL:** `https://quoteflow-test.azurewebsites.net/mcp` on test (or whatever `MCP_RESOURCE_URL` says; it must be typed exactly as the metadata's `resource`, no trailing slash).
+- **Team or Enterprise plan:** the organization's **Owner** adds it once: **Organization settings › Connectors › Add › Custom › Web**, the URL above, **Continue**, sign-in method **OAuth**, **Your own OAuth client**: the `QuoteFlow-MCP-Claude` client id and secret (`12` §2; the secret is typed into Claude once and never stored in the repo, a chat or a ticket), **Add**. Members then open **Customize › Connectors**, choose QuoteFlow, **Connect**, and sign in with their own Pretium account.
+- **Individual plan:** **Customize › Connectors › + Add › Add custom connector**, then the same URL and OAuth client.
+- **What Claude does:** it calls `POST /mcp`, gets **401** with `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp", scope="…"`, reads the metadata (below), signs the user in at Entra with the authorization code flow and **PKCE S256**, redirect `https://claude.ai/api/mcp/auth_callback`, and sends the RFC 8707 `resource` parameter (the MCP URL). Its calls come from **`160.79.104.0/21`** on HTTPS port 443.
+- **What the user sees:** the Microsoft sign-in page (and, the first time, a consent prompt unless IT granted admin consent), then QuoteFlow's tools in Claude. Each call acts as that user, with that user's roles and data, marked as an assistant.
+
+### What the route serves
+
+- **Tools:** the eight below, through an in-process client (`apps/api/src/mcp/in-process-client.ts`) that calls the API's own `/api/v1` routes with **the caller's own token** (never sent to another host), so every route check, the agent allow-list, RLS and the audit apply as for the local server. **`attach_to_draft` is not offered hosted**: the API has no files folder, so the instructions ask the user to attach the files to the draft in QuoteFlow (a question for Ben: attaching a file from the chat).
+  `get_instructions`, `get_intake_schema`, `find_opportunity`, `get_opportunity`, `start_intake_draft`, `update_intake_draft`, `check_intake_draft`, `get_quote`, and the prompt `fill_intake_from_rfq`. The server is named `quoteflow`; its `initialize` instructions say it works on the signed-in user's QuoteFlow data (never "synthetic").
+- **Metadata** (RFC 9728), at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`, the same body, cacheable for 5 minutes:
+  `{ "resource": "<MCP_RESOURCE_URL>", "authorization_servers": ["https://login.microsoftonline.com/<ENTRA_TENANT_ID>/v2.0"], "scopes_supported": [<MCP_OAUTH_SCOPES>], "bearer_methods_supported": ["header"] }`.
+- **Refusals:** no token, or a token refused for any reason (expired, signature, audience, scope, an `azp` not in `ENTRA_MCP_CLIENT_IDS`): **401** with the challenge (`error="invalid_token"` when a token was sent). A **web app token: 403 `mcp_assistants_only`**. A user with no CCQ role: 403. Over the per-user limit: **429 `mcp_rate_limited`** with `Retry-After`. `GET` and `DELETE /mcp`: 405.
+- **Audit:** one `audit_event` row per `tools/call` and `prompts/get`, success or failure (`action` `tool_call`, `entity` `mcp_tool`, the tool name, `after` = `{ ok, code?, status?, innerRequestIds, argumentKeys }`): argument names, never values or results. The routes the tool called write their own rows as usual, with the caller's address and user agent.
+
+### Settings (API, all optional, none in `infra/`)
+
+| Setting                | Default                                  | What it does                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MCP_RESOURCE_URL`     | `<APP_BASE_URL>/mcp`                     | The MCP URL exactly as entered in Claude; the metadata's `resource`. Path must be `/mcp`; https when `NODE_ENV=production` (http only on a loopback host). For a custom domain (option B in `11`).                                                                                                                                                 |
+| `MCP_OAUTH_SCOPES`     | `<ENTRA_API_AUDIENCE>/<ENTRA_API_SCOPE>` | Comma-separated; the metadata's `scopes_supported` and the challenge's `scope`. Each must end with `/<ENTRA_API_SCOPE>`, so it can only name the existing scope by another prefix (e.g. `https://quoteflow-test.azurewebsites.net/mcp/access_as_user` if Entra wants the scope under the identifier URI Claude sends as `resource`; open point 3). |
+| `MCP_RATE_LIMIT_MAX`   | `60`                                     | JSON-RPC requests a minute per user on `/mcp` (a batch counts each request in it).                                                                                                                                                                                                                                                                 |
+| `ENTRA_MCP_CLIENT_IDS` | empty                                    | (MCP-01) The assistants' client ids. Empty: every token is refused at `/mcp`.                                                                                                                                                                                                                                                                      |
+
+The open points (which identifier URI, the token's `aud`, RFC 8707 `resource`, Entra's discovery document) are written up in [`11-mcp-agents-plan.md`](../../docs/build-guide/11-mcp-agents-plan.md) under "Claude's custom connector".
+
 ## The guard
 
 Before it registers a tool, `src/stdio.ts` checks, in this order, and exits with the reason on stderr unless:
@@ -133,4 +171,5 @@ Nothing is written to stdout except MCP messages.
 ## Tests
 
 - `pnpm --filter @ccq/mcp test`: every tool against the fake (happy path and the API's error reaching the result), each guard refusal, the files folder (the text-only refusals of UNC, device, drive-letter and absolute paths and `..`, checked the same on every platform; a link out), the local client's headers on every method and that it follows no redirect, and (MCP-05) the demo files against each other and the synthetic seed, and `SKILL.md` against `instructions.md`.
+- Hosted (MCP-07), in `apps/api`: `src/mcp/plugin.test.ts` (settings, metadata, every refusal, routing) and `test/mcp07-hosted-route.int.test.ts` (the SDK's Streamable HTTP client against the API on port **3384** (`MCP07_API_PORT`): every tool, the carry-over of actor, RLS and audit, the audit rows, the rate limit). `node scripts/mcp07-packaged-check.mjs` (after `pnpm build`, with a throwaway `DATABASE_URL`) proves the App Service package boots and serves `/mcp`.
 - `pnpm --filter @ccq/mcp test:integration`: builds its own database (`<TEST_DATABASE_URL>_mcp`, migrated and seeded with the synthetic data), starts the API in dev mode on port **3342**, and drives the server over stdio with the SDK's client: the seven-step flow (step 4 passes `sources` and reads them back; MCP-04), a draft submit with the same headers refused (403 `agent_not_allowed`), a persona without `quote.create` refused, two refusals at start-up, and (MCP-05) the demo rehearsal on the same API.

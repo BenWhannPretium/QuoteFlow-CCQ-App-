@@ -29,18 +29,38 @@ export function loadInstructions(): string {
 }
 
 export const SERVER_NAME = 'quoteflow-local';
+/** MCP-07: the hosted server's name (`POST /mcp` on the API, Claude's custom connector). */
+export const HOSTED_SERVER_NAME = 'quoteflow';
+
+const FIRST = 'Call get_instructions first.';
+
+/** What the client shows the model on `initialize` (the MCP `instructions`), for the local server. */
+export const LOCAL_INITIALIZE_INSTRUCTIONS = `QuoteFlow intake drafts on local synthetic data. ${FIRST}`;
+/**
+ * MCP-07: the same for the hosted server. Never "synthetic": the test site runs on production Salesforce
+ * data (D-23), and the assistant works on whatever its signed-in user can read.
+ */
+export const HOSTED_INITIALIZE_INSTRUCTIONS = `QuoteFlow intake drafts on the signed-in user's QuoteFlow data. You only prepare drafts; a person reviews and submits them in QuoteFlow. ${FIRST}`;
 
 export interface ServerOptions {
   client: QuoteFlowClient;
-  /** The web app's origin, for the draft link (`QUOTEFLOW_WEB_URL`). */
+  /** The web app's origin, for the draft link (`QUOTEFLOW_WEB_URL`; hosted: `APP_BASE_URL`). */
   webUrl: string;
   /** `QUOTEFLOW_MCP_FILES_DIR`: the only folder `attach_to_draft` reads; unset turns attaching off. */
   filesDir?: string | undefined;
   /** Defaults to `instructions.md`. */
   instructions?: string;
+  /** MCP-07: defaults to the local server's name (`quoteflow-local`). */
+  name?: string;
+  /** MCP-07: the `initialize` instructions; defaults to the local wording. */
+  initializeInstructions?: string;
+  /**
+   * MCP-07: register `attach_to_draft` (default true). The hosted server passes false: it has no files
+   * folder, and taking a file from the chat would be a new argument (a question for Ben), so the user
+   * attaches the file in QuoteFlow.
+   */
+  attach?: boolean;
 }
-
-const FIRST = 'Call get_instructions first.';
 
 /** The draft's review page in the web app: the wizard opens it at its review step. */
 export const draftLink = (webUrl: string, id: string): string => {
@@ -151,18 +171,17 @@ const FieldsArg = z
   );
 
 /**
- * The local MCP server: nine tools and one prompt, every tool one API route through `client`. No tool
- * submits, discards or lists drafts, and nothing here decides anything (rule 9); the API enforces the
- * same for an assistant on every route (MCP-01).
+ * The MCP server, local over stdio or hosted at the API's `POST /mcp` (MCP-07): nine tools (eight with
+ * `attach: false`) and one prompt, every tool one API route through `client`. No tool submits, discards
+ * or lists drafts, and nothing here decides anything (rule 9); the API enforces the same for an
+ * assistant on every route (MCP-01).
  */
 export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
   const { client, webUrl, filesDir } = options;
   const instructions = options.instructions ?? loadInstructions();
   const server = new McpServer(
-    { name: SERVER_NAME, version: '0.0.0' },
-    {
-      instructions: `QuoteFlow intake drafts on local synthetic data. ${FIRST}`,
-    },
+    { name: options.name ?? SERVER_NAME, version: '0.0.0' },
+    { instructions: options.initializeInstructions ?? LOCAL_INITIALIZE_INSTRUCTIONS },
   );
 
   server.registerTool(
@@ -284,44 +303,48 @@ export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
     async ({ draftId }) => run(async () => json(draftView(webUrl, await client.getDraft(draftId)))),
   );
 
-  server.registerTool(
-    'attach_to_draft',
-    {
-      title: 'Attach a file to an intake draft',
-      description: `Attach a file from the QuoteFlow files folder (QUOTEFLOW_MCP_FILES_DIR) to your intake draft, as one of the kinds get_intake_schema lists in attachmentKinds. ${FIRST}`,
-      inputSchema: {
-        draftId: z.uuid(),
-        path: z
-          .string()
-          .min(1)
-          .describe(
-            'The file, by a path relative to the files folder (an absolute, network or drive-letter path, or one with "..", is refused)',
-          ),
-        kind: AttachmentKindSchema,
-        note: z.string().max(500).optional(),
-        itemKey: z.string().optional().describe("For a drawing: the item's key (default: item 1)"),
+  if (options.attach !== false)
+    server.registerTool(
+      'attach_to_draft',
+      {
+        title: 'Attach a file to an intake draft',
+        description: `Attach a file from the QuoteFlow files folder (QUOTEFLOW_MCP_FILES_DIR) to your intake draft, as one of the kinds get_intake_schema lists in attachmentKinds. ${FIRST}`,
+        inputSchema: {
+          draftId: z.uuid(),
+          path: z
+            .string()
+            .min(1)
+            .describe(
+              'The file, by a path relative to the files folder (an absolute, network or drive-letter path, or one with "..", is refused)',
+            ),
+          kind: AttachmentKindSchema,
+          note: z.string().max(500).optional(),
+          itemKey: z
+            .string()
+            .optional()
+            .describe("For a drawing: the item's key (default: item 1)"),
+        },
       },
-    },
-    async ({ draftId, path, kind, note, itemKey }) =>
-      run(async () => {
-        const file = await readFileInside(filesDir, path);
-        const result = await client.uploadDraftAttachment(draftId, {
-          ...file,
-          kind,
-          note,
-          itemKey,
-        });
-        return json({
-          attached: {
-            id: result.item.id,
-            kind: result.item.kind,
-            fileName: result.item.fileName,
-            size: result.item.size,
-          },
-          drawingStatus: result.drawingStatus,
-        });
-      }),
-  );
+      async ({ draftId, path, kind, note, itemKey }) =>
+        run(async () => {
+          const file = await readFileInside(filesDir, path);
+          const result = await client.uploadDraftAttachment(draftId, {
+            ...file,
+            kind,
+            note,
+            itemKey,
+          });
+          return json({
+            attached: {
+              id: result.item.id,
+              kind: result.item.kind,
+              fileName: result.item.fileName,
+              size: result.item.size,
+            },
+            drawingStatus: result.drawingStatus,
+          });
+        }),
+    );
 
   server.registerTool(
     'get_quote',

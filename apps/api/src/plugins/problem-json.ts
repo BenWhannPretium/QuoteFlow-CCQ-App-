@@ -59,6 +59,26 @@ export function findNulPath(value: unknown, path = ''): string | null {
   return null;
 }
 
+/**
+ * MCP-07: paths a machine reads, never a page: every `/.well-known/…` path and anything under `/mcp/`. An
+ * MCP client probes neighbours of the hosted route (`/.well-known/oauth-authorization-server`,
+ * `/.well-known/openid-configuration`, `/mcp/`) and would try to parse the SPA's `index.html` (a 200) as
+ * metadata, so an unregistered one is a 404 problem, in production too. The registered routes
+ * (`/.well-known/oauth-protected-resource[/mcp]`, `/mcp`) are matched before this handler. Judged on the
+ * percent-decoded path, so `/%2Ewell-known/…` is caught too.
+ */
+export function isMachinePath(url: string): boolean {
+  const raw = url.split('?')[0] ?? '';
+  let path = raw;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    // A malformed escape: judge the raw text.
+  }
+  path = path.toLowerCase();
+  return path === '/.well-known' || path.startsWith('/.well-known/') || path.startsWith('/mcp/');
+}
+
 /** RFC 9457 problem+json for every error and 404. Never leaks internals on 5xx. */
 export const problemJsonPlugin = fp(
   (app: FastifyInstance, opts: ProblemJsonOptions) => {
@@ -164,7 +184,13 @@ export const problemJsonPlugin = fp(
       // previous build's hashed chunks; answering `index.html` (200, text/html) for a script hid that
       // behind a MIME-type error and let caches keep HTML under a script's URL.
       const isBuildAsset = request.url.startsWith('/assets/');
-      if (opts.spaFallback && !isApi && !isBuildAsset && isPageLoad) {
+      if (
+        opts.spaFallback &&
+        !isApi &&
+        !isBuildAsset &&
+        !isMachinePath(request.url) &&
+        isPageLoad
+      ) {
         // Client-side route: let the SPA router handle it (sendFile comes from spaPlugin).
         return reply.type('text/html').sendFile('index.html');
       }

@@ -68,6 +68,8 @@ export const AUDIT_ACTIONS = [
   'export',
   'config_change',
   'sign_in',
+  // MCP-07: one row per tool call or prompt read through the hosted `/mcp` route (entity `mcp_tool`).
+  'tool_call',
 ] as const;
 
 export const VALUE_LIST_KEYS = [

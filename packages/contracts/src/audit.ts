@@ -19,6 +19,8 @@ export const AUDIT_ACTION_VALUES = [
   'export',
   'config_change',
   'sign_in',
+  // MCP-07: an AI assistant's tool call or prompt read through `/mcp`.
+  'tool_call',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTION_VALUES);
 export type AuditAction = z.infer<typeof AuditAction>;

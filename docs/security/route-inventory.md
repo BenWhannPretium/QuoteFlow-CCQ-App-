@@ -182,3 +182,19 @@ These matrix permissions are not a route gate; the service checks them against t
 | `terms.exception.decide` | PricingLead | POST /quotes/:quoteNumber/terms/exception/decision, a request in its tier (floor quote.read): terms-fb31.int.test.ts |
 | `terms.exception.decide.senior` | Leadership | POST /quotes/:quoteNumber/terms/exception/decision, a request in its tier (floor quote.read): terms-fb31.int.test.ts |
 | `roi.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward, NpiLead, CsrLead, Csr, ProductEngineer | GET /quotes/:quoteNumber/model-summaries, GET /quotes/:quoteNumber/attachments and GET /attachments/:id/download, the roi_model kind (floor quote.read): quoting-steps.int.test.ts |
+
+## Routes outside `/api`
+
+MCP-07: the hosted MCP route for AI assistants (Claude's custom connector) and its OAuth metadata,
+registered only under `AUTH_MODE=entra` (with `ENTRA_MCP_CLIENT_IDS` empty, every token is refused).
+`src/mcp/plugin.test.ts` and `test/mcp07-hosted-route.int.test.ts` prove each row. The SPA fallback
+(production) never answers for them: an unregistered `/.well-known/…` path, `/mcp/` or anything under
+`/mcp/` is a 404 problem+json, not `index.html` (`isMachinePath`, `plugins/problem-json.ts`).
+
+| Method | Route | Who may call it | Notes |
+| --- | --- | --- | --- |
+| GET | `/.well-known/oauth-protected-resource` | anyone (no sign-in) | RFC 9728 metadata for `/mcp` (`resource`, one authorization server, `scopes_supported`) |
+| GET | `/.well-known/oauth-protected-resource/mcp` | anyone (no sign-in) | the same body as the path above |
+| POST | `/mcp` | sign-in by `signInRequest` (the `/api` sign-in); assistants only (a web app token: 403 `mcp_assistants_only`) | no permission of its own: it is not an API route (a departure from rule 1's per-route permission, `01` §3.5); each tool reaches only the `/api/v1` routes marked ✔ above, with the caller's own token, so every authorization decision is still the route's. 401 with `resource_metadata` on any refused sign-in; per-user limit `MCP_RATE_LIMIT_MAX`; one `tool_call` audit row per tool call or prompt read |
+| GET | `/mcp` | anyone | 405, `Allow: POST` (stateless: no event stream) |
+| DELETE | `/mcp` | anyone | 405, `Allow: POST` (stateless: no session) |

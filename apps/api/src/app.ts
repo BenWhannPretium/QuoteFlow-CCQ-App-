@@ -61,6 +61,7 @@ import { createSfSyncScheduler, type SfSyncScheduler } from './jobs/sfSync';
 import { createSfWritebackScheduler, type SfWritebackScheduler } from './jobs/sfWriteback';
 import { createValidityExpiryScheduler, type ValidityExpiryScheduler } from './jobs/validityExpiry';
 import { loggerOptions } from './logger';
+import { mcpPlugin } from './mcp/plugin';
 import { auditPlugin } from './plugins/audit';
 import { authPlugin } from './plugins/auth';
 import { problem, problemJsonPlugin, sendProblem } from './plugins/problem-json';
@@ -744,6 +745,13 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
     localSigner,
     sfWritebackService,
   });
+
+  // MCP-07: the hosted MCP route (Claude's custom connector), under Entra sign-in only: in AUTH_MODE=dev the
+  // routes do not exist (Phase 0's local server covers dev). After the auth, request-context and audit
+  // plugins, before the SPA. With ENTRA_MCP_CLIENT_IDS empty (every environment today) every token is refused.
+  if (config.AUTH_MODE === 'entra') {
+    await app.register(mcpPlugin, { config, now: deps.now });
+  }
 
   if (isProd) {
     await app.register(spaPlugin, { root: config.WEB_DIST_DIR ?? DEFAULT_WEB_DIST });

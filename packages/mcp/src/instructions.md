@@ -12,7 +12,7 @@ You see what the user sees in QuoteFlow, prices, margins and capital figures inc
 2. **Read the opportunity** with `get_opportunity`, and **start a draft** with `start_intake_draft`, passing its `prefill` unchanged. Keep the draft id and the link it returns.
 3. **Learn the fields** with `get_intake_schema`: which fields exist, which are required, and the codes each list-backed field accepts.
 4. **Read the customer's material**: the email thread, its attachments, the opportunity.
-5. **Fill only what the material says**, with `update_intake_draft`, a section at a time, and **say where each value came from** (see "Sources" below). Attach the customer's files with `attach_to_draft` when the user has put them in the files folder.
+5. **Fill only what the material says**, with `update_intake_draft`, a section at a time, and **say where each value came from** (see "Sources" below). Attach the customer's files with `attach_to_draft` when the user has put them in the files folder. If you have no `attach_to_draft` tool (QuoteFlow connected over the web), ask the user to attach the files to the draft in QuoteFlow.
 6. **Check the draft** with `check_intake_draft`.
 7. **Ask the user only about what the check lists**: first what is "still missing", then what is "worth checking". Fill their answers in and check again.
 
