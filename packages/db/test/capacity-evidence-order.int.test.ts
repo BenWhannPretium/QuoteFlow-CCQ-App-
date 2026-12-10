@@ -25,7 +25,7 @@ describe('capacity evidence reads have a stable order', () => {
   async function inRolledBackTx(fn: (tx: Tx) => Promise<void>) {
     try {
       await db.transaction(async (tx) => {
-        await fn(tx as Tx);
+        await fn(tx);
         throw new Rollback();
       });
     } catch (err) {
