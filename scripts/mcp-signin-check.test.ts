@@ -452,12 +452,22 @@ describe('mcp-signin-check: each check fails when the API is wrong', () => {
     [
       'a /me that lists a gate-decision permission',
       meWith({ permissions: ['quote.read', 'gate.G1.decide', 'outcome.record', 'config.manage'] }),
-      /lists action permissions: gate\.G1\.decide, outcome\.record, config\.manage/,
+      /lists permissions an assistant cannot use: gate\.G1\.decide, outcome\.record, config\.manage/,
     ],
     [
       'a /me that lists lead review and an override',
       meWith({ permissions: ['quote.read', 'engReview.edit', 'override.request'] }),
-      /lists action permissions: engReview\.edit, override\.request/,
+      /lists permissions an assistant cannot use: engReview\.edit, override\.request/,
+    ],
+    [
+      'a /me that lists an export or the offer letter (an allow-list, not a deny-list)',
+      meWith({ permissions: ['quote.read', 'roi.read', 'export.csv', 'offer.generate'] }),
+      /lists permissions an assistant cannot use: export\.csv, offer\.generate$/m,
+    ],
+    [
+      'a /me whose permissions list holds something that is not a name',
+      meWith({ permissions: ['quote.read', { name: CUSTOMER }] }),
+      /lists permissions an assistant cannot use: \(none\)$/m,
     ],
     [
       'a /me that answers 401',
@@ -559,6 +569,17 @@ describe('mcp-signin-check: the URL guard', () => {
           apiScope: SCOPE,
         },
       });
+    }
+  });
+
+  it('refuses a local test URL without the local Entra override (a real token never goes to a local port)', async () => {
+    for (const url of [FAKE, 'http://localhost:3394']) {
+      const env = { ...ENV, QUOTEFLOW_TEST_URL: url, QUOTEFLOW_SIGNIN_CHECK_ENTRA_URL: undefined };
+      expect(parseInputs(env).ok, url).toBe(false);
+      const r = await runInProcess(env);
+      expect(r.code).toBe(EXIT_REFUSED_INPUT);
+      expect(r.fetched).toEqual([]);
+      expect(r.err.join('\n')).toContain("is for the script's tests only");
     }
   });
 

@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@ccq/api --filter=@ccq/web",
     "build": "turbo run build",
-    "lint": "turbo run lint && eslint scripts && prettier --check .",
+    "lint": "turbo run lint && eslint \"scripts/**/*.ts\" && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
     "test": "turbo run test && pnpm test:scripts",

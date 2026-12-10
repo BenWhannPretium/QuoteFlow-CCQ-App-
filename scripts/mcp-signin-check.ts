@@ -5,8 +5,8 @@
  * It signs in as Ben through the `QuoteFlow-MCP-Local` client app (authorization code with PKCE S256,
  * as a public client: no secret, no MSAL, Node 22 built-ins only), then checks that the test API
  * treats the token as an assistant's:
- *   1. `GET /api/v1/me` says `client.channel` = `agent` with this client id, and lists no decision,
- *      outcome, override, lead-review or config permission;
+ *   1. `GET /api/v1/me` says `client.channel` = `agent` with this client id, and lists no permission
+ *      outside what an assistant can use (`ASSISTANT_PERMISSIONS`: the two route permissions and reads);
  *   2. three routes not open to assistants answer 403 `agent_not_allowed`;
  *   3. it prints the read-only SQL that shows the `sign_in` audit row with `client_app` set.
  *
@@ -101,9 +101,18 @@ export function parseInputs(env: Readonly<Record<string, string | undefined>>): 
     return { ok: false, reason: `${ENV.testUrl} must be ${TEST_ORIGIN} (the test site only)` };
   }
 
+  // A local test URL and a local Entra go together (the script's tests): a token real Entra issued is
+  // never sent to an arbitrary local port, and the test site never gets a token from a fake Entra.
   let entraOrigin = ENTRA_ORIGIN;
   const override = env[ENV.entraUrl];
-  if (override !== undefined && override !== '') {
+  const hasOverride = override !== undefined && override !== '';
+  if (apiIsLocal && !hasOverride) {
+    return {
+      ok: false,
+      reason: `a local ${ENV.testUrl} is for the script's tests only (with a local ${ENV.entraUrl})`,
+    };
+  }
+  if (hasOverride) {
     if (!apiIsLocal) {
       return {
         ok: false,
@@ -233,7 +242,9 @@ async function startLoopback(): Promise<{
       state,
       ...(code !== undefined ? { code } : {}),
       ...(error !== undefined
-        ? { error: `${error} (${entraCodes(url.searchParams.get('error_description'))})` }
+        ? {
+            error: `${printableCode(error)} (${entraCodes(url.searchParams.get('error_description'))})`,
+          }
         : {}),
     });
   });
@@ -363,21 +374,19 @@ async function readJson(res: Response): Promise<Record<string, unknown> | null> 
 }
 
 /**
- * Permissions an assistant must never be told it holds: gate decisions and the G3 submit (`gate.*`),
- * outcomes, overrides, lead review (`engReview.edit` and `quoting.edit` are "submit to lead"; the lead's
- * send-back is a `gate.*`), sign-offs, other decisions, and config. MCP-06 lists only what an assistant
- * can use; the reads (`quote.read.commercialFields` included) may be there.
+ * The only permissions an assistant's `/me` may list (MCP-06, `permissionsForActor`): what the routes
+ * open to assistants need (`quote.read`, `quote.create`) and the reads the services behind them consult
+ * (`quote.read.commercialFields`, `roi.read`, `offer.read`). Any other permission is an action the
+ * assistant cannot take (a gate decision, an outcome, an override, lead review, an export, config…), so
+ * listing it fails the check. The reads are allowed: an assistant reads what its user reads.
  */
-const ACTION_PERMISSIONS: readonly RegExp[] = [
-  /^gate\./,
-  /^outcome\./,
-  /^override\./,
-  /^engReview\.edit$/,
-  /^quoting\.edit$/,
-  /\.signoff$/,
-  /\.decide(\.|$)/,
-  /^config\./,
-];
+export const ASSISTANT_PERMISSIONS: ReadonlySet<string> = new Set([
+  'quote.create',
+  'quote.read',
+  'quote.read.commercialFields',
+  'roi.read',
+  'offer.read',
+]);
 
 /**
  * The four API requests the script makes, and no others. None can change anything on test:
@@ -441,16 +450,20 @@ async function checkMe(inputs: Inputs, io: Io, token: string): Promise<boolean> 
   }
   const permissions = res.body?.permissions;
   if (!Array.isArray(permissions)) problems.push('no permissions list');
-  const names = Array.isArray(permissions) ? permissions.filter((p) => typeof p === 'string') : [];
-  const actions = names.filter((p) => ACTION_PERMISSIONS.some((re) => re.test(p)));
-  if (actions.length > 0)
-    problems.push(`lists action permissions: ${actions.map(printableCode).join(', ')}`);
+  const listed: unknown[] = Array.isArray(permissions) ? permissions : [];
+  const names = listed.filter((p): p is string => typeof p === 'string');
+  const others = listed.filter((p) => typeof p !== 'string' || !ASSISTANT_PERMISSIONS.has(p));
+  if (others.length > 0) {
+    problems.push(
+      `lists permissions an assistant cannot use: ${others.map(printableCode).join(', ')}`,
+    );
+  }
   if (problems.length > 0) {
     io.out(`FAIL ${label}: 200, ${problems.join('; ')}`);
     return false;
   }
   io.out(
-    `PASS ${label}: 200, client.channel agent, client.clientApp is this client, no action permission (holds ${names.map(printableCode).join(', ') || 'none'})`,
+    `PASS ${label}: 200, client.channel agent, client.clientApp is this client, only assistant permissions (holds ${names.map(printableCode).join(', ') || 'none'})`,
   );
   return true;
 }
@@ -487,7 +500,7 @@ function printAuditQuery(io: Io, inputs: Inputs, startedAt: Date): void {
   io.out('Read-only SQL for the test database (12 §5 step 6 says how to connect):');
   io.out('  begin read only;');
   io.out(
-    '  set local role ccq_migrator;  -- the admin login sees no audit rows otherwise (FORCE ROW LEVEL SECURITY)',
+    '  set local role ccq_migrator;  -- makes the migrator RLS policy apply (FORCE ROW LEVEL SECURITY); harmless if the admin login already inherits it',
   );
   io.out('  select at, action, entity, client_app from audit_event');
   io.out(`  where client_app = '${inputs.clientId}' and at >= '${since}' order by at;`);
