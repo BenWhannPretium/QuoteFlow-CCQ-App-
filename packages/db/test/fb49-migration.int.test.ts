@@ -147,7 +147,10 @@ describe('FB-49 migration (existing environments)', () => {
         update app_setting set value = jsonb_set(value, '{end_user_name}', '"An Admin''s words"')
           where key = 'intake_field_help'`);
       await runMigration(tx);
-      expect(await setting(tx)).toMatchObject({ value: ['001SYN00000DIST042'], provisional: false });
+      expect(await setting(tx)).toMatchObject({
+        value: ['001SYN00000DIST042'],
+        provisional: false,
+      });
       const h = await help(tx);
       expect(h.value.end_user_name).toBe("An Admin's words");
       // The box's help is new: added beside the Admin's words.

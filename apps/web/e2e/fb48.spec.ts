@@ -93,11 +93,15 @@ async function discard(page: Page) {
 /** A quote with an in-house colour and a like item, through G1 and G2 into Quoting. */
 async function inQuotingWithLikeItem(request: APIRequestContext) {
   for (const p of ['kam', 'sales-leader', 'eng-lead', 'pricing-lead']) await me(request, p);
-  const qn = await submitQuote(request, await freeOpportunities(request, 1, { preferShared: true }), {
-    colorAdded: true,
-    colorType: 'IN_HOUSE',
-    likeItemRef: 'SYN-LIKE-4821',
-  });
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 1, { preferShared: true }),
+    {
+      colorAdded: true,
+      colorType: 'IN_HOUSE',
+      likeItemRef: 'SYN-LIKE-4821',
+    },
+  );
   await ok(
     request.post(`/api/v1/quotes/${qn}/gates/G1/decisions`, {
       headers: as('sales-leader'),
@@ -226,7 +230,7 @@ test('a custom colour shows the form link while it is set, and only the line whi
   await setFormUrl(request, '');
 });
 
-test('Engineering and Pricing read the KAM\'s like item, read-only', async ({ page, request }) => {
+test("Engineering and Pricing read the KAM's like item, read-only", async ({ page, request }) => {
   test.setTimeout(240_000);
   const qn = await inQuotingWithLikeItem(request);
 

@@ -76,7 +76,7 @@ describe('config seeds', () => {
       pcr_level: 6, // FB-09: 0% / Virgin, 25, 30, 50, 100, Other
       // FB-09: None, UV, Barrier, Antistat, Impact Modifier, Other. FB-15 (W13-08): + Fluorination.
       additive: 7,
-      color_type: 4, // FB-15 (W13-07): Natural, Stock white, Stock black, Custom color
+      color_type: 5, // FB-15 (W13-07): Natural, Stock white, Stock black, Custom color; FB-48: In-house colour (the three stock ones retired)
       labels_purchased_by: 2,
       decoration_type: 4,
     });
