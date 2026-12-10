@@ -427,7 +427,7 @@ Added for the Dec 9 QuoteFlow sessions (N1209-05, Lawrence Monroe, agreed by Bai
 
 ## FB-51: a resin blend, a percent and a resin for each part (2026-12-10)
 
-Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by Ben Whann; provisional). **Blend of resins** is on the Resin list only where the list is not owner-approved: where Danielle Leu's approved list is in place it is added once she approves it (ask the build team if you cannot see it). Pricing says blends are rare; use one only for a true mix of resins.
+Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by Ben Whann; provisional). **Blend of resins** is on the Resin list as a **Provisional** entry until Danielle Leu, who owns the approved list, approves it; an Admin can deactivate it meanwhile (step 189). If you cannot see it, ask the build team whether it was deactivated. Pricing says blends are rare; use one only for a true mix of resins.
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
@@ -436,6 +436,7 @@ Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by B
 | 186 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
 | 187 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |
 | 188 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
+| 189 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
 
 ## Sign-off
 
