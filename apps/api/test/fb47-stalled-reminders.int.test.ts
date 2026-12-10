@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
+import { createStalledRemindersScheduler } from '../src/jobs/stalledReminders';
 import { testConfig } from '../src/test-utils';
 
 /**
@@ -205,7 +206,7 @@ beforeAll(async () => {
       and not exists (select 1 from quote q where q.sf_opportunity_id = s.sf_opportunity_id and q.status <> 'closed')
     order by s.sf_opportunity_id`);
   free = rows.map((r) => r.id);
-  expect(free.length).toBeGreaterThanOrEqual(4);
+  expect(free.length).toBeGreaterThanOrEqual(7);
   // Provision the personas the quotes below are worked by.
   for (const role of ['KAM', 'SalesLeader', 'EngLead', 'Engineer'] as const) await userIdOf(role);
 }, 180_000);
@@ -246,6 +247,7 @@ describe('FB-47 stalled-item reminders', () => {
       outcome: 'off',
       reminded: 0,
       quoteNumbers: [],
+      failed: 0,
     });
     expect(await app.stalledReminders!.tick()).toMatchObject({ outcome: 'off' });
     expect(await allReminderRows()).toBe(before);
@@ -364,6 +366,74 @@ describe('FB-47 stalled-item reminders', () => {
       conn.release();
     }
     expect((await app.stalledReminders!.runNow()).outcome).toBe('succeeded');
+  });
+
+  it('one quote that throws is skipped in its own savepoint; the others still get theirs', async () => {
+    const good = await submitted();
+    const bad = await submitted();
+    await stayFromT0(good);
+    await stayFromT0(bad);
+    // A real database error on the bad quote's notice only, mid-run.
+    await db.db.execute(
+      sql.raw(`
+      create function fb47_refuse_notice() returns trigger language plpgsql as $$
+      begin
+        if new.quote_id = (select id from quote where quote_number = '${bad}') then
+          raise exception 'fb47 test: refused';
+        end if;
+        return new;
+      end $$;
+      create trigger fb47_refuse_notice before insert on notification
+        for each row execute function fb47_refuse_notice();`),
+    );
+    try {
+      clock = new Date(clock.getTime() + 7 * DAY);
+      const result = await app.stalledReminders!.runNow();
+      expect(result.outcome).toBe('succeeded');
+      expect(result.failed).toBeGreaterThanOrEqual(1);
+      expect(result.quoteNumbers).toContain(good);
+      expect(result.quoteNumbers).not.toContain(bad);
+      expect((await reminders(good)).length).toBeGreaterThan(0);
+      expect(await audits(good)).not.toHaveLength(0);
+      // Nothing of the bad quote survives its savepoint: no notice, no audit row.
+      expect(await reminders(bad)).toHaveLength(0);
+      expect(await audits(bad)).toHaveLength(0);
+    } finally {
+      await db.db.execute(
+        sql.raw(
+          'drop trigger fb47_refuse_notice on notification; drop function fb47_refuse_notice();',
+        ),
+      );
+    }
+    // The next run reaches it.
+    clock = new Date(clock.getTime() + DAY);
+    expect((await app.stalledReminders!.runNow()).quoteNumbers).toContain(bad);
+    expect(new Set((await reminders(bad)).map((r) => r.payload.round))).toEqual(new Set(['1']));
+  });
+
+  it('STALLED_REMINDER_EVERY_CHECK (development and end-to-end only) runs at every check, still once per round', async () => {
+    clock = T0; // Submitted while its need-by date is still ahead.
+    const qn = await submitted();
+    await stayFromT0(qn);
+    const scheduler = createStalledRemindersScheduler(
+      {
+        database: db.db,
+        sql: db.sql,
+        logger: { info: () => undefined, error: () => undefined },
+        now: () => clock,
+      },
+      0,
+      { everyCheck: true },
+    );
+    clock = new Date('2027-01-21T18:00:00Z'); // A Thursday, noon Central.
+    const first = await scheduler.tick();
+    expect(first).toMatchObject({ outcome: 'succeeded' });
+    expect(first!.quoteNumbers).toContain(qn);
+    // The same day again: it runs (once a day would return null), but writes nothing twice.
+    const second = await scheduler.tick();
+    expect(second).toMatchObject({ outcome: 'succeeded' });
+    expect(second!.quoteNumbers).not.toContain(qn);
+    expect(new Set((await reminders(qn)).map((r) => r.payload.round))).toEqual(new Set(['1']));
   });
 
   it('switched off again: nothing more is written', async () => {

@@ -57,7 +57,12 @@ import { createNotifications } from '../services/notificationService';
  *   the round, so a re-run the same day, a restart or a second instance writes nothing twice.
  * - **Never changes a quote**, a gate or a stage; never emails (the type's email delivery is `none`).
  * - Every reminder written gets an append-only audit row (actor null: the system) naming the quote, the
- *   stage, the person and the count. Logs carry counts only. Never throws into the scheduler.
+ *   stage, the person and the count. Logs carry counts (and a failed quote's number). Never throws into
+ *   the scheduler.
+ * - **One bad quote stops only itself.** Each quote is worked in its own savepoint: if its state, its
+ *   recipients or a write throws, that quote's part is rolled back and skipped (no notice, no audit row,
+ *   an error log line with its number) and the others still get theirs. The run still succeeds, so the
+ *   schedule does not retry it every check; the skipped quote is tried again at the next day's run.
  */
 
 export interface StalledRemindersLogger {
@@ -80,9 +85,11 @@ export interface StalledRemindersResult {
   reminded: number;
   /** The quotes at least one reminder was written for. */
   quoteNumbers: string[];
+  /** Quotes skipped because working them threw (each rolled back to its own savepoint). */
+  failed: number;
 }
 
-const EMPTY = { reminded: 0, quoteNumbers: [] as string[] };
+const EMPTY = { reminded: 0, quoteNumbers: [] as string[], failed: 0 };
 
 async function loadSettings(db: DbOrTx): Promise<StalledReminderSettings> {
   const [enabled, afterDays, repeatDays, max, hourCentral] = await Promise.all([
@@ -130,16 +137,15 @@ async function remindLocked(deps: StalledRemindersDeps, at: Date): Promise<Stall
       return members.get(role)!;
     };
 
-    let reminded = 0;
-    const quoteNumbers: string[] = [];
-    for (const c of candidates) {
+    /** One quote's reminders (0 when it is not due). Runs inside its own savepoint. */
+    const remindQuote = async (tx: DbOrTx, c: (typeof candidates)[number]): Promise<number> => {
       const state = states.get(c.quoteId);
-      if (!state) continue;
+      if (!state) return 0;
       const stay = { id: c.stayId, stageKey: c.stageKey, enteredAt: c.enteredAt };
       const stalled = stalledNextStep(workflow, state, ctx);
       const prior = history.find((h) => h.quoteId === c.quoteId && h.stayId === c.stayId) ?? null;
       const decision = stalledReminderDue({ settings, step: stalled.step, stay, prior, now: at });
-      if (!decision.due) continue;
+      if (!decision.due) return 0;
 
       // One reminder per person: the first entry that reaches them decides their part's wording.
       const people = new Map<string, NextStepPart | undefined>();
@@ -209,12 +215,29 @@ async function remindLocked(deps: StalledRemindersDeps, at: Date): Promise<Stall
           createdBy: null,
         });
       }
-      if (sent > 0) {
-        reminded += sent;
-        quoteNumbers.push(c.quoteNumber);
+      return sent;
+    };
+
+    let reminded = 0;
+    let failed = 0;
+    const quoteNumbers: string[] = [];
+    for (const c of candidates) {
+      try {
+        // A savepoint per quote: a throw rolls back this quote's rows only, and the run goes on.
+        const sent = await tx.transaction((sp) => remindQuote(sp, c));
+        if (sent > 0) {
+          reminded += sent;
+          quoteNumbers.push(c.quoteNumber);
+        }
+      } catch (err) {
+        failed += 1;
+        deps.logger.error(
+          { quoteNumber: c.quoteNumber, code: (err as { code?: string }).code ?? 'unknown' },
+          'stalled reminder skipped for one quote',
+        );
       }
     }
-    return { outcome: 'succeeded' as const, reminded, quoteNumbers };
+    return { outcome: 'succeeded' as const, reminded, quoteNumbers, failed };
   });
 }
 
@@ -239,7 +262,11 @@ export async function runStalledReminders(
     }
     if (lock.result.outcome !== 'off') {
       deps.logger.info(
-        { reminded: lock.result.reminded, quotes: lock.result.quoteNumbers.length },
+        {
+          reminded: lock.result.reminded,
+          quotes: lock.result.quoteNumbers.length,
+          failed: lock.result.failed,
+        },
         'stalled reminders finished',
       );
     }
@@ -262,6 +289,15 @@ export interface StalledRemindersScheduler {
   stop(): Promise<void>;
 }
 
+export interface StalledRemindersScheduleOptions {
+  /**
+   * Development and end-to-end runs only (`STALLED_REMINDER_EVERY_CHECK`, refused in production): run at
+   * every check from the configured hour instead of once a day, so a retried end-to-end test gets a run of
+   * its own. The dedupe keys and the repeat interval still keep a quote to one reminder per round.
+   */
+  everyCheck?: boolean;
+}
+
 /**
  * In-process schedule: every `checkSeconds` it asks whether today's run is due (from the configured hour,
  * US Central) and runs it once per day. `checkSeconds` 0 = no schedule.
@@ -269,6 +305,7 @@ export interface StalledRemindersScheduler {
 export function createStalledRemindersScheduler(
   deps: StalledRemindersDeps,
   checkSeconds: number,
+  options: StalledRemindersScheduleOptions = {},
 ): StalledRemindersScheduler {
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<StalledRemindersResult> | null = null;
@@ -287,7 +324,7 @@ export function createStalledRemindersScheduler(
         getSetting(tx, STALLED_REMINDER_HOUR_SETTING),
       );
       const day = stalledRunDay(at, stalledReminderSettings({ hourCentral: hour }).hourCentral);
-      if (!day || ranDay === day) return null;
+      if (!day || (ranDay === day && !options.everyCheck)) return null;
       const result = await runNow();
       // Off or failed: the day stays open, so switching it on later the same day still runs today.
       if (result.outcome === 'succeeded') ranDay = day;
