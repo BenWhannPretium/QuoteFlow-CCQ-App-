@@ -59,7 +59,8 @@ async function twoItemsInQuoting(request: APIRequestContext) {
     processType: 'EBM',
     machineType: 'EBM',
     plantCode: 'AURORA',
-    prelimCapitalUsd: 0,
+    // FB-45: the budgetary capital estimate comes from the cost lines; none here writes $0.
+    costLines: [],
   };
   await put({
     ...solution,

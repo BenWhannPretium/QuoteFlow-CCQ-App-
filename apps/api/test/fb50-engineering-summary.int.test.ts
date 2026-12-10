@@ -138,7 +138,8 @@ beforeAll(async () => {
     machineType: 'EBM',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    // FB-45: the budgetary capital estimate comes from the cost lines; none here writes $0.
+    costLines: [],
   };
   // Item 1: two-step, with a preform; item 2: one step; item 3: not entered.
   ok(

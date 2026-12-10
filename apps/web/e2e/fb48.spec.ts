@@ -118,7 +118,8 @@ async function inQuotingWithLikeItem(request: APIRequestContext) {
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    // FB-45: the budgetary capital estimate comes from the cost lines; none here writes $0.
+    costLines: [],
   });
   await put('capacity-evidence', {
     rows: [
