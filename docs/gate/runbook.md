@@ -104,7 +104,7 @@ Every integration writes an `integration_run` row. **Admin → Integrations** (`
 | Validity expiry and warning | `VALIDITY_EXPIRY_INTERVAL_HOURS` (24) | 0 |
 | Notification dispatch (email, 7:00 AM Central G1 digest) | `NOTIFICATION_DISPATCH_INTERVAL_SECONDS` (60) | 0 |
 | Fabric mirror check | `FABRIC_CHECK_INTERVAL_MINUTES` (60) | 0, or `FABRIC_*` not set |
-| **FB-47** Stalled-item reminders (in-app, once a day at `stalled_reminder_hour_central`) | `STALLED_REMINDER_CHECK_SECONDS` (900: how often it checks whether today's run is due) | 0, or the Admin setting `stalled_reminders_enabled` off (seeded off) |
+| **FB-47** Stalled-item reminders (in-app, once a day at `stalled_reminder_hour_central`) | `STALLED_REMINDER_CHECK_SECONDS` (900: how often it checks whether today's run is due; `STALLED_REMINDER_EVERY_CHECK=true` runs it at every check, for development and end-to-end only, and is refused in production) | 0, or the Admin setting `stalled_reminders_enabled` off (seeded off) |
 
 ## 6. Backups and restore (PITR)
 

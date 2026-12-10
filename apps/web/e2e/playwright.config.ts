@@ -223,6 +223,8 @@ export default defineConfig({
         // FB-47: the stalled-item reminder job checks every 2 s (it stays off until fb47.spec.ts turns
         // it on, and runs at most once a day per process).
         STALLED_REMINDER_CHECK_SECONDS: '2',
+        // A retry gets a run of its own: every check, not once a day (refused in production).
+        STALLED_REMINDER_EVERY_CHECK: 'true',
       },
     },
     {
