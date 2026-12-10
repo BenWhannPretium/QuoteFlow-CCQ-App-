@@ -46,6 +46,16 @@ async function rolledBack(fn: (tx: Tx) => Promise<void>) {
 const runMigration = async (tx: Tx) => {
   for (const s of statements) await tx.execute(sql.raw(s));
 };
+/**
+ * FB-45 (0073) rewords the G2 "Advance" help 0046 wrote, only where it is still 0046's words. The seed holds
+ * the FB-45 wording, so an untouched environment reaches the seed after both migrations.
+ */
+const FB45_G2_HELP = readFileSync(
+  new URL('../migrations/0073_fb45_46_engineering.sql', import.meta.url),
+  'utf8',
+)
+  .split('--> statement-breakpoint')
+  .find((s) => s.includes('UPDATE "gate_outcome_definition"'))!;
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) =>
   (await tx.execute(q)) as unknown as T[];
 
@@ -210,6 +220,7 @@ describe('migration 0046 (FB-17 gate decisions and holds): the data half', () =>
 
       await runMigration(tx);
       await runMigration(tx); // idempotent
+      await tx.execute(sql.raw(FB45_G2_HELP));
 
       const after = await outcomes(tx);
       expect(after.size).toBe(hybridConfig.outcomes.length);
