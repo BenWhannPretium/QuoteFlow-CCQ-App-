@@ -1472,7 +1472,7 @@ export const engReview = documented(
       ),
       prelimCapitalUsd: c(
         money('prelim_capital_usd'),
-        'Budgetary capital estimate (USD): preliminary, includes contingency; refined after award, before any CER (FB-03, F-064).' +
+        "Budgetary capital estimate (USD): preliminary; refined after award, before any CER (FB-03, F-064). FB-45 (N1208-01): system-written, never typed: the server writes it from the item's cost lines (eng_cost_line) and app_setting.budgetary_capital_basis each time the cost estimate is saved ($0 when every line is blank). Null until the cost estimate is first saved; an item saved before FB-45 with no cost lines keeps its typed figure." +
           COMMERCIAL,
       ),
       downstreamEquipmentNotes: c(
@@ -1611,6 +1611,15 @@ export const engReview = documented(
         'FB-23 (N18-14, D5): markup on customer-funded tooling noted for this item, 0 to 100 %. Blank = tooling_markup_default_pct (0: no markup unless noted). Customer tooling price = customer funded × (1 + markup / 100).' +
           COMMERCIAL,
       ),
+      // ── FB-46 (N1208-02, N1208-06; provisional): two optional solution fields ──
+      colorLetdownPct: c(
+        numeric('color_letdown_pct', { precision: 5, scale: 2, mode: 'number' }),
+        'FB-46 (N1208-02): the color letdown ratio, 0 to 100 %, optional. Often an estimate until a color sample is run. Never required by a gate rule.',
+      ),
+      likeItemNote: c(
+        text('like_item_note'),
+        'FB-46 (N1208-06, provisional): the existing item Engineering compared this one to (item number or description), optional. Its length limit is app_setting.eng_like_item_max_length (seed 300); the column allows up to 2000. Never required by a gate rule.',
+      ),
     },
     (t) => [
       index('eng_review_quote_idx').on(t.quoteId),
@@ -1638,6 +1647,11 @@ export const engReview = documented(
       check(
         'eng_review_pack_out_detail_check',
         sql`(${t.packContainerItemNo} is null or char_length(${t.packContainerItemNo}) <= 40) and (${t.packContainerDescription} is null or char_length(${t.packContainerDescription}) <= 120) and (${t.containersPerLayer} is null or ${t.containersPerLayer} between 1 and 9999) and (${t.layersPerPallet} is null or ${t.layersPerPallet} between 1 and 999) and (${t.palletBuildHeight} is null or char_length(${t.palletBuildHeight}) <= 20) and (${t.palletsPerTrailer} is null or ${t.palletsPerTrailer} between 1 and 999) and (${t.specialPackagingNote} is null or char_length(${t.specialPackagingNote}) <= 300) and (${t.returnableDunnageDescription} is null or char_length(${t.returnableDunnageDescription}) <= 200)`,
+      ),
+      // FB-46: the color letdown (0 to 100 %) and the like-item note (the setting limits it; 2000 at most).
+      check(
+        'eng_review_fb46_check',
+        sql`(${t.colorLetdownPct} is null or ${t.colorLetdownPct} between 0 and 100) and (${t.likeItemNote} is null or char_length(${t.likeItemNote}) <= 2000)`,
       ),
     ],
   ),

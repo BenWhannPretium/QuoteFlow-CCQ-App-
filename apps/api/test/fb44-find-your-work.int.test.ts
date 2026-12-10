@@ -179,7 +179,7 @@ async function inEngineering(kam = 'kam', items = 1) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
     }),
     200,
   );

@@ -171,7 +171,19 @@ describe('config seeds derive from the domain', () => {
       'Handleware',
       'Other',
     ]);
-    expect(list('resin')).toEqual(['PET', 'HDPE', 'PP', 'LDPE', 'PS', 'Other']);
+    // FB-46 (N1208-04): MDPE, added after her sign-off, is provisional until approved.
+    expect(list('resin')).toEqual([
+      'PET',
+      'HDPE',
+      'PP',
+      'LDPE',
+      'PS',
+      'MDPE (HDPE / LDPE blend)',
+      'Other',
+    ]);
+    const mdpe = valueListRows().find((r) => r.listKey === 'resin' && r.code === 'MDPE')!;
+    expect(mdpe).toMatchObject({ provisional: true, meta: {} });
+    expect(mdpe).not.toHaveProperty('approvedAt');
     expect(list('pcr_level')).toEqual(['0% / Virgin', '25%', '30%', '50%', '100%', 'Other']);
     expect(list('additive')).toEqual([
       'None',

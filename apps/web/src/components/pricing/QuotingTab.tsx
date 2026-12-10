@@ -5,7 +5,7 @@ import type {
   QuoteDetail,
   QuotingDetail,
 } from '@ccq/contracts';
-import { BUDGETARY_CAPITAL_LABEL } from '@ccq/contracts';
+import { BUDGETARY_CAPITAL_LABEL, COLOR_LETDOWN_LABEL, LIKE_ITEM_LABEL } from '@ccq/contracts';
 import {
   CAPITAL_READINESS_HELP,
   CAPITAL_READINESS_INTRO,
@@ -441,7 +441,7 @@ function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
   const g2 = quote.quoting.g2;
   const label = (list: string, code: string | null) => valueListLabel(config, list, code);
   return (
-    <Card collapsible>
+    <Card collapsible data-testid="quoting-engineering-summary">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Engineering summary</h2>
@@ -471,6 +471,12 @@ function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
             { label: 'Plant / site', value: label('plant', eng.review.plantCode) },
             { label: 'Cavitation', value: eng.review.cavitation?.toString() },
             { label: 'Cycle time (s)', value: eng.review.cycleTimeS?.toString() },
+            // FB-46 (N1208-02, N1208-06): read-only; left out when blank (never 0).
+            {
+              label: COLOR_LETDOWN_LABEL,
+              value: eng.review.colorLetdownPct == null ? null : `${eng.review.colorLetdownPct} %`,
+            },
+            { label: LIKE_ITEM_LABEL, value: eng.review.likeItemNote },
             {
               label: BUDGETARY_CAPITAL_LABEL,
               value:

@@ -1,4 +1,10 @@
-import { BUDGETARY_CAPITAL_LABEL, type QuoteDetail, type ReviewSummary } from '@ccq/contracts';
+import {
+  BUDGETARY_CAPITAL_LABEL,
+  COLOR_LETDOWN_LABEL,
+  LIKE_ITEM_LABEL,
+  type QuoteDetail,
+  type ReviewSummary,
+} from '@ccq/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -741,6 +747,12 @@ function EngineeringSection({ s }: { s: ReviewSummary }) {
             { label: 'Plant / site', value: label('plant', r.plantCode) },
             { label: 'Cavitation', value: r.cavitation },
             { label: 'Cycle time', value: r.cycleTimeS != null ? `${r.cycleTimeS} s` : null },
+            // FB-46 (N1208-02, N1208-06): read-only, left out when blank.
+            {
+              label: COLOR_LETDOWN_LABEL,
+              value: r.colorLetdownPct != null ? `${r.colorLetdownPct} %` : null,
+            },
+            { label: LIKE_ITEM_LABEL, value: r.likeItemNote },
             { label: 'Engineer', value: e.assignedEngineerName },
             ...(e.commercialRedacted
               ? []

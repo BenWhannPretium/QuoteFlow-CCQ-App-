@@ -75,7 +75,7 @@ async function twoItemQuoteInQuoting(request: APIRequestContext) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
     });
     await put('capacity-evidence', 'eng-lead', {
       itemId,

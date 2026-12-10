@@ -121,7 +121,7 @@ async function makeQuotes(request: APIRequestContext): Promise<Quotes> {
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
   };
   const capacity = {
     rows: [

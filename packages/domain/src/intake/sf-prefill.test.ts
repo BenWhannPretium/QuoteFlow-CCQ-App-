@@ -232,6 +232,27 @@ describe('matchCodeLoose and matchCodeExact', () => {
     expect(matchCodeExact(entries, 'Walmart')).toBe('WALMART');
   });
 
+  it('FB-46 (N1208-04): with MDPE on the Resin list, a Salesforce "HDPE" or "LDPE" still maps to itself', () => {
+    const resins: ListEntry[] = [
+      { code: 'PET', label: 'PET' },
+      { code: 'HDPE', label: 'HDPE' },
+      { code: 'PP', label: 'PP' },
+      { code: 'LDPE', label: 'LDPE' },
+      { code: 'PS', label: 'PS' },
+      { code: 'MDPE', label: 'MDPE (HDPE / LDPE blend)' },
+      { code: 'OTHER', label: 'Other', freeText: true },
+    ];
+    for (const match of [matchCodeLoose, matchCodeExact]) {
+      expect(match(resins, 'HDPE')).toBe('HDPE');
+      expect(match(resins, 'hdpe ')).toBe('HDPE');
+      expect(match(resins, 'LDPE')).toBe('LDPE');
+      expect(match(resins, 'MDPE')).toBe('MDPE');
+      expect(match(resins, 'MDPE (HDPE / LDPE blend)')).toBe('MDPE');
+    }
+    // A blend named some other way is not guessed: the KAM picks it.
+    expect(matchCodeLoose(resins, 'HDPE/LDPE')).toBeNull();
+  });
+
   it('exact does not strip punctuation or inner spaces', () => {
     expect(matchCodeExact(entries, 'Wal-Mart')).toBeNull();
     expect(matchCodeExact(entries, 'Wal Mart')).toBeNull();

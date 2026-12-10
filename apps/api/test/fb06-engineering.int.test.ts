@@ -138,7 +138,7 @@ async function readyForG2(qn: string) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 250_000,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
     }),
   );
   ok(

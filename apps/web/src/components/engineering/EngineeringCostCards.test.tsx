@@ -2,7 +2,7 @@ import type { EngineeringDetail } from '@ccq/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { CostEstimateSummary, CostTotalsGrid } from './EngineeringCostCards';
+import { BudgetaryCapitalLine, CostEstimateSummary, CostTotalsGrid } from './EngineeringCostCards';
 
 /**
  * FB-23 (N18-03, N18-06, D5): the Final Review summary (lead time and totals per item) and the totals grid.
@@ -64,5 +64,75 @@ describe('CostTotalsGrid', () => {
     );
     expect(html).not.toContain('markup');
     expect(html.match(/\$259,000\.00/g)).toHaveLength(2);
+  });
+});
+
+describe('BudgetaryCapitalLine (FB-45: from the cost lines, read-only)', () => {
+  const line = (amountUsd: number) =>
+    ({ lineKey: 'unit_mold', amountUsd }) as EngineeringDetail['review']['costLines'][number];
+  const withFigure = (prelimCapitalUsd: number | null, costLines = [line(52_500)]) =>
+    ({ prelimCapitalUsd, costLines }) as unknown as EngineeringDetail['review'];
+  const noCapital = { onClick: () => undefined, disabled: false, pending: false };
+
+  it('shows the figure the server wrote and says what it includes, by the basis', () => {
+    const total = renderToStaticMarkup(
+      <BudgetaryCapitalLine review={withFigure(52_500)} basis="project_total" required />,
+    );
+    expect(total).toContain('Budgetary capital estimate (from the cost lines)');
+    expect(total).toContain('$52,500.00');
+    expect(total).toContain('customer-funded lines are included');
+    expect(total).not.toContain('(required)');
+    const net = renderToStaticMarkup(
+      <BudgetaryCapitalLine review={withFigure(12_500)} basis="net_cost" required={false} />,
+    );
+    expect(net).toContain('customer-funded lines are excluded');
+  });
+
+  it('never saved: not calculated yet, (required) when G2 lists it, and offers "No capital or tooling needed"', () => {
+    const html = renderToStaticMarkup(
+      <BudgetaryCapitalLine
+        review={withFigure(null, [])}
+        basis="project_total"
+        required
+        noCapital={noCapital}
+      />,
+    );
+    expect(html).toContain('(required)');
+    expect(html).toContain('Not calculated yet');
+    expect(html).toContain('No capital or tooling needed');
+    expect(html).not.toMatch(/<input/);
+  });
+
+  it('a typed figure from before FB-45 with no cost lines reads as an earlier estimate', () => {
+    const html = renderToStaticMarkup(
+      <BudgetaryCapitalLine
+        review={withFigure(175_000, [])}
+        basis="project_total"
+        required
+        noCapital={noCapital}
+      />,
+    );
+    expect(html).toContain('$175,000.00: earlier estimate (typed before the cost lines)');
+    expect(html).toContain('No capital or tooling needed');
+  });
+
+  it('$0 with no cost line: no capital needed, and no button', () => {
+    const html = renderToStaticMarkup(
+      <BudgetaryCapitalLine
+        review={withFigure(0, [])}
+        basis="project_total"
+        required
+        noCapital={noCapital}
+      />,
+    );
+    expect(html).toContain('$0.00: no capital or tooling needed');
+    expect(html).not.toContain('data-testid="no-capital-needed"');
+  });
+
+  it('shows nothing to a reader without the figure (Finance, FB-42)', () => {
+    const hidden = { costLines: [] } as unknown as EngineeringDetail['review'];
+    expect(
+      renderToStaticMarkup(<BudgetaryCapitalLine review={hidden} basis="project_total" required />),
+    ).toBe('');
   });
 });

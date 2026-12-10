@@ -73,7 +73,8 @@ const EQUIPMENT_BOM_ON_FILE: RequiredRule = {
  * choice the engineering lead makes at the gate. It follows from the figure: capital is needed when the
  * preliminary capital is above `app_setting.capital_needed_above_usd` (seed 0). The server derives
  * `eng_capital_needed` from the two, and a blank figure counts as needed (fail closed), so:
- * - every G2 Advance needs the preliminary capital figure (enter $0 when no capital is needed);
+ * - every G2 Advance needs the preliminary capital figure (FB-45: written by the server when the cost
+ *   estimate is saved; "No capital or tooling needed" saves it at $0);
  * - the equipment BOM is required exactly when capital is needed.
  * Migration 0046 adds both rules in existing environments while the rules still equal the seed.
  */

@@ -184,7 +184,7 @@ async function inCustomerDecision(sfOpportunityId?: string) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
       toolingNotes: 'Reuse the mold base',
     }),
     200,

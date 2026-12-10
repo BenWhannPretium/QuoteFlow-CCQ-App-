@@ -56,6 +56,8 @@ async function pre0047(tx: Tx) {
   await tx.execute(sql`update capacity_evidence set quote_item_id = null`);
   await tx.execute(sql`update attachment set quote_item_id = null`);
   await tx.execute(sql`delete from quote_item_drawing`);
+  // FB-23's cost lines (0055, after 0047) did not exist yet; FB-45's synthetic seed writes some.
+  await tx.execute(sql`delete from eng_cost_line`);
   await tx.execute(sql`delete from quote_item`);
   const [kam] = await rows<{ kam_user_id: string; sf_opportunity_id: string }>(
     tx,

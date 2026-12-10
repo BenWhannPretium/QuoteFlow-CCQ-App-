@@ -92,7 +92,7 @@ async function inFinalReview(request: APIRequestContext, over: Record<string, un
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
   });
   await put('capacity-evidence', 'eng-lead', {
     rows: [

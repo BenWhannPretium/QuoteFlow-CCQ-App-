@@ -158,7 +158,7 @@ async function inQuoting(g2: G2Path = 'proceed') {
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: withCapital ? 250_000 : 0,
+    costLines: withCapital ? [{ lineKey: 'unit_mold', amountUsd: 250_000 }] : [],
   });
   expect(review.statusCode, review.body).toBe(200);
   const cap = await as('EngLead').put(`/api/v1/quotes/${qn}/capacity-evidence`, {

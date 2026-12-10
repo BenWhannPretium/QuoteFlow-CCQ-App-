@@ -277,7 +277,7 @@ test('a Save says "Progress saved" beside its button until the form changes, and
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 0,
+        costLines: [],
       },
     }),
   );

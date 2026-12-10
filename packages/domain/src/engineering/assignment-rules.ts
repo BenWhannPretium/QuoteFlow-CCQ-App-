@@ -59,7 +59,8 @@ export const ASSIGNMENT_RULES_SEED: AssignmentRules = {
     },
     {
       processTypes: [],
-      resins: ['HDPE', 'PP', 'LDPE'],
+      // FB-46 (N1208-04): MDPE is an HDPE / LDPE blend. Migration 0074 adds it to an unedited setting.
+      resins: ['HDPE', 'PP', 'LDPE', 'MDPE'],
       engineerName: 'Pasillas',
       engineerUserId: null,
       note: 'Fallback while the process type is not chosen: polyolefin resins go to the polyolefin engineer.',

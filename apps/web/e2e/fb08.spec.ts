@@ -49,8 +49,8 @@ async function inFinalReview(request: APIRequestContext, kamPersona = 'kam'): Pr
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    // FB-17 (W13-22): G2 needs a preliminary capital figure; $0 means no capital is needed.
-    prelimCapitalUsd: 0,
+    // FB-45: G2 needs the saved cost estimate; an empty one is $0, no capital needed.
+    costLines: [],
   });
   await put('capacity-evidence', 'eng-lead', {
     rows: [

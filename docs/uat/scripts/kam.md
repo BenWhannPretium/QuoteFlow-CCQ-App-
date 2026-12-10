@@ -389,6 +389,16 @@ Added 2026-12-04 (Dec 4 QuoteFlow Sync, N1204-25 and N1204-26). Use a quote of y
 | 171 | Click a quote number in the list. | The quote opens on **Overview** at the **Hand-off** card, scrolled to it, with the keyboard focus on its first field. | | |
 | 172 | Open a notice about a commercial terms exception on one of your quotes. | It opens **Commercial terms** at the exception card. | | |
 
+## FB-46: MDPE and the depth of a round item (2026-12-10)
+
+Added 2026-12-10 (Dec 8 walkthroughs, N1208-04 and N1208-05). **Provisional:** the resin **MDPE (HDPE / LDPE blend)** is not yet signed off.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 173 | On a new intake, open **Resin**. Pick **MDPE (HDPE / LDPE blend)**. | It is on the list (between LDPE and PET; **Other** stays last). No resin grade is asked for (as for HDPE). The standard description suggestion names it. | | |
+| 174 | With **MDPE** picked, open **Color**. | Note whether **Stock white** and **Stock black** are offered (they are set for HDPE and PP only today: a question for Bailey). | | |
+| 175 | Read the help under **Depth (mm)**. | "For a round item, enter the diameter." | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

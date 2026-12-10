@@ -89,6 +89,9 @@ import {
   packOutFigures,
   validateCostEstimate,
   validateCostLines,
+  budgetaryCapitalUsd,
+  likeItemNoteIssue,
+  costTotals,
   parseWorkflowConfig,
   planAccept,
   planAssignment,
@@ -129,6 +132,8 @@ import {
   loadMachineTypeProcessMap,
   loadPackOutRule,
   loadEngineeringCostLines,
+  loadBudgetaryCapitalBasis,
+  loadLikeItemMaxLength,
   engineeringView,
   suggestedEngineerFor,
 } from './engineering-view';
@@ -1044,7 +1049,13 @@ export class EngineeringService {
     };
   }
 
-  /** PUT /quotes/:qn/eng-review: the solution fields. A capital change rescores the quote. */
+  /**
+   * PUT /quotes/:qn/eng-review: the solution fields and the cost estimate. FB-45 (N1208-01): a save that
+   * carries `costLines` (an empty list included) is a save of the item's cost estimate, and writes its
+   * budgetary capital estimate (`prelim_capital_usd`) from the lines as saved and
+   * `app_setting.budgetary_capital_basis`, in the same transaction, audited; a card with no amount writes
+   * $0 ("no capital or tooling needed"). Nobody types the figure. A capital change rescores the quote.
+   */
   async updateReview(
     withTx: EngWithTx,
     actor: Actor,
@@ -1065,6 +1076,11 @@ export class EngineeringService {
         { listKey: 'pack_method', code: body.packMethod, path: '/packMethod' },
         { listKey: 'pallet_type', code: body.palletType, path: '/palletType' },
       ]);
+      // FB-46 (N1208-06, provisional): the like-item note's limit is a setting (the column allows 2000).
+      if (typeof body.likeItemNote === 'string') {
+        const issue = likeItemNoteIssue(body.likeItemNote, await loadLikeItemMaxLength(tx));
+        if (issue) invalid.push({ path: '/likeItemNote', code: 'INVALID_VALUE', message: issue });
+      }
       if (invalid.length > 0) {
         throw new EngineeringError(
           422,
@@ -1112,6 +1128,8 @@ export class EngineeringService {
       // FB-06 (F-024): unticking "Two-step process" clears its four details, so a hidden value never
       // reaches Pricing; text is trimmed. Then the length and whole-number checks (F-024, F-025).
       Object.assign(next, normalizeSolutionExtras(next));
+      // FB-46: a blank like-item note is no note.
+      if (body.likeItemNote !== undefined) next.likeItemNote = body.likeItemNote?.trim() || null;
       // FB-23 (N18-10, provisional): with a pack method chosen only its count is kept, and when per layer and
       // layers are both given the server writes pieces per pallet from the calculation.
       Object.assign(next, normalizeCostEstimate(next));
@@ -1154,6 +1172,28 @@ export class EngineeringService {
         if (same || (before === null && l.amountUsd === null)) return [];
         return [{ line: l, before }];
       });
+      // FB-45 (N1208-01): saving the cost estimate writes the budgetary capital estimate from the lines as
+      // they will be after this save. An item whose cost estimate was never saved keeps what it holds (null,
+      // or a figure typed before FB-45, shown read-only as an earlier estimate).
+      const capitalBefore = current.prelimCapitalUsd ?? null;
+      let capital: { after: number; basis: string } | null = null;
+      if (body.costLines !== undefined) {
+        const after = new Map(storedLines.map((r) => [r.lineKey, r.amountUsd]));
+        for (const l of linesSent) {
+          if (l.amountUsd === null) after.delete(l.lineKey);
+          else after.set(l.lineKey, l.amountUsd);
+        }
+        const basis = await loadBudgetaryCapitalBasis(tx);
+        const totals = costTotals(
+          [...after].map(([lineKey, amountUsd]) => ({ lineKey, amountUsd: Number(amountUsd) })),
+          costDefs,
+          { notedPct: null, defaultPct: 0 },
+        );
+        capital = { after: budgetaryCapitalUsd(totals, basis) ?? 0, basis };
+        next.prelimCapitalUsd = capital.after;
+      }
+      const capitalChanged =
+        capital !== null && (capitalBefore === null || Number(capitalBefore) !== capital.after);
       // What actually moved, including details cleared by the checkbox.
       const changed = (Object.keys(EngReviewBodySchema.shape) as (keyof EngReviewBody)[]).filter(
         (k) =>
@@ -1163,7 +1203,7 @@ export class EngineeringService {
           ((next as Record<string, unknown>)[k] ?? null) !==
             ((current as Record<string, unknown>)[k] ?? null),
       );
-      if (changed.length === 0 && lineChanges.length === 0) {
+      if (changed.length === 0 && lineChanges.length === 0 && !capitalChanged) {
         return this.detail(tx, actor, quoteNumber);
       }
 
@@ -1209,8 +1249,12 @@ export class EngineeringService {
           at: now,
         });
       }
-      const timelineFields = lineChanges.length > 0 ? [...changed, 'costLines'] : changed;
-      if (changed.length === 0) {
+      const timelineFields = [
+        ...changed,
+        ...(lineChanges.length > 0 ? ['costLines'] : []),
+        ...(capitalChanged ? ['prelimCapitalUsd'] : []),
+      ];
+      if (changed.length === 0 && !capitalChanged) {
         await insertActivityEvent(tx, {
           quoteId: q.id,
           type: 'eng_review_updated',
@@ -1238,19 +1282,38 @@ export class EngineeringService {
         createdBy: actor.userId,
       });
       const value = (o: object, k: string) => (o as Record<string, unknown>)[k] ?? null;
-      await recordAudit(tx, actor, meta, {
-        action: 'update',
-        entity: 'eng_review',
-        entityId: eng?.id ?? null,
-        quoteId: q.id,
-        before: Object.fromEntries(changed.map((k) => [k, value(current, k)])),
-        after: {
-          ...Object.fromEntries(changed.map((k) => [k, value(next, k)])),
-          quoteItemId: item.id,
-        },
-        at: now,
-      });
-      if (changed.includes('prelimCapitalUsd')) {
+      if (changed.length > 0) {
+        await recordAudit(tx, actor, meta, {
+          action: 'update',
+          entity: 'eng_review',
+          entityId: eng?.id ?? null,
+          quoteId: q.id,
+          before: Object.fromEntries(changed.map((k) => [k, value(current, k)])),
+          after: {
+            ...Object.fromEntries(changed.map((k) => [k, value(next, k)])),
+            quoteItemId: item.id,
+          },
+          at: now,
+        });
+      }
+      // FB-45: the figure the server wrote, in a row of its own, so its source is plain.
+      if (capitalChanged) {
+        await recordAudit(tx, actor, meta, {
+          action: 'update',
+          entity: 'eng_review',
+          entityId: eng?.id ?? null,
+          quoteId: q.id,
+          before: { prelimCapitalUsd: capitalBefore === null ? null : Number(capitalBefore) },
+          after: {
+            prelimCapitalUsd: capital!.after,
+            source: 'cost_estimate',
+            basis: capital!.basis,
+            quoteItemId: item.id,
+          },
+          at: now,
+        });
+      }
+      if (capitalChanged) {
         await this.opts.scoring.recalculate(tx, q.id, actor.userId, now, 'input_change');
       }
       // F-059: utilization after depends on the cavitation, so the stored figures follow it.

@@ -162,7 +162,7 @@ async function inQuoting(n = 2) {
         processType: 'EBM',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 0,
+        costLines: [],
       }),
     );
     ok(

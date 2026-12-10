@@ -19,7 +19,6 @@ export const COPY_FIELD_FORM_KEY = {
   cavitation: 'cavitation',
   cycle_time_s: 'cycleTimeS',
   tooling_notes: 'toolingNotes',
-  prelim_capital_usd: 'prelimCapitalUsd',
 } as const satisfies Record<EngCopyField, string>;
 type FormKey = (typeof COPY_FIELD_FORM_KEY)[EngCopyField];
 type SolutionValues = Readonly<Record<FormKey, string>>;
@@ -32,7 +31,6 @@ const FIELD_WORDS: Record<EngCopyField, string> = {
   cavitation: 'cavitation',
   cycle_time_s: 'cycle time',
   tooling_notes: 'tooling notes',
-  prelim_capital_usd: 'budgetary capital estimate',
 };
 const words = (fields: readonly EngCopyField[]) => {
   const list = fields.map((f) => FIELD_WORDS[f]);

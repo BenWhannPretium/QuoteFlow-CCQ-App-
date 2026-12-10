@@ -339,8 +339,27 @@
           "returnableDunnageDescription": null,
           "returnableDunnageCostUsd": null,
           "toolingMarkupPct": null,
-          "costLines": [],
-          "costTotals": null,
+          "colorLetdownPct": null,
+          "likeItemNote": null,
+          "costLines": [
+            {
+              "lineKey": "unit_mold",
+              "label": "Unit mold",
+              "group": "tooling",
+              "customerFunded": false,
+              "amountUsd": 250000,
+              "description": null,
+              "quantity": null
+            }
+          ],
+          "costTotals": {
+            "projectTotalUsd": 250000,
+            "customerFundedUsd": 0,
+            "netCostUsd": 250000,
+            "customerToolingPriceUsd": 0,
+            "markupPct": 0,
+            "markupNoted": false
+          },
           "packOut": {
             "piecesPerContainer": null,
             "containersPerPallet": null,
@@ -553,8 +572,27 @@
               "returnableDunnageDescription": null,
               "returnableDunnageCostUsd": null,
               "toolingMarkupPct": null,
-              "costLines": [],
-              "costTotals": null,
+              "colorLetdownPct": null,
+              "likeItemNote": null,
+              "costLines": [
+                {
+                  "lineKey": "unit_mold",
+                  "label": "Unit mold",
+                  "group": "tooling",
+                  "customerFunded": false,
+                  "amountUsd": 250000,
+                  "description": null,
+                  "quantity": null
+                }
+              ],
+              "costTotals": {
+                "projectTotalUsd": 250000,
+                "customerFundedUsd": 0,
+                "netCostUsd": 250000,
+                "customerToolingPriceUsd": 0,
+                "markupPct": 0,
+                "markupNoted": false
+              },
               "packOut": {
                 "piecesPerContainer": null,
                 "containersPerPallet": null,
@@ -621,7 +659,12 @@
             "toDo": []
           }
         ],
-        "costTotals": null,
+        "costTotals": {
+          "projectTotalUsd": 250000,
+          "customerFundedUsd": 0,
+          "netCostUsd": 250000,
+          "customerToolingPriceUsd": 0
+        },
         "returnableDunnage": false
       },
       "quoting": {
@@ -1322,6 +1365,7 @@
               "plantCode",
               "cavitation",
               "cycleTimeS",
+              "costLines",
               "prelimCapitalUsd"
             ]
           },
@@ -1811,8 +1855,27 @@
           "returnableDunnageDescription": null,
           "returnableDunnageCostUsd": null,
           "toolingMarkupPct": null,
-          "costLines": [],
-          "costTotals": null,
+          "colorLetdownPct": null,
+          "likeItemNote": null,
+          "costLines": [
+            {
+              "lineKey": "unit_mold",
+              "label": "Unit mold",
+              "group": "tooling",
+              "customerFunded": false,
+              "amountUsd": 250000,
+              "description": null,
+              "quantity": null
+            }
+          ],
+          "costTotals": {
+            "projectTotalUsd": 250000,
+            "customerFundedUsd": 0,
+            "netCostUsd": 250000,
+            "customerToolingPriceUsd": 0,
+            "markupPct": 0,
+            "markupNoted": false
+          },
           "packOut": {
             "piecesPerContainer": null,
             "containersPerPallet": null,
@@ -2015,8 +2078,27 @@
               "returnableDunnageDescription": null,
               "returnableDunnageCostUsd": null,
               "toolingMarkupPct": null,
-              "costLines": [],
-              "costTotals": null,
+              "colorLetdownPct": null,
+              "likeItemNote": null,
+              "costLines": [
+                {
+                  "lineKey": "unit_mold",
+                  "label": "Unit mold",
+                  "group": "tooling",
+                  "customerFunded": false,
+                  "amountUsd": 250000,
+                  "description": null,
+                  "quantity": null
+                }
+              ],
+              "costTotals": {
+                "projectTotalUsd": 250000,
+                "customerFundedUsd": 0,
+                "netCostUsd": 250000,
+                "customerToolingPriceUsd": 0,
+                "markupPct": 0,
+                "markupNoted": false
+              },
               "packOut": {
                 "piecesPerContainer": null,
                 "containersPerPallet": null,
@@ -2083,7 +2165,12 @@
             "toDo": []
           }
         ],
-        "costTotals": null,
+        "costTotals": {
+          "projectTotalUsd": 250000,
+          "customerFundedUsd": 0,
+          "netCostUsd": 250000,
+          "customerToolingPriceUsd": 0
+        },
         "returnableDunnage": false
       },
       "quoting": {
@@ -2719,8 +2806,27 @@
           "returnableDunnageDescription": null,
           "returnableDunnageCostUsd": null,
           "toolingMarkupPct": null,
-          "costLines": [],
-          "costTotals": null,
+          "colorLetdownPct": null,
+          "likeItemNote": null,
+          "costLines": [
+            {
+              "lineKey": "unit_mold",
+              "label": "Unit mold",
+              "group": "tooling",
+              "customerFunded": false,
+              "amountUsd": 250000,
+              "description": null,
+              "quantity": null
+            }
+          ],
+          "costTotals": {
+            "projectTotalUsd": 250000,
+            "customerFundedUsd": 0,
+            "netCostUsd": 250000,
+            "customerToolingPriceUsd": 0,
+            "markupPct": 0,
+            "markupNoted": false
+          },
           "packOut": {
             "piecesPerContainer": null,
             "containersPerPallet": null,
@@ -2933,8 +3039,27 @@
               "returnableDunnageDescription": null,
               "returnableDunnageCostUsd": null,
               "toolingMarkupPct": null,
-              "costLines": [],
-              "costTotals": null,
+              "colorLetdownPct": null,
+              "likeItemNote": null,
+              "costLines": [
+                {
+                  "lineKey": "unit_mold",
+                  "label": "Unit mold",
+                  "group": "tooling",
+                  "customerFunded": false,
+                  "amountUsd": 250000,
+                  "description": null,
+                  "quantity": null
+                }
+              ],
+              "costTotals": {
+                "projectTotalUsd": 250000,
+                "customerFundedUsd": 0,
+                "netCostUsd": 250000,
+                "customerToolingPriceUsd": 0,
+                "markupPct": 0,
+                "markupNoted": false
+              },
               "packOut": {
                 "piecesPerContainer": null,
                 "containersPerPallet": null,
@@ -3001,7 +3126,12 @@
             "toDo": []
           }
         ],
-        "costTotals": null,
+        "costTotals": {
+          "projectTotalUsd": 250000,
+          "customerFundedUsd": 0,
+          "netCostUsd": 250000,
+          "customerToolingPriceUsd": 0
+        },
         "returnableDunnage": false
       },
       "quoting": {
@@ -3702,6 +3832,7 @@
               "plantCode",
               "cavitation",
               "cycleTimeS",
+              "costLines",
               "prelimCapitalUsd"
             ]
           },
@@ -4191,8 +4322,27 @@
           "returnableDunnageDescription": null,
           "returnableDunnageCostUsd": null,
           "toolingMarkupPct": null,
-          "costLines": [],
-          "costTotals": null,
+          "colorLetdownPct": null,
+          "likeItemNote": null,
+          "costLines": [
+            {
+              "lineKey": "unit_mold",
+              "label": "Unit mold",
+              "group": "tooling",
+              "customerFunded": false,
+              "amountUsd": 250000,
+              "description": null,
+              "quantity": null
+            }
+          ],
+          "costTotals": {
+            "projectTotalUsd": 250000,
+            "customerFundedUsd": 0,
+            "netCostUsd": 250000,
+            "customerToolingPriceUsd": 0,
+            "markupPct": 0,
+            "markupNoted": false
+          },
           "packOut": {
             "piecesPerContainer": null,
             "containersPerPallet": null,
@@ -4395,8 +4545,27 @@
               "returnableDunnageDescription": null,
               "returnableDunnageCostUsd": null,
               "toolingMarkupPct": null,
-              "costLines": [],
-              "costTotals": null,
+              "colorLetdownPct": null,
+              "likeItemNote": null,
+              "costLines": [
+                {
+                  "lineKey": "unit_mold",
+                  "label": "Unit mold",
+                  "group": "tooling",
+                  "customerFunded": false,
+                  "amountUsd": 250000,
+                  "description": null,
+                  "quantity": null
+                }
+              ],
+              "costTotals": {
+                "projectTotalUsd": 250000,
+                "customerFundedUsd": 0,
+                "netCostUsd": 250000,
+                "customerToolingPriceUsd": 0,
+                "markupPct": 0,
+                "markupNoted": false
+              },
               "packOut": {
                 "piecesPerContainer": null,
                 "containersPerPallet": null,
@@ -4463,7 +4632,12 @@
             "toDo": []
           }
         ],
-        "costTotals": null,
+        "costTotals": {
+          "projectTotalUsd": 250000,
+          "customerFundedUsd": 0,
+          "netCostUsd": 250000,
+          "customerToolingPriceUsd": 0
+        },
         "returnableDunnage": false
       },
       "quoting": {

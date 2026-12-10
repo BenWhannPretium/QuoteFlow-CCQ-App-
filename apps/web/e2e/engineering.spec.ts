@@ -147,7 +147,9 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   // F-057: a whole number from 1 to 99.
   await expect(solution.getByLabel('Cavitation')).toHaveAttribute('max', '99');
   // F-064: budgetary, not a CER figure.
-  await expect(solution.getByText('A rough estimate for quoting.')).toBeVisible();
+  // FB-45 (N1208-01): the budgetary capital estimate is no longer typed; the cost lines make it.
+  await expect(solution.getByLabel(/Budgetary capital estimate/)).toHaveCount(0);
+  await expect(eng.getByTestId('budgetary-capital')).toContainText('A rough estimate for quoting');
   // F-057: the EBM wheel is no longer offered.
   await expect(machine.locator('option', { hasText: 'EBM wheel' })).toHaveCount(0);
   // F-023: the intake's resin is in front of Engineering.
@@ -159,7 +161,6 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   await solution.getByLabel('Cavitation').fill('8');
   await expect(solution.getByRole('alert')).toHaveCount(0);
   await solution.getByLabel('Cycle time (s)').fill('14.5');
-  await solution.getByLabel('Budgetary capital estimate (USD)').fill('350000');
   // FB-06 (F-058): the two free-text equipment fields are gone; the BOM is an upload (below).
   await expect(solution.getByLabel('Downstream equipment')).toHaveCount(0);
   await expect(solution.getByLabel('Equipment BOM')).toHaveCount(0);
@@ -170,8 +171,12 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   await expect(eng.getByText('Solution saved')).toBeVisible();
   // FB-16 (W13-15): each card says whose part it is (no scheduler is assigned on this quote).
   await expect(eng.getByTestId('part-engineer').first()).toHaveText('Your part');
-  // 2026-10-30: the engineer reads back the capital they wrote.
-  await expect(solution.getByLabel('Budgetary capital estimate (USD)')).toHaveValue('350000');
+  // FB-45: the cost lines make the budgetary capital estimate; the engineer reads it back.
+  const tooling = eng.getByTestId('tooling-card');
+  await tooling.getByTestId('cost-amount-unit_mold').fill('350000');
+  await tooling.getByRole('button', { name: 'Save tooling and start-up' }).click();
+  await expect(tooling.getByTestId('save-progress')).toHaveText('Progress saved');
+  await expect(tooling.getByTestId('budgetary-capital-value')).toHaveText('$350,000.00');
 
   // ── FB-06 (F-058): the equipment BOM is an upload of the one-page CSR BOM, versioned ──
   const bom = eng.getByTestId('equipment-bom');
@@ -279,7 +284,7 @@ test('EngLead assigns → Engineer completes the review with capacity evidence �
   // ── EngLead: capacity is the production scheduler's to sign off (B-26, FB-39), then G2 Advance ──
   await lead.goto(`/quotes/${quoteNumber}?tab=engineering`);
   const leadTab = lead.getByTestId('engineering-tab');
-  await expect(leadTab.getByLabel('Budgetary capital estimate (USD)')).toHaveValue('350000');
+  await expect(leadTab.getByTestId('budgetary-capital-value')).toHaveText('$350,000.00');
   // FB-30: the sign-off is on the Capacity tab; the decision stays on Engineering.
   await lead.getByRole('tab', { name: 'Capacity', exact: true }).click();
   const signoff = lead.getByTestId('capacity-tab').getByTestId('capacity-signoff');
@@ -341,7 +346,7 @@ test('the KAM sees the Engineering tab read-only, capital included', async ({ pa
   });
   await request.put(`/api/v1/quotes/${quoteNumber}/eng-review`, {
     headers: { [DEV_USER_HEADER]: 'eng-lead' },
-    data: { processType: 'EBM', prelimCapitalUsd: 125000 },
+    data: { processType: 'EBM', costLines: [{ lineKey: 'unit_mold', amountUsd: 125000 }] },
   });
   await signInAs(page, 'kam');
   await page.goto(`/quotes/${quoteNumber}`);
@@ -427,8 +432,8 @@ test('the engineer submits to the engineering lead, who sends it back with a not
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    // FB-17 (W13-22): the engineer's part includes the capital figure; $0 means no capital is needed.
-    prelimCapitalUsd: 0,
+    // FB-45: the engineer's part includes the saved cost estimate; an empty one is $0, no capital needed.
+    costLines: [],
   });
   await call('put', 'capacity-evidence', 'engineer', {
     rows: [

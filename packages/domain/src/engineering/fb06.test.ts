@@ -179,6 +179,8 @@ describe('engineering assignment rules (F-062, D-008 open)', () => {
     expect(by('HDPE')).toBe('u-pasillas');
     expect(by('PP')).toBe('u-pasillas');
     expect(by('LDPE')).toBe('u-pasillas');
+    // FB-46 (N1208-04): MDPE, an HDPE / LDPE blend, goes to the polyolefin engineer too.
+    expect(by('MDPE')).toBe('u-pasillas');
     // FB-09: PS gets no rule (Paul Slomkowski's email does not mention it); retired codes name nothing.
     expect(by('PS')).toBeNull();
     expect(by('OTHER')).toBeNull();

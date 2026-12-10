@@ -122,6 +122,9 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['PP', 'PP'],
     ['LDPE', 'LDPE'],
     ['PS', 'PS'],
+    // FB-46 (N1208-04, Dec 8 walkthroughs): a 50/50 HDPE and LDPE blend. Not part of Danielle Leu's
+    // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0074 adds it where absent.
+    ['MDPE', 'MDPE (HDPE / LDPE blend)'],
     ['OTHER', 'Other', { freeText: true }],
   ],
   // FB-12 (F-020, D-004): Melanie Rasche's market list (Director of Market Development, 2026-11-09;
@@ -477,6 +480,12 @@ export const APPROVED_VALUE_LISTS: Partial<
   resin: { approvedByName: 'Danielle Leu', approvedAt: new Date('2026-11-09T00:00:00Z') },
 };
 
+/**
+ * Entries added to an approved list after its owner signed it off: provisional until they sign these off too.
+ * FB-46 (N1208-04): MDPE on the Resin list.
+ */
+export const PROVISIONAL_VALUES: ReadonlySet<string> = new Set(['resin:MDPE']);
+
 export function valueListRows() {
   return Object.entries(VALUE_LISTS).flatMap(([listKey, entries]) =>
     entries.map(([code, label, meta], i) => ({
@@ -524,6 +533,7 @@ function ownerApproval(
   listKey: string,
   code: string,
 ): { approvedByName: string; approvedAt: Date } | null {
+  if (PROVISIONAL_VALUES.has(`${listKey}:${code}`)) return null;
   const list = APPROVED_VALUE_LISTS[listKey as ValueListKey];
   if (list) return list;
   if (isApprovedPlantOrMachine(listKey, code)) {

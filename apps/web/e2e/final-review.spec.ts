@@ -55,7 +55,7 @@ async function quoteInFinalReview(
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: capital === 'needed' ? 420000 : 0,
+    costLines: capital === 'needed' ? [{ lineKey: 'unit_mold', amountUsd: 420000 }] : [],
   });
   await put('capacity-evidence', 'eng-lead', {
     rows: [

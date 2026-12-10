@@ -160,8 +160,11 @@ async function inCustomerDecision() {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
       toolingNotes: 'Reuse the 2025 mold base',
+      // FB-46 (N1208-02, N1208-06): shown read only on the re-quote's "From the expired quote" panel.
+      colorLetdownPct: 4.5,
+      likeItemNote: 'Bottle 1234, 16 oz round',
     }),
     200,
   );
@@ -447,6 +450,16 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       cavitation: 8,
       cycleTimeS: 14.5,
       toolingNotes: 'Reuse the 2025 mold base',
+      colorLetdownPct: 4.5,
+      likeItemNote: 'Bottle 1234, 16 oz round',
+    });
+    // FB-46: a re-quote copies nothing of Engineering (FB-26), the two new fields included.
+    const freshReview = (await persona('eng-lead').get(`/api/v1/quotes/${newQn}`)).json<{
+      engineering: { review: { colorLetdownPct: unknown; likeItemNote: unknown } };
+    }>();
+    expect(freshReview.engineering.review).toMatchObject({
+      colorLetdownPct: null,
+      likeItemNote: null,
     });
     // FB-42 (N1204-11): capital readiness is commercial; Finance reads the panel without it.
     const finPanel = RequoteSourceResponse.parse(

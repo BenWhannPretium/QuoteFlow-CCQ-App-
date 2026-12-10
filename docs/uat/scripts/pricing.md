@@ -193,6 +193,15 @@ Use a synthetic copy of the ERF costing workbook (pre-makeover layout: the varia
 | 73 | Analyst | On a quote whose costing workbook was uploaded before this change ("not configured"), click **Read the workbook again**. | A new reading is kept beside the first one (the first is never changed): the summary now reads "read again on <date>". A summary that is already complete has no button. | | |
 | 74 | Everyone | Is the price in row 16 per 1,000 pieces? Is row 4 always the variant label and does every variant sit in its own column, B onwards? Should the pricing lead be able to fill a missing column after G3, and is "the letter has been generated" the right moment to stop all changes? | Write the answers in Notes (Gemma Cebolla for the workbook; Bailey Schmitt for the late choice). | | |
 
+## FB-46: color letdown and the like item on the engineering summary (2026-12-10)
+
+Added 2026-12-10 (Dec 8 walkthroughs, N1208-02 and N1208-06). Use a quote whose engineer filled **Color letdown ratio (%)** and **Like item reviewed**, and one where they are blank.
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 75 | Analyst | Open the **Quoting** tab and read **Engineering summary**. | **Color letdown ratio (%)** (for example 4.5 %) and **Like item reviewed** show read-only. On the quote where they are blank they are left out (never shown as 0). | | |
+| 76 | Approver | Open the quote in Final Review and read the engineering part. | The same two lines, read-only, when filled. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

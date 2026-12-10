@@ -45,8 +45,8 @@ const SOLUTION = {
   machineType: 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  // $0 means no capital is needed (FB-17).
-  prelimCapitalUsd: 0,
+  // an empty cost estimate is $0, no capital needed (FB-45).
+  costLines: [],
 };
 const capacityRow = (analystId: string) => ({
   site: 'AURORA',
@@ -141,10 +141,12 @@ test('UX-001: typed engineering values survive a look at another tab, and Submit
   await expect(tab.getByTestId('save-first')).toHaveCount(0);
   expect(await asksBeforeUnload(page)).toBe(false);
 
-  // UX-017: the engineer reads every figure they enter, so no hint says otherwise. The capital and
-  // effectiveness fields keep their ordinary help.
+  // UX-017: the engineer reads every figure they enter, so no hint says otherwise. The effectiveness
+  // fields keep their ordinary help. FB-45: the capital figure is no longer typed on the Solution card; the
+  // engineer reads it on the cost estimate card, calculated from the cost lines.
   await expect(tab).not.toContainText('cannot see the saved figure');
-  await expect(solution).toContainText('Saving it updates the quote’s priority score.');
+  await expect(solution.getByLabel(/Budgetary capital/)).toHaveCount(0);
+  await expect(tab.getByTestId('budgetary-capital')).toBeVisible();
   // FB-30 (N19-28): the capacity rows are on the Capacity tab, with the same help.
   await page.getByRole('tab', { name: 'Capacity', exact: true }).click();
   await expect(page.getByTestId('capacity-tab').getByTestId('capacity-row')).toContainText(
