@@ -95,7 +95,7 @@ async function twoItems(tx: Tx) {
         r.prelim_capital_usd === null ? null : Number(r.prelim_capital_usd);
       return acc;
     }, {});
-  return { figures };
+  return { figures, rows };
 }
 
 describe('FB-45 migration (the budgetary capital estimate from the cost lines)', () => {
@@ -192,11 +192,55 @@ describe('FB-45 migration (the budgetary capital estimate from the cost lines)',
 
   it('backfills items with cost lines from the basis; items without lines keep their figure; a re-run changes nothing', async () => {
     await rolledBack(async (tx) => {
-      const { figures } = await twoItems(tx);
+      const { figures, rows } = await twoItems(tx);
+      const audits = () =>
+        raw<{
+          actor_id: string | null;
+          entity: string;
+          entity_id: string;
+          quote_id: string;
+          before: unknown;
+          after: unknown;
+        }>(
+          tx,
+          sql`select actor_id, entity, entity_id, quote_id, before, after from audit_event
+              where after ->> 'source' = 'migration:0073_fb45_46_engineering'`,
+        );
+      expect(await audits()).toEqual([]);
       await runMigration(tx);
       expect(await figures()).toEqual({ withLines: 52_500.5, without: 175_000 });
+      // Rule 3: one audit row per changed figure, by the system, old and new value.
+      const [review] = await raw<{ id: string }>(
+        tx,
+        sql`select id from eng_review where quote_item_id = ${rows[0]!.quote_item_id}`,
+      );
+      expect(await audits()).toEqual([
+        {
+          actor_id: null,
+          entity: 'eng_review',
+          entity_id: review!.id,
+          quote_id: rows[0]!.quote_id,
+          before: { prelimCapitalUsd: 175_000 },
+          after: {
+            prelimCapitalUsd: 52_500.5,
+            source: 'migration:0073_fb45_46_engineering',
+            basis: 'project_total',
+            quoteItemId: rows[0]!.quote_item_id,
+          },
+        },
+      ]);
+      // The Fabric side table gets its copy from the trigger.
+      expect(
+        await raw(
+          tx,
+          sql`select 1 from audit_event_fabric f join audit_event a on a.id = f.audit_event_id
+              where a.after ->> 'source' = 'migration:0073_fb45_46_engineering'`,
+        ),
+      ).toHaveLength(1);
+      // A re-run changes nothing and writes no audit row.
       await runMigration(tx);
       expect(await figures()).toEqual({ withLines: 52_500.5, without: 175_000 });
+      expect(await audits()).toHaveLength(1);
     });
     await rolledBack(async (tx) => {
       const { figures } = await twoItems(tx);

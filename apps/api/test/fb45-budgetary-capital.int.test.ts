@@ -18,7 +18,7 @@ import { buildApp } from '../src/app';
 import { testConfig } from '../src/test-utils';
 
 /**
- * FB-45 (N1208-01, N1208-21; Ben Whann 2026-12-09): the budgetary capital estimate is no longer typed. Every
+ * FB-45 (N1208-01, N1208-21; decided 2026-12-09): the budgetary capital estimate is no longer typed. Every
  * save of an item's cost estimate (`PUT /quotes/:qn/eng-review` carrying `costLines`) writes
  * `eng_review.prelim_capital_usd` from the lines and `app_setting.budgetary_capital_basis`, in the same
  * transaction, audited, and rescores the quote. Synthetic figures only.

@@ -42,8 +42,10 @@ UPDATE "gate_outcome_definition"
 -- 4. Backfill: every item that has cost lines gets the figure the basis gives (the configured cost lines
 --    say which are customer funded; the seed's when unset). An item with no cost lines keeps what it holds
 --    (null, or a figure typed before FB-45, shown read-only as an earlier estimate). Only a figure that
---    differs is written, so a re-run changes nothing. The priority score is recalculated by the app on the
---    item's next change, as for any figure the app did not write.
+--    differs is written, so a re-run changes nothing. Each change writes an audit row by the system (no
+--    actor), old and new figure, in the same statement (as 0049 and 0052 do; the Fabric side table is filled
+--    by its trigger). The priority score is recalculated by the app on the item's next change, as for any
+--    figure the app did not write.
 WITH "basis" AS (
   SELECT COALESCE(
     (SELECT "value" #>> '{}' FROM "app_setting"
@@ -68,11 +70,33 @@ WITH "basis" AS (
   SELECT t."quote_item_id",
          CASE WHEN (SELECT "b" FROM "basis") = 'net_cost' THEN t."total" - t."funded" ELSE t."total" END AS "usd"
     FROM "totals" t
+), "before" AS (
+  SELECT er."id", er."prelim_capital_usd" AS "usd"
+    FROM "eng_review" er JOIN "figure" f ON f."quote_item_id" = er."quote_item_id"
+   WHERE er."prelim_capital_usd" IS DISTINCT FROM f."usd"
+), "updated" AS (
+  UPDATE "eng_review" er
+    SET "prelim_capital_usd" = f."usd", "updated_at" = now()
+    FROM "figure" f
+    WHERE er."quote_item_id" = f."quote_item_id" AND er."prelim_capital_usd" IS DISTINCT FROM f."usd"
+    RETURNING er."id", er."quote_id", er."quote_item_id", er."prelim_capital_usd"
 )
-UPDATE "eng_review" er
-  SET "prelim_capital_usd" = f."usd", "updated_at" = now()
-  FROM "figure" f
-  WHERE er."quote_item_id" = f."quote_item_id" AND er."prelim_capital_usd" IS DISTINCT FROM f."usd";
+INSERT INTO "audit_event" (
+  "id", "at", "actor_id", "action", "entity", "entity_id", "quote_id", "before", "after",
+  "change_reason")
+SELECT encode(
+    set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+      placing substring(int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3)
+      FROM 1 FOR 6), 52, 1), 53, 1),
+    'hex')::uuid, now(), NULL, 'update', 'eng_review', u."id"::text, u."quote_id",
+  jsonb_build_object('prelimCapitalUsd', b."usd"),
+  jsonb_build_object(
+    'prelimCapitalUsd', u."prelim_capital_usd",
+    'source', 'migration:0073_fb45_46_engineering',
+    'basis', (SELECT "b" FROM "basis"),
+    'quoteItemId', u."quote_item_id"),
+  'FB-45 (N1208-01): the budgetary capital estimate is calculated from the saved cost lines'
+FROM "updated" u JOIN "before" b ON b."id" = u."id";
 --> statement-breakpoint
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- FB-46 (N1208-02 to N1208-06): engineering and intake fields from the Dec 8 walkthroughs.

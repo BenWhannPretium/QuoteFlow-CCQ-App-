@@ -326,7 +326,7 @@ Added 2026-12-04 (Dec 4 QuoteFlow Sync, N1204-25 and N1204-27). **Provisional:**
 | 168 | Engineer, Lead | Open a notice about the solution (capacity blocked, a send-back from the lead) and "<quote> is in the engineering queue". | Each opens the **Engineering** tab at the card you act on: the solution, or the assignment. The lead's "ready for your review" opens the decision. | | |
 | 169 | Lead | **Question for Notes:** Is one capacity row per item the right minimum, or should it be one per plant or line? | Write the answer in Notes. | | |
 
-## Part N: FB-46 checks (color letdown, like item, MDPE; Dec 8 walkthroughs, 2026-12-10)
+## Part N: FB-46 checks (color letdown, like item, MDPE; Dec 8 walkthroughs, 2026-12-10), and the FB-45 basis check
 
 Added 2026-12-10 (Dec 8 walkthroughs, N1208-02 to N1208-06). **Provisional:** `eng_like_item_max_length`, seeded 300 (`04` §2a); the resin **MDPE (HDPE / LDPE blend)** is not yet signed off. Neither new field is required: a quote with both blank advances exactly as before. Data: `<CCQ-FB46-1>`, a quote in Engineering & Capacity assigned to the engineer.
 
@@ -334,10 +334,11 @@ Added 2026-12-10 (Dec 8 walkthroughs, N1208-02 to N1208-06). **Provisional:** `e
 |---|---|---|---|---|---|
 | 170 | Engineer | On `<CCQ-FB46-1>`, in **Solution**, read the two new fields. Type **4.5** in **Color letdown ratio (%)** and **Bottle 1234, 16 oz Boston round** in **Like item reviewed**. Click **Save solution**. | **Color letdown ratio (%)** says "Your best estimate. It is often confirmed after a color sample." **Like item reviewed** says "The existing item number or description you compared this to, or leave blank if there is none." Neither is marked required. "Solution saved". After a reload both values are there. | | |
 | 171 | Engineer | Type **101** in **Color letdown ratio (%)**, then **2.345**. Then clear it. Type 301 characters in **Like item reviewed**. | 101 and 2.345 are refused in words and **Save solution** is off; a blank is fine. The like-item note stops at 300 characters (the setting `eng_like_item_max_length`; an Admin can change it). | | |
-| 172 | Lead | Open the quote's **Timeline**. | "Engineering solution saved" lists the two fields. | | |
+| 172 | Lead | Open the quote's **Timeline**. | "Engineering review updated" lists the two fields ("Color letdown pct", "Like item note"). | | |
 | 173 | Lead, Engineer | On a quote with both fields blank, finish the review and decide **Advance**. | Advance works as before: no new required field, no checkbox. | | |
 | 174 | Everyone | Look for a separate "mold cost" field outside the cost lines. | FB-46, section E: after FB-45 there is none: tooling, freight and molds are only cost lines. **Molds** (customer funded) and **Unit mold** are two different lines. | | |
 | 175 | Lead, Engineer | **Questions for Notes:** (1) Should the letdown ever be required (at Pricing, or for "advance with risk")? (2) Who should own the like-item check, and should it look up Salesforce products? (3) Should the two fields be offered by "Copy from Item N"? | Write the answers in Notes. | | |
+| 176 | Admin, Engineer | FB-45: as Admin, change **Budgetary capital basis** (`budgetary_capital_basis`) from `project_total` to `net_cost` on a test environment. As Engineer, open a quote whose cost lines include **Molds** (customer funded) and read **Budgetary capital estimate (from the cost lines)**. Then change any cost line and save. Set the basis back afterwards. | Changing the basis alone changes no figure: the estimate still reads the project total until a cost line is next saved. After the save it reads the net cost (customer-funded lines left out), the save is audited, and the quote is rescored. Quotes nobody touches keep their figure. | | |
 
 ## Sign-off
 

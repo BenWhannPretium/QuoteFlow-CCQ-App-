@@ -40,6 +40,7 @@ import {
   persistTransition,
   setQuotePriority,
   updateQuote,
+  upsertEngCostLine,
   upsertEngReview,
   upsertPricingRecord,
 } from '../../src/repos/index';
@@ -644,6 +645,19 @@ export async function generateQuotes(ctx: QuoteGenContext): Promise<QuoteGenResu
             capacitySignoffBy: persona('eng-lead').id,
             capacitySignoffAt: at,
           });
+          // FB-45 (N1208-01): the figure comes from the cost lines, so an item with a figure has the cost
+          // line it came from (Unit mold, not customer funded: the same figure under either basis). Without
+          // it the tab would show the figure as an earlier, typed estimate. No draw, so the data set is
+          // otherwise unchanged.
+          if (review.prelimCapitalUsd !== null && review.prelimCapitalUsd > 0) {
+            await upsertEngCostLine(db, {
+              quoteId,
+              quoteItemId: review.quoteItemId,
+              lineKey: 'unit_mold',
+              amountUsd: review.prelimCapitalUsd,
+              actorId: analyst.id,
+            });
+          }
           const evidenceCount = rng.chance(0.25) ? 2 : 1;
           const quoteVolume = (await getQuoteById(db, quoteId))?.estAnnualVolume ?? null;
           for (let k = 0; k < evidenceCount; k++) {

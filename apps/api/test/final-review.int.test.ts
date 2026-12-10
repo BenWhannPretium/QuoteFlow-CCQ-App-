@@ -552,6 +552,8 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
       plantCode: 'AURORA',
       cavitation: 8,
       costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
+      // FB-45: the budgetary capital figure, calculated from the cost lines, is in the Approver's summary.
+      prelimCapitalUsd: 250_000,
     });
     expect(dto.engineering.capacityEvidence).toHaveLength(1);
     expect(dto.engineering.capacityEvidence[0]).toMatchObject({
