@@ -55,6 +55,10 @@ test('FB-46: an engineer enters a color letdown and a like item; Pricing sees th
     'The existing item number or description you compared this to, or leave blank if there is none.',
   );
   await expect(like).toHaveAttribute('maxlength', '300');
+  // FB-48 with FB-46: the KAM's like item sits read-only above the note (none given on this quote).
+  await expect(solution.getByTestId('solution-kam-like-item')).toHaveText(
+    'Like item (from the KAM): –',
+  );
 
   // Out of range is refused in words; then a real value saves.
   await letdown.fill('101');

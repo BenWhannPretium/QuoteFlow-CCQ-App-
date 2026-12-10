@@ -242,6 +242,15 @@ test("Engineering and Pricing read the KAM's like item, read-only", async ({ pag
   await expect(facts).toContainText('SYN-LIKE-4821');
   await expect(facts).toContainText('Colour added to the resin');
   await expect(facts.getByRole('textbox')).toHaveCount(0);
+  // With FB-46 merged: the Solution card shows the KAM's like item directly above Engineering's note.
+  const solution = page.locator('#engineering-solution');
+  await expect(solution).toContainText('Like item (from the KAM)');
+  await expect(solution).toContainText('SYN-LIKE-4821');
+  // The grid's labels are drawn in capitals, so compare without case.
+  const text = (await solution.innerText()).replace(/\s+/g, ' ').toLowerCase();
+  const kam = text.indexOf('like item (from the kam)');
+  expect(kam).toBeGreaterThan(-1);
+  expect(kam).toBeLessThan(text.indexOf('like item reviewed'));
   await checkLayouts(page, 'Engineering');
 
   await signInAs(page, 'pricing');
