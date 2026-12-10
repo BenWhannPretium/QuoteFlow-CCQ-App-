@@ -47,11 +47,11 @@ const runMigration = async (tx: Tx) => {
   for (const s of statements) await tx.execute(sql.raw(s));
 };
 /**
- * FB-45 (0073) rewords the G2 "Advance" help 0046 wrote, only where it is still 0046's words. The seed holds
+ * FB-45 (0074) rewords the G2 "Advance" help 0046 wrote, only where it is still 0046's words. The seed holds
  * the FB-45 wording, so an untouched environment reaches the seed after both migrations.
  */
 const FB45_G2_HELP = readFileSync(
-  new URL('../migrations/0073_fb45_46_engineering.sql', import.meta.url),
+  new URL('../migrations/0074_fb45_46_engineering.sql', import.meta.url),
   'utf8',
 )
   .split('--> statement-breakpoint')

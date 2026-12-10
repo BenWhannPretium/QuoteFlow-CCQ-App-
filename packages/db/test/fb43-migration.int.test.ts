@@ -82,7 +82,7 @@ describe('FB-43 migration (copy from another item)', () => {
       expect(await setting(tx)).toEqual([
         {
           value: ['plant_code', 'machine_type', 'machine_platform'],
-          // FB-45 rewords it afterwards (0073); 0065 inserts FB-43's words.
+          // FB-45 rewords it afterwards (0074); 0065 inserts FB-43's words.
           description: ENG_COPY_FROM_ITEM_DESCRIPTION_FB43,
           provisional: true,
           version: 1,

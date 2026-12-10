@@ -9,7 +9,7 @@ import { valueListRows } from '../seeds/config/value-lists';
 import type { Tx } from '../src/client';
 
 /**
- * FB-46 (N1208-02 to N1208-06) in existing environments, from the bundle's migration (0073, FB-45 and FB-46):
+ * FB-46 (N1208-02 to N1208-06) in existing environments, from the bundle's migration (0074, FB-45 and FB-46):
  *
  * - `eng_review.color_letdown_pct` numeric(5,2) and `eng_review.like_item_note` text, both optional, with
  *   their check (0 to 100; at most 2000 characters, the setting limits it further).

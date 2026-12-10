@@ -12,7 +12,7 @@ import {
 import type { Tx } from '../src/client';
 
 /**
- * FB-45 (N1208-01, N1208-21) in existing environments, from the bundle's migration (0073, FB-45 and FB-46):
+ * FB-45 (N1208-01, N1208-21) in existing environments, from the bundle's migration (0074, FB-45 and FB-46):
  *
  * - `budgetary_capital_basis` is added only where absent (project_total, provisional, word for word as the
  *   seed); an Admin-edited or approved row is left alone.
@@ -204,7 +204,7 @@ describe('FB-45 migration (the budgetary capital estimate from the cost lines)',
         }>(
           tx,
           sql`select actor_id, entity, entity_id, quote_id, before, after from audit_event
-              where after ->> 'source' = 'migration:0073_fb45_46_engineering'`,
+              where after ->> 'source' = 'migration:0074_fb45_46_engineering'`,
         );
       expect(await audits()).toEqual([]);
       await runMigration(tx);
@@ -223,7 +223,7 @@ describe('FB-45 migration (the budgetary capital estimate from the cost lines)',
           before: { prelimCapitalUsd: 175_000 },
           after: {
             prelimCapitalUsd: 52_500.5,
-            source: 'migration:0073_fb45_46_engineering',
+            source: 'migration:0074_fb45_46_engineering',
             basis: 'project_total',
             quoteItemId: rows[0]!.quote_item_id,
           },
@@ -234,7 +234,7 @@ describe('FB-45 migration (the budgetary capital estimate from the cost lines)',
         await raw(
           tx,
           sql`select 1 from audit_event_fabric f join audit_event a on a.id = f.audit_event_id
-              where a.after ->> 'source' = 'migration:0073_fb45_46_engineering'`,
+              where a.after ->> 'source' = 'migration:0074_fb45_46_engineering'`,
         ),
       ).toHaveLength(1);
       // A re-run changes nothing and writes no audit row.

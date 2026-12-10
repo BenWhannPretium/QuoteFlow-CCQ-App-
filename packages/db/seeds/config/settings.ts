@@ -346,7 +346,7 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   description: 'Anything else about the request, in your own words.',
   drawing_status:
     'A drawing is the fastest way to an accurate quote. Without a bottle or competitor drawing attached, the minimum spec is required.',
-  // FB-46 (N1208-05): the help under Depth. Migration 0073 adds it where the key is absent.
+  // FB-46 (N1208-05): the help under Depth. Migration 0074 adds it where the key is absent.
   depth_mm: DEPTH_HELP_FB46,
   dimensions:
     'Height, width or diameter, depth and gram weight. Required (with neck, resin and color) when no drawing is attached; the red asterisks go away once a drawing is attached.',
@@ -464,7 +464,7 @@ export const FB39_SETTINGS: readonly { key: string; value: unknown; description:
  */
 /** The FB-43 wording, as migration 0065 inserted it (before FB-45 took the budgetary capital estimate out). */
 export const ENG_COPY_FROM_ITEM_DESCRIPTION_FB43 = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd. The process is derived from the machine type, so it follows. An empty list hides the button. Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
-/** FB-45: migration 0073 writes the same words on a row nobody has edited. */
+/** FB-45: migration 0074 writes the same words on a row nobody has edited. */
 export const ENG_COPY_FROM_ITEM_DESCRIPTION = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes. The process is derived from the machine type, so it follows. An empty list hides the button. FB-45: the budgetary capital estimate is no longer copied (it is calculated from each item's own cost lines). Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
 export const FB43_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
@@ -555,7 +555,7 @@ export const FB44_SETTINGS: readonly { key: string; value: unknown; description:
   },
 ];
 
-/** FB-45 (N1208-01, decision 18): migration 0073 inserts the same row. */
+/** FB-45 (N1208-01, decision 18): migration 0074 inserts the same row. */
 export const BUDGETARY_CAPITAL_BASIS_DESCRIPTION =
   'FB-45 (N1208-01, open decision 18): which total of an item\'s cost lines is its budgetary capital estimate. The estimate is no longer typed: the server writes it every time the item\'s cost estimate is saved (a save with every line blank writes $0, "no capital or tooling needed"), and capital needed, capital readiness, the approver tier, the priority score and the quote list read it as before. project_total (seed): every cost line, customer-funded lines (molds, freight, start-up, tariffs) included. net_cost: the net cost to Pretium, customer-funded lines left out. A change applies to an item the next time its cost estimate is saved. Provisional: waits on Bailey Schmitt and Gemma Cebolla.';
 export const FB45_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
@@ -1145,7 +1145,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB42_SETTINGS,
   // ── FB-44 (N1204-27): capacity evidence before a capacity approval. Provisional, 1; migration 0069.
   ...FB44_SETTINGS,
-  // ── FB-45 (N1208-01): which cost-line total is the budgetary capital estimate. Provisional; 0073.
+  // ── FB-45 (N1208-01): which cost-line total is the budgetary capital estimate. Provisional; 0074.
   ...FB45_SETTINGS,
   ...FB46_SETTINGS,
 ];

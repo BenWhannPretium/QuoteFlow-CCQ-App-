@@ -123,7 +123,7 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['LDPE', 'LDPE'],
     ['PS', 'PS'],
     // FB-46 (N1208-04, Dec 8 walkthroughs): a 50/50 HDPE and LDPE blend. Not part of Danielle Leu's
-    // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0073 adds it where absent.
+    // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0074 adds it where absent.
     ['MDPE', 'MDPE (HDPE / LDPE blend)'],
     ['OTHER', 'Other', { freeText: true }],
   ],
