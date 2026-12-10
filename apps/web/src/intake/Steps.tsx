@@ -747,7 +747,12 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
   );
 }
 
-/** F-023: color (Custom reveals a description) and an additives note. */
+/**
+ * F-023: colour and an additives note. FB-48 (N1209-01 to N1209-04): "Colour is added to the resin" asks
+ * for the colour (In-house or Custom); an in-house colour needs the like item, a custom colour its
+ * description and the colour match form. The like item is always offered (it also answers "a like item
+ * number, if available").
+ */
 function ColorFields({ data, update, cfg, evaluation }: StepProps) {
   const sf = data.sfPrefill ?? {};
   // FB-32 (N19-04): "Salesforce says X, Use this", only with the setting on and only for an exact list
@@ -759,16 +764,56 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
       s.quoteflowField === 'colorType' &&
       colorForResin(listEntry(cfg, 'color_type', s.code), data.resin),
   );
+  const added = data.colorAdded === true;
+  const custom = added && isCustom(cfg, 'color_type', data.colorType);
+  const likeItemRequired =
+    added && !!data.colorType && cfg.intake.likeItemColorCodes.includes(data.colorType);
+  // FB-48: an item from before FB-48 may hold a colour while the box is clear (it was never asked).
+  const held = !added && !!data.colorType;
+  const heldRetired = held && !(cfg.lists.color_type ?? []).some((e) => e.code === data.colorType);
+  const likeIssue = evaluation.blocking.find((b) => b.field === 'like_item_ref');
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field {...meta(cfg, 'color_type')}>
+      <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
+        <input
+          id={fid('color_added')}
+          type="checkbox"
+          className="size-5"
+          aria-describedby={cfg.help.color_added ? `${fid('color_added')}-help` : undefined}
+          checked={added}
+          onChange={(e) =>
+            update(
+              e.target.checked
+                ? { colorAdded: true }
+                : // Unticking clears the colour, never the like item.
+                  { colorAdded: false, colorType: null, colorDescription: null },
+            )
+          }
+        />
+        {FIELD_META.color_added!.label}
+      </label>
+      {cfg.help.color_added && (
+        <p id={`${fid('color_added')}-help`} className="text-muted-foreground -mt-3 pl-8 text-xs">
+          {cfg.help.color_added}
+        </p>
+      )}
+      {held && (
+        <p className="text-muted-foreground text-sm" data-testid="color-held">
+          Colour on this item: {valueLabel(cfg, 'color_type', data.colorType)}
+          {heldRetired
+            ? ' (no longer offered).'
+            : '. Tick the box above to keep it; otherwise it is cleared when you submit.'}
+        </p>
+      )}
+      <Reveal when={added}>
+        <Field {...meta(cfg, 'color_type')} required>
           <Select
             id={fid('color_type')}
             listKey="color_type"
-            // FB-15 (W13-07): a stock color shows only for the resins it is made for.
+            // FB-15 (W13-07): a colour offered only for some resins (`meta.resins`) shows only for them.
             filter={(e) => colorForResin(e, data.resin)}
             value={data.colorType}
+            invalid={evaluation.blocking.some((b) => b.field === 'color_type')}
             onChange={(v) =>
               update({
                 colorType: v,
@@ -791,6 +836,7 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
                 className="h-auto min-h-0 px-0"
                 onClick={() =>
                   update({
+                    colorAdded: true,
                     colorType: hint.code,
                     colorDescription: null,
                     sfPrefill: { ...sf, colorType: hint.code },
@@ -809,6 +855,49 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
               onReset={() => update({ colorType: sf.colorType ?? null, colorDescription: null })}
             />
           )}
+        </Field>
+      </Reveal>
+      <ConditionalText
+        when={custom}
+        field="color_description"
+        value={data.colorDescription}
+        onChange={(v) => update({ colorDescription: v })}
+        cfg={cfg}
+        evaluation={evaluation}
+        max={120}
+        placeholder="e.g. Pantone 286 C blue"
+      />
+      {custom && (
+        <p
+          className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
+          data-testid="color-match-form"
+        >
+          {cfg.colorMatchFormUrl && (
+            <a
+              href={cfg.colorMatchFormUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary inline-flex min-h-6 items-center font-medium underline underline-offset-2"
+            >
+              Fill in the colour match form
+            </a>
+          )}
+          <span>Pricing uses it to cost the custom colour.</span>
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field {...meta(cfg, 'like_item_ref')} required={likeItemRequired}>
+          <Input
+            id={fid('like_item_ref')}
+            aria-describedby={`${fid('like_item_ref')}-help`}
+            aria-invalid={likeIssue ? true : undefined}
+            aria-required={likeItemRequired || undefined}
+            maxLength={60}
+            placeholder="e.g. item number from Salesforce"
+            value={data.likeItemRef ?? ''}
+            onChange={(e) => update({ likeItemRef: nullIfBlank(e.target.value) })}
+          />
+          {likeIssue?.code === 'INVALID_VALUE' && <FieldError issue={likeIssue} />}
         </Field>
         <Field {...meta(cfg, 'additive')}>
           <Select
@@ -845,16 +934,6 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
           />
         </Field>
       )}
-      <ConditionalText
-        when={isCustom(cfg, 'color_type', data.colorType)}
-        field="color_description"
-        value={data.colorDescription}
-        onChange={(v) => update({ colorDescription: v })}
-        cfg={cfg}
-        evaluation={evaluation}
-        max={120}
-        placeholder="e.g. Pantone 286 C blue"
-      />
     </div>
   );
 }
@@ -2496,12 +2575,15 @@ function itemReviewRows(data: IntakeDraftData, cfg: WizardConfig, drawing: strin
         : label('pcr_level', data.pcrLevel),
     ],
     ['Neck', neckLabel(cfg, data) || null],
+    // FB-48 (N1209-01, N1209-03): whether a colorant is added, the colour, and the like item.
+    ['Colour added to the resin', data.colorAdded === true ? 'Yes' : 'No'],
     [
-      'Color',
+      'Colour',
       isCustom(cfg, 'color_type', data.colorType)
         ? (data.colorDescription ?? 'Custom')
         : label('color_type', data.colorType),
     ],
+    ['Like item', data.likeItemRef ?? null],
     [
       'Additives',
       [

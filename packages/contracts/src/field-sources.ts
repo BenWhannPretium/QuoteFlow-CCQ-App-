@@ -63,7 +63,10 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
   resin: { level: 'item', fields: ['resin', 'resinCustomerSpecified'] },
   resin_grade: { level: 'item', fields: ['resinGrade'] },
   pcr_level: { level: 'item', fields: ['pcrLevel', 'pcrLevelOther'] },
+  // FB-48 (N1209-01, N1209-03): the colour box and the like item are their own answers.
+  color_added: { level: 'item', fields: ['colorAdded'] },
   color_type: { level: 'item', fields: ['colorType', 'colorDescription'] },
+  like_item_ref: { level: 'item', fields: ['likeItemRef'] },
   additive: { level: 'item', fields: ['additive', 'additives'] },
   liner_spec: { level: 'item', fields: ['linerSpec'] },
   labels_purchased_by: { level: 'item', fields: ['labelsPurchasedBy'] },

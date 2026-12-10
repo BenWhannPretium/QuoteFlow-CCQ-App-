@@ -246,9 +246,12 @@ export const QuoteIntakeFacts = z.object({
   pcrLevelOther: z.string().nullable(),
   /** FB-09: additive code; the `additives` note is the customer-specified additive when it is Other. */
   additive: z.string().nullable(),
-  /** F-023 */
+  /** F-023. FB-48 (N1209-01): whether a colorant is added to the resin (false on quotes from before FB-48). */
+  colorAdded: z.boolean().default(false),
   colorType: z.string().nullable(),
   colorDescription: z.string().nullable(),
+  /** FB-48 (N1209-03): the KAM's like item (an item Pretium already makes; number or name). */
+  likeItemRef: z.string().nullable().default(null),
   additives: z.string().nullable(),
   /** F-075 */
   quoteVariantsNote: z.string().nullable(),
@@ -331,6 +334,13 @@ export const QuoteItemSummary = z.object({
   productFamilyLabel: z.string().nullable(),
   resin: z.string().nullable(),
   resinLabel: z.string().nullable(),
+  /**
+   * FB-48 (N1209-01 to N1209-03): whether a colorant is added, the colour as words ("In-house colour", a
+   * custom colour's description, a retired label) and the KAM's like item. Optional: absent = not known.
+   */
+  colorAdded: z.boolean().optional(),
+  colorLabel: z.string().nullable().optional(),
+  likeItemRef: z.string().nullable().optional(),
   containerSize: z.string().nullable(),
   standardDescription: z.string().nullable(),
   estAnnualVolume: z.number().nullable(),

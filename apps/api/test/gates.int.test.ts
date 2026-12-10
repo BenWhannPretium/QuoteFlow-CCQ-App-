@@ -75,7 +75,6 @@ async function prefill(
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,

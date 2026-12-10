@@ -210,6 +210,8 @@ function EngineeringPerItem({ quote }: { quote: QuoteDetail }) {
                 { label: 'Plant / site', value: item.plantLabel ?? item.plantCode },
                 { label: 'Machine', value: item.machineTypeLabel ?? item.machineType },
                 { label: 'Cavitation', value: item.cavitation?.toString() },
+                // FB-48 (N1209-03): the KAM's like item, so costing can read its colour cost.
+                { label: 'Like item (from the KAM)', value: item.likeItemRef },
                 {
                   label: BUDGETARY_CAPITAL_LABEL,
                   value:
@@ -485,6 +487,16 @@ function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
                   : null,
             },
             { id: 'concept', label: 'Technical concept', value: eng.review.technicalConceptNotes },
+            // FB-48 (N1209-03): the KAM's like item (a multi-item quote shows it per item).
+            ...(quote.items.length <= 1
+              ? [
+                  {
+                    id: 'like-item',
+                    label: 'Like item (from the KAM)',
+                    value: quote.intakeFacts.likeItemRef,
+                  },
+                ]
+              : []),
           ])}
         />
       </CardContent>

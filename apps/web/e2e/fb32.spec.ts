@@ -134,7 +134,10 @@ test("item 1's name comes from the product specification, says so, and can be ch
   await discard(page);
 });
 
-test('with the setting on, "Salesforce says Natural" is a hint, "Use this" fills it and tags it; off shows nothing', async ({
+// FB-48 (N1209-02): the colour list is In-house colour and Custom colour, asked only once "Colour is added
+// to the resin" is ticked. "Natural" is no longer a choice (and means no colorant), so Salesforce's
+// "Natural" is not offered as a hint, ticked or not; the box stays as the KAM leaves it.
+test('with the setting on, Salesforce\'s "Natural" (no longer a colour choice) gives no hint, ticked or not', async ({
   page,
   request,
 }) => {
@@ -146,36 +149,18 @@ test('with the setting on, "Salesforce says Natural" is a hint, "Use this" fills
   expect(await pickFirstFree(page, [picked]), 'the opportunity was free').toBe(picked.id);
   await toStep3(page);
 
+  const added = page.locator('#intake-color-added');
+  await expect(added).not.toBeChecked();
+  await expect(page.locator('#intake-color-type')).toHaveCount(0);
+  await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
+
+  await added.check();
   const color = page.locator('#intake-color-type');
-  // Nothing is filled by itself: the hint only says what Salesforce holds.
   await expect(color).toHaveValue('');
-  const hint = page.getByTestId('sf-color-suggestion');
-  await expect(hint).toContainText('Color in Salesforce says “Natural”.');
-  await checkLayouts(page, 'color hint');
-
-  await hint.getByRole('button', { name: 'Use this' }).click();
-  await expect(color).toHaveValue('NATURAL');
-  await expect(hint).toHaveCount(0);
-  const note = page.getByTestId('sf-color');
-  await expect(note).toContainText('from Salesforce');
-
-  // It is an ordinary field after that: change it and the way back is offered.
-  await color.selectOption({ label: 'Custom color' });
-  await expect(note).toContainText('Salesforce has Natural.');
-  await page.getByRole('button', { name: 'Use the Salesforce value' }).last().click();
-  await expect(color).toHaveValue('NATURAL');
-  await checkLayouts(page, 'color from Salesforce');
-
-  // Switched off again: no hint on a new intake.
+  await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
+  await checkLayouts(page, 'colour added, no hint');
   await discard(page);
   await setSuggestions(request, false);
-  const other = await opportunityWith(request, (s) => s.color === 'Natural');
-  await page.goto('/intake/new');
-  expect(await pickFirstFree(page, [other])).toBe(other.id);
-  await toStep3(page);
-  await expect(page.getByTestId('item-fields')).toBeVisible();
-  await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
-  await discard(page);
 });
 
 test('a color Salesforce holds that is not on the list is not offered', async ({
@@ -190,6 +175,7 @@ test('a color Salesforce holds that is not on the list is not offered', async ({
   expect(await pickFirstFree(page, [picked])).toBe(picked.id);
   await toStep3(page);
   await expect(page.getByTestId('item-fields')).toBeVisible();
+  await page.locator('#intake-color-added').check();
   await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
   await expect(page.locator('#intake-color-type')).toHaveValue('');
   await discard(page);

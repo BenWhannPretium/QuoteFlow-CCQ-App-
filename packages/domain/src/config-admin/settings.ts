@@ -44,6 +44,7 @@ import { parseAdditionalApprovals } from '../final-review/additional-approvals';
 import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
 import { parseFinalReviewHiddenWarnings } from '../final-review/warnings';
+import { COLOR_MATCH_FORM_URL_SETTING, parseColorMatchFormUrl } from '../intake/colour';
 import { intakeGuardrailsSchema } from '../intake/guardrails';
 import { intakeConfigSchema } from '../intake/intake';
 import {
@@ -515,6 +516,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Ask the KAM to confirm, per item, that there is no conflict with existing sales channels or distribution agreements (optional box, never pre-ticked; off = not shown, nothing stored)',
     'boolean',
     z_('intake_channel_conflict_check_enabled', z.boolean()),
+  ),
+  // FB-48 (N1209-04; provisional, empty): the colour match form a custom colour links to.
+  spec(
+    COLOR_MATCH_FORM_URL_SETTING,
+    'intake',
+    'Colour match form link shown beside a custom colour (blank = not shown; https only)',
+    'text',
+    parseColorMatchFormUrl,
   ),
   // FB-09 (F-019, D-016 default, provisional): cap for new edits of the packaging note.
   spec(

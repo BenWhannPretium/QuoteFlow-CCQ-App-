@@ -140,9 +140,24 @@ const productShapeOf = (kinds: FieldKinds) => ({
   /** Optional. */
   neckSpecialFeature: text(60),
   neckSpecialFeatureCustom: text(120),
-  /** FB-02 (F-023): color_type code (Natural / Custom color); Custom needs `colorDescription`. */
+  /**
+   * FB-48 (N1209-01): "Colour is added to the resin" (a colorant is mixed in, so Pricing costs it). The
+   * colour choice applies only while it is ticked; unticking clears `colorType` and `colorDescription`
+   * (never `likeItemRef`). Old items are never inferred: they read false and keep their colour.
+   */
+  colorAdded: z.boolean().optional(),
+  /**
+   * FB-02 (F-023): color_type code. FB-48 (N1209-02): In-house colour or Custom colour (a retired Natural /
+   * Stock white / Stock black stays readable on old items). Custom needs `colorDescription`.
+   */
   colorType: text(60),
   colorDescription: text(120),
+  /**
+   * FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour
+   * (its Salesforce item number, or a name). Optional, except required for an in-house colour (value-list
+   * meta `likeItem`). Engineering may record a closer one; the KAM's stays as entered.
+   */
+  likeItemRef: text(60),
   /** FB-02 (F-023): optional short note on additives. FB-09: required, as the customer-specified additive, while the additive is Other. */
   additives: text(200),
   packagingType: text(60),
@@ -787,8 +802,11 @@ export function intakeItemValues(item: IntakeItemData, hasDrawingAttachment?: bo
     neck_finish_type_custom: blank(item.neckFinishTypeCustom),
     neck_special_feature: item.neckSpecialFeature ?? null,
     neck_special_feature_custom: blank(item.neckSpecialFeatureCustom),
+    // FB-48 (N1209-01, N1209-03): an absent box reads as not ticked; a blank like item is null.
+    color_added: item.colorAdded ?? false,
     color_type: item.colorType ?? null,
     color_description: blank(item.colorDescription),
+    like_item_ref: blank(item.likeItemRef),
     additives: blank(item.additives),
     liner_spec: blank(item.linerSpec),
     labels_purchased_by: item.labelsPurchasedBy ?? null,

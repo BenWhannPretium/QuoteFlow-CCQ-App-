@@ -117,6 +117,11 @@ export const intakeConfigSchema = z
     customCodes: z
       .partialRecord(z.enum(CUSTOM_LIST_FIELDS as [string, ...string[]]), z.array(z.string()))
       .default({}),
+    /**
+     * FB-48 (N1209-03): the `color_type` codes whose meta says `likeItem` (In-house colour): picking one
+     * makes the like item required. Empty: the like item is never required.
+     */
+    likeItemColorCodes: z.array(z.string()).default([]),
     /** FB-02 (F-013): component code → the follow-up fields it asks for (`component` meta `followUps`). */
     componentFollowUps: z
       .record(z.string(), z.array(z.enum(COMPONENT_FOLLOW_UP_FIELDS)))
@@ -493,6 +498,8 @@ export function customValuePicked(
 ): boolean {
   const codes = config.customCodes[list] ?? [];
   if (codes.length === 0) return false;
+  // FB-48 (N1209-01): the colour applies only while "Colour is added to the resin" is ticked.
+  if (list === 'color_type' && !colorAdded(values)) return false;
   const field = CUSTOM_LIST_VALUE_FIELD[list] ?? list;
   if (
     (COMPONENT_FOLLOW_UP_FIELDS as readonly string[]).includes(field) &&
@@ -551,6 +558,8 @@ export function productFactIssues(values: FieldValues, config: IntakeConfig): In
   if (tooLong(values.pcr_level_other, INTAKE_TEXT_LIMITS.pcr_level_other)) {
     invalid('pcr_level_other', `Keep it to ${INTAKE_TEXT_LIMITS.pcr_level_other} characters`);
   }
+  // FB-48 (N1209-01, N1209-03): beside the "Other" details above (PCR Other → pcr_level_other).
+  issues.push(...colorIssues(values, config));
 
   if (
     values.resin_customer_specified === true &&
@@ -603,6 +612,68 @@ export function productFactIssues(values: FieldValues, config: IntakeConfig): In
   return issues;
 }
 
+/** FB-48 (N1209-01): the colour box is ticked (an absent box, an item from before FB-48, is not). */
+export const colorAdded = (values: FieldValues): boolean => values.color_added === true;
+
+/**
+ * FB-48 (N1209-02): the item holds a colour code the list no longer offers (Natural, Stock white or Stock
+ * black on an item from before FB-48). It is kept as it is and never blocks. Unknown when the active codes
+ * are not known (`listCodes` absent, or no active colour at all): then it counts as offered.
+ */
+export function retiredColor(
+  values: FieldValues,
+  config: Pick<IntakeConfig, 'listCodes'>,
+): boolean {
+  const code = values.color_type;
+  const active = config.listCodes?.color_type;
+  return (
+    typeof code === 'string' &&
+    code !== '' &&
+    !!active &&
+    active.length > 0 &&
+    !active.includes(code)
+  );
+}
+
+/**
+ * FB-48 (N1209-01, N1209-03): "Colour is added to the resin" needs a colour; an in-house colour (a code
+ * with meta `likeItem`) needs the like item; the like item stays short. Blocks the submit like the other
+ * conditional answers. An item whose box is clear, or that keeps a retired colour, is never blocked here.
+ */
+export function colorIssues(
+  values: FieldValues,
+  config: Pick<IntakeConfig, 'likeItemColorCodes'>,
+): IntakeIssue[] {
+  const issues: IntakeIssue[] = [];
+  if (colorAdded(values)) {
+    if (!isPresent(values.color_type)) {
+      issues.push({
+        code: 'MISSING_FIELD',
+        field: 'color_type',
+        message: 'Pick the colour: in-house or custom',
+      });
+    } else if (
+      typeof values.color_type === 'string' &&
+      config.likeItemColorCodes.includes(values.color_type) &&
+      !isPresent(values.like_item_ref)
+    ) {
+      issues.push({
+        code: 'MISSING_FIELD',
+        field: 'like_item_ref',
+        message: 'An in-house colour needs a like item, so Pricing can read its colour cost',
+      });
+    }
+  }
+  if (tooLong(values.like_item_ref, INTAKE_TEXT_LIMITS.like_item_ref)) {
+    issues.push({
+      code: 'INVALID_VALUE',
+      field: 'like_item_ref',
+      message: `Keep it to ${INTAKE_TEXT_LIMITS.like_item_ref} characters`,
+    });
+  }
+  return issues;
+}
+
 /**
  * F-016: is there a drawing (`has_drawing_attachment`: a bottle or competitor drawing on the draft or
  * quote), and which minimum-spec fields are still empty. Where attachments aren't known (a stored
@@ -618,9 +689,10 @@ export function drawingOrSpecStatus(
       ? attached
       : typeof values.drawing_status === 'string' &&
         config.drawingProvidedCodes.includes(values.drawing_status);
+  // FB-48 (N1209-01): "colour not added" answers the colour; it is missing only while the box is ticked.
   const missing = config.minSpecFields
     .flatMap((key) => MIN_SPEC_FIELDS[key])
-    .filter((field) => !isPresent(values[field]));
+    .filter((field) => !isPresent(values[field]) && (field !== 'color_type' || colorAdded(values)));
   const specComplete = missing.length === 0;
   return { drawingAttached, missing, specComplete, satisfied: drawingAttached || specComplete };
 }
@@ -689,6 +761,11 @@ export function inapplicableIntakeFields(values: FieldValues, config: IntakeConf
   }
   if (values.modify_existing_mold !== true) {
     out.push('existing_mold_ref', 'mold_change_description');
+  }
+  // FB-48 (N1209-01): no colour is added, so no colour applies (the like item stays: it is useful without
+  // one). A retired colour an old item keeps is not cleared: its box was never asked.
+  if (!colorAdded(values) && !retiredColor(values, config)) {
+    out.push('color_type', 'color_description');
   }
   const active = activeFollowUps(values.components, config.componentFollowUps);
   out.push(...COMPONENT_FOLLOW_UP_FIELDS.filter((f) => !active.includes(f)));
@@ -1008,6 +1085,8 @@ function evaluateIntakeFlat(
   for (const field of INTAKE_FIELDS) {
     const covered = flagged.has(field) || [...flagged].some((f) => f.startsWith(`${field}.`));
     if (covered || NO_ENRICH_NUDGE.includes(field)) continue;
+    // FB-48 (N1209-01): with no colour added there is no colour to ask about.
+    if (field === 'color_type' && !colorAdded(values)) continue;
     if (!isPresent(getPath(values, field))) {
       warnings.push({ code: 'ENRICH', field, message: 'Engineering may ask about this.' });
     }

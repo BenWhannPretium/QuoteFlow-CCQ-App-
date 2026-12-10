@@ -69,7 +69,10 @@ export const FLAGGABLE_INTAKE_FIELDS: Readonly<Record<string, FieldFlagLevel>> =
   resin: 'item',
   resin_grade: 'item',
   pcr_level: 'item',
+  // FB-48 (N1209-01, N1209-03).
+  color_added: 'item',
   color_type: 'item',
+  like_item_ref: 'item',
   additive: 'item',
   liner_spec: 'item',
   labels_purchased_by: 'item',

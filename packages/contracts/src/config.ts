@@ -167,4 +167,6 @@ export const PUBLIC_SETTING_KEYS = [
   'budgetary_capital_basis',
   // FB-46 (N1208-06; provisional): the longest "Like item reviewed" note, for the Engineering tab's field.
   'eng_like_item_max_length',
+  // FB-48 (N1209-04; provisional, empty): the colour match form link beside a custom colour.
+  'color_match_form_url',
 ] as const;

@@ -64,7 +64,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -195,7 +194,9 @@ describe('create → autosave → submit (happy path)', () => {
       neckDiameter: '38',
       neckFinishType: '400',
       pcrLevel: '0',
-      colorType: 'NATURAL',
+      // FB-48: no colour added, so no colour is asked or stored.
+      colorAdded: false,
+      colorType: null,
       // F-016: the minimum spec, so these intakes submit without a drawing file.
       heightMm: 180,
       widthOrDiameterMm: 65,

@@ -358,6 +358,17 @@ export const quote = documented(
         'FB-02 (F-023): the custom color (≤ 120); null for Natural. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
+      // FB-48 (N1209-01, N1209-03): whether a colorant is added, and the like item. Mirror item 1.
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin": a colorant is mixed in, so Pricing costs it (false: the resin is already that colour, or natural). The colour choice applies only while true. Not inferred for quotes from before FB-48 (false). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (its Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
       pcrLevelOther: c(
         text('pcr_level_other'),
         'FB-09 (Danielle Leu): the customer-specified PCR level (≤ 120) when pcr_level is Other; null otherwise. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
@@ -1106,6 +1117,16 @@ export const quoteItem = documented(
       colorDescription: c(
         text('color_description'),
         'FB-02 (F-023): the custom color; null for Natural.',
+        KAM,
+      ),
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin" (a colorant is mixed in, so Pricing costs it). The colour choice applies only while true; unticking clears color_type and color_description, never like_item_ref. Not inferred for items from before FB-48 (false, their colour kept).',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Engineering may record a closer one; this stays as the KAM entered it. Copied by a re-quote; not by "Copy from Item N".',
         KAM,
       ),
       additive: c(text('additive'), 'FB-09: value_list additive code.', KAM),

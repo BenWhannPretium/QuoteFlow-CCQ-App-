@@ -57,6 +57,8 @@ export const INTAKE_TEXT_LIMITS = {
   pcr_level_other: 120,
   liner_spec: 120,
   existing_mold_ref: 60,
+  // FB-48 (N1209-03): the like item, as the contract's `likeItemRef: text(60)`.
+  like_item_ref: 60,
   mold_change_description: 500,
   rfp_link: 500,
   // FB-11 (F-085, F-080): the bid / program reference and the freight arrangements note.

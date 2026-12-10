@@ -29,8 +29,11 @@ export const ITEM_VALUE_FIELDS = [
   'resin_grade',
   'pcr_level',
   'pcr_level_other',
+  // FB-48 (N1209-01, N1209-03): the colour box and the like item are the item's.
+  'color_added',
   'color_type',
   'color_description',
+  'like_item_ref',
   'additive',
   'additives',
   'neck_diameter',

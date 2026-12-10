@@ -89,6 +89,8 @@ import {
   STALLED_REMINDER_REPEAT_DAYS_SEED,
   STALLED_REMINDER_REPEAT_DAYS_SETTING,
   STALLED_REMINDERS_ENABLED_SETTING,
+  COLOR_MATCH_FORM_URL_SEED,
+  COLOR_MATCH_FORM_URL_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -331,8 +333,13 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   pcr_level_other: 'Required when PCR is Other: the PCR level the customer asked for.',
   additive:
     'Anything added to the resin, from the standard list. Pick Other for a specialty additive.',
+  // FB-48 (N1209-01 to N1209-03): the colour box, the two choices and the like item.
   color_type:
-    'Color and additives drive material cost. Describe a custom color. A stock color is the colorant Pretium uses for its stock items at that plant.',
+    'In-house colour: a colour Pretium already runs; give the like item so Pricing can read its colour cost. Custom colour: describe it and fill in the colour match form.',
+  color_added:
+    'Tick this when a colorant is mixed in, so Pricing costs it. Leave it clear when the resin is already that colour or natural.',
+  like_item_ref:
+    'An item we already make that is closest to this one in size and colour. Use the item number from Salesforce, or the name if you do not have it.',
   additives:
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
@@ -625,6 +632,20 @@ export const FB47_SETTINGS: readonly { key: string; value: unknown; description:
     key: STALLED_REMINDER_HOUR_SETTING,
     value: STALLED_REMINDER_HOUR_SEED,
     description: STALLED_REMINDER_HOUR_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-48 (N1209-04; Cait Catanzaro, Bailey Schmitt, Dec 9 pricing walkthrough): the colour match form link.
+ * Existing environments get the same row and words from the bundle's migration.
+ */
+export const COLOR_MATCH_FORM_URL_DESCRIPTION =
+  'FB-48 (N1209-04): the colour match form a KAM fills in for a custom colour: the Power Portal link Salesforce already shows when its custom-colour box is ticked. Empty or an https URL. While set, the intake shows "Fill in the colour match form" (opens in a new tab) beside a custom colour; while empty it shows only "Pricing uses it to cost the custom colour." The link is never put in a notification or a PDF. Provisional and empty: waits on Cait Catanzaro to send the link.';
+export const FB48_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: COLOR_MATCH_FORM_URL_SETTING,
+    value: COLOR_MATCH_FORM_URL_SEED,
+    description: COLOR_MATCH_FORM_URL_DESCRIPTION,
   },
 ];
 
@@ -1202,6 +1223,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB46_SETTINGS,
   // ── FB-47 (N1208-07): reminders for stalled items. Provisional, OFF; existing environments get them from 0075.
   ...FB47_SETTINGS,
+  // ── FB-48 (N1209-04): the colour match form link. Provisional, empty; the FB-48 to FB-51 migration.
+  ...FB48_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

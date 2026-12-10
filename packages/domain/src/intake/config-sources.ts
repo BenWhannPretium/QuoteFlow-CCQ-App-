@@ -103,6 +103,8 @@ export function intakeConfigFromSources({ settings: s, lists }: IntakeConfigSour
     freightOtherCodes: codesWhere(lists.freight_type, 'freeText'),
     sharedFundingCodes: codesWhere(lists.tooling_funding_model, 'customerShare'),
     drawingProvidedCodes: codesWhere(lists.drawing_status, 'hasDrawing'),
+    // FB-48 (N1209-03): the in-house colour(s) that need a like item.
+    likeItemColorCodes: codesWhere(lists.color_type, 'likeItem'),
     customCodes: Object.fromEntries(
       CUSTOM_LIST_FIELDS.map((list) => [list, codesWhere(lists[list], 'freeText')]),
     ),
