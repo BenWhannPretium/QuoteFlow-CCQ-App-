@@ -163,6 +163,86 @@ test('with the setting on, Salesforce\'s "Natural" (no longer a colour choice) g
   await setSuggestions(request, false);
 });
 
+/** FB-32's hint path, kept alive: an Admin adds a colour whose label is what Salesforce holds. */
+async function colourEntry(
+  request: APIRequestContext,
+  code: string,
+  label: string,
+  active: boolean,
+) {
+  const find = async () =>
+    (
+      (await (
+        await request.get('/api/v1/admin/config/value-lists', { headers: as('admin') })
+      ).json()) as {
+        items: { id: string; listKey: string; code: string; version: number; active: boolean }[];
+      }
+    ).items.find((e) => e.listKey === 'color_type' && e.code === code);
+  const held = await find();
+  if (!held && active) {
+    await ok(
+      request.post('/api/v1/admin/config/value-lists', {
+        headers: as('admin'),
+        data: { listKey: 'color_type', code, label, changeReason: 'FB-32 e2e' },
+      }),
+      201,
+    );
+    return;
+  }
+  if (held && held.active !== active) {
+    await ok(
+      request.patch(`/api/v1/admin/config/value-lists/${held.id}`, {
+        headers: as('admin'),
+        data: { version: held.version, changeReason: 'FB-32 e2e', active, confirmInUse: true },
+      }),
+    );
+  }
+}
+
+test('a colour an Admin adds that Salesforce holds is a hint: "Use this" fills and tags it; the way back', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  // Since FB-48 the seeded colours are In-house colour and Custom colour, which no Salesforce colour
+  // names. The path stays for any colour an Admin adds to the list: here "White", which Salesforce holds.
+  const picked = await opportunityWith(request, (s) => s.color === 'White');
+  await colourEntry(request, 'WHITE', 'White', true);
+  await setSuggestions(request, true);
+  try {
+    await signInAs(page, 'kam');
+    await page.goto('/intake/new');
+    expect(await pickFirstFree(page, [picked]), 'the opportunity was free').toBe(picked.id);
+    await toStep3(page);
+
+    // Under a clear box nothing is offered; ticked, the hint says what Salesforce holds and fills nothing.
+    await expect(page.getByTestId('sf-color-suggestion')).toHaveCount(0);
+    await page.locator('#intake-color-added').check();
+    const color = page.locator('#intake-color-type');
+    await expect(color).toHaveValue('');
+    const hint = page.getByTestId('sf-color-suggestion');
+    await expect(hint).toContainText('Color in Salesforce says “White”.');
+    await checkLayouts(page, 'colour hint');
+
+    await hint.getByRole('button', { name: 'Use this' }).click();
+    await expect(color).toHaveValue('WHITE');
+    await expect(hint).toHaveCount(0);
+    const note = page.getByTestId('sf-color');
+    await expect(note).toContainText('from Salesforce');
+
+    // It is an ordinary field after that: change it and the way back is offered.
+    await color.selectOption({ label: 'Custom colour' });
+    await expect(note).toContainText('Salesforce has White.');
+    await page.getByRole('button', { name: 'Use the Salesforce value' }).last().click();
+    await expect(color).toHaveValue('WHITE');
+    await checkLayouts(page, 'colour from Salesforce');
+    await discard(page);
+  } finally {
+    await setSuggestions(request, false);
+    await colourEntry(request, 'WHITE', 'White', false);
+  }
+});
+
 test('a color Salesforce holds that is not on the list is not offered', async ({
   page,
   request,
