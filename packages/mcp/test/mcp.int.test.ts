@@ -440,11 +440,18 @@ describe('the demo rehearsal on the made-up RFQ', () => {
         'est_annual_volume',
       ]),
     );
-    // The colour (two shades in the email) is left for the assistant to ask about.
-    const items = result.fields.items as { colorType?: string | null; heightMm?: number }[];
+    // The colour (natural or a stock white in the email) is left for the assistant to ask about. Since
+    // FB-48 the colour is asked only once "Colour is added" is ticked, which the email does not say
+    // (natural is no colour), so the draft neither sets it nor lists it.
+    const items = result.fields.items as {
+      colorAdded?: boolean;
+      colorType?: string | null;
+      heightMm?: number;
+    }[];
+    expect(items[0]!.colorAdded ?? false).toBe(false);
     expect(items[0]!.colorType ?? null).toBeNull();
     expect(items[0]!.heightMm).toBe(178);
-    expect(result.worthChecking.join(' ')).toContain('color_type');
+    expect([...result.worthChecking, ...result.stillMissing].join(' ')).not.toContain('color_type');
     // The draft is open, not submitted: what the assistant cannot know is still listed.
     expect(result.readyToSubmit).toBe(false);
     expect(result.stillMissing.join(' ')).toContain('sub_market');
