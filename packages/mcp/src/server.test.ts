@@ -40,8 +40,30 @@ beforeEach(async () => {
         quoteNumber: 'CCQ-2026-00001',
         availableActions: [{ gateKey: 'G5' }],
         blockedDecisions: [],
-        overridableFields: [],
+        overridableFields: [
+          {
+            field: 'priority_tier',
+            label: 'Priority tier',
+            approval: 'approver',
+            canRequest: true,
+            currentValue: 'A',
+            pending: null,
+            applied: null,
+          },
+        ],
         description: 'Northwind sauce bottle',
+        estAnnualRevenue: 125_000,
+        engineering: { prelimCapitalUsd: 250_000, canEdit: true },
+        quoting: {
+          commercialRedacted: false,
+          canAssign: true,
+          priceApproval: { priceRange: '0.40 to 0.45' },
+        },
+        commercial: {
+          canEdit: true,
+          canEscalate: false,
+          margin: { canEditNote: 'kept: not a flag' },
+        },
       } as unknown as QuoteDetail,
     ],
   });
@@ -443,7 +465,40 @@ describe('get_quote', () => {
     });
     expect(result).not.toHaveProperty('availableActions');
     expect(result).not.toHaveProperty('blockedDecisions');
-    expect(result).not.toHaveProperty('overridableFields');
+  });
+
+  // MCP-06 (D-MCP, 2026-12-09): an assistant reads what its user reads. Before MCP-06 the tool dropped
+  // the overridable fields whole and the API had already stripped the figures.
+  it('keeps every figure, and each overridable field less only whether an override may be requested', async () => {
+    const result = body(await call('get_quote', { quoteNumber: 'CCQ-2026-00001' }));
+    expect(result).toMatchObject({
+      estAnnualRevenue: 125_000,
+      engineering: { prelimCapitalUsd: 250_000 },
+      quoting: { commercialRedacted: false, priceApproval: { priceRange: '0.40 to 0.45' } },
+      overridableFields: [
+        {
+          field: 'priority_tier',
+          label: 'Priority tier',
+          approval: 'approver',
+          currentValue: 'A',
+          pending: null,
+          applied: null,
+        },
+      ],
+    });
+    expect((result.overridableFields as object[])[0]).not.toHaveProperty('canRequest');
+  });
+
+  it('drops every can* flag, at any depth, and keeps every other value', async () => {
+    const result = body(await call('get_quote', { quoteNumber: 'CCQ-2026-00001' }));
+    expect(result.engineering).toEqual({ prelimCapitalUsd: 250_000 });
+    expect(result.quoting).toEqual({
+      commercialRedacted: false,
+      priceApproval: { priceRange: '0.40 to 0.45' },
+    });
+    // Only booleans are flags: a value that happens to start with "can" stays.
+    expect(result.commercial).toEqual({ margin: { canEditNote: 'kept: not a flag' } });
+    expect(JSON.stringify(result)).not.toMatch(/"can[A-Z]\w*":(true|false)/);
   });
 
   it("returns the API's 404", async () => {

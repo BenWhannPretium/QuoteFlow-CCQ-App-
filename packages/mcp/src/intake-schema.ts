@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   INTAKE_ITEM_FIELDS,
+  INTAKE_PERSON_ONLY_FIELD_NAMES,
   INTAKE_ITEMS_HARD_MAX,
   INTAKE_SOURCE_FIELDS,
   INTAKE_SOURCE_NOTE_MAX,
@@ -46,15 +47,13 @@ export const LIST_FIELDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Confirmations a person gives in the wizard (rule 9: AI never decides). The API would accept them from
- * an assistant, so the tools refuse them: "starting a separate quote beside an open one", "this round
- * volume is real", "no channel conflict".
+ * Confirmations a person gives in the wizard (rule 9: AI never decides): "starting a separate quote
+ * beside an open one", "this round volume is real", "no channel conflict". The one list is
+ * `INTAKE_PERSON_ONLY_FIELDS` in the contracts. The API refuses a ticked one from any assistant (MCP-06:
+ * 422 `person_only_confirmation`); the tools go further and refuse the field whatever its value, so the
+ * assistant never sends it at all.
  */
-export const HUMAN_ONLY_FIELDS: readonly string[] = [
-  'separateQuoteConfirmed',
-  'estAnnualVolumeConfirmed',
-  'noChannelConflictConfirmed',
-];
+export const HUMAN_ONLY_FIELDS: readonly string[] = INTAKE_PERSON_ONLY_FIELD_NAMES;
 
 /**
  * Fields left out of the schema the assistant reads (it may still send the ones `get_opportunity`'s

@@ -23,7 +23,8 @@ const DB_DIR = join(ROOT, 'packages', 'db');
 /** What `pnpm mcp:local` and every MCP client run: `node <this file>`, from any folder. */
 const LAUNCHER = join(ROOT, 'packages', 'mcp', 'quoteflow-mcp.mjs');
 /** MCP-03's port for this test (the step file), out of the way of `pnpm dev` and Playwright. */
-const API_PORT = 3342;
+/** 3342 unless `MCP_INT_API_PORT` says otherwise (parallel builders on one machine each take their own). */
+const API_PORT = Number(process.env.MCP_INT_API_PORT ?? 3342);
 const API = `http://127.0.0.1:${API_PORT}`;
 const WEB = 'http://localhost:5173';
 const KAM = 'kam';
@@ -344,7 +345,9 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
     expect(outside.isError).toBe(true);
   });
 
-  it('7. get_quote on a seeded quote: no commercial figures (the web app has them)', async () => {
+  // MCP-06 (D-MCP, 2026-12-09): an assistant reads what its user reads. Before MCP-06 this step asserted
+  // the opposite (no figures, `commercialRedacted: true`), MCP-01's stripping, now superseded.
+  it("7. get_quote on a seeded quote: the web app's figures, less only the action offers and flags", async () => {
     const list = await asWeb(
       '/api/v1/quotes?stage=FINAL_REVIEW&stage=CUSTOMER_DECISION&stage=COMMIT_HANDOFF&stage=AWARDED&pageSize=40',
     );
@@ -358,8 +361,26 @@ describe('the local MCP server against a real local API (synthetic data)', () =>
       expect(result.isError, textOf(result)).toBeFalsy();
       const quote = body(result);
       expect(quote.quoteNumber).toBe(quoteNumber);
-      expect(figurePaths(quote), quoteNumber).toEqual([]);
-      expect((quote.quoting as { commercialRedacted: boolean }).commercialRedacted).toBe(true);
+      expect(figurePaths(quote), quoteNumber).toEqual(figurePaths(web));
+      expect((quote.quoting as { commercialRedacted: boolean }).commercialRedacted).toBe(false);
+      // Everything the web app read, less the gate actions and every boolean can* flag (what the user
+      // may do, which no tool does).
+      const {
+        availableActions: _actions,
+        blockedDecisions: _blocked,
+        ...rest
+      } = web as Record<string, unknown>;
+      const noFlags = (v: unknown): unknown =>
+        Array.isArray(v)
+          ? v.map(noFlags)
+          : v && typeof v === 'object'
+            ? Object.fromEntries(
+                Object.entries(v)
+                  .filter(([k, c]) => !(/^can[A-Z]/.test(k) && typeof c === 'boolean'))
+                  .map(([k, c]) => [k, noFlags(c)]),
+              )
+            : v;
+      expect(quote).toEqual(noFlags(rest));
       if (++checked === 3) break;
     }
     expect(checked, 'the synthetic seed has quotes with figures').toBeGreaterThan(0);

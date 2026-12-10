@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 
-import { INTAKE_ITEM_FIELDS } from '@ccq/contracts';
+import {
+  INTAKE_ITEM_FIELDS,
+  INTAKE_PERSON_ONLY_FIELD_NAMES,
+  INTAKE_PERSON_ONLY_FIELDS,
+} from '@ccq/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { fakePublicConfig } from './fake-client';
@@ -127,6 +131,18 @@ describe('parseAssistantFields', () => {
 
   it('refuses a value the contract refuses (an impossible date)', () => {
     expect(() => parseAssistantFields({ quoteNeededBy: '2027-02-30' })).toThrow(FieldsRefusedError);
+  });
+
+  it('MCP-06: refuses exactly the person-only list the API enforces (one list, in the contracts)', () => {
+    expect(HUMAN_ONLY_FIELDS).toBe(INTAKE_PERSON_ONLY_FIELD_NAMES);
+    expect([...HUMAN_ONLY_FIELDS]).toEqual(INTAKE_PERSON_ONLY_FIELDS.map((f) => f.field));
+  });
+
+  it.each(HUMAN_ONLY_FIELDS)('refuses %s even unticked (the API refuses only a tick)', (field) => {
+    expect(() => parseAssistantFields({ [field]: false })).toThrow(/a person confirms/);
+    expect(() => parseAssistantFields({ items: [{ label: 'x', [field]: false }] })).toThrow(
+      /a person confirms/,
+    );
   });
 
   it.each(HUMAN_ONLY_FIELDS)('refuses %s', (field) => {

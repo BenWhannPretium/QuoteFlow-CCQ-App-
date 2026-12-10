@@ -86,12 +86,85 @@ describe('auth contracts', () => {
       },
       roles: ['KAM'],
       permissions: ['quote.read'],
+      client: { channel: 'agent', clientApp: 'mcp-local' },
       scope: { type: 'all' },
       featureFlags: { g1Enabled: true },
       authMode: 'dev',
       devPersona: 'kam',
     });
     expect(me.roles).toEqual(['KAM']);
+    expect(me.client).toEqual({ channel: 'agent', clientApp: 'mcp-local' });
+  });
+
+  it('MCP-06: /me says which client sent the request (required, web or agent only)', () => {
+    const base = {
+      user: { id: '0192f0c0-0000-7000-8000-000000000001', displayName: 'A', upn: 'a', email: null },
+      roles: [],
+      permissions: [],
+      scope: { type: 'all' },
+      featureFlags: {},
+      authMode: 'entra',
+    };
+    expect(MeResponse.safeParse(base).success).toBe(false);
+    expect(
+      MeResponse.safeParse({ ...base, client: { channel: 'web', clientApp: 'web' } }).success,
+    ).toBe(true);
+    expect(
+      MeResponse.safeParse({ ...base, client: { channel: 'robot', clientApp: 'x' } }).success,
+    ).toBe(false);
+  });
+});
+
+describe('MCP-06: the person-only intake confirmations', () => {
+  it('lists the three, each at the level the wizard asks it', async () => {
+    const { INTAKE_PERSON_ONLY_FIELDS } = await import('./intake');
+    expect(INTAKE_PERSON_ONLY_FIELDS).toEqual([
+      { field: 'separateQuoteConfirmed', level: 'request' },
+      { field: 'estAnnualVolumeConfirmed', level: 'item' },
+      { field: 'noChannelConflictConfirmed', level: 'item' },
+    ]);
+  });
+
+  it('finds each one set to true, at the top level and on every item, and nothing else', async () => {
+    const { personOnlyConfirmationsSet } = await import('./intake');
+    const key = '0192f0c0-0000-7000-8000-0000000000a1';
+    expect(
+      personOnlyConfirmationsSet({
+        separateQuoteConfirmed: true,
+        estAnnualVolumeConfirmed: true,
+        items: [
+          { key, estAnnualVolumeConfirmed: true, noChannelConflictConfirmed: true },
+          { estAnnualVolumeConfirmed: false, noChannelConflictConfirmed: null },
+          { separateQuoteConfirmed: true },
+        ],
+      }),
+    ).toEqual([
+      { field: 'separateQuoteConfirmed', path: '/data/separateQuoteConfirmed' },
+      { field: 'estAnnualVolumeConfirmed', path: '/data/estAnnualVolumeConfirmed' },
+      {
+        field: 'estAnnualVolumeConfirmed',
+        itemKey: key,
+        path: '/data/items/0/estAnnualVolumeConfirmed',
+      },
+      {
+        field: 'noChannelConflictConfirmed',
+        itemKey: key,
+        path: '/data/items/0/noChannelConflictConfirmed',
+      },
+    ]);
+  });
+
+  it('accepts false, null, absent and no data', async () => {
+    const { personOnlyConfirmationsSet } = await import('./intake');
+    expect(personOnlyConfirmationsSet(undefined)).toEqual([]);
+    expect(personOnlyConfirmationsSet({})).toEqual([]);
+    expect(
+      personOnlyConfirmationsSet({
+        separateQuoteConfirmed: false,
+        noChannelConflictConfirmed: null,
+        items: [{ estAnnualVolumeConfirmed: false }],
+      }),
+    ).toEqual([]);
   });
 });
 

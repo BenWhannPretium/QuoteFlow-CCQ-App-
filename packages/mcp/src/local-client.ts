@@ -32,7 +32,7 @@ export interface LocalClientOptions {
 /**
  * The Phase 0 client: HTTP to the local API with dev sign-in. Every request carries `x-dev-user: <persona>`
  * and **always** `x-dev-client: mcp-local`, so the API knows it is an assistant (it then allows only the
- * routes open to assistants and shows no figures). The headers are set last, so nothing can drop them.
+ * routes open to assistants; it reads what the user reads). The headers are set last, so nothing can drop them.
  * It follows no redirect: one is an error (`unreachable`).
  */
 export function createLocalQuoteFlowClient(options: LocalClientOptions): QuoteFlowClient {

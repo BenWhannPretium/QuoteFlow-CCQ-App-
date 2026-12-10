@@ -40,7 +40,7 @@ export interface QuoteFlowClient {
   uploadDraftAttachment(id: string, upload: DraftUpload): Promise<AttachmentUploadResponse>;
   /** `GET /api/v1/quotes/drafts/:id/attachments` (`quote.create`). */
   listDraftAttachments(id: string): Promise<AttachmentListResponse>;
-  /** `GET /api/v1/quotes/:quoteNumber` (`quote.read`): the API strips figures for an assistant. */
+  /** `GET /api/v1/quotes/:quoteNumber` (`quote.read`): what the user reads, figures included (MCP-06). */
   getQuote(quoteNumber: string): Promise<QuoteDetail>;
 }
 

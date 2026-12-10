@@ -52,7 +52,7 @@ Everything here is invented (CLAUDE.md rule 8). The email and the drawing are in
    - the amber box **"already open for this opportunity"**: the opportunity has a quote open in the seed. Tick **"Start a separate quote for these items"** yourself. It is a confirmation only a person gives, and Claude is not allowed to tick it;
    - **submit as the KAM** in the app. The assistant had no button for this.
 
-5. **Close with the limits.** The assistant works through the same API as a person with the same permissions, marked as an assistant: it sees no prices, margins or capital figures; it cannot submit, discard, decide a gate, change settings or export. Every call is in the audit log.
+5. **Close with the limits.** The assistant works through the same API as a person with the same permissions, marked as an assistant: it sees what the user sees (D-MCP, 2026-12-09), but it cannot submit, discard, decide a gate, change settings or export. Every call is in the audit log.
 
 ## The rehearsal (what to run before the demo)
 

@@ -118,15 +118,30 @@ function draftView(webUrl: string, draft: IntakeDraft) {
   };
 }
 
-/** The quote without the parts that offer actions (the assistant can take none of them). */
-function quoteView(quote: QuoteDetail) {
-  const {
-    availableActions: _actions,
-    blockedDecisions: _blocked,
-    overridableFields: _overrides,
-    ...rest
-  } = quote;
-  return rest;
+/** A flag that says what the user may do (`canEdit`, `canEscalate`, `canRequest`…), not data. */
+const ACTION_FLAG = /^can[A-Z]/;
+
+/** `value` without any `can*` boolean flag, at any depth. Every other value is kept as it is. */
+function withoutActionFlags(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutActionFlags);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, v]) => !(ACTION_FLAG.test(key) && typeof v === 'boolean'))
+      .map(([key, v]) => [key, withoutActionFlags(v)]),
+  );
+}
+
+/**
+ * The quote as `get_quote` returns it: everything the API returns the user (MCP-06: an assistant reads
+ * what its user reads, figures included), less what only offers an action no tool has: the gate actions
+ * (`availableActions`, `blockedDecisions`) and every `can*` flag (`commercial.canEdit`,
+ * `overridableFields[].canRequest`, `quoting.canAssign`…), at any depth. Every value stays, the
+ * overridable fields' values and any pending or applied override included.
+ */
+function quoteView(quote: QuoteDetail): Record<string, unknown> {
+  const { availableActions: _actions, blockedDecisions: _blocked, ...rest } = quote;
+  return withoutActionFlags(rest) as Record<string, unknown>;
 }
 
 const FieldsArg = z
@@ -312,7 +327,7 @@ export function createQuoteFlowMcpServer(options: ServerOptions): McpServer {
     'get_quote',
     {
       title: 'Read a quote',
-      description: `Read a submitted quote by its number (CCQ-YYYY-NNNNN), for example to reuse what an earlier quote for the customer said. Prices, margins and capital figures are not shown to assistants. ${FIRST}`,
+      description: `Read a submitted quote by its number (CCQ-YYYY-NNNNN), for example to reuse what an earlier quote for the customer said. You see what the user sees in QuoteFlow, figures included; seeing a price is not deciding it. ${FIRST}`,
       inputSchema: { quoteNumber: QuoteNumberParams.shape.quoteNumber },
       annotations: { readOnlyHint: true },
     },

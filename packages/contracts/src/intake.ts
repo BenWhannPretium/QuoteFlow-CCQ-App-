@@ -636,7 +636,69 @@ export const INTAKE_PROBLEM_CODES = {
   sourcesAssistantOnly: 'sources_assistant_only',
   /** MCP-04: a source that names no field, a field the save does not set, or an unknown kind (422). */
   invalidSource: 'invalid_source',
+  /** MCP-06: an assistant's create or save ticks a confirmation only a person gives (422). */
+  personOnlyConfirmation: 'person_only_confirmation',
 } as const;
+
+/**
+ * MCP-06 (rule 9): the intake confirmations only a person gives, in the wizard. An AI assistant's create
+ * or save that sets one to `true` is refused (422 `person_only_confirmation`). Anything else the contract
+ * accepts passes: `false` or absent for all three, and `null` for `noChannelConflictConfirmed` (the
+ * contract refuses `null` for the other two with a 400, from the web app too). `level` is where the wizard asks it: the request (`separateQuoteConfirmed`, FB-19) or each
+ * item (`estAnnualVolumeConfirmed`, "this round volume is real"; `noChannelConflictConfirmed`, FB-34).
+ * The item-level ones are also accepted at the top level from an older client (item 1, FB-19), so the
+ * API checks every one at the top level too. The local MCP server's tools refuse the same list.
+ */
+export const INTAKE_PERSON_ONLY_FIELDS = [
+  { field: 'separateQuoteConfirmed', level: 'request' },
+  { field: 'estAnnualVolumeConfirmed', level: 'item' },
+  { field: 'noChannelConflictConfirmed', level: 'item' },
+] as const satisfies readonly {
+  field: keyof IntakeDraftData | keyof IntakeItemData;
+  level: 'request' | 'item';
+}[];
+export type IntakePersonOnlyField = (typeof INTAKE_PERSON_ONLY_FIELDS)[number]['field'];
+/** MCP-06: the names alone. */
+export const INTAKE_PERSON_ONLY_FIELD_NAMES: readonly IntakePersonOnlyField[] =
+  INTAKE_PERSON_ONLY_FIELDS.map((f) => f.field);
+
+/** MCP-06: one person-only confirmation a request ticks: its field and, on an item, the item's key. */
+export interface PersonOnlyConfirmation {
+  field: IntakePersonOnlyField;
+  /** The item's key (absent for a request-level field, or an item sent without a key). */
+  itemKey?: string;
+  /** JSON Pointer into the request body's `data`, e.g. `/data/items/0/estAnnualVolumeConfirmed`. */
+  path: string;
+}
+
+/**
+ * MCP-06: every person-only confirmation `data` sets to `true` (request level, every item, and the
+ * item-level ones at the top level from an older client). Pure; the API refuses the request when an
+ * assistant sends one.
+ */
+export function personOnlyConfirmationsSet(data: unknown): PersonOnlyConfirmation[] {
+  if (!data || typeof data !== 'object') return [];
+  const found: PersonOnlyConfirmation[] = [];
+  const top = data as Record<string, unknown>;
+  for (const { field } of INTAKE_PERSON_ONLY_FIELDS) {
+    if (top[field] === true) found.push({ field, path: `/data/${field}` });
+  }
+  if (Array.isArray(top.items)) {
+    top.items.forEach((item: unknown, index) => {
+      if (!item || typeof item !== 'object') return;
+      const it = item as Record<string, unknown>;
+      for (const { field, level } of INTAKE_PERSON_ONLY_FIELDS) {
+        if (level !== 'item' || it[field] !== true) continue;
+        found.push({
+          field,
+          ...(typeof it.key === 'string' ? { itemKey: it.key } : {}),
+          path: `/data/items/${index}/${field}`,
+        });
+      }
+    });
+  }
+  return found;
+}
 
 // ── Draft → domain values ────────────────────────────────────────────────────────────────────────
 // One mapping, used by the API (the authority at submit) and the wizard (instant feedback), so both
