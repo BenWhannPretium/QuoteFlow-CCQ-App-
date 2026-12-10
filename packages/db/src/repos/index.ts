@@ -34,3 +34,5 @@ export * from './terms';
 export * from './requote';
 // MCP-04 (P0-4): where each assistant-filled intake answer came from.
 export * from './intake-field-sources';
+// FB-47 (N1208-07): what the stalled-item reminder job reads.
+export * from './stalled-reminders';
