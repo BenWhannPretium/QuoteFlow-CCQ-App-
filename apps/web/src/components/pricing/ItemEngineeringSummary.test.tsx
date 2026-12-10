@@ -192,6 +192,19 @@ describe('the rows', () => {
     expect(row(q, 'colour-added')!.cells).toEqual([null, 'No']);
   });
 
+  it('FB-46: the letdown and the like-item note per item, left out when no item has them', () => {
+    const q = quote(
+      [item(1), item(2)],
+      [
+        { review: review({ colorLetdownPct: 4.5, likeItemNote: 'Bottle 1234' }) },
+        { review: review() },
+      ],
+    );
+    expect(row(q, 'colour-letdown')!.cells).toEqual(['4.5 %', null]);
+    expect(row(q, 'like-item-reviewed')!.cells).toEqual(['Bottle 1234', null]);
+    expect(row(quote([item(1)], [{ review: review() }]), 'colour-letdown')).toBeUndefined();
+  });
+
   it('a row with no value on any item is left out; Preform always shows', () => {
     const q = quote([item(1)], [{ review: null }]);
     const keys = engineeringSummaryRows(q, config).map((r) => r.key);

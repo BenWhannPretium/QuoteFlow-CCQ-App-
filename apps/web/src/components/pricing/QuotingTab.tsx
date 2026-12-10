@@ -454,7 +454,7 @@ function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
   const g2 = quote.quoting.g2;
   const label = (list: string, code: string | null) => valueListLabel(config, list, code);
   return (
-    <Card collapsible data-testid="quoting-engineering-summary">
+    <Card collapsible data-testid="quoting-engineering-decision">
       <CardHeader>
         <CardTitle>
           <h2 className="text-base font-semibold">Engineering decision</h2>

@@ -4,6 +4,7 @@ import type {
   PublicConfigResponse,
   QuoteDetail,
 } from '@ccq/contracts';
+import { COLOR_LETDOWN_LABEL, LIKE_ITEM_LABEL } from '@ccq/contracts';
 import { roundPct } from '@ccq/domain';
 import type { ReactNode } from 'react';
 
@@ -158,10 +159,24 @@ export function engineeringSummaryRows(quote: QuoteDetail, config: Config): Summ
               : 'No',
       ),
     },
+    // FB-46 (N1208-02): the engineer's letdown, per item; left out when blank (never 0).
+    {
+      key: 'colour-letdown',
+      label: COLOR_LETDOWN_LABEL,
+      cells: engs.map((e) =>
+        e.review?.colorLetdownPct == null ? null : `${e.review.colorLetdownPct} %`,
+      ),
+    },
     {
       key: 'like-item',
       label: 'Like item (from the KAM)',
       cells: quote.items.map((item) => item.likeItemRef ?? null),
+    },
+    // FB-46 (N1208-06): the engineer's like-item note, per item.
+    {
+      key: 'like-item-reviewed',
+      label: LIKE_ITEM_LABEL,
+      cells: engs.map((e) => e.review?.likeItemNote ?? null),
     },
     {
       key: 'preform',

@@ -396,7 +396,7 @@ Added 2026-12-10 (Dec 8 walkthroughs, N1208-04 and N1208-05). **Provisional:** t
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
 | 173 | On a new intake, open **Resin**. Pick **MDPE (HDPE / LDPE blend)**. | It is on the list (between LDPE and PET; **Other** stays last). No resin grade is asked for (as for HDPE). The standard description suggestion names it. | | |
-| 174 | With **MDPE** picked, open **Color**. | Note whether **Stock white** and **Stock black** are offered (they are set for HDPE and PP only today: a question for Bailey). | | |
+| 174 | With **MDPE** picked, tick **Colour is added to the resin** and open **Colour**. | **In-house colour** and **Custom colour**, as for every resin (FB-48 retired **Stock white** and **Stock black**, so the question of offering them for MDPE no longer arises). | | |
 | 175 | Read the help under **Depth (mm)**. | "For a round item, enter the diameter." | | |
 
 
@@ -406,12 +406,12 @@ Added for the Dec 9 QuoteFlow sessions (N1209-01 to N1209-04, Bailey Schmitt; pr
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 173 | Look at the colour block. | **Colour is added to the resin** is a box, clear, with a hint under it. No colour is asked while it is clear. **Like item** is always there and optional. | | |
-| 174 | Tick the box. Open **Colour**. | **Colour** appears, required, with two choices: **In-house colour** and **Custom colour**. | | |
-| 175 | Pick **In-house colour**, leave **Like item** empty, go to step 4 and press **Submit to CCQ**. | **Like item** carries the red **\***. The submit is refused and the list names the like item ("An in-house colour needs a like item, so Pricing can read its colour cost"). | | |
-| 176 | Go back, type a like item (an item number from Salesforce, or the name), and submit. | The quote submits. The review and the quote's **Overview** show **Colour added to the resin: Yes**, **In-house colour** and **Like item (from the KAM)**. | | |
-| 177 | On another intake, tick the box and pick **Custom colour**. | A description is required. Under it: "Pricing uses it to cost the custom colour." When an Admin has set the colour match form link, **Fill in the colour match form** is shown too and opens in a new tab. | | |
-| 178 | Untick the box. | The colour and its description are cleared; the like item stays. | | |
+| 176 | Look at the colour block. | **Colour is added to the resin** is a box, clear, with a hint under it. No colour is asked while it is clear. **Like item** is always there and optional. | | |
+| 177 | Tick the box. Open **Colour**. | **Colour** appears, required, with two choices: **In-house colour** and **Custom colour**. | | |
+| 178 | Pick **In-house colour**, leave **Like item** empty, go to step 4 and press **Submit to CCQ**. | **Like item** carries the red **\***. The submit is refused and the list names the like item ("An in-house colour needs a like item, so Pricing can read its colour cost"). | | |
+| 179 | Go back, type a like item (an item number from Salesforce, or the name), and submit. | The quote submits. The review and the quote's **Overview** show **Colour added to the resin: Yes**, **In-house colour** and **Like item (from the KAM)**. | | |
+| 180 | On another intake, tick the box and pick **Custom colour**. | A description is required. Under it: "Pricing uses it to cost the custom colour." When an Admin has set the colour match form link, **Fill in the colour match form** is shown too and opens in a new tab. | | |
+| 181 | Untick the box. | The colour and its description are cleared; the like item stays. | | |
 
 ## FB-49: a distributor customer needs the end user (2026-12-10)
 
@@ -419,11 +419,11 @@ Added for the Dec 9 QuoteFlow sessions (N1209-05, Lawrence Monroe, agreed by Bai
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 179 | On step 2 of a new intake, tick **The customer is a distributor**. | **End user** now carries the red **\***. | | |
-| 180 | Leave **End user** empty (or type only spaces), go to step 4 and press **Submit to CCQ**. | The submit is refused and the list names the end user ("The customer is a distributor: give the end user…"). Type an end user and submit: the quote submits and its **Overview** shows **Distributor: Yes** and the end user. | | |
-| 181 | (Admin adds the account first.) Start an intake on an opportunity whose account is listed. | **The customer is a distributor** is ticked and cannot be unticked; under it: "Pretium treats this customer as a distributor." **End user** is required. | | |
-| 182 | Give an end user and submit. | The quote submits, with **Distributor: Yes**. | | |
-| 183 | On an intake for a customer that is not listed, leave the box clear and **End user** empty, and submit. | It submits exactly as before; the **Overview** shows no **Distributor** line. | | |
+| 182 | On step 2 of a new intake, tick **The customer is a distributor**. | **End user** now carries the red **\***. | | |
+| 183 | Leave **End user** empty (or type only spaces), go to step 4 and press **Submit to CCQ**. | The submit is refused and the list names the end user ("The customer is a distributor: give the end user…"). Type an end user and submit: the quote submits and its **Overview** shows **Distributor: Yes** and the end user. | | |
+| 184 | (Admin adds the account first.) Start an intake on an opportunity whose account is listed. | **The customer is a distributor** is ticked and cannot be unticked; under it: "Pretium treats this customer as a distributor." **End user** is required. | | |
+| 185 | Give an end user and submit. | The quote submits, with **Distributor: Yes**. | | |
+| 186 | On an intake for a customer that is not listed, leave the box clear and **End user** empty, and submit. | It submits exactly as before; the **Overview** shows no **Distributor** line. | | |
 
 ## FB-51: a resin blend, a percent and a resin for each part (2026-12-10)
 
@@ -431,12 +431,12 @@ Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by B
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 184 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins** and no **Other**. | | |
-| 185 | Enter 50 and HDPE, then 30 and LDPE. | Under the rows: "Total: 80% · The blend adds up to 80%. Add 20%." HDPE is no longer offered in the second row. | | |
-| 186 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
-| 187 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |
-| 188 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
-| 189 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
+| 187 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins** and no **Other**. | | |
+| 188 | Enter 50 and HDPE, then 30 and LDPE. | Under the rows: "Total: 80% · The blend adds up to 80%. Add 20%." HDPE is no longer offered in the second row. | | |
+| 189 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
+| 190 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |
+| 191 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
+| 192 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
 
 ## Sign-off
 
