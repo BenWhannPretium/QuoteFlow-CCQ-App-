@@ -14,11 +14,13 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  OUTSIDE_API_ROUTES,
   renderRouteInventory,
   SERVICE_CHECKED_PERMISSIONS,
 } from '../../../test/permissions/inventory';
 import { ROUTE_REGISTRY } from '../../../test/permissions/registry';
 import { buildApp } from '../../app';
+import { entraTestEnv, testKeys } from '../../auth/test-jwt';
 import { fakeDb, testConfig } from '../../test-utils';
 
 /**
@@ -216,6 +218,28 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
 });
 
 describe('route inventory (docs/security/route-inventory.md)', () => {
+  it('lists exactly the routes outside /api the hosted MCP plugin registers (MCP-07)', async () => {
+    const keys = await testKeys();
+    const entra = await buildApp(testConfig({ ...entraTestEnv }), {
+      db: fakeDb(),
+      entraKeySet: keys.keySet,
+    });
+    try {
+      await entra.ready();
+      const listed = OUTSIDE_API_ROUTES.map((r) => `${r.method} ${r.route}`).sort();
+      expect(entra.mcpRoutes.map((r) => `${r.method} ${r.url}`).sort()).toEqual(listed);
+      for (const r of OUTSIDE_API_ROUTES) {
+        expect(entra.hasRoute({ method: r.method, url: r.route }), r.route).toBe(true);
+      }
+      // None of them is an API route, and none is in the /api table.
+      expect(ROUTE_REGISTRY.some((r) => !r.route.startsWith('/api/'))).toBe(false);
+    } finally {
+      await entra.close();
+    }
+    // AUTH_MODE=dev (this file's app) has none of them.
+    expect(app.hasDecorator('mcpRoutes')).toBe(false);
+  });
+
   it('is up to date', () => {
     const expected = renderRouteInventory(ROUTE_REGISTRY);
     if (process.env.UPDATE_ROUTE_INVENTORY === '1') {

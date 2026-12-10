@@ -53,6 +53,29 @@ const EnvSchema = z
           .filter(Boolean),
       )
       .default([]),
+    /**
+     * MCP-07: the hosted MCP URL exactly as it is entered in Claude's custom connector: the `resource` of the
+     * protected-resource metadata. Default `<APP_BASE_URL>/mcp`. Its path must be `/mcp`; https in production
+     * (http only for a loopback host, the production-mode smoke). It exists so a custom domain (`11`,
+     * "Claude's custom connector", open point 1) needs no code change. Optional; not in `infra/`.
+     */
+    MCP_RESOURCE_URL: z.url().optional(),
+    /**
+     * MCP-07: the scopes the metadata advertises (`scopes_supported`), comma-separated. Default
+     * `<ENTRA_API_AUDIENCE>/<ENTRA_API_SCOPE>`. Each must end with `/<ENTRA_API_SCOPE>`: it can only name the
+     * existing scope by another prefix (open point 3), never widen what a token may be. Optional; not in `infra/`.
+     */
+    MCP_OAUTH_SCOPES: z
+      .string()
+      .transform((s) =>
+        s
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean),
+      )
+      .optional(),
+    /** MCP-07: JSON-RPC requests a minute per user on `POST /mcp` (a tool call is one). Optional; not in `infra/`. */
+    MCP_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
 
     /**
      * Which deployment this is. Drives the environment banner and the test mail guard. Unset reads as
@@ -398,7 +421,64 @@ const EnvSchema = z
         message: 'ENTRA_MCP_CLIENT_IDS must not list the web app (ENTRA_SPA_CLIENT_ID)',
       });
     }
+    // MCP-07: the hosted route's settings, checked only where the route exists (AUTH_MODE=entra).
+    if (env.AUTH_MODE === 'entra') {
+      const url = env.MCP_RESOURCE_URL ?? defaultMcpResourceUrl(env.APP_BASE_URL);
+      const problem = mcpResourceUrlProblem(url, env.NODE_ENV === 'production');
+      if (problem) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [env.MCP_RESOURCE_URL ? 'MCP_RESOURCE_URL' : 'APP_BASE_URL'],
+          message: `MCP_RESOURCE_URL ${problem}`,
+        });
+      }
+      if (env.MCP_OAUTH_SCOPES) {
+        // A scope is one token (RFC 6749 §3.3): no space, quote or backslash.
+        const bad = env.MCP_OAUTH_SCOPES.filter(
+          (s) =>
+            !s.endsWith(`/${env.ENTRA_API_SCOPE}`) ||
+            s === `/${env.ENTRA_API_SCOPE}` ||
+            /[\s"\\]/.test(s),
+        );
+        if (env.MCP_OAUTH_SCOPES.length === 0 || bad.length > 0) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['MCP_OAUTH_SCOPES'],
+            message: `MCP_OAUTH_SCOPES must list scopes that each end with /${env.ENTRA_API_SCOPE} (refused: ${bad.join(', ') || 'none listed'})`,
+          });
+        }
+      }
+    }
   });
+
+/** MCP-07: `<APP_BASE_URL>/mcp` (the origin only: a path on APP_BASE_URL is not kept). */
+export const defaultMcpResourceUrl = (appBaseUrl: string): string =>
+  new URL('/mcp', appBaseUrl).toString();
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** MCP-07: why `url` cannot be the MCP resource, or null. Exported for tests. */
+export function mcpResourceUrlProblem(url: string, production: boolean): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return 'is not a URL';
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return 'must be https';
+  if (production && parsed.protocol !== 'https:' && !LOOPBACK.has(parsed.hostname)) {
+    return 'must be https when NODE_ENV=production';
+  }
+  if (parsed.pathname !== '/mcp') return 'must have the path /mcp';
+  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
+    return 'must have no query, fragment or user name';
+  }
+  // Exactly as Claude sends it (RFC 8707 `resource`, canonical: lower-case scheme and host, no default port),
+  // so the metadata's `resource` matches the URL typed in Claude character for character.
+  if (parsed.toString() !== url)
+    return `must be written in its canonical form, ${parsed.toString()}`;
+  return null;
+}
 
 export type AppConfig = z.infer<typeof EnvSchema>;
 
@@ -407,6 +487,28 @@ export type AppEnvironment = 'local' | 'test' | 'prod' | 'unset';
 
 export function appEnvironment(config: AppConfig): AppEnvironment {
   return config.APP_ENVIRONMENT ?? (config.NODE_ENV === 'production' ? 'unset' : 'local');
+}
+
+/** MCP-07: the hosted MCP route's settings with their defaults applied (AUTH_MODE=entra only). */
+export interface McpHostedSettings {
+  /** `MCP_RESOURCE_URL`, exactly as entered in Claude. */
+  resourceUrl: string;
+  /** Where the protected-resource metadata is: `<origin>/.well-known/oauth-protected-resource/mcp`. */
+  metadataUrl: string;
+  /** `MCP_OAUTH_SCOPES`. */
+  scopes: string[];
+  /** `MCP_RATE_LIMIT_MAX`. */
+  rateLimitMax: number;
+}
+
+export function mcpHostedSettings(config: AppConfig): McpHostedSettings {
+  const resourceUrl = config.MCP_RESOURCE_URL ?? defaultMcpResourceUrl(config.APP_BASE_URL);
+  return {
+    resourceUrl,
+    metadataUrl: new URL('/.well-known/oauth-protected-resource/mcp', resourceUrl).toString(),
+    scopes: config.MCP_OAUTH_SCOPES ?? [`${config.ENTRA_API_AUDIENCE}/${config.ENTRA_API_SCOPE}`],
+    rateLimitMax: config.MCP_RATE_LIMIT_MAX,
+  };
 }
 
 export class ConfigError extends Error {

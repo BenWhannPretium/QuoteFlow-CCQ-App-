@@ -19,5 +19,8 @@ export default defineConfig({
     cpSync('../../packages/db/sql', 'dist/db/sql', { recursive: true });
     // FB-20: the approved Pretium logo the offer letter prints (documents/brand.ts).
     cpSync('assets', 'dist/assets', { recursive: true });
+    // MCP-07: the hosted MCP server's working instructions; @ccq/mcp's loadInstructions() reads them next to
+    // the bundle (`new URL('./instructions.md', import.meta.url)`).
+    cpSync('../../packages/mcp/src/instructions.md', 'dist/instructions.md');
   },
 });

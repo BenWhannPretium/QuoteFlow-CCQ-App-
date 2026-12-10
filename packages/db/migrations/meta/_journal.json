@@ -512,6 +512,13 @@
       "when": 1795150000023,
       "tag": "0072_mcp_field_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795150000024,
+      "tag": "0073_mcp_tool_call_audit",
+      "breakpoints": true
     }
   ]
 }

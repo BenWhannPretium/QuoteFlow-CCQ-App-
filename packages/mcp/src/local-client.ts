@@ -72,18 +72,7 @@ export function createLocalQuoteFlowClient(options: LocalClientOptions): QuoteFl
         `QuoteFlow did not answer at ${options.baseUrl} (${err instanceof Error ? err.message : String(err)}). Is the local API running?`,
       );
     }
-    const text = await res.text();
-    const json = parseJson(text);
-    if (!res.ok) throw problemError(res.status, json);
-    const parsed = schema.safeParse(json);
-    if (!parsed.success) {
-      throw new QuoteFlowApiError(
-        0,
-        'unexpected_response',
-        `QuoteFlow answered ${method} ${path} with something this server does not understand: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
-      );
-    }
-    return parsed.data;
+    return apiResult(method, path, res.status, await res.text(), schema);
   }
 
   const draft = (id: string) => `quotes/drafts/${encodeURIComponent(id)}`;
@@ -115,7 +104,33 @@ export function createLocalQuoteFlowClient(options: LocalClientOptions): QuoteFl
   };
 }
 
-function searchParams(query: OpportunitySearch): string {
+/**
+ * An API answer as the tools take it: a 2xx body parsed with the route's contract, or the problem+json as a
+ * `QuoteFlowApiError`. Shared by the local client and the hosted in-process client (MCP-07), so both read
+ * the API the same way.
+ */
+export function apiResult<S extends z.ZodType>(
+  method: string,
+  path: string,
+  status: number,
+  text: string,
+  schema: S,
+): z.infer<S> {
+  const json = parseJson(text);
+  if (status < 200 || status > 299) throw problemError(status, json);
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    throw new QuoteFlowApiError(
+      0,
+      'unexpected_response',
+      `QuoteFlow answered ${method} ${path} with something this server does not understand: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
+    );
+  }
+  return parsed.data;
+}
+
+/** The query string of `GET /salesforce/opportunities`. */
+export function searchParams(query: OpportunitySearch): string {
   const params = new URLSearchParams();
   if (query.q !== undefined) params.set('q', query.q);
   if (query.mine !== undefined) params.set('mine', String(query.mine));

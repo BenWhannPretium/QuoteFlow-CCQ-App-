@@ -43,6 +43,13 @@ declare module 'fastify' {
   interface FastifyInstance {
     /** Every /api route and its declaration (for the permission-matrix coverage test). */
     apiRoutes: readonly ApiRouteDeclaration[];
+    /**
+     * MCP-07: sign the request's caller in exactly as the `/api` hook does (authenticate, resolve the
+     * identity, the client check, and a refusal counted per address with `authFailureLimit`), and set
+     * `req.actor` and `req.currentUser` on success. The hook calls it; so does `/mcp`, which is not an API
+     * route and answers a refusal with its own challenge. Never checks a route's permission or agentAllowed.
+     */
+    signInRequest(req: FastifyRequest, opts?: SignInOptions): Promise<SignInResult>;
   }
   interface FastifyRequest {
     /** Set on every authenticated request; null on public routes. Use `requireActor(req)`. */
@@ -58,6 +65,25 @@ export interface ApiRouteDeclaration {
   /** MCP-01: the route is open to AI assistants' requests. */
   agentAllowed?: true;
 }
+
+/** MCP-07: how `signInRequest` counts a refusal. */
+export interface SignInOptions {
+  /**
+   * `/mcp`: every connector user reaches it from the assistant's shared addresses, so its refusals must not
+   * use up the budget the web app's sign-ins share, or lock all its users out together. A request with no
+   * token at all (the connector's routine discovery probe: no signature checked, nothing looked up) is not
+   * counted; any other refusal counts in its own per-address bucket (`auth-fail:mcp:<address>`).
+   */
+  mcp?: boolean;
+}
+
+/** MCP-07: what `signInRequest` decided. */
+export type SignInResult =
+  | { ok: true; actor: Actor }
+  /** Too many refused sign-ins from this address (`authFailureLimit`). */
+  | { ok: false; limited: true; retryAfterSeconds: number }
+  /** Refused: 401 (no, bad or unknown-client token) or 403 (no CCQ role). */
+  | { ok: false; limited: false; error: AuthError };
 
 /** MCP-01: the 403 an assistant's request gets on a route not open to assistants. */
 export const AGENT_NOT_ALLOWED = {
@@ -132,8 +158,21 @@ export const authPlugin = fp(
 
     // B-21: the rate limit runs on preHandler (it needs req.actor), which a rejected sign-in never
     // reaches. Count those here, per client address, against the same budget.
+    // MCP-07: `allowList: () => false`, because a limiter made with `createRateLimit` inherits the global
+    // allow-list (every URL outside /api), which would never count a refused `/mcp` sign-in. Every /api URL
+    // was counted before and still is.
     const authFailureLimit = app.hasDecorator('createRateLimit')
-      ? app.createRateLimit({ keyGenerator: (req) => `auth-fail:${clientIp(req)}` })
+      ? app.createRateLimit({
+          keyGenerator: (req) => `auth-fail:${clientIp(req)}`,
+          allowList: () => false,
+        })
+      : null;
+    // MCP-07: `/mcp`'s own bucket (`SignInOptions.mcp`), the same budget.
+    const mcpAuthFailureLimit = app.hasDecorator('createRateLimit')
+      ? app.createRateLimit({
+          keyGenerator: (req) => `auth-fail:mcp:${clientIp(req)}`,
+          allowList: () => false,
+        })
       : null;
 
     app.decorateRequest('actor', null);
@@ -166,12 +205,10 @@ export const authPlugin = fp(
       }
     });
 
-    app.addHook('onRequest', async (req, reply) => {
-      const routeConfig = req.routeOptions.config;
-      // 404s (no matched route), public routes and non-API plugin routes need no identity. MCP-01: so
-      // they answer an assistant exactly as they answer anyone; keep the agent check below this return.
-      if (!req.routeOptions.url || routeConfig.public || !routeConfig.permission) return;
-
+    async function signInRequest(
+      req: FastifyRequest,
+      opts: SignInOptions = {},
+    ): Promise<SignInResult> {
       let user: ProvisionedUser;
       let personaKey: string | undefined;
       let client: Identity['client'];
@@ -186,14 +223,44 @@ export const authPlugin = fp(
         });
       } catch (err) {
         if (!(err instanceof AuthError)) throw err;
-        const limit = await authFailureLimit?.(req);
+        if (opts.mcp && err.reason === 'missing_token')
+          return { ok: false, limited: false, error: err };
+        const limit = await (opts.mcp ? mcpAuthFailureLimit : authFailureLimit)?.(req);
         if (limit && !limit.isAllowed && limit.isExceeded) {
-          void reply.header('retry-after', Math.ceil(limit.ttl / 1000));
+          return { ok: false, limited: true, retryAfterSeconds: Math.ceil(limit.ttl / 1000) };
+        }
+        return { ok: false, limited: false, error: err };
+      }
+
+      const actor: Actor = {
+        userId: asUserId(user.userId),
+        roles: user.roles,
+        scope: user.scope,
+        channel: client.channel,
+        clientApp: client.clientApp,
+      };
+      req.actor = actor;
+      req.currentUser = personaKey ? { ...user, devPersona: personaKey } : user;
+      return { ok: true, actor };
+    }
+    app.decorate('signInRequest', signInRequest);
+
+    app.addHook('onRequest', async (req, reply) => {
+      const routeConfig = req.routeOptions.config;
+      // 404s (no matched route), public routes and non-API plugin routes need no identity. MCP-01: so
+      // they answer an assistant exactly as they answer anyone; keep the agent check below this return.
+      if (!req.routeOptions.url || routeConfig.public || !routeConfig.permission) return;
+
+      const signedIn = await signInRequest(req);
+      if (!signedIn.ok) {
+        if (signedIn.limited) {
+          void reply.header('retry-after', signedIn.retryAfterSeconds);
           return sendProblem(
             reply,
             problem(429, req, { detail: 'Too many rejected requests; try again shortly' }),
           );
         }
+        const err = signedIn.error;
         if (err.status === 401) {
           void reply.header(
             'www-authenticate',
@@ -209,20 +276,12 @@ export const authPlugin = fp(
           }),
         );
       }
-
-      req.actor = {
-        userId: asUserId(user.userId),
-        roles: user.roles,
-        scope: user.scope,
-        channel: client.channel,
-        clientApp: client.clientApp,
-      };
-      req.currentUser = personaKey ? { ...user, devPersona: personaKey } : user;
+      const { actor } = signedIn;
 
       // MCP-01 (plan P0-3, rule 9): an AI assistant reaches only the routes open to assistants. Before the
       // permission check, so the answer is the same whatever the user's roles. Decided by the identity
       // (actor.channel), never by the route the request came in on.
-      if (isAgent(req.actor) && routeConfig.agentAllowed !== true) {
+      if (isAgent(actor) && routeConfig.agentAllowed !== true) {
         return sendProblem(
           reply,
           problem(403, req, {
@@ -236,7 +295,7 @@ export const authPlugin = fp(
       // Route-level: does any role hold the permission? Resource checks (own / assigned / scope)
       // happen in services with assertCan(actor, permission, resource).
       if (routeConfig.permission !== 'authenticated') {
-        assertHoldsPermission(req.actor, routeConfig.permission);
+        assertHoldsPermission(actor, routeConfig.permission);
       }
     });
   },

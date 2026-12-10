@@ -1374,7 +1374,7 @@ Append-only usage and change audit (F-12). UPDATE/DELETE revoked from ccq_app an
 | `at` | timestamp with time zone | no | now() |  | When it happened. | CCQ (system) |
 | `actor_id` | uuid | yes |  | app_user.id | Acting user; null before sign-in. | CCQ (system) |
 | `actor_roles` | text[] | no | [] |  | Roles held at the time. | CCQ (system) |
-| `action` | text | no |  |  | view \| create \| update \| stage_change \| gate_decision \| override_* \| upload \| download \| export \| config_change \| sign_in. | CCQ (system) |
+| `action` | text | no |  |  | view \| create \| update \| stage_change \| gate_decision \| override_* \| upload \| download \| export \| config_change \| sign_in \| tool_call (MCP-07: one per hosted MCP tool call). | CCQ (system) |
 | `entity` | text | no |  |  | Table / entity name acted on. | CCQ (system) |
 | `entity_id` | text | yes |  |  | Id of the entity acted on. | CCQ (system) |
 | `quote_id` | uuid | yes |  | quote.id | Quote involved, if any. | CCQ (system) |

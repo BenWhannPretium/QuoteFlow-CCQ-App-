@@ -63,7 +63,7 @@ export const auditEvent = documented(
       actorRoles: c(text('actor_roles').array().notNull().default([]), 'Roles held at the time.'),
       action: c(
         text('action').notNull(),
-        'view | create | update | stage_change | gate_decision | override_* | upload | download | export | config_change | sign_in.',
+        'view | create | update | stage_change | gate_decision | override_* | upload | download | export | config_change | sign_in | tool_call (MCP-07: one per hosted MCP tool call).',
       ),
       entity: c(text('entity').notNull(), 'Table / entity name acted on.'),
       entityId: c(text('entity_id'), 'Id of the entity acted on.'),
