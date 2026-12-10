@@ -48,9 +48,10 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
   pack_out_units: 'Pack-out: units per bag, per tray or per case (fill in one)',
   capacity_utilization_missing:
     'Utilization after calculated on every capacity row (effectiveness above 0%, cycle time and volume)',
-  // FB-17 (W13-22): every G2 Advance needs the figure; $0 says no capital is needed.
+  // FB-17 (W13-22): every G2 Advance needs the figure. FB-45 (N1208-01): the cost lines make it, so saving
+  // the cost estimate is what is asked; "No capital or tooling needed" saves it at $0.
   prelim_capital_usd:
-    'The budgetary capital estimate on the Engineering tab (enter $0 when no capital is needed)',
+    'Save the cost estimate (use "No capital or tooling needed" if there is none)',
   equipment_bom_on_file: 'The equipment BOM uploaded on the Engineering tab',
   'eng_capital_needed,equipment_bom_on_file':
     'The equipment BOM uploaded on the Engineering tab (capital is needed: the budgetary capital estimate is above the threshold)',

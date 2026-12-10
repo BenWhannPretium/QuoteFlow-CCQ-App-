@@ -45,8 +45,8 @@ const SOLUTION = {
   machineType: 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  // $0 means no capital is needed (FB-17).
-  prelimCapitalUsd: 0,
+  // an empty cost estimate is $0, no capital needed (FB-45).
+  costLines: [],
 };
 const capacityRow = (analystId: string) => ({
   site: 'AURORA',

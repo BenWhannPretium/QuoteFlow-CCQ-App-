@@ -1,4 +1,6 @@
 import {
+  BUDGETARY_CAPITAL_FROM_COST_LINES_LABEL,
+  BUDGETARY_CAPITAL_HELP,
   engInputError,
   type CostTotalsView,
   type EngineeringDetail,
@@ -27,6 +29,9 @@ import {
   parseEngineeringCostLines,
   parsePackOutRule,
   parseToolingMarkupDefaultPct,
+  budgetaryCapitalIncludesCustomerFunded,
+  parseBudgetaryCapitalBasis,
+  type BudgetaryCapitalBasis,
   type CostLineDef,
   type CostLineGroup,
   type CostTotals,
@@ -396,7 +401,10 @@ export function CostLinesCard({
   const eng = quote.engineering;
   const review = eng.review;
   const { defs, defaults, defaultMarkupPct } = useCostConfig();
+  const basis = useBudgetaryCapitalBasis();
   const tooling = group === 'tooling';
+  // FB-45: G2 needs the figure, so the line says "(required)" while the workflow lists it and it is blank.
+  const capitalRequired = (eng.leadReview.requiredFields ?? []).includes('prelim_capital_usd');
   const stored = new Set(review.costLines.map((l) => l.lineKey));
   const shown = costLinesForItem(defs, group, review.processType, stored);
   const initial = costForm(review, defs);
@@ -457,6 +465,9 @@ export function CostLinesCard({
           )}
           <CostLineList lines={groupLines} />
           {tooling && <CostTotalsGrid totals={review.costTotals ?? null} />}
+          {tooling && (
+            <BudgetaryCapitalLine review={review} basis={basis} required={capitalRequired} />
+          )}
         </div>
       </CardShell>
     );
@@ -574,6 +585,20 @@ export function CostLinesCard({
         })}
       </div>
       {tooling && <CostTotalsGrid totals={live} />}
+      {tooling && (
+        <BudgetaryCapitalLine
+          review={review}
+          basis={basis}
+          required={capitalRequired}
+          noCapital={{
+            // A blank card: no line is stored while the button shows, so this saves the cost estimate with
+            // every line blank, which the server reads as "no capital or tooling needed" and writes $0.
+            onClick: () => save.mutate({ costLines: [] }),
+            disabled: changed || save.isPending,
+            pending: save.isPending,
+          }}
+        />
+      )}
       <FormErrors
         errors={errors.filter((e) => !e.path.match(/^\/\w+$/) && !e.path.startsWith('/costLines'))}
       />
@@ -1286,38 +1311,75 @@ export function PackOutGrid({ review }: { review: Review }) {
   return <KeyValueGrid columns={3} items={items} />;
 }
 
-// ── Beside the budgetary capital estimate ────────────────────────────────────────────────────────
+// ── The budgetary capital estimate (FB-45) ───────────────────────────────────────────────────────
+
+/** `budgetary_capital_basis` from the public config (the seed when unset or malformed). */
+export function useBudgetaryCapitalBasis(): BudgetaryCapitalBasis {
+  const { data: config } = usePublicConfig();
+  return settingOr(parseBudgetaryCapitalBasis, config?.settings.budgetary_capital_basis);
+}
 
 /**
- * FB-23 (C5): the cost lines' totals beside the budgetary capital estimate, and "Use the project total".
- * The estimate never changes on its own: the button fills the field, and saving the solution is the
- * normal, audited edit. Whether it should be the project total or the net cost is open (decision 18).
+ * FB-45 (N1208-01, N1208-21): the budgetary capital estimate is no longer typed. The server writes it from
+ * the cost lines each time the cost estimate is saved; this line shows it, read-only, on the tooling card.
+ * An item saved before FB-45 with no cost lines keeps its typed figure, shown as an earlier estimate until
+ * the cost estimate is saved. `noCapital` is the "No capital or tooling needed" button (it saves the card
+ * with every line blank, which writes $0), offered while the item has no cost line.
  */
-export function CostLinesCapitalLine({
-  totals,
-  onUse,
+export function BudgetaryCapitalLine({
+  review,
+  basis,
+  required,
+  noCapital,
 }: {
-  totals: CostTotalsView | null | undefined;
-  onUse: ((value: number) => void) | null;
+  review: Review;
+  basis: BudgetaryCapitalBasis;
+  required: boolean;
+  noCapital?: { onClick: () => void; disabled: boolean; pending: boolean } | null;
 }) {
-  if (!totals) return null;
+  // Finance reads no capital figure (FB-42): the field is absent, so nothing is shown.
+  if (!('prelimCapitalUsd' in review)) return null;
+  const figure = review.prelimCapitalUsd ?? null;
+  const hasLines = review.costLines.some((l) => (l.amountUsd ?? 0) > 0);
+  const earlier = figure !== null && figure > 0 && !hasLines;
+  const label = `${BUDGETARY_CAPITAL_FROM_COST_LINES_LABEL}${required && figure === null ? ' (required)' : ''}`;
+  let value: string;
+  let note: string;
+  if (figure === null) {
+    value = 'Not calculated yet';
+    note = 'Save the cost lines, or use “No capital or tooling needed” if there is none.';
+  } else if (earlier) {
+    value = `${usd(figure)}: earlier estimate (typed before the cost lines)`;
+    note = 'Saving the cost estimate replaces it with the figure from the cost lines.';
+  } else if (!hasLines) {
+    value = `${usd(figure)}: no capital or tooling needed`;
+    note = 'Add a cost line and save to change it.';
+  } else {
+    value = usd(figure);
+    note = budgetaryCapitalIncludesCustomerFunded(basis)
+      ? 'Includes everything in the cost lines; customer-funded lines are included.'
+      : 'The net cost to Pretium: customer-funded lines are excluded.';
+  }
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
-      data-testid="cost-lines-capital"
-    >
-      <span>
-        Cost lines: project total {usd(totals.projectTotalUsd)} · customer funded{' '}
-        {usd(totals.customerFundedUsd)} · net cost to Pretium {usd(totals.netCostUsd)}
-      </span>
-      {onUse && (
+    <div className="grid gap-2 text-sm" data-testid="budgetary-capital">
+      <p>
+        <span className="font-medium">{label}: </span>
+        <span data-testid="budgetary-capital-value">{value}</span>
+      </p>
+      <p className="text-muted-foreground text-xs">
+        {note} {BUDGETARY_CAPITAL_HELP}
+      </p>
+      {noCapital && !hasLines && figure !== 0 && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onUse(totals.projectTotalUsd)}
+          className="justify-self-start"
+          disabled={noCapital.disabled}
+          data-testid="no-capital-needed"
+          onClick={noCapital.onClick}
         >
-          Use the project total
+          {noCapital.pending ? 'Saving…' : 'No capital or tooling needed'}
         </Button>
       )}
     </div>

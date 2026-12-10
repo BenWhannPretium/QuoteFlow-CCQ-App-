@@ -178,7 +178,7 @@ async function inCustomerDecision() {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
     }),
     200,
   );

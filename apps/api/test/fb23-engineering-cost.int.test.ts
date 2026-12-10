@@ -274,8 +274,11 @@ describe('FB-23: cost lines, labor and pack-out per item on a three-item quote',
       customerToolingPriceUsd: 340_850,
     });
     expect(eng.returnableDunnage).toBe(true);
-    // The budgetary capital estimate is not changed by the cost lines.
-    expect(r1.prelimCapitalUsd).toBeNull();
+    // FB-45 (N1208-01): the cost lines now make the budgetary capital estimate (the project total, seed).
+    expect(r1.prelimCapitalUsd).toBe(r1.costTotals!.projectTotalUsd);
+    expect(eng.items[1]!.review.prelimCapitalUsd).toBe(
+      eng.items[1]!.review.costTotals!.projectTotalUsd,
+    );
 
     // Stored per item: one row per (item, line).
     const stored = await db.db
@@ -354,7 +357,9 @@ describe('FB-23: cost lines, labor and pack-out per item on a three-item quote',
         ),
       );
     expect(events).toHaveLength(3);
-    for (const e of events) expect(e.payload).toEqual({ fields: ['costLines'] });
+    // FB-45: each save also wrote the budgetary capital estimate from the lines (10,000, 12,000, then 0).
+    for (const e of events)
+      expect(e.payload).toEqual({ fields: ['costLines', 'prelimCapitalUsd'] });
   });
 
   it('refuses an unknown line, Other without a description, and a pallet over the count limit', async () => {
@@ -410,7 +415,7 @@ describe('FB-23: locks and who may edit', () => {
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 250_000,
+        // FB-45: the cost lines make the budgetary capital estimate ($1 here).
         costLines: [{ lineKey: 'molds', amountUsd: 1 }],
       }),
     );
@@ -457,7 +462,7 @@ describe('FB-23: locks and who may edit', () => {
           plantCode: 'AURORA',
           cavitation: 8,
           cycleTimeS: 14.5,
-          prelimCapitalUsd: 0,
+          costLines: [],
         },
         'Engineer',
       ),

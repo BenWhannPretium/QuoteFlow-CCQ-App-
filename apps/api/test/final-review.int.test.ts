@@ -202,7 +202,8 @@ async function inFinalReview(o: Opts = {}) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd,
+      costLines:
+        prelimCapitalUsd > 0 ? [{ lineKey: 'unit_mold', amountUsd: prelimCapitalUsd }] : [],
     }),
     200,
   );
@@ -550,7 +551,7 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
       machineType: 'EBM',
       plantCode: 'AURORA',
       cavitation: 8,
-      prelimCapitalUsd: 250_000,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
     });
     expect(dto.engineering.capacityEvidence).toHaveLength(1);
     expect(dto.engineering.capacityEvidence[0]).toMatchObject({

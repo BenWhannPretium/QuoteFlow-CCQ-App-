@@ -16,6 +16,7 @@ import {
   parseTermsExceptionRoutes,
 } from '../commercial';
 import { parseAssignmentRules } from '../engineering/assignment-rules';
+import { parseBudgetaryCapitalBasis } from '../engineering/budgetary-capital';
 import { parseCapacityBasis } from '../engineering/capacity';
 import { parseCapacitySignoffMinEvidence } from '../engineering/capacity-evidence-rule';
 import { parseCapitalNeededAboveUsd } from '../engineering/capital-needed';
@@ -615,7 +616,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
   spec(
     'eng_copy_from_item_fields',
     'engineering',
-    'Multi-item quotes: the Solution fields "Copy from Item N" fills on item 2 and up (plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd; the process follows the machine type; empty = no button)',
+    'Multi-item quotes: the Solution fields "Copy from Item N" fills on item 2 and up (plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes; the process follows the machine type; empty = no button)',
     'json',
     z_('eng_copy_from_item_fields', engCopyFromItemFieldsSchema),
   ),
@@ -654,6 +655,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Markup on customer-funded tooling when none is noted on the item (%; 0 = no markup unless noted)',
     'number',
     notNull('tooling_markup_default_pct', parseToolingMarkupDefaultPct),
+  ),
+  // FB-45 (N1208-01, open decision 18; provisional): which cost-line total is the budgetary capital estimate.
+  spec(
+    'budgetary_capital_basis',
+    'engineering',
+    "Which total of the cost lines is the budgetary capital estimate: project_total (every line, customer-funded included) or net_cost (net cost to Pretium). Applies the next time an item's cost estimate is saved",
+    'text',
+    notNull('budgetary_capital_basis', parseBudgetaryCapitalBasis),
   ),
   spec(
     'capital_readiness_on_outcome',

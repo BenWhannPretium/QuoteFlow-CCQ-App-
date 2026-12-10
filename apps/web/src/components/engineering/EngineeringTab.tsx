@@ -1,6 +1,4 @@
 import {
-  BUDGETARY_CAPITAL_HELP,
-  BUDGETARY_CAPITAL_LABEL,
   engInputError,
   type CapacityEvidenceRowBody,
   type EngInputField,
@@ -61,12 +59,7 @@ import { RETIRED_SUFFIX } from '@/lib/value-label';
 
 import { AssignDialog, engQueueQueryKey } from './AssignDialog';
 import { CopyFromItem } from './CopyFromItem';
-import {
-  CostLinesCapitalLine,
-  CostLinesCard,
-  LaborCard,
-  PackOutCard,
-} from './EngineeringCostCards';
+import { CostLinesCard, LaborCard, PackOutCard } from './EngineeringCostCards';
 import { EquipmentBomCard, LegacyNotes, PricingInputsCard } from './EngineeringExtras';
 import { useEngineeringItem, useEngineeringItemQuote } from './item-context';
 import { CapacityRecommendation, EngineeringRecommendation } from './Recommendations';
@@ -725,7 +718,7 @@ type ExtrasKey =
  * machine type" pick; the server derives the process type from it (`machine_type_process_map`).
  */
 type SolutionKey = Exclude<keyof EngReviewBody, ExtrasKey | 'processType' | 'itemId'>;
-const NUMERIC = ['cavitation', 'cycleTimeS', 'prelimCapitalUsd'] as const satisfies SolutionKey[];
+const NUMERIC = ['cavitation', 'cycleTimeS'] as const satisfies SolutionKey[];
 const isNumeric = (k: SolutionKey): k is (typeof NUMERIC)[number] =>
   (NUMERIC as readonly SolutionKey[]).includes(k);
 
@@ -734,7 +727,6 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
   const review = eng.review;
   const { data: config } = usePublicConfig();
   const refresh = useRefresh(quote.quoteNumber);
-  const capitalHidden = !('prelimCapitalUsd' in review);
   // Bailey Schmitt (2026-11-12): the fields the quote needs before it can advance say so (workflow config).
   const required = new Set(eng.leadReview.requiredFields ?? []);
   const req = (label: string, field: string) =>
@@ -807,8 +799,6 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
       const body: Record<string, unknown> = {};
       for (const k of Object.keys(form) as SolutionKey[]) {
         if (form[k] === initial[k]) continue;
-        // Blank on a hidden (write-only) field means "keep".
-        if (k === 'prelimCapitalUsd' && capitalHidden && form[k].trim() === '') continue;
         const v = form[k].trim();
         body[k] = v === '' ? null : isNumeric(k) ? Number(v) : v;
       }
@@ -866,20 +856,9 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
               { id: 'platform', label: 'Machine platform', value: review.machinePlatform },
               { label: 'Cavitation', value: review.cavitation?.toString() },
               { label: 'Cycle time (s)', value: review.cycleTimeS?.toString() },
-              {
-                label: BUDGETARY_CAPITAL_LABEL,
-                value: capitalHidden ? (
-                  <HiddenValue />
-                ) : review.prelimCapitalUsd != null ? (
-                  `$${review.prelimCapitalUsd.toLocaleString('en-US')}`
-                ) : null,
-              },
               { id: 'tooling', label: 'Tooling notes', value: review.toolingNotes },
             ]}
           />
-          <div className="mt-3">
-            <CostLinesCapitalLine totals={review.costTotals} onUse={null} />
-          </div>
         </CardContent>
       </Card>
     );
@@ -1019,30 +998,9 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
                 />
               )}
             </Field>
-            <Field
-              label={req(BUDGETARY_CAPITAL_LABEL, 'prelim_capital_usd')}
-              hint={`${BUDGETARY_CAPITAL_HELP} Saving it updates the quote’s priority score.`}
-              error={inputError('prelimCapitalUsd') ?? errorFor(errors, 'prelimCapitalUsd')}
-            >
-              {(id) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={0}
-                  step={1000}
-                  inputMode="numeric"
-                  placeholder={capitalHidden ? 'Hidden' : undefined}
-                  value={form.prelimCapitalUsd}
-                  onChange={(e) => set('prelimCapitalUsd')(e.target.value)}
-                />
-              )}
-            </Field>
           </div>
-          {/* FB-23 (C5): never changed on its own; the button fills the field, saving is the edit. */}
-          <CostLinesCapitalLine
-            totals={review.costTotals}
-            onUse={(value) => set('prelimCapitalUsd')(String(value))}
-          />
+          {/* FB-45 (N1208-01): the budgetary capital estimate is no longer typed here; the tooling and
+              start-up card shows it, calculated from the cost lines. */}
           {/* FB-22 (N17-13): the hot runner is asked here, not in a field of its own. */}
           <Field
             label="Tooling notes"
@@ -1086,7 +1044,6 @@ function solutionForm(review: EngineeringDetail['review']): Record<SolutionKey, 
     cycleTimeS: review.cycleTimeS?.toString() ?? '',
     machinePlatform: review.machinePlatform ?? '',
     toolingNotes: review.toolingNotes ?? '',
-    prelimCapitalUsd: review.prelimCapitalUsd?.toString() ?? '',
   };
 }
 

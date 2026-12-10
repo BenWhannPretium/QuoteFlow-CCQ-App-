@@ -14,9 +14,15 @@ import { SectionLockView } from './problem';
  */
 export const BUDGETARY_CAPITAL_LABEL =
   'Budgetary capital estimate (USD): preliminary, includes contingency';
-// FB-17 (W13-22): G2 needs the figure, and a figure above $0 means capital is needed, so $0 is an answer.
+/**
+ * FB-45 (N1208-01): the figure is no longer typed. The server writes it from the item's cost lines every
+ * time the cost estimate is saved (`app_setting.budgetary_capital_basis`); a save with every line blank
+ * writes $0 ("No capital or tooling needed"). G2 still needs it (FB-17), so the cost estimate must be saved.
+ */
+export const BUDGETARY_CAPITAL_FROM_COST_LINES_LABEL =
+  'Budgetary capital estimate (from the cost lines)';
 export const BUDGETARY_CAPITAL_HELP =
-  'A rough estimate for quoting. It is firmed up after award. Enter 0 when no capital is needed.';
+  'A rough estimate for quoting, firmed up after award. It is calculated from the cost lines each time you save them.';
 
 const text = (max: number) => z.string().trim().max(max).nullable();
 /** A pack-out count: a whole number from 1 to 9,999,999 (the domain's PACK_OUT_MAX). */
@@ -48,8 +54,9 @@ export type CostLineBody = z.infer<typeof CostLineBody>;
 
 /**
  * PUT /api/v1/quotes/:quoteNumber/eng-review. Only the keys sent change; null clears a field.
- * `prelimCapitalUsd` is the **budgetary capital estimate** (F-064): preliminary, includes contingency, refined
- * after award and before any CER. The key keeps its name; only the label changed.
+ * FB-45 (N1208-01): `prelimCapitalUsd` (the budgetary capital estimate, F-064) is no longer accepted: the
+ * server writes it from the cost lines whenever a save carries `costLines` (an empty list included, which
+ * is "no capital or tooling needed"). The schema is strict, so a stale client that sends it is refused.
  *
  * FB-16 (W13-12, W13-13): the form sends the plant and one "Process & machine type" pick (`machineType`).
  * The server derives `processType` from it (`machine_type_process_map`) and refuses a machine type the
@@ -71,7 +78,6 @@ export const EngReviewBody = z
      * text, not a list: platforms differ by plant and machines move.
      */
     machinePlatform: text(80),
-    prelimCapitalUsd: numberFrom(0, 999_999_999_999, 'USD').nullable(),
     // FB-22 (N17-12): `technicalConceptNotes` and `supplyChainNotes` are no longer accepted (deprecated,
     // read-only "Legacy notes").
     /**
@@ -113,7 +119,10 @@ export const EngReviewBody = z
     toolingMarkupPct: numberFrom(0, 100, '%')
       .multipleOf(0.01, 'Use at most two decimals')
       .nullable(),
-    /** Cost lines to add, change (an amount) or remove (null). */
+    /**
+     * Cost lines to add, change (an amount) or remove (null). FB-45: sending the key (even `[]`) saves the
+     * item's cost estimate, which writes its budgetary capital estimate from the lines.
+     */
     costLines: z.array(CostLineBody).max(40),
     /**
      * FB-19 (W13-34): the item this solution is for (a `quote_item` id). Omitted: item 1, as a one-item
@@ -236,7 +245,10 @@ export const EngReviewFields = z.object({
    * free-text fields keep what was written before and accept no new writes.
    */
   downstreamEquipmentNotes: z.string().nullable(),
-  /** Absent for roles without commercial access. */
+  /**
+   * The budgetary capital estimate. FB-45: written by the server from the cost lines when the cost estimate
+   * is saved (an older quote may hold a figure typed before). Absent for roles without commercial access.
+   */
   prelimCapitalUsd: z.number().nullable().optional(),
   /** Deprecated (FB-22, N17-12): read-only "Legacy notes"; no longer accepted on writes. */
   technicalConceptNotes: z.string().nullable(),
@@ -527,7 +539,6 @@ export type StageTimesResponse = z.infer<typeof StageTimesResponse>;
 export const ENG_INPUT_RULES = {
   cavitation: EngReviewBody.shape.cavitation,
   cycleTimeS: EngReviewBody.shape.cycleTimeS,
-  prelimCapitalUsd: EngReviewBody.shape.prelimCapitalUsd,
   unitsPerBag: EngReviewBody.shape.unitsPerBag,
   unitsPerTray: EngReviewBody.shape.unitsPerTray,
   unitsPerCase: EngReviewBody.shape.unitsPerCase,

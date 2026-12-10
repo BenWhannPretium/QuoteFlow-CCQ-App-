@@ -204,7 +204,7 @@ async function inFinalReviewUnconfirmed(request: APIRequestContext): Promise<str
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
   });
   await put('capacity-evidence', 'eng-lead', {
     rows: [

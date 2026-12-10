@@ -26,7 +26,7 @@ export const OUTCOME_HELP: Record<string, string> = {
   'SUBMIT/submit': 'Send the intake to the engineering queue.',
   // G2 Feasible solution? (upfront Engineering lead; the capacity owner signs off)
   'G2/proceed':
-    'The solution is feasible: the quote goes to Quoting. Needs the solution fields, capacity evidence, the capacity sign-off and the preliminary capital figure (enter $0 when no capital is needed). When capital is needed, upload the equipment BOM first; Pricing then confirms capital readiness.',
+    'The solution is feasible: the quote goes to Quoting. Needs the solution fields, capacity evidence, the capacity sign-off and the saved cost estimate (use "No capital or tooling needed" if there is none). When capital is needed, upload the equipment BOM first; Pricing then confirms capital readiness.',
   'G2/proceed_with_risk':
     'Feasible, with a stated risk or condition (say what it is). The quote goes to Quoting and the risk travels with it.',
   'G2/capital_required':

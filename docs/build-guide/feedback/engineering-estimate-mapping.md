@@ -118,7 +118,7 @@ fields.
 | Engineering input | Where it lives today |
 |---|---|
 | Process, machine, plant, cavitation, cycle time | Engineering Review solution fields |
-| Budgetary capital estimate (preliminary, includes contingency) | `prelim_capital_usd` (F-064) |
+| Budgetary capital estimate (preliminary) | `prelim_capital_usd` (F-064); FB-45: calculated from the cost lines (the ECE Summary lines), never typed |
 | Equipment list and capital cost (C, E or P per line) | The equipment BOM upload (F-058, FB-06): a file, no extracted figures |
 | Utilization before and after, capacity basis | Capacity evidence (F-059) |
 | Two-step process: preform plant, blow plant, preform number, freight between plants | FB-06 (F-024), provisional |
@@ -152,9 +152,10 @@ every ECE Summary line a home, per quote item (one column per size = one item, F
 
 **Still only in the equipment BOM upload:** the per-line equipment list with C / E / P flags and the CER BOM roll-up
 (lead time, total capital, total expense, total customer paid per section). The ECE Summary's new-line lines are a
-budgetary summary beside it, not a replacement. The budgetary capital estimate is still typed by Engineering; the
-"Use the project total" button fills it from the cost lines (whether it should be the project total or the net
-cost is open decision 18, for Bailey Schmitt).
+budgetary summary beside it, not a replacement. FB-45 (N1208-01, 2026-12-10): the budgetary capital estimate is no
+longer typed. The server calculates it from the cost lines each time the cost estimate is saved, by
+`app_setting.budgetary_capital_basis` (seed `project_total`; whether it should be the net cost is open decision 18,
+for Bailey Schmitt and Gemma Cebolla).
 
 ## Template defects (for Kal)
 

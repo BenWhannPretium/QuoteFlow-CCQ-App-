@@ -5,7 +5,10 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
-import { ENG_COPY_FROM_ITEM_DESCRIPTION } from '../seeds/config/settings';
+import {
+  ENG_COPY_FROM_ITEM_DESCRIPTION,
+  ENG_COPY_FROM_ITEM_DESCRIPTION_FB43,
+} from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
@@ -79,7 +82,8 @@ describe('FB-43 migration (copy from another item)', () => {
       expect(await setting(tx)).toEqual([
         {
           value: ['plant_code', 'machine_type', 'machine_platform'],
-          description: ENG_COPY_FROM_ITEM_DESCRIPTION,
+          // FB-45 rewords it afterwards (0073); 0065 inserts FB-43's words.
+          description: ENG_COPY_FROM_ITEM_DESCRIPTION_FB43,
           provisional: true,
           version: 1,
         },

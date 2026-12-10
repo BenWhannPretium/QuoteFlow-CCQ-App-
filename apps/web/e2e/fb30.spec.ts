@@ -18,7 +18,7 @@ const SOLUTION = {
   machineType: 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  prelimCapitalUsd: 0,
+  costLines: [],
   toolingNotes: 'Hot runner, eight cavities',
 };
 

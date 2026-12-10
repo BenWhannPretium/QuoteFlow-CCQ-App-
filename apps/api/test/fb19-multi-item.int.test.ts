@@ -521,7 +521,7 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     machineType: 'EBM',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
     ...over,
   });
   const row = async (over: Record<string, unknown> = {}) => ({
@@ -634,7 +634,11 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
 
     // Capital on item 2 only: the BOM is asked (any item above the threshold). FB-43 (N1204-18), a
     // deliberate change: once, for the quote, without the item's name (it was "Item 2 (…): …").
-    ok(await putReview(solution({ itemId: itemIds[1], prelimCapitalUsd: 50_000 })));
+    ok(
+      await putReview(
+        solution({ itemId: itemIds[1], costLines: [{ lineKey: 'unit_mold', amountUsd: 50_000 }] }),
+      ),
+    );
     d = await detail(qn);
     const bomLines = (list: readonly { message: string }[]) =>
       list.filter((m) => /BOM/i.test(m.message)).map((m) => m.message);
@@ -645,7 +649,11 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     ).toEqual([expect.not.stringMatching(/^Item/)]);
     // FB-43: capital on two items still lists the BOM once, in the gate's list and in the submit list,
     // and in no item's to-do count.
-    ok(await putReview(solution({ itemId: itemIds[2], prelimCapitalUsd: 20_000 })));
+    ok(
+      await putReview(
+        solution({ itemId: itemIds[2], costLines: [{ lineKey: 'unit_mold', amountUsd: 20_000 }] }),
+      ),
+    );
     d = await detail(qn);
     const g2Missing = d.availableActions.find(
       (a) => a.gateKey === 'G2' && a.outcomeKey === 'proceed',
@@ -656,8 +664,16 @@ describe('W13-32/34: Engineering per item; G2 passes only when every item does',
     const asEngineer = await detail(qn, 'Engineer');
     expect(bomLines(asEngineer.engineering.leadReview.submitMissing ?? [])).toHaveLength(1);
     expect(d.engineering.items.flatMap((i) => i.toDo).filter((t) => /BOM/i.test(t))).toEqual([]);
-    ok(await putReview(solution({ itemId: itemIds[1], prelimCapitalUsd: 0 })));
-    ok(await putReview(solution({ itemId: itemIds[2], prelimCapitalUsd: 0 })));
+    ok(
+      await putReview(
+        solution({ itemId: itemIds[1], costLines: [{ lineKey: 'unit_mold', amountUsd: null }] }),
+      ),
+    );
+    ok(
+      await putReview(
+        solution({ itemId: itemIds[2], costLines: [{ lineKey: 'unit_mold', amountUsd: null }] }),
+      ),
+    );
 
     ok(await putRows(itemIds[1], [await row()]));
     d = await detail(qn);

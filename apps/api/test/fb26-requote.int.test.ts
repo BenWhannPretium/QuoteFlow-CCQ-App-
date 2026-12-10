@@ -160,7 +160,7 @@ async function inCustomerDecision() {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
       toolingNotes: 'Reuse the 2025 mold base',
     }),
     200,

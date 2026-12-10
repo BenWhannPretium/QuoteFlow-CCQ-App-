@@ -181,7 +181,7 @@ async function inFinalReview(): Promise<string> {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
     }),
   );
   ok(

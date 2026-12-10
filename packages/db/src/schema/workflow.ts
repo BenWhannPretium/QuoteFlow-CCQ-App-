@@ -1472,7 +1472,7 @@ export const engReview = documented(
       ),
       prelimCapitalUsd: c(
         money('prelim_capital_usd'),
-        'Budgetary capital estimate (USD): preliminary, includes contingency; refined after award, before any CER (FB-03, F-064).' +
+        "Budgetary capital estimate (USD): preliminary; refined after award, before any CER (FB-03, F-064). FB-45 (N1208-01): system-written, never typed: the server writes it from the item's cost lines (eng_cost_line) and app_setting.budgetary_capital_basis each time the cost estimate is saved ($0 when every line is blank). Null until the cost estimate is first saved; an item saved before FB-45 with no cost lines keeps its typed figure." +
           COMMERCIAL,
       ),
       downstreamEquipmentNotes: c(

@@ -36,7 +36,7 @@ async function inFinalReview(request: APIRequestContext): Promise<string> {
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
     toolingNotes: 'Two-cavity pilot mold first',
   });
   await put('capacity-evidence', 'eng-lead', {

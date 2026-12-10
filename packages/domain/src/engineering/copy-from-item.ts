@@ -25,7 +25,8 @@ export const ENG_COPY_FROM_ITEM_ALLOWED = [
   'cavitation',
   'cycle_time_s',
   'tooling_notes',
-  'prelim_capital_usd',
+  // FB-45 (N1208-01): `prelim_capital_usd` is no longer typed (the server writes it from each item's own
+  // cost lines), so it is no longer copied.
 ] as const;
 export type EngCopyField = (typeof ENG_COPY_FROM_ITEM_ALLOWED)[number];
 

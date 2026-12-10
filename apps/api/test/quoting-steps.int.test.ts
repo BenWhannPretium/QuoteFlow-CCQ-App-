@@ -127,7 +127,7 @@ async function inQuoting(g2: 'proceed' | 'capital_needed' | 'capital_required' =
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: g2 === 'proceed' ? 0 : 250_000,
+      costLines: g2 === 'proceed' ? [] : [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
     }),
     200,
   );

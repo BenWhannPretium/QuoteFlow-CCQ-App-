@@ -19,7 +19,7 @@ const SOLUTION = (plantCode: string) => ({
   machineType: MACHINE[plantCode] ?? 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  prelimCapitalUsd: 0,
+  costLines: [],
 });
 const PDF = Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << >> endobj\n%%EOF\n', 'latin1');
 

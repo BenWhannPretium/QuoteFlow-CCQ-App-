@@ -61,7 +61,9 @@ import {
   packOutFigures,
   parseEngineeringCostLines,
   parseToolingMarkupDefaultPct,
+  parseBudgetaryCapitalBasis,
   sumCostTotals,
+  type BudgetaryCapitalBasis,
   type CostLineDef,
   planAccept,
   planEquipmentBomUpload,
@@ -185,6 +187,15 @@ export async function loadToolingMarkupDefaultPct(db: DbOrTx): Promise<number> {
     return parseToolingMarkupDefaultPct(await getSetting(db, 'tooling_markup_default_pct'));
   } catch {
     return parseToolingMarkupDefaultPct(null);
+  }
+}
+
+/** FB-45 (decision 18): `app_setting.budgetary_capital_basis` (provisional, seed project_total), or the seed. */
+export async function loadBudgetaryCapitalBasis(db: DbOrTx): Promise<BudgetaryCapitalBasis> {
+  try {
+    return parseBudgetaryCapitalBasis(await getSetting(db, 'budgetary_capital_basis'));
+  } catch {
+    return parseBudgetaryCapitalBasis(null);
   }
 }
 

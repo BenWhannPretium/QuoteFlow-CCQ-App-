@@ -167,7 +167,7 @@ async function inQuoting(n = 3, plants = ['AURORA', 'AURORA', 'BETHLEHEM']) {
         processType: 'EBM',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 0,
+        costLines: [],
       }),
     );
     ok(
