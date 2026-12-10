@@ -274,8 +274,9 @@ function secrets(): string[] {
 
 function expectNothingPrivate(text: string) {
   for (const s of secrets()) expect(text).not.toContain(s);
-  for (const v of [PERSON, PERSON_UPN, OID, CUSTOMER, 'Pat', 'Northwind'])
-    expect(text).not.toContain(v);
+  // Whole values only: the printed authorize URL carries random base64url (state, code_challenge),
+  // which can contain a short word such as "Pat" by chance. These hold a space, `@` or dashes.
+  for (const v of [PERSON, PERSON_UPN, OID, CUSTOMER]) expect(text).not.toContain(v);
 }
 
 describe('mcp-signin-check: a full run against the fake', () => {
