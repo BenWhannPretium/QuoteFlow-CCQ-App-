@@ -134,8 +134,9 @@ UPDATE "quote" SET "resin_blend_json" = to_jsonb("resin_blend")::text WHERE "res
 UPDATE "quote_item" SET "resin_blend_json" = to_jsonb("resin_blend")::text WHERE "resin_blend_json" IS NULL;--> statement-breakpoint
 -- FB-51: data.
 -- 1. "Blend of resins" (BLEND, meta blend, provisional) before Other. The resin list is owner-approved
---    (Danielle Leu, 2026-11-09, migration 0036), so the entry is added only where no resin entry is approved
---    and none was edited by an Admin; where the list is approved it waits for the owner (see FB-51.md).
+--    (Danielle Leu, 2026-11-09, migration 0036), so the entry is added here only where no resin entry is
+--    approved and none was edited by an Admin; where the list is approved the config seed adds it on the
+--    next start, provisional, until the owner approves it (Ben Whann, 2026-12-10; see FB-51.md).
 INSERT INTO "value_list" ("id", "list_key", "code", "label", "sort", "active", "meta", "provisional")
 SELECT
   encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
@@ -144,12 +145,14 @@ WHERE EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'resin')
   AND NOT EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'resin'
     AND ("approved_at" IS NOT NULL OR "version" > 1))
 ON CONFLICT ("list_key", "code") DO NOTHING;--> statement-breakpoint
--- 2. MDPE (FB-46, itself a blend) is never a blend row: marked blendPart false, only while unapproved and
---    unmarked (a no-op where FB-46 has not added it).
+-- 2. MDPE (FB-46, itself an HDPE / LDPE blend) is never a blend row: marked blendPart false (the seed
+--    carries the same). Only MDPE exactly as 0074 inserts it (code, label and empty meta, unapproved,
+--    never edited; its sort is not checked, as the seed may have moved it): an approved or Admin-edited
+--    MDPE, or an Admin's own entry, is left alone. Runs once (the version moves to 2).
 UPDATE "value_list"
   SET "meta" = "meta" || '{"blendPart":false}'::jsonb, "version" = "version" + 1, "updated_at" = now()
-  WHERE "list_key" = 'resin' AND "code" = 'MDPE' AND "approved_at" IS NULL
-    AND NOT ("meta" ? 'blendPart');--> statement-breakpoint
+  WHERE "list_key" = 'resin' AND "code" = 'MDPE' AND "label" = 'MDPE (HDPE / LDPE blend)'
+    AND "meta" = '{}'::jsonb AND "approved_at" IS NULL AND "version" = 1;--> statement-breakpoint
 -- 3. The most resins in a blend: 4 (provisional; Bailey Schmitt confirms). Only where absent.
 INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
 SELECT encode(

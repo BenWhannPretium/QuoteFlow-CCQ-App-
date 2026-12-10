@@ -184,7 +184,8 @@ describe('config seeds derive from the domain', () => {
       'Other',
     ]);
     const mdpe = valueListRows().find((r) => r.listKey === 'resin' && r.code === 'MDPE')!;
-    expect(mdpe).toMatchObject({ provisional: true, meta: {} });
+    // FB-51: MDPE is a blend in itself, never a row of a "Blend of resins".
+    expect(mdpe).toMatchObject({ provisional: true, meta: { blendPart: false } });
     expect(mdpe).not.toHaveProperty('approvedAt');
     const blend = rows.find((r) => r.listKey === 'resin' && r.code === 'BLEND');
     expect(blend).toMatchObject({ provisional: true, meta: { blend: true } });

@@ -160,6 +160,11 @@ describe('FB-51 the list entry and the setting', () => {
       label: 'Blend of resins',
       meta: { blend: true },
     });
+    // FB-46's MDPE stays a Resin choice, marked as never a blend row.
+    expect(body.valueLists.resin!.find((e) => e.code === 'MDPE')).toMatchObject({
+      label: 'MDPE (HDPE / LDPE blend)',
+      meta: { blendPart: false },
+    });
   });
 
   it('only an Admin edits the maximum, and only to a whole number from 2 to 10', async () => {
@@ -228,7 +233,7 @@ describe('FB-51 the blend rows (N1209-06)', () => {
     expect(read.items[0]!.resinLabel).toBe('30% LDPE, 70% HDPE');
   });
 
-  it('refused while it does not total 100, has one row, repeats a resin or picks Other', async () => {
+  it('refused while it does not total 100, has one row, repeats a resin or picks Other or MDPE', async () => {
     const base = await request(nextFree());
     const cases: [IntakeItemData['resinBlend'], string][] = [
       [
@@ -253,6 +258,14 @@ describe('FB-51 the blend rows (N1209-06)', () => {
         [
           { resin: 'OTHER', pct: 50 },
           { resin: 'HDPE', pct: 50 },
+        ],
+        'A blend row takes a resin from the list (not a blend or Other)',
+      ],
+      // FB-46's MDPE is a blend in itself (blendPart false): offered as a resin, never as a blend row.
+      [
+        [
+          { resin: 'MDPE', pct: 50 },
+          { resin: 'PP', pct: 50 },
         ],
         'A blend row takes a resin from the list (not a blend or Other)',
       ],

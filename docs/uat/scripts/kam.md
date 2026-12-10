@@ -431,7 +431,7 @@ Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by B
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 187 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins** and no **Other**. | | |
+| 187 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins**, no **Other** and no **MDPE (HDPE / LDPE blend)** (a blend in itself; it stays on the main Resin list). | | |
 | 188 | Enter 50 and HDPE, then 30 and LDPE. | Under the rows: "Total: 80% · The blend adds up to 80%. Add 20%." HDPE is no longer offered in the second row. | | |
 | 189 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
 | 190 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |

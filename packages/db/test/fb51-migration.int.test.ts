@@ -17,8 +17,9 @@ import type { Tx } from '../src/client';
  *   resin_blend_json, kept by the zz_fabric_json trigger: every existing item reads [] (no blend).
  * - "Blend of resins" (BLEND, meta blend, provisional) is added to the Resin list only where it is absent
  *   and the list is neither approved nor Admin-edited (the resin list is owner-approved in every
- *   environment that ran 0036, so there it waits for the owner).
- * - MDPE (FB-46), where present and unapproved, is marked blendPart false.
+ *   environment that ran 0036, so there the config seed adds it, provisional, until the owner approves it).
+ * - MDPE (FB-46, migration 0074) exactly as 0074 inserts it (unapproved, never edited) is marked blendPart
+ *   false, once; an approved, Admin-edited or Admin-made MDPE is left alone. The seed carries the same.
  * - The setting intake_resin_blend_max_rows (4, provisional), only where absent; the help (resin reworded
  *   only while it holds the seeded words, resin_blend added where absent). An approved row is left alone.
  * - A re-run changes nothing; a database with no config is untouched.
@@ -67,6 +68,30 @@ async function preFb51(tx: Tx, { approvedList }: { approvedList: boolean }) {
       where key = 'intake_field_help'`);
   await tx.execute(sql`delete from app_setting where key = ${KEY}`);
 }
+
+const MDPE_LABEL = 'MDPE (HDPE / LDPE blend)';
+/** Bundle A's 0074 MDPE insert, run as written (the row it leaves is what this migration must match). */
+const BUNDLE_A = readFileSync(
+  new URL(
+    `../migrations/${readdirSync(new URL('../migrations/', import.meta.url)).find((f) => f.endsWith('_fb45_46_engineering.sql'))!}`,
+    import.meta.url,
+  ),
+  'utf8',
+);
+const BUNDLE_A_MDPE_INSERT = BUNDLE_A.split('--> statement-breakpoint').find((s) =>
+  s.includes("('resin', 'MDPE', 'MDPE (HDPE / LDPE blend)'"),
+)!;
+async function mdpeAsBundleAInsertsIt(tx: Tx) {
+  await tx.execute(sql`delete from value_list where list_key = 'resin' and code = 'MDPE'`);
+  await tx.execute(sql.raw(BUNDLE_A_MDPE_INSERT));
+}
+const mdpe = async (tx: Tx) =>
+  (
+    await raw<{ label: string; meta: unknown; sort: number; version: number }>(
+      tx,
+      sql`select label, meta, sort, version from value_list where list_key = 'resin' and code = 'MDPE'`,
+    )
+  )[0];
 
 const blendEntry = async (tx: Tx) =>
   (
@@ -212,7 +237,7 @@ describe('FB-51 migration (existing environments)', () => {
     });
   });
 
-  it('an approved resin list does not get the entry (it waits for the owner)', async () => {
+  it('an approved resin list does not get the entry from the migration (the seed adds it, provisional)', async () => {
     await rolledBack(async (tx) => {
       await preFb51(tx, { approvedList: true });
       await runMigration(tx);
@@ -233,28 +258,79 @@ describe('FB-51 migration (existing environments)', () => {
     });
   });
 
-  it('marks an unapproved MDPE blendPart false, once; an approved MDPE is left alone', async () => {
+  it('marks MDPE as 0074 inserts it blendPart false, once, whatever sort the seed gave it', async () => {
     await rolledBack(async (tx) => {
       await preFb51(tx, { approvedList: false });
-      await tx.execute(sql`
-        insert into value_list (id, list_key, code, label, sort, active, meta, provisional)
-        values (gen_random_uuid(), 'resin', 'MDPE', 'MDPE (HDPE / LDPE blend)', 55, true, '{}'::jsonb, true)`);
+      await mdpeAsBundleAInsertsIt(tx);
+      expect(await mdpe(tx)).toEqual({ label: MDPE_LABEL, meta: {}, sort: 55, version: 1 });
       await runMigration(tx);
+      expect(await mdpe(tx)).toEqual({
+        label: MDPE_LABEL,
+        meta: { blendPart: false },
+        sort: 55,
+        version: 2,
+      });
       await runMigration(tx);
-      expect(
-        await raw(
-          tx,
-          sql`select meta, version from value_list where list_key = 'resin' and code = 'MDPE'`,
-        ),
-      ).toEqual([{ meta: { blendPart: false }, version: 2 }]);
+      expect(await mdpe(tx)).toMatchObject({ meta: { blendPart: false }, version: 2 });
 
-      await tx.execute(sql`
-        update value_list set meta = '{}'::jsonb, approved_at = now()
-          where list_key = 'resin' and code = 'MDPE'`);
+      // The test site after bundle A's deploy: the config seed moved it to its own sort (version 1 still).
+      await mdpeAsBundleAInsertsIt(tx);
+      await tx.execute(
+        sql`update value_list set sort = 60 where list_key = 'resin' and code = 'MDPE'`,
+      );
       await runMigration(tx);
-      expect(
-        await raw(tx, sql`select meta from value_list where list_key = 'resin' and code = 'MDPE'`),
-      ).toEqual([{ meta: {} }]);
+      expect(await mdpe(tx)).toMatchObject({ meta: { blendPart: false }, sort: 60, version: 2 });
+    });
+  });
+
+  it('leaves an approved MDPE, an Admin-edited MDPE and an Admin’s own MDPE entry alone', async () => {
+    const cases: [string, ReturnType<typeof sql>][] = [
+      [
+        'approved',
+        sql`update value_list set approved_at = now() where list_key = 'resin' and code = 'MDPE'`,
+      ],
+      [
+        'relabelled by an Admin',
+        sql`update value_list set label = 'MDPE', version = 2 where list_key = 'resin' and code = 'MDPE'`,
+      ],
+      [
+        'deactivated by an Admin',
+        sql`update value_list set active = false, version = 2 where list_key = 'resin' and code = 'MDPE'`,
+      ],
+      [
+        'an Admin’s own entry',
+        sql`update value_list set label = 'Medium-density PE', meta = '{"note":"x"}'::jsonb
+          where list_key = 'resin' and code = 'MDPE'`,
+      ],
+    ];
+    for (const [name, change] of cases) {
+      await rolledBack(async (tx) => {
+        await preFb51(tx, { approvedList: false });
+        await mdpeAsBundleAInsertsIt(tx);
+        await tx.execute(change);
+        const before = await raw(
+          tx,
+          sql`select * from value_list where list_key = 'resin' and code = 'MDPE'`,
+        );
+        await runMigration(tx);
+        expect(
+          await raw(tx, sql`select * from value_list where list_key = 'resin' and code = 'MDPE'`),
+          name,
+        ).toEqual(before);
+      });
+    }
+  });
+
+  it('a database migrated from empty and seeded holds MDPE marked once (0074 adds it, 0075 marks it)', async () => {
+    // The resin list is made by the migrations (0036), so 0074 inserts MDPE and 0075 marks it before the
+    // seed runs; the seed then leaves it (version 2). The seed's own entry carries the same meta.
+    await rolledBack(async (tx) => {
+      expect(await mdpe(tx)).toEqual({
+        label: MDPE_LABEL,
+        meta: { blendPart: false },
+        sort: 55,
+        version: 2,
+      });
     });
   });
 

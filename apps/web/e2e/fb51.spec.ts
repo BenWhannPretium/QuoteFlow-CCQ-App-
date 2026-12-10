@@ -87,6 +87,9 @@ test('the KAM picks a blend, fills two rows, is stopped at 80%, then fixes it', 
   const firstResin = page.locator('#intake-resin-blend-resin-0');
   await expect(firstResin.locator('option', { hasText: 'Blend of resins' })).toHaveCount(0);
   await expect(firstResin.locator('option', { hasText: /^Other$/ })).toHaveCount(0);
+  // FB-46's MDPE is a blend in itself (blendPart false): on the Resin list, never in a blend row.
+  await expect(page.locator('#intake-resin').locator('option', { hasText: 'MDPE' })).toHaveCount(1);
+  await expect(firstResin.locator('option', { hasText: 'MDPE' })).toHaveCount(0);
 
   await page.locator('#intake-resin-blend-pct-0').fill('50');
   await firstResin.selectOption({ label: 'HDPE' });
