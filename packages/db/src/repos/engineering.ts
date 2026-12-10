@@ -213,14 +213,26 @@ export async function deleteCapacityEvidence(db: DbOrTx, quoteId: string, ids: s
     .where(and(eq(capacityEvidence.quoteId, quoteId), inArray(capacityEvidence.id, ids)));
 }
 
-/** Capacity rows with the analyst's name, oldest analysis first. */
+/**
+ * The stable order of a quote's capacity rows: oldest analysis first, then the order they were saved.
+ * Rows saved in one request share `analysis_date` and `created_at` (the transaction's time), so the id
+ * (UUID v7) breaks the tie; without it Postgres may return them in a different order each time.
+ */
+export const capacityEvidenceOrder = () =>
+  [
+    asc(capacityEvidence.analysisDate),
+    asc(capacityEvidence.createdAt),
+    asc(capacityEvidence.id),
+  ] as const;
+
+/** Capacity rows with the analyst's name, in `capacityEvidenceOrder`. */
 export function listCapacityEvidenceWithNames(db: DbOrTx, quoteId: string) {
   return db
     .select({ row: capacityEvidence, analystName: appUser.displayName })
     .from(capacityEvidence)
     .leftJoin(appUser, eq(appUser.id, capacityEvidence.analystId))
     .where(eq(capacityEvidence.quoteId, quoteId))
-    .orderBy(asc(capacityEvidence.analysisDate), asc(capacityEvidence.createdAt));
+    .orderBy(...capacityEvidenceOrder());
 }
 
 /** Hold intervals for many quotes at once (the queue's time-in-stage). */
