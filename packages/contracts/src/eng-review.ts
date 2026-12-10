@@ -21,6 +21,14 @@ export const BUDGETARY_CAPITAL_LABEL =
  */
 export const BUDGETARY_CAPITAL_FROM_COST_LINES_LABEL =
   'Budgetary capital estimate (from the cost lines)';
+/** FB-46 (N1208-02): the field's words, shared by the Engineering tab, Quoting and Final Review. */
+export const COLOR_LETDOWN_LABEL = 'Color letdown ratio (%)';
+export const COLOR_LETDOWN_HINT = 'Your best estimate. It is often confirmed after a color sample.';
+/** FB-46 (N1208-06, provisional). */
+export const LIKE_ITEM_LABEL = 'Like item reviewed';
+export const LIKE_ITEM_HINT =
+  'The existing item number or description you compared this to, or leave blank if there is none.';
+
 export const BUDGETARY_CAPITAL_HELP =
   'A rough estimate for quoting, firmed up after award. It is calculated from the cost lines each time you save them.';
 
@@ -119,6 +127,16 @@ export const EngReviewBody = z
     toolingMarkupPct: numberFrom(0, 100, '%')
       .multipleOf(0.01, 'Use at most two decimals')
       .nullable(),
+    // ── FB-46 (N1208-02, N1208-06; provisional): two optional solution fields, never required ──
+    /** The color letdown ratio, 0 to 100 %, at most two decimals; often an estimate. */
+    colorLetdownPct: numberFrom(0, 100, '%')
+      .multipleOf(0.01, 'Use at most two decimals')
+      .nullable(),
+    /**
+     * The existing item Engineering compared this one to. The server measures it against
+     * `app_setting.eng_like_item_max_length` (seed 300); 2000 is the column's cap.
+     */
+    likeItemNote: text(2000),
     /**
      * Cost lines to add, change (an amount) or remove (null). FB-45: sending the key (even `[]`) saves the
      * item's cost estimate, which writes its budgetary capital estimate from the lines.
@@ -283,6 +301,10 @@ export const EngReviewFields = z.object({
   returnableDunnageDescription: z.string().nullable(),
   returnableDunnageCostUsd: z.number().nullable().optional(),
   toolingMarkupPct: z.number().nullable().optional(),
+  /** FB-46 (N1208-02): the color letdown ratio (%); blank when not entered (never 0). */
+  colorLetdownPct: z.number().nullable(),
+  /** FB-46 (N1208-06): the like item Engineering reviewed (item number or description). */
+  likeItemNote: z.string().nullable(),
   /** The item's cost lines (only lines with a row; blank lines have none), in config order. */
   costLines: z.array(CostLineView).default([]),
   /** Calculated from the lines; null when no line has an amount. */
@@ -551,6 +573,8 @@ export const ENG_INPUT_RULES = {
   palletsPerTrailer: EngReviewBody.shape.palletsPerTrailer,
   returnableDunnageCostUsd: EngReviewBody.shape.returnableDunnageCostUsd,
   toolingMarkupPct: EngReviewBody.shape.toolingMarkupPct,
+  // FB-46
+  colorLetdownPct: EngReviewBody.shape.colorLetdownPct,
   costAmountUsd: CostLineBody.shape.amountUsd,
   assumedEffectivenessPct: CapacityEvidenceRowBody.shape.assumedEffectivenessPct,
   rowCycleTimeS: CapacityEvidenceRowBody.shape.cycleTimeS,

@@ -71,6 +71,9 @@ export function reviewColumns(eng: Awaited<ReturnType<typeof getEngReview>>) {
     returnableDunnageDescription: eng?.returnableDunnageDescription ?? null,
     returnableDunnageCostUsd: eng?.returnableDunnageCostUsd ?? null,
     toolingMarkupPct: eng?.toolingMarkupPct ?? null,
+    // FB-46 (N1208-02, N1208-06)
+    colorLetdownPct: eng?.colorLetdownPct ?? null,
+    likeItemNote: eng?.likeItemNote ?? null,
     acceptedAt: eng?.acceptedAt ?? null,
     acceptedBy: eng?.acceptedBy ?? null,
     returnedReason: eng?.returnedReason ?? null,

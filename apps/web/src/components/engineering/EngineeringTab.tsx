@@ -1,4 +1,8 @@
 import {
+  COLOR_LETDOWN_HINT,
+  COLOR_LETDOWN_LABEL,
+  LIKE_ITEM_HINT,
+  LIKE_ITEM_LABEL,
   engInputError,
   type CapacityEvidenceRowBody,
   type EngInputField,
@@ -14,7 +18,9 @@ import {
   capacityAtAGlance,
   checkPlantRunsMachineType,
   computeUtilization,
+  ENG_LIKE_ITEM_MAX_LENGTH_SEED,
   machineTypesForPlant,
+  parseLikeItemMaxLength,
   parseMachineTypeProcessMap,
   plantMachineTypes,
   plantsRunning,
@@ -718,7 +724,7 @@ type ExtrasKey =
  * machine type" pick; the server derives the process type from it (`machine_type_process_map`).
  */
 type SolutionKey = Exclude<keyof EngReviewBody, ExtrasKey | 'processType' | 'itemId'>;
-const NUMERIC = ['cavitation', 'cycleTimeS'] as const satisfies SolutionKey[];
+const NUMERIC = ['cavitation', 'cycleTimeS', 'colorLetdownPct'] as const satisfies SolutionKey[];
 const isNumeric = (k: SolutionKey): k is (typeof NUMERIC)[number] =>
   (NUMERIC as readonly SolutionKey[]).includes(k);
 
@@ -793,6 +799,14 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
     : derivedProcess;
   const inputError = (k: (typeof NUMERIC)[number]) => engInputError(k, form[k]) ?? undefined;
   const invalid = NUMERIC.some((k) => inputError(k));
+  // FB-46 (N1208-06): the like-item note's limit is a setting (the server checks it too).
+  const likeItemMax = (() => {
+    try {
+      return parseLikeItemMaxLength(config?.settings.eng_like_item_max_length);
+    } catch {
+      return ENG_LIKE_ITEM_MAX_LENGTH_SEED;
+    }
+  })();
 
   const save = useMutation({
     mutationFn: () => {
@@ -857,6 +871,13 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
               { label: 'Cavitation', value: review.cavitation?.toString() },
               { label: 'Cycle time (s)', value: review.cycleTimeS?.toString() },
               { id: 'tooling', label: 'Tooling notes', value: review.toolingNotes },
+              // FB-46 (N1208-02, N1208-06): blank, never 0, when not entered.
+              {
+                id: 'letdown',
+                label: COLOR_LETDOWN_LABEL,
+                value: review.colorLetdownPct == null ? null : `${review.colorLetdownPct} %`,
+              },
+              { id: 'like-item', label: LIKE_ITEM_LABEL, value: review.likeItemNote },
             ]}
           />
         </CardContent>
@@ -1015,6 +1036,41 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
               />
             )}
           </Field>
+          {/* FB-46 (N1208-02, N1208-06; provisional): optional, never required by a gate rule. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={COLOR_LETDOWN_LABEL}
+              hint={COLOR_LETDOWN_HINT}
+              error={inputError('colorLetdownPct') ?? errorFor(errors, 'colorLetdownPct')}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.colorLetdownPct}
+                  onChange={(e) => set('colorLetdownPct')(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label={LIKE_ITEM_LABEL}
+              hint={LIKE_ITEM_HINT}
+              error={errorFor(errors, 'likeItemNote')}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  maxLength={likeItemMax}
+                  value={form.likeItemNote}
+                  onChange={(e) => set('likeItemNote')(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
           <FormErrors errors={errors.filter((e) => !e.path.match(/^\/\w+$/))} />
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={!changed || invalid || save.isPending}>
@@ -1044,6 +1100,8 @@ function solutionForm(review: EngineeringDetail['review']): Record<SolutionKey, 
     cycleTimeS: review.cycleTimeS?.toString() ?? '',
     machinePlatform: review.machinePlatform ?? '',
     toolingNotes: review.toolingNotes ?? '',
+    colorLetdownPct: review.colorLetdownPct?.toString() ?? '',
+    likeItemNote: review.likeItemNote ?? '',
   };
 }
 

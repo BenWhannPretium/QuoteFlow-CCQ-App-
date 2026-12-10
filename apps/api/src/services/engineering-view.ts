@@ -62,6 +62,7 @@ import {
   parseEngineeringCostLines,
   parseToolingMarkupDefaultPct,
   parseBudgetaryCapitalBasis,
+  parseLikeItemMaxLength,
   sumCostTotals,
   type BudgetaryCapitalBasis,
   type CostLineDef,
@@ -196,6 +197,15 @@ export async function loadBudgetaryCapitalBasis(db: DbOrTx): Promise<BudgetaryCa
     return parseBudgetaryCapitalBasis(await getSetting(db, 'budgetary_capital_basis'));
   } catch {
     return parseBudgetaryCapitalBasis(null);
+  }
+}
+
+/** FB-46 (N1208-06, provisional): `eng_like_item_max_length` (the seed, 300, when unset or malformed). */
+export async function loadLikeItemMaxLength(db: DbOrTx): Promise<number> {
+  try {
+    return parseLikeItemMaxLength(await getSetting(db, 'eng_like_item_max_length'));
+  } catch {
+    return parseLikeItemMaxLength(null);
   }
 }
 
@@ -549,6 +559,9 @@ function visibleReview(
         returnableDunnageDescription: eng?.returnableDunnageDescription ?? null,
         returnableDunnageCostUsd: eng?.returnableDunnageCostUsd ?? null,
         toolingMarkupPct: eng?.toolingMarkupPct ?? null,
+        // FB-46 (N1208-02, N1208-06): not commercial; every reader of the tab sees them.
+        colorLetdownPct: eng?.colorLetdownPct ?? null,
+        likeItemNote: eng?.likeItemNote ?? null,
         ...costEstimateView(eng, cost.rows, cost.ctx),
         updatedAt: iso(eng?.updatedAt),
       },

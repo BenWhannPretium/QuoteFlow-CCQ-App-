@@ -27,6 +27,9 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   allocatedAnnualVolume: 'Allocated annual volume',
   scheduledRunDaysPerYear: 'Scheduled run days a year',
   preformNumber: 'Preform number',
+  // FB-46
+  colorLetdownPct: 'Color letdown ratio (%)',
+  likeItemNote: 'Like item reviewed',
   // Commercial and capital terms
   termsAmortizationMonths: 'Amortized over (months)',
   termsAgreementMonths: 'Agreement duration (months)',

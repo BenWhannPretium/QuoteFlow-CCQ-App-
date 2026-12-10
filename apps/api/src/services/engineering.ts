@@ -90,6 +90,7 @@ import {
   validateCostEstimate,
   validateCostLines,
   budgetaryCapitalUsd,
+  likeItemNoteIssue,
   costTotals,
   parseWorkflowConfig,
   planAccept,
@@ -132,6 +133,7 @@ import {
   loadPackOutRule,
   loadEngineeringCostLines,
   loadBudgetaryCapitalBasis,
+  loadLikeItemMaxLength,
   engineeringView,
   suggestedEngineerFor,
 } from './engineering-view';
@@ -1074,6 +1076,11 @@ export class EngineeringService {
         { listKey: 'pack_method', code: body.packMethod, path: '/packMethod' },
         { listKey: 'pallet_type', code: body.palletType, path: '/palletType' },
       ]);
+      // FB-46 (N1208-06, provisional): the like-item note's limit is a setting (the column allows 2000).
+      if (typeof body.likeItemNote === 'string') {
+        const issue = likeItemNoteIssue(body.likeItemNote, await loadLikeItemMaxLength(tx));
+        if (issue) invalid.push({ path: '/likeItemNote', code: 'INVALID_VALUE', message: issue });
+      }
       if (invalid.length > 0) {
         throw new EngineeringError(
           422,
@@ -1121,6 +1128,8 @@ export class EngineeringService {
       // FB-06 (F-024): unticking "Two-step process" clears its four details, so a hidden value never
       // reaches Pricing; text is trimmed. Then the length and whole-number checks (F-024, F-025).
       Object.assign(next, normalizeSolutionExtras(next));
+      // FB-46: a blank like-item note is no note.
+      if (body.likeItemNote !== undefined) next.likeItemNote = body.likeItemNote?.trim() || null;
       // FB-23 (N18-10, provisional): with a pack method chosen only its count is kept, and when per layer and
       // layers are both given the server writes pieces per pallet from the calculation.
       Object.assign(next, normalizeCostEstimate(next));

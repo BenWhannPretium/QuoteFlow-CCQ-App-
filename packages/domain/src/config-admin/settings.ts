@@ -26,6 +26,7 @@ import {
   parseEngineeringCostLines,
   parseToolingMarkupDefaultPct,
 } from '../engineering/cost-estimate';
+import { parseLikeItemMaxLength } from '../engineering/intake-fields';
 import { parsePackOutRule } from '../engineering/pack-out';
 import {
   parseMachineTypeProcessMap,
@@ -663,6 +664,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     "Which total of the cost lines is the budgetary capital estimate: project_total (every line, customer-funded included) or net_cost (net cost to Pretium). Applies the next time an item's cost estimate is saved",
     'text',
     notNull('budgetary_capital_basis', parseBudgetaryCapitalBasis),
+  ),
+  // FB-46 (N1208-06; provisional): the like-item note's limit (the column allows 2000).
+  spec(
+    'eng_like_item_max_length',
+    'engineering',
+    'Longest "Like item reviewed" note on the Engineering tab (characters, 20 to 2000)',
+    'integer',
+    notNull('eng_like_item_max_length', parseLikeItemMaxLength),
   ),
   spec(
     'capital_readiness_on_outcome',

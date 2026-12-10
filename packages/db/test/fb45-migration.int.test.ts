@@ -99,7 +99,7 @@ async function twoItems(tx: Tx) {
 }
 
 describe('FB-45 migration (the budgetary capital estimate from the cost lines)', () => {
-  it('changes no schema, drops and truncates nothing', () => {
+  it('drops, truncates and deletes nothing', () => {
     expect(MIGRATION).not.toMatch(/\b(DROP|TRUNCATE)\b/);
     expect(MIGRATION).not.toMatch(/\bDELETE\s+FROM\b/i);
   });

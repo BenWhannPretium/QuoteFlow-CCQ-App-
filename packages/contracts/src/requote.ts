@@ -34,6 +34,12 @@ export const RequoteSourceItem = QuoteItemSummary.extend({
   cycleTimeS: z.number().nullable(),
   toolingNotes: z.string().nullable(),
   capacitySignoffStatus: z.string().nullable(),
+  /**
+   * FB-46 (N1208-02, N1208-06): shown here, read only, as the other engineering fields are. A re-quote
+   * copies nothing of Engineering (FB-26), so the engineer re-enters what still holds.
+   */
+  colorLetdownPct: z.number().nullable().default(null),
+  likeItemNote: z.string().nullable().default(null),
 });
 export type RequoteSourceItem = z.infer<typeof RequoteSourceItem>;
 

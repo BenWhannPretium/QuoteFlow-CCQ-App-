@@ -73,3 +73,60 @@ UPDATE "eng_review" er
   SET "prelim_capital_usd" = f."usd", "updated_at" = now()
   FROM "figure" f
   WHERE er."quote_item_id" = f."quote_item_id" AND er."prelim_capital_usd" IS DISTINCT FROM f."usd";
+--> statement-breakpoint
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+-- FB-46 (N1208-02 to N1208-06): engineering and intake fields from the Dec 8 walkthroughs.
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+-- 1. N1208-02, N1208-06: two optional solution fields per item. numeric(5,2) and text are Fabric-safe.
+ALTER TABLE "eng_review" ADD COLUMN IF NOT EXISTS "color_letdown_pct" numeric(5, 2);--> statement-breakpoint
+ALTER TABLE "eng_review" ADD COLUMN IF NOT EXISTS "like_item_note" text;--> statement-breakpoint
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'eng_review_fb46_check') THEN
+    ALTER TABLE "eng_review" ADD CONSTRAINT "eng_review_fb46_check" CHECK (("eng_review"."color_letdown_pct" is null or "eng_review"."color_letdown_pct" between 0 and 100) and ("eng_review"."like_item_note" is null or char_length("eng_review"."like_item_note") <= 2000));
+  END IF;
+END $$;--> statement-breakpoint
+
+-- 2. N1208-06: the like-item note's limit, a provisional setting, added only where absent (the seed adds it
+--    to an empty database). Word for word as the seed.
+INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
+SELECT encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
+  s.key, s.value::jsonb, s.description, true
+FROM (VALUES
+  ('eng_like_item_max_length', '300',
+   'FB-46 (N1208-06): the longest "Like item reviewed" note on the Engineering tab (characters, 20 to 2000). Optional field, no gate rule. Provisional: who owns the like-item check, and whether it becomes a lookup of Salesforce products, waits on Bailey Schmitt and a session with the sales-operations lead.')
+) AS s(key, value, description)
+WHERE EXISTS (SELECT 1 FROM "app_setting")
+ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
+
+-- 3. N1208-04: MDPE (an HDPE / LDPE blend) on the Resin list, provisional (the rest of the list is
+--    owner-approved row by row, so the new row carries no approval and needs its own sign-off). Added only
+--    where the code is absent and no other resin row already names MDPE (an Admin's own entry wins); an
+--    Admin can deactivate it in Admin -> Value lists. Nothing keys on a resin code except the engineer
+--    suggestion fallback (statement 4).
+INSERT INTO "value_list" ("id", "list_key", "code", "label", "sort", "active", "meta", "provisional")
+SELECT encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
+  v.list_key, v.code, v.label, v.sort, true, v.meta::jsonb, true
+FROM (VALUES ('resin', 'MDPE', 'MDPE (HDPE / LDPE blend)', 55, '{}')) AS v(list_key, code, label, sort, meta)
+WHERE EXISTS (SELECT 1 FROM "value_list" vl WHERE vl."list_key" = v.list_key)
+  AND NOT EXISTS (
+    SELECT 1 FROM "value_list" vl
+    WHERE vl."list_key" = v.list_key AND (vl."code" ILIKE '%MDPE%' OR vl."label" ILIKE '%MDPE%'))
+ON CONFLICT ("list_key", "code") DO NOTHING;--> statement-breakpoint
+
+-- 4. The engineer suggestion's fallback (while the process type is not chosen): MDPE joins the polyolefin
+--    resins. Only the rule as seeded (HDPE, PP, LDPE for the polyolefin engineer) of a setting nobody
+--    approved or edited; an Admin's own rules are left alone. Idempotent.
+UPDATE "app_setting"
+SET "value" = jsonb_set("value", '{rules,3,resins}', '["HDPE","PP","LDPE","MDPE"]'::jsonb),
+    "updated_at" = now()
+WHERE "key" = 'engineering_assignment_rules' AND "approved_at" IS NULL AND "version" = 1
+  AND "value" #> '{rules,3,resins}' = '["HDPE","PP","LDPE"]'::jsonb
+  AND "value" #>> '{rules,3,engineerName}' = 'Pasillas';--> statement-breakpoint
+
+-- 5. N1208-05: the help under Depth, added only where the key is absent and the help is unapproved (an
+--    Admin's own words win; the new entry is on the left of `||`, so a key the row already holds is kept).
+UPDATE "app_setting"
+  SET "value" = jsonb_build_object('depth_mm', 'For a round item, enter the diameter.') || "value",
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND ("value" -> 'depth_mm') IS NULL;

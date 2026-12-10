@@ -78,6 +78,8 @@ import {
   CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
   BUDGETARY_CAPITAL_BASIS_SEED,
   BUDGETARY_CAPITAL_BASIS_SETTING,
+  ENG_LIKE_ITEM_MAX_LENGTH_SEED,
+  ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -267,6 +269,9 @@ export const STOCK_HOLD_HELP_FB24 =
   'Holding bottles for a customer for a long time costs Pretium money, so Pricing needs to know. Say for how long if you know.';
 
 /** "Why we ask", one line per intake field (keys are the snake_case intake field names). */
+/** FB-46 (N1208-05, Dec 8 walkthroughs): depth is unclear for a round item. */
+export const DEPTH_HELP_FB46 = 'For a round item, enter the diameter.';
+
 export const INTAKE_FIELD_HELP: Record<string, string> = {
   sf_opportunity_id:
     'Every Commercial Capital Quote (CCQ) starts from a Salesforce opportunity, so pipeline and outcomes stay linked.',
@@ -341,6 +346,8 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   description: 'Anything else about the request, in your own words.',
   drawing_status:
     'A drawing is the fastest way to an accurate quote. Without a bottle or competitor drawing attached, the minimum spec is required.',
+  // FB-46 (N1208-05): the help under Depth. Migration 0073 adds it where the key is absent.
+  depth_mm: DEPTH_HELP_FB46,
   dimensions:
     'Height, width or diameter, depth and gram weight. Required (with neck, resin and color) when no drawing is attached; the red asterisks go away once a drawing is attached.',
   modify_existing_mold:
@@ -556,6 +563,16 @@ export const FB45_SETTINGS: readonly { key: string; value: unknown; description:
     key: BUDGETARY_CAPITAL_BASIS_SETTING,
     value: BUDGETARY_CAPITAL_BASIS_SEED,
     description: BUDGETARY_CAPITAL_BASIS_DESCRIPTION,
+  },
+];
+
+export const ENG_LIKE_ITEM_MAX_LENGTH_DESCRIPTION =
+  'FB-46 (N1208-06): the longest "Like item reviewed" note on the Engineering tab (characters, 20 to 2000). Optional field, no gate rule. Provisional: who owns the like-item check, and whether it becomes a lookup of Salesforce products, waits on Bailey Schmitt and a session with the sales-operations lead.';
+export const FB46_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
+    value: ENG_LIKE_ITEM_MAX_LENGTH_SEED,
+    description: ENG_LIKE_ITEM_MAX_LENGTH_DESCRIPTION,
   },
 ];
 
@@ -1130,6 +1147,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB44_SETTINGS,
   // ── FB-45 (N1208-01): which cost-line total is the budgetary capital estimate. Provisional; 0073.
   ...FB45_SETTINGS,
+  ...FB46_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

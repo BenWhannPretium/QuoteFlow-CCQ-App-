@@ -564,8 +564,10 @@ Engineering Review fields (stage 2).
 | `returnable_dunnage_description` | text | yes |  |  | FB-23 (D4): the returnable dunnage, up to 200. Asked when the KAM ticked returnable dunnage at intake. | Engineering (EngLead / Engineer) |
 | `returnable_dunnage_cost_usd` | numeric(18, 2) | yes |  |  | FB-23 (D4): estimated dunnage cost (USD). Whether it is per trip or one-time is unconfirmed (Gemma Cebolla). Commercial tag: stripped for roles without quote.read.commercialFields (every role holds it since 2026-10-30). | Engineering (EngLead / Engineer) |
 | `tooling_markup_pct` | numeric(5, 2) | yes |  |  | FB-23 (N18-14, D5): markup on customer-funded tooling noted for this item, 0 to 100 %. Blank = tooling_markup_default_pct (0: no markup unless noted). Customer tooling price = customer funded × (1 + markup / 100). Commercial tag: stripped for roles without quote.read.commercialFields (every role holds it since 2026-10-30). | Engineering (EngLead / Engineer) |
+| `color_letdown_pct` | numeric(5, 2) | yes |  |  | FB-46 (N1208-02): the color letdown ratio, 0 to 100 %, optional. Often an estimate until a color sample is run. Never required by a gate rule. | Engineering (EngLead / Engineer) |
+| `like_item_note` | text | yes |  |  | FB-46 (N1208-06, provisional): the existing item Engineering compared this one to (item number or description), optional. Its length limit is app_setting.eng_like_item_max_length (seed 300); the column allows up to 2000. Never required by a gate rule. | Engineering (EngLead / Engineer) |
 
-**Checks:** `eng_review_pack_out_check`, `eng_review_cavitation_check`, `eng_review_machine_platform_check`, `eng_review_capacity_signoff_status_check`, `eng_review_cost_estimate_check`, `eng_review_pack_out_detail_check`
+**Checks:** `eng_review_pack_out_check`, `eng_review_cavitation_check`, `eng_review_machine_platform_check`, `eng_review_capacity_signoff_status_check`, `eng_review_cost_estimate_check`, `eng_review_pack_out_detail_check`, `eng_review_fb46_check`
 
 **Indexes:** `eng_review_quote_idx`
 

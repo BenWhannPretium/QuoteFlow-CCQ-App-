@@ -238,9 +238,11 @@ describe('"Other" resin, PCR level and additive (FB-09)', () => {
       '100%',
       'Other',
     ]);
+    // FB-46 (N1208-04): MDPE sits between LDPE and PET; Other stays last.
     expect(config.valueLists.resin?.map((e) => e.label)).toEqual([
       'HDPE',
       'LDPE',
+      'MDPE (HDPE / LDPE blend)',
       'PET',
       'PP',
       'Other',
