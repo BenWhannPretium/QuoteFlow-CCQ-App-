@@ -47,6 +47,41 @@ async function freeWithAccounts(request: APIRequestContext, n: number) {
   return out;
 }
 
+/**
+ * A free opportunity whose Salesforce account no other open opportunity has. Listing its account as a
+ * distributor then cannot reach another spec's intake or API submit running in parallel (the synthetic
+ * accounts each have several opportunities). Null when there is none.
+ */
+async function freeWithOwnAccount(request: APIRequestContext) {
+  const accountOf = new Map<string, string>();
+  const free = new Map<string, string>();
+  const sizes = ['2oz', '4oz', '8oz', '12oz', '16oz', '24oz', '32oz', '64oz', '128oz'];
+  for (const q of ['Bottle', 'Jar', 'Closure', 'Preform', 'Tub', 'Pack', 'Container', ...sizes]) {
+    const res = await request.get(
+      `/api/v1/salesforce/opportunities?q=${q}&mine=false&openOnly=true&limit=50`,
+      { headers: asKam },
+    );
+    expect(res.ok(), await res.text()).toBe(true);
+    const body = (await res.json()) as {
+      items: { id: string; name: string; accountId: string | null; activeQuote: unknown }[];
+    };
+    for (const o of body.items) {
+      if (!o.accountId) continue;
+      accountOf.set(o.id, o.accountId);
+      if (!o.activeQuote) free.set(o.id, o.name);
+    }
+  }
+  const opportunitiesOf = new Map<string, number>();
+  for (const account of accountOf.values()) {
+    opportunitiesOf.set(account, (opportunitiesOf.get(account) ?? 0) + 1);
+  }
+  for (const [id, name] of free) {
+    const accountId = accountOf.get(id)!;
+    if (opportunitiesOf.get(accountId) === 1) return { id, name, accountId };
+  }
+  return null;
+}
+
 const noSideScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
@@ -103,9 +138,10 @@ test('a listed distributor: the box is ticked and locked, and the end user is re
   request,
 }) => {
   test.setTimeout(180_000);
-  // Only this opportunity's account is listed, and only while the server must see it (specs run in
-  // parallel: another spec's account must not turn into a distributor under it).
-  const [candidate] = await freeWithAccounts(request, 1);
+  // Only an account no other open opportunity has is listed, and only while the server must see it
+  // (specs run in parallel: another spec's account must not turn into a distributor under it).
+  const candidate = await freeWithOwnAccount(request);
+  test.skip(!candidate, 'no free opportunity with an account of its own');
   await setList(request, [candidate!.accountId]);
   try {
     await listedUntilRefused(page, candidate!);
@@ -171,17 +207,13 @@ test('an unlisted customer: the box is clear and free, and the end user stays op
 
 test('the quote reads "Distributor: Yes" only for a distributor', async ({ page, request }) => {
   test.setTimeout(180_000);
-  const [listed, unlisted] = await freeWithAccounts(request, 2);
-  await setList(request, [listed!.accountId]);
-  let distributorQn: string;
-  try {
-    distributorQn = await submitQuote(request, [listed!.id], {
-      endUserName: 'Synthetic Retail Brand',
-    });
-  } finally {
-    await setList(request, []);
-  }
-  const plainQn = await submitQuote(request, [unlisted!.id]);
+  // The KAM ticks the box (no account is listed, so no other spec's customer can become a distributor).
+  const [distributor, plain] = await freeWithAccounts(request, 2);
+  const distributorQn = await submitQuote(request, [distributor!.id], {
+    customerIsDistributor: true,
+    endUserName: 'Synthetic Retail Brand',
+  });
+  const plainQn = await submitQuote(request, [plain!.id]);
 
   await signInAs(page, 'kam');
   await page.goto(`/quotes/${distributorQn}`);
