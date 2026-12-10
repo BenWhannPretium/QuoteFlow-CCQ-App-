@@ -4,6 +4,7 @@ import { and, asc, desc, eq, getTableColumns, inArray, isNull } from 'drizzle-or
 
 import type { DbOrTx } from '../client';
 import { first } from './_util';
+import { capacityEvidenceOrder } from './engineering';
 import { listQuoteItemsForQuotes } from './items';
 import type { Quote } from './quotes';
 import { listCurrentModelVersions, listHolds } from './records';
@@ -60,7 +61,7 @@ export async function loadQuoteStates(
         .select()
         .from(capacityEvidence)
         .where(inArray(capacityEvidence.quoteId, found))
-        .orderBy(asc(capacityEvidence.analysisDate)),
+        .orderBy(...capacityEvidenceOrder()),
       db
         .select({ record: pricingRecord })
         .from(pricingRecord)

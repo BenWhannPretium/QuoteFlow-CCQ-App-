@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzl
 
 import type { DbOrTx } from '../client';
 import { excludedSet, first } from './_util';
+import { capacityEvidenceOrder } from './engineering';
 import { ensurePrimaryItem } from './items';
 import {
   attachment,
@@ -196,7 +197,7 @@ export const listCapacityEvidence = (db: DbOrTx, quoteId: string, quoteItemId?: 
         quoteItemId ? eq(capacityEvidence.quoteItemId, quoteItemId) : undefined,
       ),
     )
-    .orderBy(asc(capacityEvidence.analysisDate));
+    .orderBy(...capacityEvidenceOrder());
 
 /** FB-19: `quoteItemId` names the item; omitted, the row is the primary item's (as `upsertEngReview`). */
 export async function insertCapacityEvidence(
