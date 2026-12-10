@@ -321,8 +321,8 @@ describe('FB-51 migration (existing environments)', () => {
     }
   });
 
-  it('a database migrated from empty and seeded holds MDPE marked once (0074 adds it, 0075 marks it)', async () => {
-    // The resin list is made by the migrations (0036), so 0074 inserts MDPE and 0075 marks it before the
+  it('a database migrated from empty and seeded holds MDPE marked once (0074 adds it, 0076 marks it)', async () => {
+    // The resin list is made by the migrations (0036), so 0074 inserts MDPE and 0076 marks it before the
     // seed runs; the seed then leaves it (version 2). The seed's own entry carries the same meta.
     await rolledBack(async (tx) => {
       expect(await mdpe(tx)).toEqual({

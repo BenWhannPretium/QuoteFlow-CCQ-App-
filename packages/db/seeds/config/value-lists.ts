@@ -124,7 +124,7 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['PS', 'PS'],
     // FB-46 (N1208-04, Dec 8 walkthroughs): a 50/50 HDPE and LDPE blend. Not part of Danielle Leu's
     // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0074 adds it where absent.
-    // FB-51: a blend in itself, so never a row of a "Blend of resins" (blendPart false; migration 0075).
+    // FB-51: a blend in itself, so never a row of a "Blend of resins" (blendPart false; migration 0076).
     ['MDPE', 'MDPE (HDPE / LDPE blend)', { blendPart: false }],
     // FB-51 (N1209-06, provisional): a blend of listed resins, entered as percent-and-resin rows.
     ['BLEND', 'Blend of resins', { blend: true }],

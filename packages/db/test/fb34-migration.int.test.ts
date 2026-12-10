@@ -61,7 +61,7 @@ const SETTINGS = {
   },
 } as const;
 const HELP_KEYS = ['end_user_name', 'distributor_or_filler_name'] as const;
-/** What 0060 writes. FB-49 (migration 0075) later rewords end_user_name ("Required when … a distributor"). */
+/** What 0060 writes. FB-49 (migration 0076) later rewords end_user_name ("Required when … a distributor"). */
 const FB34_HELP: Record<(typeof HELP_KEYS)[number], string> = {
   end_user_name:
     'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
