@@ -37,6 +37,8 @@ const ADDED_BY_FB42 = new Set([
   'colorLabel',
   // FB-49 (N1209-05): the distributor flag in the intake facts.
   'customerIsDistributor',
+  // FB-50 (N1209-07): the item's PCR level as words, for Pricing's engineering summary.
+  'pcrLabel',
 ]);
 /** FB-48 (N1209-01, N1209-03): two product facts added to the Engineering tab, set aside likewise. */
 const FACTS_ADDED_BY_FB48 = new Set(['color_added', 'like_item']);

@@ -15,7 +15,7 @@ export async function quoteItemSummaries(
   actor: Actor,
   q: Quote,
 ): Promise<QuoteItemSummary[]> {
-  const [items, reviews, families, resins, plants, machines, colors] = await Promise.all([
+  const [items, reviews, families, resins, plants, machines, colors, pcrs] = await Promise.all([
     listQuoteItems(db, q.id),
     listEngReviews(db, q.id),
     listValueList(db, 'product_family', { activeOnly: false }),
@@ -23,6 +23,7 @@ export async function quoteItemSummaries(
     listValueList(db, 'plant', { activeOnly: false }),
     listValueList(db, 'machine_type', { activeOnly: false }),
     listValueList(db, 'color_type', { activeOnly: false }),
+    listValueList(db, 'pcr_level', { activeOnly: false }),
   ]);
   const label = (list: { code: string; label: string }[], code: string | null | undefined) =>
     code ? (list.find((v) => v.code === code)?.label ?? code) : null;
@@ -39,6 +40,10 @@ export async function quoteItemSummaries(
     const colorSrc = single || !item ? q : item;
     const colorType = colorSrc.colorType;
     const colorEntry = colors.find((v) => v.code === colorType);
+    // FB-50 (N1209-07): the PCR level as words, with an "Other" level's description.
+    const pcrLevel = colorSrc.pcrLevel;
+    const pcrOther = colorSrc.pcrLevelOther?.trim();
+    const pcrText = label(pcrs, pcrLevel);
     return {
       id: item?.id ?? null,
       itemNo,
@@ -55,6 +60,7 @@ export async function quoteItemSummaries(
           ? (colorSrc.colorDescription ?? colorEntry!.label)
           : (colorEntry?.label ?? colorType),
       likeItemRef: colorSrc.likeItemRef,
+      pcrLabel: pcrText && pcrOther ? `${pcrText}: ${pcrOther}` : pcrText,
       containerSize: single
         ? (structured.size ?? item?.containerSize ?? null)
         : item!.containerSize,

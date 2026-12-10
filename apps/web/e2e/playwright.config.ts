@@ -102,7 +102,10 @@ export default defineConfig({
         'fb45-46.spec.ts',
         // FB-48 (Dec 9 sessions): colour added, In-house / Custom colour, the like item, the form link.
         'fb48.spec.ts',
+        // FB-49 (Dec 9 sessions): a distributor customer needs the end user.
         'fb49.spec.ts',
+        // FB-50 (Dec 9 sessions): Pricing's engineering summary, every item side by side.
+        'fb50.spec.ts',
         // MCP-04 (P0-4): the wizard marks the answers an assistant filled.
         'mcp04.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.

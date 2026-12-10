@@ -343,6 +343,11 @@ export const QuoteItemSummary = z.object({
   colorAdded: z.boolean().optional(),
   colorLabel: z.string().nullable().optional(),
   likeItemRef: z.string().nullable().optional(),
+  /**
+   * FB-50 (N1209-07): the item's PCR level as words (the list label; an "Other" level with the KAM's
+   * description). Optional: absent = not known.
+   */
+  pcrLabel: z.string().nullable().optional(),
   containerSize: z.string().nullable(),
   standardDescription: z.string().nullable(),
   estAnnualVolume: z.number().nullable(),
