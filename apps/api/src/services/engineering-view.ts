@@ -73,6 +73,7 @@ import {
   type RequiredRule,
   type WorkflowConfig,
   redact,
+  resinBlendText,
   utilizationLevel,
   type CapacityBasis,
   sectionLock,
@@ -412,7 +413,13 @@ async function productFacts(db: DbOrTx, q: Quote): Promise<ProductFact[]> {
   };
   if (q.resin) {
     // FB-09: "Other" shows the customer-specified resin / grade in place of "Other".
-    const resin = await label('resin', q.resin, f.resinGrade);
+    // FB-51 (N1209-06): a blend shows its rows ("50% HDPE, 50% LDPE"), never the blend choice alone.
+    const resinLists = await listValueList(db, 'resin', { activeOnly: false });
+    const resin =
+      resinBlendText(
+        f.resinBlend,
+        (code) => resinLists.find((v) => v.code === code)?.label ?? code,
+      ) ?? (await label('resin', q.resin, f.resinGrade));
     facts.push({
       key: 'resin',
       label: 'Resin',

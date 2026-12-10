@@ -27,6 +27,8 @@ export const ITEM_VALUE_FIELDS = [
   'resin',
   'resin_customer_specified',
   'resin_grade',
+  // FB-51 (N1209-06): the blend rows, while the resin is a blend.
+  'resin_blend',
   'pcr_level',
   'pcr_level_other',
   // FB-48 (N1209-01, N1209-03): the colour box and the like item are the item's.

@@ -114,6 +114,8 @@ export interface ListEntry {
   label: string;
   /** "Custom": the value needs a description. */
   freeText?: boolean;
+  /** FB-51 (N1209-06): a "Blend of resins" choice (meta `blend`): never matched from Salesforce text. */
+  blend?: boolean;
 }
 
 const norm = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');

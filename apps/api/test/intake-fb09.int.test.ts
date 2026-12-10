@@ -244,6 +244,8 @@ describe('"Other" resin, PCR level and additive (FB-09)', () => {
       'MDPE (HDPE / LDPE blend)',
       'PET',
       'PP',
+      // FB-51: the blend choice, before Other.
+      'Blend of resins',
       'Other',
     ]);
     expect(config.retiredValues?.resin).toEqual({ PS: 'PS' });

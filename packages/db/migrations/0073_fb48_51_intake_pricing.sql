@@ -112,3 +112,69 @@ UPDATE "app_setting"
       "version" = "version" + 1, "updated_at" = now()
   WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
     AND ("value" -> 'customer_is_distributor') IS NULL;
+--> statement-breakpoint
+-- ── FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann; provisional): a resin blend as rows.
+-- quote_item.resin_blend jsonb NOT NULL DEFAULT '[]': while the item's resin is a blend choice (value_list
+-- resin meta blend, seeded BLEND), [{resin, pct}] in the KAM's order; empty for any other resin. quote
+-- mirrors item 1 (FB-19). Existing items read [] (no blend). The rules are the domain's (resin-blend.ts).
+ALTER TABLE "quote" ADD COLUMN IF NOT EXISTS "resin_blend" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "quote_item" ADD COLUMN IF NOT EXISTS "resin_blend" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+-- Fabric (rule 10): jsonb is not mirrored, so each gets a resin_blend_json text companion kept by the
+-- zz_fabric_json trigger (0022), re-created with the new column, and back-filled below.
+ALTER TABLE "quote" ADD COLUMN IF NOT EXISTS "resin_blend_json" text;--> statement-breakpoint
+COMMENT ON COLUMN "quote"."resin_blend_json" IS 'Fabric copy of resin_blend as JSON text (B-27, trigger-maintained). Not in the Drizzle schema: do not read or write it in the app.';--> statement-breakpoint
+ALTER TABLE "quote_item" ADD COLUMN IF NOT EXISTS "resin_blend_json" text;--> statement-breakpoint
+COMMENT ON COLUMN "quote_item"."resin_blend_json" IS 'Fabric copy of resin_blend as JSON text (B-27, trigger-maintained). Not in the Drizzle schema: do not read or write it in the app.';--> statement-breakpoint
+DROP TRIGGER IF EXISTS zz_fabric_json ON "quote";--> statement-breakpoint
+CREATE TRIGGER zz_fabric_json BEFORE INSERT OR UPDATE ON "quote"
+  FOR EACH ROW EXECUTE FUNCTION fabric_json_companions('components', 'decoration_types', 'priority_breakdown', 'resin_blend', 'ship_to', 'ship_to_original', 'structured_description');--> statement-breakpoint
+DROP TRIGGER IF EXISTS zz_fabric_json ON "quote_item";--> statement-breakpoint
+CREATE TRIGGER zz_fabric_json BEFORE INSERT OR UPDATE ON "quote_item"
+  FOR EACH ROW EXECUTE FUNCTION fabric_json_companions('components', 'decoration_types', 'resin_blend');--> statement-breakpoint
+UPDATE "quote" SET "resin_blend_json" = to_jsonb("resin_blend")::text WHERE "resin_blend_json" IS NULL;--> statement-breakpoint
+UPDATE "quote_item" SET "resin_blend_json" = to_jsonb("resin_blend")::text WHERE "resin_blend_json" IS NULL;--> statement-breakpoint
+-- FB-51: data.
+-- 1. "Blend of resins" (BLEND, meta blend, provisional) before Other. The resin list is owner-approved
+--    (Danielle Leu, 2026-11-09, migration 0036), so the entry is added only where no resin entry is approved
+--    and none was edited by an Admin; where the list is approved it waits for the owner (see FB-51.md).
+INSERT INTO "value_list" ("id", "list_key", "code", "label", "sort", "active", "meta", "provisional")
+SELECT
+  encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
+  'resin', 'BLEND', 'Blend of resins', 60, true, '{"blend":true}'::jsonb, true
+WHERE EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'resin')
+  AND NOT EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'resin'
+    AND ("approved_at" IS NOT NULL OR "version" > 1))
+ON CONFLICT ("list_key", "code") DO NOTHING;--> statement-breakpoint
+-- 2. MDPE (FB-46, itself a blend) is never a blend row: marked blendPart false, only while unapproved and
+--    unmarked (a no-op where FB-46 has not added it).
+UPDATE "value_list"
+  SET "meta" = "meta" || '{"blendPart":false}'::jsonb, "version" = "version" + 1, "updated_at" = now()
+  WHERE "list_key" = 'resin' AND "code" = 'MDPE' AND "approved_at" IS NULL
+    AND NOT ("meta" ? 'blendPart');--> statement-breakpoint
+-- 3. The most resins in a blend: 4 (provisional; Bailey Schmitt confirms). Only where absent.
+INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
+SELECT encode(
+    set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+      placing substring(int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3)
+      FROM 1 FOR 6), 52, 1), 53, 1),
+    'hex')::uuid, s.key, s.value::jsonb, s.description, true
+FROM (VALUES
+  ('intake_resin_blend_max_rows', '4',
+   'FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann): the most rows (resins) a "Blend of resins" may have at intake. A blend needs two rows or more, each a resin from the Resin list (not a blend choice, not Other) with a whole percent, totalling 100. Whole number from 2 to 10. Provisional: Bailey Schmitt confirms four.')
+) AS s(key, value, description)
+WHERE EXISTS (SELECT 1 FROM "app_setting")
+ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
+-- 4. The help: resin is reworded only while it holds the seeded words; resin_blend is added only where absent.
+UPDATE "app_setting"
+  SET "value" = jsonb_set("value", '{resin}',
+        to_jsonb('Resin decides the process, the machine and much of the cost. Pick Blend of resins only when the resin is a mix of resins.'::text)),
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND "value" ->> 'resin' = 'Resin decides the process, the machine and much of the cost.';--> statement-breakpoint
+UPDATE "app_setting"
+  SET "value" = jsonb_build_object(
+        'resin_blend', 'Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below.'
+      ) || "value",
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND ("value" -> 'resin_blend') IS NULL;

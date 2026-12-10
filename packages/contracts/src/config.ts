@@ -171,4 +171,6 @@ export const PUBLIC_SETTING_KEYS = [
   'color_match_form_url',
   // FB-49 (N1209-05): the accounts treated as distributors (the wizard ticks and locks the box).
   'intake_distributor_account_ids',
+  // FB-51 (N1209-06): the most resins in a blend (the wizard's row editor).
+  'intake_resin_blend_max_rows',
 ] as const;

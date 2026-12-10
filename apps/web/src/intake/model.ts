@@ -91,6 +91,8 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   market: { label: 'Market', step: 3 },
   sub_market: { label: 'Sub-market', step: 3 },
   resin: { label: 'Resin', step: 3 },
+  // FB-51 (N1209-06): the blend rows while the resin is "Blend of resins".
+  resin_blend: { label: 'Blend of resins', step: 3 },
   neck_diameter: { label: 'Neck diameter', step: 3 },
   neck_diameter_custom: { label: 'Custom neck diameter', step: 3 },
   neck_finish_type: { label: 'Neck finish', step: 3 },
@@ -534,6 +536,8 @@ const asListEntries = (cfg: WizardConfig, listKey: string): ListEntry[] =>
     code: e.code,
     label: e.label,
     freeText: e.meta.freeText === true,
+    // FB-51: a blend choice is never matched from Salesforce (it needs its rows).
+    blend: e.meta.blend === true,
   }));
 
 /** F-010: an SF Neck_Finish__c text ("28-410", "120 DC") as the three-list neck; null when unparseable. */

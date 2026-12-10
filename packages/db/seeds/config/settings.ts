@@ -91,6 +91,8 @@ import {
   STALLED_REMINDERS_ENABLED_SETTING,
   COLOR_MATCH_FORM_URL_SEED,
   INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
   INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
   COLOR_MATCH_FORM_URL_SETTING,
 } from '@ccq/domain';
@@ -319,7 +321,11 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   // FB-15 (W13-11, Bailey Schmitt): the Midas name for Spirits & Mixers.
   sub_market:
     'Pick the closest sub-market. It sets the strategic-fit score. Beverage › Spirits & Mixers covers alcoholic drinks (Midas calls it Alcoholic).',
-  resin: 'Resin decides the process, the machine and much of the cost.',
+  // FB-51 (N1209-06): the blend choice and its rows.
+  resin:
+    'Resin decides the process, the machine and much of the cost. Pick Blend of resins only when the resin is a mix of resins.',
+  resin_blend:
+    'Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below.',
   neck_finish: 'The neck finish is one of the details Engineering most often has to chase.',
   neck_diameter:
     'Neck diameter in mm. Pick Custom and describe it if it is not on the list. Engineering most often has to chase the neck.',
@@ -662,6 +668,17 @@ export const FB49_SETTINGS: readonly { key: string; value: unknown; description:
     key: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
     value: [...INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED],
     description: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION,
+  },
+];
+
+/** FB-51 (N1209-06): the most resins in a blend. */
+export const INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION =
+  'FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann): the most rows (resins) a "Blend of resins" may have at intake. A blend needs two rows or more, each a resin from the Resin list (not a blend choice, not Other) with a whole percent, totalling 100. Whole number from 2 to 10. Provisional: Bailey Schmitt confirms four.';
+export const FB51_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+    value: INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+    description: INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION,
   },
 ];
 
@@ -1242,6 +1259,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-48 (N1209-04): the colour match form link. Provisional, empty; the FB-48 to FB-51 migration.
   ...FB48_SETTINGS,
   ...FB49_SETTINGS,
+  ...FB51_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

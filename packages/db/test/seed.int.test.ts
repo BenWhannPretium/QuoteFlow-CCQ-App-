@@ -58,7 +58,7 @@ describe('config seeds', () => {
     const counts = Object.fromEntries(rows.map((r) => [r.list_key, r.n]));
     expect(counts).toMatchObject({
       process_type: 8,
-      resin: 7, // FB-09: Danielle Leu's list (PCR content moved to the PCR field); FB-46: MDPE
+      resin: 8, // FB-09: Danielle Leu's list (PCR content moved to the PCR field); FB-46: MDPE; FB-51: Blend of resins (provisional)
       // FB-12 (F-020): Melanie Rasche's 8 markets + the 5 retired codes kept inactive; 30 sub-markets.
       market: 13,
       sub_market: 30,

@@ -343,6 +343,11 @@ export const quote = documented(
         'FB-02 (F-011): supplier / grade of a customer-specified resin (≤ 120), e.g. "LyondellBasell Pro-fax 6331". FB-09: also required when resin is Other. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        'FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}]: a value_list resin code and a whole percent 1 to 99, two rows or more, totalling 100. Empty otherwise. Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. Fabric reads resin_blend_json.',
+        KAM,
+      ),
       pcrLevel: c(
         text('pcr_level'),
         'FB-02 (F-055): value_list pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other). FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
@@ -1112,6 +1117,11 @@ export const quoteItem = documented(
         KAM,
       ),
       resinGrade: c(text('resin_grade'), 'FB-02 (F-011): supplier / grade of the resin.', KAM),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        "FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}] in the KAM's order: a value_list resin code (not a blend, not Other) and a whole percent 1 to 99, two rows or more, totalling 100. Empty for any other resin. Audited with the item. Fabric reads resin_blend_json.",
+        KAM,
+      ),
       pcrLevel: c(text('pcr_level'), 'FB-02 (F-055): value_list pcr_level code.', KAM),
       pcrLevelOther: c(
         text('pcr_level_other'),

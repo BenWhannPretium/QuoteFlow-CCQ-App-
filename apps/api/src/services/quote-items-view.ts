@@ -1,7 +1,7 @@
 import type { QuoteItemSummary } from '@ccq/contracts';
 import type { DbOrTx } from '@ccq/db';
 import { listEngReviews, listQuoteItems, listValueList, type Quote } from '@ccq/db/repos';
-import { canSeeCommercialFields, itemName, type Actor } from '@ccq/domain';
+import { canSeeCommercialFields, itemName, resinDisplayText, type Actor } from '@ccq/domain';
 
 /**
  * FB-19 (W13-32): the quote's items as Quoting, Final Review, the hand-off and the quote page list them:
@@ -52,7 +52,12 @@ export async function quoteItemSummaries(
       productFamily,
       productFamilyLabel: label(families, productFamily),
       resin,
-      resinLabel: label(resins, resin),
+      // FB-51 (N1209-06): a blend reads "50% HDPE, 50% LDPE" (the offer letter and Pricing's summary).
+      resinLabel: resinDisplayText(
+        resin,
+        single ? q.resinBlend : item!.resinBlend,
+        (code) => label(resins, code) ?? code,
+      ),
       colorAdded: colorSrc.colorAdded,
       colorLabel: !colorType
         ? null

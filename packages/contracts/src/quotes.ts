@@ -248,6 +248,11 @@ export const QuoteIntakeFacts = z.object({
   additive: z.string().nullable(),
   /** F-023. FB-48 (N1209-01): whether a colorant is added to the resin (false on quotes from before FB-48). */
   colorAdded: z.boolean().default(false),
+  /**
+   * FB-51 (N1209-06): while the resin is a blend (value-list meta `blend`), the rows in the KAM's order:
+   * a resin code and a whole percent, totalling 100. Empty for any other resin and on older quotes.
+   */
+  resinBlend: z.array(z.object({ resin: z.string(), pct: z.number() })).default([]),
   colorType: z.string().nullable(),
   colorDescription: z.string().nullable(),
   /** FB-48 (N1209-03): the KAM's like item (an item Pretium already makes; number or name). */

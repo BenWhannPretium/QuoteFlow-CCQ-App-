@@ -39,6 +39,8 @@ const ADDED_BY_FB42 = new Set([
   'customerIsDistributor',
   // FB-50 (N1209-07): the item's PCR level as words, for Pricing's engineering summary.
   'pcrLabel',
+  // FB-51 (N1209-06): the resin blend rows in the intake facts.
+  'resinBlend',
 ]);
 /** FB-48 (N1209-01, N1209-03): two product facts added to the Engineering tab, set aside likewise. */
 const FACTS_ADDED_BY_FB48 = new Set(['color_added', 'like_item']);

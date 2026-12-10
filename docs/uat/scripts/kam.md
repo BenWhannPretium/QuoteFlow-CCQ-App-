@@ -425,6 +425,18 @@ Added for the Dec 9 QuoteFlow sessions (N1209-05, Lawrence Monroe, agreed by Bai
 | 182 | Give an end user and submit. | The quote submits, with **Distributor: Yes**. | | |
 | 183 | On an intake for a customer that is not listed, leave the box clear and **End user** empty, and submit. | It submits exactly as before; the **Overview** shows no **Distributor** line. | | |
 
+## FB-51: a resin blend, a percent and a resin for each part (2026-12-10)
+
+Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by Ben Whann; provisional). **Blend of resins** is on the Resin list only where the list is not owner-approved: where Danielle Leu's approved list is in place it is added once she approves it (ask the build team if you cannot see it). Pricing says blends are rare; use one only for a true mix of resins.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 184 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins** and no **Other**. | | |
+| 185 | Enter 50 and HDPE, then 30 and LDPE. | Under the rows: "Total: 80% · The blend adds up to 80%. Add 20%." HDPE is no longer offered in the second row. | | |
+| 186 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
+| 187 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |
+| 188 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

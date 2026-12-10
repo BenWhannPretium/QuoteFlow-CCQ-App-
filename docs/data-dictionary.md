@@ -929,6 +929,7 @@ The CCQ quote: the workflow record CCQ owns.
 | `neck_special_feature_custom` | text | yes |  |  | FB-02: short description (≤ 120) when neck_special_feature is Custom; null otherwise. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `resin_customer_specified` | boolean | no | false |  | FB-02 (F-011): the customer specifies the resin; resin_grade names it. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `resin_grade` | text | yes |  |  | FB-02 (F-011): supplier / grade of a customer-specified resin (≤ 120), e.g. "LyondellBasell Pro-fax 6331". FB-09: also required when resin is Other. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
+| `resin_blend` | jsonb | no | [] |  | FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}]: a value_list resin code and a whole percent 1 to 99, two rows or more, totalling 100. Empty otherwise. Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. Fabric reads resin_blend_json. | KAM |
 | `pcr_level` | text | yes |  |  | FB-02 (F-055): value_list pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other). FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `color_type` | text | yes |  |  | FB-02 (F-023): value_list color_type code (NATURAL / CUSTOM). FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `color_description` | text | yes |  |  | FB-02 (F-023): the custom color (≤ 120); null for Natural. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
@@ -1160,6 +1161,7 @@ FB-19: the items of a quote (one quote number, several items quoted together). I
 | `resin` | text | yes |  |  | value_list resin code. | KAM |
 | `resin_customer_specified` | boolean | no | false |  | FB-02 (F-011): the customer specifies the resin; resin_grade names it. | KAM |
 | `resin_grade` | text | yes |  |  | FB-02 (F-011): supplier / grade of the resin. | KAM |
+| `resin_blend` | jsonb | no | [] |  | FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}] in the KAM's order: a value_list resin code (not a blend, not Other) and a whole percent 1 to 99, two rows or more, totalling 100. Empty for any other resin. Audited with the item. Fabric reads resin_blend_json. | KAM |
 | `pcr_level` | text | yes |  |  | FB-02 (F-055): value_list pcr_level code. | KAM |
 | `pcr_level_other` | text | yes |  |  | FB-09: the customer-specified PCR level when pcr_level is Other. | KAM |
 | `color_type` | text | yes |  |  | FB-02 (F-023): value_list color_type code. | KAM |

@@ -102,7 +102,10 @@ const exact = (v: string) => v.trim().toLowerCase();
 export function matchCodeLoose(entries: readonly ListEntry[], text: string | null | undefined) {
   if (!text) return null;
   const t = loose(text);
-  return entries.find((e) => loose(e.code) === t || loose(e.label) === t)?.code ?? null;
+  // FB-51 (N1209-06): a blend choice needs its rows, which Salesforce cannot supply: never matched.
+  return (
+    entries.find((e) => !e.blend && (loose(e.code) === t || loose(e.label) === t))?.code ?? null
+  );
 }
 
 /**
@@ -116,8 +119,9 @@ export function matchCodeExact(entries: readonly ListEntry[], text: string | nul
   if (!t) return null;
   const key = exact(t);
   return (
-    entries.find((e) => !e.freeText && (exact(e.code) === key || exact(e.label) === key))?.code ??
-    null
+    entries.find(
+      (e) => !e.freeText && !e.blend && (exact(e.code) === key || exact(e.label) === key),
+    )?.code ?? null
   );
 }
 

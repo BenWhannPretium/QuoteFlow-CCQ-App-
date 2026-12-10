@@ -125,6 +125,8 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     // FB-46 (N1208-04, Dec 8 walkthroughs): a 50/50 HDPE and LDPE blend. Not part of Danielle Leu's
     // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0074 adds it where absent.
     ['MDPE', 'MDPE (HDPE / LDPE blend)'],
+    // FB-51 (N1209-06, provisional): a blend of listed resins, entered as percent-and-resin rows.
+    ['BLEND', 'Blend of resins', { blend: true }],
     ['OTHER', 'Other', { freeText: true }],
   ],
   // FB-12 (F-020, D-004): Melanie Rasche's market list (Director of Market Development, 2026-11-09;
@@ -491,9 +493,9 @@ export const APPROVED_VALUE_LISTS: Partial<
 
 /**
  * Entries added to an approved list after its owner signed it off: provisional until they sign these off too.
- * FB-46 (N1208-04): MDPE on the Resin list.
+ * FB-46 (N1208-04): MDPE on the Resin list. FB-51 (N1209-06): "Blend of resins" on the Resin list.
  */
-export const PROVISIONAL_VALUES: ReadonlySet<string> = new Set(['resin:MDPE']);
+export const PROVISIONAL_VALUES: ReadonlySet<string> = new Set(['resin:MDPE', 'resin:BLEND']);
 
 export function valueListRows() {
   return Object.entries(VALUE_LISTS).flatMap(([listKey, entries]) =>

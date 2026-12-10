@@ -122,7 +122,12 @@ const item = (key: string, over: Partial<IntakeItemData> = {}): IntakeItemData =
   label: '16 oz bottle',
   productFamily: 'BOTTLE',
   components: ['CONTAINER'],
-  resin: 'HDPE',
+  // FB-51: a blend's rows are copied with the item.
+  resin: 'BLEND',
+  resinBlend: [
+    { resin: 'HDPE', pct: 50 },
+    { resin: 'LDPE', pct: 50 },
+  ],
   neckDiameter: '38',
   neckFinishType: '400',
   pcrLevel: '0',
@@ -368,7 +373,11 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       .where(eq(schema.quoteItem.quoteId, old.id));
     expect(draft.data.items![0]!.key).not.toBe(oldItem!.id);
     expect(draft.data.items![0]).toMatchObject({
-      resin: 'HDPE',
+      resin: 'BLEND',
+      resinBlend: [
+        { resin: 'HDPE', pct: 50 },
+        { resin: 'LDPE', pct: 50 },
+      ],
       containerSize: '16 oz',
       colorAdded: true,
       colorType: 'IN_HOUSE',

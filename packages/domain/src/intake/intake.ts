@@ -26,6 +26,7 @@ import {
   PRINT_COLORS_RANGE,
   RFP_LINK_PATTERN,
 } from './product-facts';
+import { isResinBlend, resinBlendIssues } from './resin-blend';
 import type { QuoteStatus } from '../types/quote';
 import { requiredRuleSchema } from '../types/workflow-config';
 import { evaluateRules, fieldsReferenced, getPath, isPresent } from '../workflow/rules';
@@ -145,6 +146,15 @@ export const intakeConfigSchema = z
      * distributor whatever the KAM's box says; the end user is then required.
      */
     distributorAccountIds: z.array(z.string()).default([]),
+    /**
+     * FB-51 (N1209-06, provisional): the Resin codes that are a blend choice (value-list meta `blend`,
+     * seeded `BLEND`). While an item's resin is one, it needs blend rows (`resin_blend`).
+     */
+    resinBlendCodes: z.array(z.string()).default([]),
+    /** FB-51: the ACTIVE Resin codes a blend row may pick (not a blend, not Other, not `blendPart: false`). */
+    resinBlendPartCodes: z.array(z.string()).default([]),
+    /** FB-51: the most rows in a blend (app_setting `intake_resin_blend_max_rows`, seeded 4, provisional). */
+    resinBlendMaxRows: z.number().int().min(2).default(4),
     /**
      * FB-09 (F-019, D-016 default, provisional): longest packaging note (characters) for a NEW edit
      * (app_setting `intake_free_text_max_length`). An older, longer value stays readable.
@@ -788,6 +798,8 @@ export function inapplicableIntakeFields(values: FieldValues, config: IntakeConf
   out.push(...inapplicableStockHoldFields(values));
   // FB-34 (N1201-04): the channel-conflict answer is stored only while the check is on.
   if (!config.channelConflictCheckEnabled) out.push('no_channel_conflict_confirmed');
+  // FB-51 (N1209-06): the blend rows belong to a blend resin only.
+  if (!isResinBlend(values.resin, config)) out.push('resin_blend');
   return out;
 }
 
@@ -971,6 +983,8 @@ function evaluateIntakeFlat(
   blocking.push(...productFactIssues(values, config));
   // FB-49 (N1209-05): a distributor customer needs the end user.
   blocking.push(...distributorIssues(values, config));
+  // FB-51 (N1209-06): a blend needs its rows, totalling 100.
+  blocking.push(...resinBlendIssues(values, config));
   blocking.push(...subMarketIssues(values, config));
   blocking.push(...listValueIssues(values, config, keep));
   blocking.push(...moldAndLinkIssues(values));

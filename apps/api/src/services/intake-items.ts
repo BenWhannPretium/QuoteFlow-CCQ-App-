@@ -34,6 +34,7 @@ import {
   INTAKE_LIST_FIELDS,
   ITEM_LABEL_MAX_LENGTH,
   itemName,
+  storedResinBlend,
   type Actor,
   type IntakeConfig,
 } from '@ccq/domain';
@@ -239,6 +240,8 @@ function itemToDraft(i: QuoteItem, linked: string[]): IntakeItemData {
     resin: i.resin,
     resinCustomerSpecified: i.resinCustomerSpecified,
     resinGrade: i.resinGrade,
+    // FB-51 (N1209-06): a rework and a re-quote keep the blend rows.
+    ...(i.resinBlend.length > 0 ? { resinBlend: i.resinBlend } : {}),
     pcrLevel: i.pcrLevel,
     pcrLevelOther: i.pcrLevelOther,
     additive: i.additive,
@@ -302,6 +305,8 @@ export function storedItemColumns(
     resin: v.resin,
     resinCustomerSpecified: v.resin_customer_specified,
     resinGrade: keep('resin_grade', v.resin_grade),
+    // FB-51 (N1209-06): the blend rows while the resin is a blend (blank rows dropped); none otherwise.
+    resinBlend: storedResinBlend(v.resin, item.resinBlend, config),
     pcrLevel: v.pcr_level,
     pcrLevelOther: keep('pcr_level_other', v.pcr_level_other),
     additive: v.additive,
@@ -376,6 +381,7 @@ export function quoteMirrorColumns(rows: readonly StoredItem[]) {
     neckSpecialFeatureCustom: first.neckSpecialFeatureCustom ?? null,
     resinCustomerSpecified: first.resinCustomerSpecified ?? false,
     resinGrade: first.resinGrade ?? null,
+    resinBlend: first.resinBlend ?? [],
     pcrLevel: first.pcrLevel ?? null,
     pcrLevelOther: first.pcrLevelOther ?? null,
     additive: first.additive ?? null,

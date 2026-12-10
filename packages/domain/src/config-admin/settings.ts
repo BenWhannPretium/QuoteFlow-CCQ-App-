@@ -58,6 +58,10 @@ import {
   parseQuoteItemsMax,
 } from '../intake/items';
 import { MIN_SPEC_KEYS } from '../intake/product-facts';
+import {
+  INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+  intakeResinBlendMaxRowsSchema,
+} from '../intake/resin-blend';
 import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
@@ -536,6 +540,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Salesforce account ids Pretium treats as distributors: the intake then requires the end user, and the KAM cannot untick "The customer is a distributor" (empty = none listed)',
     'json',
     z_(INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING, intakeDistributorAccountIdsSchema),
+  ),
+  // FB-51 (N1209-06; provisional, seeded 4): the most resins in a "Blend of resins".
+  spec(
+    INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+    'intake',
+    'Most resins in a "Blend of resins" at intake (2 to 10; a blend needs at least two)',
+    'integer',
+    z_(INTAKE_RESIN_BLEND_MAX_ROWS_SETTING, intakeResinBlendMaxRowsSchema),
   ),
   // FB-09 (F-019, D-016 default, provisional): cap for new edits of the packaging note.
   spec(

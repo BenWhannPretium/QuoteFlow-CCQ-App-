@@ -2,6 +2,11 @@ import { parseIntakeDistributorAccountIds } from './distributor';
 import { parseIntakeGuardrails } from './guardrails';
 import { INTAKE_LIST_FIELDS, parseIntakeConfig, type IntakeConfig } from './intake';
 import { CUSTOM_LIST_FIELDS, LEGACY_FOLLOW_UP_NAMES } from './product-facts';
+import {
+  parseIntakeResinBlendMaxRows,
+  resinBlendChoiceCodes,
+  resinBlendPartCodes,
+} from './resin-blend';
 
 /**
  * FB-15 (W13-01): ONE way to build the intake config, used by the API (the authority at submit) and by the
@@ -33,6 +38,8 @@ export const INTAKE_SETTING_KEYS = [
   'intake_channel_conflict_check_enabled',
   // FB-49 (N1209-05, provisional, seeded []): the accounts treated as distributors.
   'intake_distributor_account_ids',
+  // FB-51 (N1209-06, provisional, seeded 4): the most resins in a blend.
+  'intake_resin_blend_max_rows',
 ] as const;
 
 export interface IntakeListEntry {
@@ -73,6 +80,10 @@ export function intakeConfigFromSources({ settings: s, lists }: IntakeConfigSour
     channelConflictCheckEnabled: s.intake_channel_conflict_check_enabled === true,
     // FB-49 (N1209-05): the listed distributor accounts (an unreadable value lists none).
     distributorAccountIds: parseIntakeDistributorAccountIds(s.intake_distributor_account_ids),
+    // FB-51 (N1209-06): the blend choice, the resins a row may pick and the most rows.
+    resinBlendCodes: resinBlendChoiceCodes(lists.resin),
+    resinBlendPartCodes: resinBlendPartCodes(lists.resin),
+    resinBlendMaxRows: parseIntakeResinBlendMaxRows(s.intake_resin_blend_max_rows),
     ...optional(
       'minSpecExemptClasses',
       Array.isArray(s.intake_min_spec_exempt_classes)

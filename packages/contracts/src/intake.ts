@@ -123,6 +123,21 @@ const productShapeOf = (kinds: FieldKinds) => ({
   resinCustomerSpecified: z.boolean().optional(),
   /** e.g. "LyondellBasell Pro-fax 6331". */
   resinGrade: text(120),
+  /**
+   * FB-51 (N1209-06, provisional): while the resin is a blend (value-list meta `blend`, seeded BLEND),
+   * one row per resin: a resin code from the Resin list (not a blend, not Other) and a whole percent.
+   * Two rows or more, at most `intake_resin_blend_max_rows`, each resin once, totalling 100 (checked by
+   * the domain). A draft may hold an unfinished row (null resin or percent). Cleared for any other resin.
+   */
+  resinBlend: z
+    .array(
+      z.object({
+        resin: z.string().trim().max(60).nullable(),
+        pct: z.number().int().min(0).max(100).nullable(),
+      }),
+    )
+    .max(10)
+    .optional(),
   /** FB-02 (F-055): pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other; provisional). */
   pcrLevel: text(60),
   /** FB-09 (Danielle Leu): the customer-specified PCR level; required at submit while PCR is Other. */
@@ -799,6 +814,8 @@ export function intakeItemValues(item: IntakeItemData, hasDrawingAttachment?: bo
     resin: item.resin ?? null,
     resin_customer_specified: item.resinCustomerSpecified ?? false,
     resin_grade: blank(item.resinGrade),
+    // FB-51 (N1209-06): the blend rows (checked only while the resin is a blend).
+    resin_blend: item.resinBlend ?? [],
     pcr_level: item.pcrLevel ?? null,
     pcr_level_other: blank(item.pcrLevelOther),
     additive: item.additive ?? null,

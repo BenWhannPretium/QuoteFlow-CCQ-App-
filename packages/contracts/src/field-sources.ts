@@ -61,7 +61,8 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
   product_family_other: { level: 'item', fields: ['productFamilyOther'] },
   components: { level: 'item', fields: ['components'] },
   component_other: { level: 'item', fields: ['componentOther'] },
-  resin: { level: 'item', fields: ['resin', 'resinCustomerSpecified'] },
+  // FB-51 (N1209-06): the blend rows are part of the resin answer.
+  resin: { level: 'item', fields: ['resin', 'resinCustomerSpecified', 'resinBlend'] },
   resin_grade: { level: 'item', fields: ['resinGrade'] },
   pcr_level: { level: 'item', fields: ['pcrLevel', 'pcrLevelOther'] },
   // FB-48 (N1209-01, N1209-03): the colour box and the like item are their own answers.

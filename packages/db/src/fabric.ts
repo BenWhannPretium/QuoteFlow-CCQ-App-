@@ -79,13 +79,16 @@ export const FABRIC_JSON_COMPANIONS: Readonly<Record<string, readonly string[]>>
     // FB-24 (N17-02): the decoration types, several at once (an array, like components).
     'decoration_types',
     'priority_breakdown',
+    // FB-51 (N1209-06): the resin blend rows (mirrors item 1).
+    'resin_blend',
     'ship_to',
     'ship_to_original',
     'structured_description',
   ],
   quote_draft: ['data'],
   // FB-19: the item's components (an array, like quote.components).
-  quote_item: ['components', 'decoration_types'],
+  // FB-51 (N1209-06): the item's resin blend rows.
+  quote_item: ['components', 'decoration_types', 'resin_blend'],
   role_permission: ['qualifier'],
   scoring_model: ['attributes', 'tier_thresholds'],
   segregation_rule: ['gate_keys', 'outcome_keys'],
