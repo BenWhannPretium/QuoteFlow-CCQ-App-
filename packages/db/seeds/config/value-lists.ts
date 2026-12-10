@@ -124,7 +124,10 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['PS', 'PS'],
     // FB-46 (N1208-04, Dec 8 walkthroughs): a 50/50 HDPE and LDPE blend. Not part of Danielle Leu's
     // approval: provisional until signed off (PROVISIONAL_VALUES). Migration 0074 adds it where absent.
-    ['MDPE', 'MDPE (HDPE / LDPE blend)'],
+    // FB-51: a blend in itself, so never a row of a "Blend of resins" (blendPart false; migration 0076).
+    ['MDPE', 'MDPE (HDPE / LDPE blend)', { blendPart: false }],
+    // FB-51 (N1209-06, provisional): a blend of listed resins, entered as percent-and-resin rows.
+    ['BLEND', 'Blend of resins', { blend: true }],
     ['OTHER', 'Other', { freeText: true }],
   ],
   // FB-12 (F-020, D-004): Melanie Rasche's market list (Director of Market Development, 2026-11-09;
@@ -308,13 +311,17 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['OTHER', 'Other', { freeText: true }],
   ],
   // FB-02 (F-023, Kyle Arnold, Tania Nazario): Custom needs a short description.
-  // FB-15 (W13-07, Zachary Cairns): the stock colorants by resin. `meta.resins`: offered only for those resins.
-  // HDPE and PP for now (provisional); PET stock colors wait for Seamus's list (W13-W5).
+  // FB-48 (N1209-02, Bailey Schmitt, Dec 9): two choices only, In-house colour and Custom colour, no
+  // "Other". The colour is asked only while "Colour is added to the resin" is ticked. In-house needs the
+  // like item (`meta.likeItem`). Natural, Stock white and Stock black (FB-02, FB-15) are kept inactive so
+  // old quotes still show their label (`RETIRED_COLOR_TYPES`), without their resin restriction; the
+  // FB-48 to FB-51 migration does the same in existing environments. Provisional.
   color_type: [
+    ['IN_HOUSE', 'In-house colour', { likeItem: true }],
+    ['CUSTOM', 'Custom colour', { freeText: true }],
     ['NATURAL', 'Natural'],
-    ['STOCK_WHITE', 'Stock white', { resins: ['HDPE', 'PP'] }],
-    ['STOCK_BLACK', 'Stock black', { resins: ['HDPE', 'PP'] }],
-    ['CUSTOM', 'Custom color', { freeText: true }],
+    ['STOCK_WHITE', 'Stock white'],
+    ['STOCK_BLACK', 'Stock black'],
   ],
   // FB-02 (F-013): who buys the labels.
   labels_purchased_by: [
@@ -451,6 +458,9 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
   ],
 };
 
+/** FB-48 (N1209-02): the colour choices retired for In-house colour and Custom colour. */
+export const RETIRED_COLOR_TYPES = ['NATURAL', 'STOCK_WHITE', 'STOCK_BLACK'] as const;
+
 /** Lists kept only for history: their rows are seeded inactive (nobody can pick them). */
 export const RETIRED_VALUE_LISTS: ReadonlySet<ValueListKey> = new Set(['neck_finish']);
 
@@ -466,6 +476,8 @@ const INACTIVE_VALUES: ReadonlySet<string> = new Set([
   ...RETIRED_MARKETS.map((code) => `market:${code}`),
   // FB-31 (N19-08): $0 CER and Shared. Migration 0056 deactivates them in existing environments.
   ...RETIRED_FUNDING_MODELS.map((code) => `tooling_funding_model:${code}`),
+  // FB-48 (N1209-02): Natural, Stock white, Stock black. The FB-48 to FB-51 migration in existing ones.
+  ...RETIRED_COLOR_TYPES.map((code) => `color_type:${code}`),
 ]);
 
 /**
@@ -482,9 +494,9 @@ export const APPROVED_VALUE_LISTS: Partial<
 
 /**
  * Entries added to an approved list after its owner signed it off: provisional until they sign these off too.
- * FB-46 (N1208-04): MDPE on the Resin list.
+ * FB-46 (N1208-04): MDPE on the Resin list. FB-51 (N1209-06): "Blend of resins" on the Resin list.
  */
-export const PROVISIONAL_VALUES: ReadonlySet<string> = new Set(['resin:MDPE']);
+export const PROVISIONAL_VALUES: ReadonlySet<string> = new Set(['resin:MDPE', 'resin:BLEND']);
 
 export function valueListRows() {
   return Object.entries(VALUE_LISTS).flatMap(([listKey, entries]) =>

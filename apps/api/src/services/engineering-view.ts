@@ -73,6 +73,7 @@ import {
   type RequiredRule,
   type WorkflowConfig,
   redact,
+  resinBlendText,
   utilizationLevel,
   type CapacityBasis,
   sectionLock,
@@ -412,7 +413,13 @@ async function productFacts(db: DbOrTx, q: Quote): Promise<ProductFact[]> {
   };
   if (q.resin) {
     // FB-09: "Other" shows the customer-specified resin / grade in place of "Other".
-    const resin = await label('resin', q.resin, f.resinGrade);
+    // FB-51 (N1209-06): a blend shows its rows ("50% HDPE, 50% LDPE"), never the blend choice alone.
+    const resinLists = await listValueList(db, 'resin', { activeOnly: false });
+    const resin =
+      resinBlendText(
+        f.resinBlend,
+        (code) => resinLists.find((v) => v.code === code)?.label ?? code,
+      ) ?? (await label('resin', q.resin, f.resinGrade));
     facts.push({
       key: 'resin',
       label: 'Resin',
@@ -433,7 +440,18 @@ async function productFacts(db: DbOrTx, q: Quote): Promise<ProductFact[]> {
   const pcr = await label('pcr_level', f.pcrLevel, f.pcrLevelOther);
   if (pcr) facts.push({ key: 'pcr', label: 'PCR', value: pcr });
   const color = await label('color_type', f.colorType, f.colorDescription);
+  // FB-48 (N1209-01): whether a colorant is added. "No" only when no colour is held (an item from before
+  // FB-48 that keeps its colour was never asked).
+  if (f.colorAdded || !color) {
+    facts.push({
+      key: 'color_added',
+      label: 'Colour added to the resin',
+      value: f.colorAdded ? 'Yes' : 'No',
+    });
+  }
   if (color) facts.push({ key: 'color', label: 'Color', value: color });
+  // FB-48 (N1209-03): the KAM's like item, read-only (Engineering may record a closer one).
+  facts.push({ key: 'like_item', label: 'Like item (from the KAM)', value: f.likeItemRef ?? '–' });
   // FB-09: the additive pick, with the customer-specified additive (the note) for "Other".
   const additive = [
     ...new Set([await label('additive', f.additive, f.additives), f.additives].filter(Boolean)),

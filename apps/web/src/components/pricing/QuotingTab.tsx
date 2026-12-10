@@ -29,6 +29,7 @@ import { toast } from '@/lib/toast';
 import { useReportUnsaved } from '@/lib/unsaved-changes';
 import { valueListLabel } from '@/lib/value-label';
 
+import { ItemEngineeringSummary, OEE_LABEL } from './ItemEngineeringSummary';
 import { EngineeringInputsCard } from '../engineering/EngineeringExtras';
 import { CapacitySignoffSummary } from '../engineering/Recommendations';
 import {
@@ -183,6 +184,8 @@ function FromEngineering({ quote }: { quote: QuoteDetail }) {
       className="grid gap-3"
       data-testid="quoting-engineering-group"
     >
+      {/* FB-50 (N1209-07): every item side by side; hidden from Finance like the cards it repeats. */}
+      {!quote.quoting.commercialRedacted && <EngineeringSummaryByItem quote={quote} />}
       {!quote.quoting.commercialRedacted && <EngineeringSummary quote={quote} />}
       {/* FB-30 (N19-28): the capacity recommendation and evidence, in their own group. */}
       {!quote.quoting.commercialRedacted && <CapacitySummary quote={quote} />}
@@ -210,6 +213,8 @@ function EngineeringPerItem({ quote }: { quote: QuoteDetail }) {
                 { label: 'Plant / site', value: item.plantLabel ?? item.plantCode },
                 { label: 'Machine', value: item.machineTypeLabel ?? item.machineType },
                 { label: 'Cavitation', value: item.cavitation?.toString() },
+                // FB-48 (N1209-03): the KAM's like item, so costing can read its colour cost.
+                { label: 'Like item (from the KAM)', value: item.likeItemRef },
                 {
                   label: BUDGETARY_CAPITAL_LABEL,
                   value:
@@ -434,17 +439,25 @@ function PricingContextForQuote({ quote }: { quote: QuoteDetail }) {
   );
 }
 
-/** What Engineering handed over (read-only): Pricing reads the commercial numbers. */
+function EngineeringSummaryByItem({ quote }: { quote: QuoteDetail }) {
+  const { data: config } = usePublicConfig();
+  return <ItemEngineeringSummary quote={quote} config={config} />;
+}
+
+/**
+ * What Engineering handed over (read-only): Pricing reads the commercial numbers. FB-50: titled
+ * "Engineering decision" now that the per-item card above it is the "Engineering summary".
+ */
 function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
   const { data: config } = usePublicConfig();
   const eng = quote.engineering;
   const g2 = quote.quoting.g2;
   const label = (list: string, code: string | null) => valueListLabel(config, list, code);
   return (
-    <Card collapsible data-testid="quoting-engineering-summary">
+    <Card collapsible data-testid="quoting-engineering-decision">
       <CardHeader>
         <CardTitle>
-          <h2 className="text-base font-semibold">Engineering summary</h2>
+          <h2 className="text-base font-semibold">Engineering decision</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -485,6 +498,16 @@ function EngineeringSummary({ quote }: { quote: QuoteDetail }) {
                   : null,
             },
             { id: 'concept', label: 'Technical concept', value: eng.review.technicalConceptNotes },
+            // FB-48 (N1209-03): the KAM's like item (a multi-item quote shows it per item).
+            ...(quote.items.length <= 1
+              ? [
+                  {
+                    id: 'like-item',
+                    label: 'Like item (from the KAM)',
+                    value: quote.intakeFacts.likeItemRef,
+                  },
+                ]
+              : []),
           ])}
         />
       </CardContent>
@@ -517,11 +540,12 @@ function CapacitySummary({ quote }: { quote: QuoteDetail }) {
               {eng.capacityEvidence.map((r) => (
                 <li key={r.id}>
                   {label('plant', r.site)}
-                  {r.lineAsset ? ` · ${r.lineAsset}` : ''} · effectiveness{' '}
-                  {r.assumedEffectivenessPct ?? '–'}% · utilization {r.utilizationBeforePct ?? '–'}%
-                  before
+                  {/* FB-50 (N1209-09): the OEE input and the calculated load, named apart. */}
+                  {r.lineAsset ? ` · ${r.lineAsset}` : ''} · {OEE_LABEL}{' '}
+                  {r.assumedEffectivenessPct ?? '–'} · utilization before{' '}
+                  {r.utilizationBeforePct ?? '–'}%
                   {r.utilizationAfterPct != null
-                    ? ` → ${roundPct(r.utilizationAfterPct)}% after${r.utilizationLevel === 'over' ? ' (exceeds line capacity)' : ''}`
+                    ? ` · Utilization after (%) ${roundPct(r.utilizationAfterPct)}${r.utilizationLevel === 'over' ? ' (exceeds line capacity)' : ''}`
                     : ''}{' '}
                   · cycle {r.cycleTimeS ?? '–'} s{' '}
                   <span className="text-muted-foreground text-xs">

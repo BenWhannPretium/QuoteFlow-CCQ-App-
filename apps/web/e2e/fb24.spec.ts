@@ -51,7 +51,7 @@ async function fillItem(page: Page, name: string, size: string, spec = true) {
   await page.locator('#intake-container-size').fill(size);
   await selectIfEmpty(page, 'intake-resin', 'HDPE');
   if (spec) {
-    await page.locator('#intake-color-type').selectOption({ label: 'Natural' });
+    // FB-48: no colour added (Natural is no longer a choice).
     await selectIfEmpty(page, 'intake-neck-diameter', '38 mm');
     await selectIfEmpty(page, 'intake-neck-finish-type', '400');
     for (const [id, v] of [

@@ -262,6 +262,70 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | 3 | One letter per quote, a pricing row per item (FB-19) | FB-20: one table row per item; each generation is a new letter number |
 | 4 | The wording is not approved: it is provisional config, and every letter carries "DRAFT: wording not yet approved by Legal" in its header until an Admin records Legal's approval | FB-20: `offer_letter_template`, `offer_letter_wording_approved` (false) |
 
+**Provisional values FB-51 seeded (built 2026-12-10; PR [#179](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/179)).**
+
+| Value | Where | Seed | Waits on | Who signs off |
+|---|---|---|---|---|
+| "Blend of resins" (`BLEND`, meta `blend`) | `value_list` resin | Provisional entry in the approved Resin list: the migration adds it only where the list is unapproved, and the start-up seed adds it everywhere else (active, provisional; an Admin can deactivate it). Decided by Ben Whann, 2026-12-10 ("Yes, provisional") | Danielle Leu (list owner), Bailey Schmitt | Danielle Leu |
+| Most resins in a blend | `intake_resin_blend_max_rows` | 4 | Bailey Schmitt | Bailey Schmitt |
+| Resin help | `intake_field_help.resin` | "…Pick Blend of resins only when the resin is a mix of resins." | Bailey Schmitt | Bailey Schmitt |
+| Blend help | `intake_field_help.resin_blend` | "Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below." | Bailey Schmitt | Bailey Schmitt |
+| MDPE is not a blend part | `value_list` resin MDPE meta `blendPart: false` | Set in the seed, and by 0076 on MDPE as 0074 inserts it (see notes) | Bailey Schmitt (question 1) | Danielle Leu |
+
+**Provisional values FB-50 seeded (built 2026-12-10; PR [#179](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/179)).** None: FB-50 adds no setting, list entry or rule. The labels ("Assumed effectiveness (OEE) %", "Utilization after (%)", the hint and the preform words) are UI text, listed here for Bailey's review:
+
+| Value | Text | Waits on | Who signs off |
+|---|---|---|---|
+| Card title | "Engineering summary" (the old card is now "Engineering decision") | Bailey Schmitt | Bailey Schmitt |
+| Preform line | "Not used" · "Used: preform plant …, blow plant …, preform …" · "Not entered yet" | Michael Ciccarelli | Bailey Schmitt |
+| Hint | "Utilization after is how full the line is once this item runs. It is not the OEE." | Michael Ciccarelli | Bailey Schmitt |
+
+**Provisional values FB-49 seeded (built 2026-12-10; PR [#179](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/179)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `intake_distributor_account_ids` | `[]` (no account listed: only the KAM's box marks a distributor) | Lawrence Monroe and Bailey Schmitt to supply the list | Lawrence Monroe, Bailey Schmitt |
+| `intake_field_help.customer_is_distributor` | "Tick this when the customer resells to someone else (a distributor). The end user is then required, …" | Bailey Schmitt | Bailey Schmitt |
+| `intake_field_help.end_user_name` | "… Required when the customer is a distributor." (was "… Optional.") | Bailey Schmitt | Bailey Schmitt |
+| The rule bites at submit | `MISSING_FIELD:end_user_name` at submit, the draft saves | Bailey Schmitt | Bailey Schmitt |
+
+**Provisional values FB-48 seeded (built 2026-12-10; PR [#179](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/179)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `color_type` list | In-house colour (`IN_HOUSE`, needs the like item), Custom colour (`CUSTOM`, describe it) | Bailey Schmitt (Q2: is Natural ever needed?) | Bailey Schmitt, Cait Catanzaro |
+| Retired colour entries | Natural, Stock white, Stock black inactive (old quotes keep their labels) | Bailey Schmitt | Bailey Schmitt |
+| `intake_field_help` entries | `color_added`, `like_item_ref`, `color_type` reworded | Bailey Schmitt | Bailey Schmitt |
+| `color_match_form_url` | empty (only "Pricing uses it to cost the custom colour." is shown) | Cait Catanzaro to send the Power Portal link | Cait Catanzaro, Bailey Schmitt |
+| Like item required at submit for an in-house colour | at submit | Bailey Schmitt (Q1) | Bailey Schmitt |
+
+**Provisional values FB-47 seeded (built 2026-12-10; PR [#180](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/180)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `stalled_reminders_enabled` | `false` (off) | the numbers below | Bailey Schmitt, Ben Whann |
+| `stalled_reminder_after_days` (business days per stage key) | `INTAKE` 2, `ENG_REVIEW` 7, `QUOTING` 5, `FINAL_REVIEW` 3, `CUSTOMER_DECISION` 10, `COMMIT_HANDOFF` 10. Placeholders from Lawrence Monroe's recollection of the ERF (N1209-16); D-20 stays open | launch data as the baseline | Bailey Schmitt |
+| `stalled_reminder_repeat_days` | 3 business days | as above | Bailey Schmitt |
+| `stalled_reminder_max` | 3 per quote and stay | as above | Bailey Schmitt |
+| `stalled_reminder_hour_central` | 6 (6:00 AM US Central) | as above | Bailey Schmitt |
+
+**Provisional values FB-46 seeded (built 2026-12-10; PR [#178](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/178)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `app_setting.eng_like_item_max_length` | 300 characters | Who owns the like-item check, and whether it becomes a Salesforce product lookup | Bailey Schmitt, after the session with the sales-operations lead |
+| `value_list` resin `MDPE` | "MDPE (HDPE / LDPE blend)", active, provisional | The name, and whether other blends belong on the list | Bailey Schmitt; the resin list's owner (Danielle Leu) |
+| `engineering_assignment_rules` rule 4 (`assignment-rules.ts` seed; migration 0074, FB-46 statement 4) | polyolefin fallback HDPE, PP, LDPE **and MDPE** to the polyolefin engineer: a **routing choice the business has not approved** (applied only where the setting is unapproved and unedited) | Confirmation that blends go to that engineer | Jim Zweifel (engineering lead) |
+| `intake_field_help.depth_mm` | "For a round item, enter the diameter." | Wording | Bailey Schmitt |
+
+**Provisional values FB-45 seeded (built 2026-12-10; PR [#178](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/178)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `app_setting.budgetary_capital_basis` | `project_total` (everything in the cost lines, customer-funded lines included); the other choice is `net_cost` (customer-funded lines excluded) | Decision 18: project total or net cost to Pretium | Bailey Schmitt (pricing), Gemma Cebolla (finance) |
+| `gate_outcome_definition` G2 `proceed` help text | "…the capacity sign-off and the saved cost estimate (use "No capital or tooling needed" if there is none)…" | Wording | Jim Zweifel (engineering lead) |
+| `app_setting.eng_copy_from_item_fields` description | the FB-43 text without `prelim_capital_usd` | Nothing new (FB-43's question stands) | Jim Zweifel |
+
 **Provisional values FB-44 seeded (built 2026-12-06; PR [#154](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/154)).**
 
 | Value | Seed | Waits on | Who signs off |

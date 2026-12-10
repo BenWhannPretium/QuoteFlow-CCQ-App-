@@ -103,7 +103,10 @@ test('the intake asks for the end user and the distributor or filler; the channe
   const distributor = page.getByLabel('Distributor or filler', { exact: true });
   await expect(endUser).toBeVisible();
   await expect(endUser).toHaveValue('');
-  await expect(page.locator('#intake-end-user-name-help')).toContainText('Optional');
+  // FB-49: the help says when it is required (a distributor customer).
+  await expect(page.locator('#intake-end-user-name-help')).toContainText(
+    'Required when the customer is a distributor',
+  );
   await endUser.fill('Synthetic Retail Brand');
   await distributor.fill('Synthetic Fill Co');
   await checkLayouts(page, 'step 2');

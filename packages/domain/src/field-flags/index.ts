@@ -45,6 +45,7 @@ export const FLAGGABLE_INTAKE_FIELDS: Readonly<Record<string, FieldFlagLevel>> =
   market: 'request',
   end_user_name: 'request',
   distributor_or_filler_name: 'request',
+  customer_is_distributor: 'request',
   ship_to: 'request',
   requested_payment_terms: 'request',
   tooling_funding_model: 'request',
@@ -69,7 +70,10 @@ export const FLAGGABLE_INTAKE_FIELDS: Readonly<Record<string, FieldFlagLevel>> =
   resin: 'item',
   resin_grade: 'item',
   pcr_level: 'item',
+  // FB-48 (N1209-01, N1209-03).
+  color_added: 'item',
   color_type: 'item',
+  like_item_ref: 'item',
   additive: 'item',
   liner_spec: 'item',
   labels_purchased_by: 'item',

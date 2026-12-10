@@ -57,6 +57,8 @@ export const INTAKE_TEXT_LIMITS = {
   pcr_level_other: 120,
   liner_spec: 120,
   existing_mold_ref: 60,
+  // FB-48 (N1209-03): the like item, as the contract's `likeItemRef: text(60)`.
+  like_item_ref: 60,
   mold_change_description: 500,
   rfp_link: 500,
   // FB-11 (F-085, F-080): the bid / program reference and the freight arrangements note.
@@ -112,6 +114,8 @@ export interface ListEntry {
   label: string;
   /** "Custom": the value needs a description. */
   freeText?: boolean;
+  /** FB-51 (N1209-06): a "Blend of resins" choice (meta `blend`): never matched from Salesforce text. */
+  blend?: boolean;
 }
 
 const norm = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');

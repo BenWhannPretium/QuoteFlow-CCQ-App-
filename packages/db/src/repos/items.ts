@@ -212,6 +212,9 @@ const ITEM_FROM_QUOTE_COLUMNS = [
   'pcr_level_other',
   'color_type',
   'color_description',
+  // FB-48 (N1209-01, N1209-03).
+  'color_added',
+  'like_item_ref',
   'additive',
   'additives',
   'neck_diameter',

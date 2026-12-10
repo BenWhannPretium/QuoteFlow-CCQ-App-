@@ -58,7 +58,7 @@ describe('config seeds', () => {
     const counts = Object.fromEntries(rows.map((r) => [r.list_key, r.n]));
     expect(counts).toMatchObject({
       process_type: 8,
-      resin: 7, // FB-09: Danielle Leu's list (PCR content moved to the PCR field); FB-46: MDPE
+      resin: 8, // FB-09: Danielle Leu's list (PCR content moved to the PCR field); FB-46: MDPE; FB-51: Blend of resins (provisional)
       // FB-12 (F-020): Melanie Rasche's 8 markets + the 5 retired codes kept inactive; 30 sub-markets.
       market: 13,
       sub_market: 30,
@@ -76,7 +76,7 @@ describe('config seeds', () => {
       pcr_level: 6, // FB-09: 0% / Virgin, 25, 30, 50, 100, Other
       // FB-09: None, UV, Barrier, Antistat, Impact Modifier, Other. FB-15 (W13-08): + Fluorination.
       additive: 7,
-      color_type: 4, // FB-15 (W13-07): Natural, Stock white, Stock black, Custom color
+      color_type: 5, // FB-15 (W13-07): Natural, Stock white, Stock black, Custom color; FB-48: In-house colour (the three stock ones retired)
       labels_purchased_by: 2,
       decoration_type: 4,
     });

@@ -728,9 +728,18 @@ const NUMERIC = ['cavitation', 'cycleTimeS', 'colorLetdownPct'] as const satisfi
 const isNumeric = (k: SolutionKey): k is (typeof NUMERIC)[number] =>
   (NUMERIC as readonly SolutionKey[]).includes(k);
 
+/** FB-48 (N1209-03): the KAM's like item, as Quoting and the intake facts name it. */
+const KAM_LIKE_ITEM_LABEL = 'Like item (from the KAM)';
+
 function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string | undefined }) {
   const eng = quote.engineering;
   const review = eng.review;
+  // FB-48 (N1209-03), with FB-46 merged: the KAM's like item for the item on screen, shown read-only
+  // directly above Engineering's own "Like item reviewed" note.
+  const kamLikeItem =
+    (itemId ? quote.items.find((i) => i.id === itemId)?.likeItemRef : null) ??
+    quote.intakeFacts.likeItemRef ??
+    null;
   const { data: config } = usePublicConfig();
   const refresh = useRefresh(quote.quoteNumber);
   // Bailey Schmitt (2026-11-12): the fields the quote needs before it can advance say so (workflow config).
@@ -877,6 +886,7 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
                 label: COLOR_LETDOWN_LABEL,
                 value: review.colorLetdownPct == null ? null : `${review.colorLetdownPct} %`,
               },
+              { id: 'kam-like-item', label: KAM_LIKE_ITEM_LABEL, value: kamLikeItem },
               { id: 'like-item', label: LIKE_ITEM_LABEL, value: review.likeItemNote },
             ]}
           />
@@ -1056,20 +1066,26 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
                 />
               )}
             </Field>
-            <Field
-              label={LIKE_ITEM_LABEL}
-              hint={LIKE_ITEM_HINT}
-              error={errorFor(errors, 'likeItemNote')}
-            >
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={likeItemMax}
-                  value={form.likeItemNote}
-                  onChange={(e) => set('likeItemNote')(e.target.value)}
-                />
-              )}
-            </Field>
+            <div className="space-y-2">
+              <p className="text-sm" data-testid="solution-kam-like-item">
+                <span className="text-muted-foreground">{KAM_LIKE_ITEM_LABEL}: </span>
+                {kamLikeItem ?? '–'}
+              </p>
+              <Field
+                label={LIKE_ITEM_LABEL}
+                hint={LIKE_ITEM_HINT}
+                error={errorFor(errors, 'likeItemNote')}
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    maxLength={likeItemMax}
+                    value={form.likeItemNote}
+                    onChange={(e) => set('likeItemNote')(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
           </div>
           <FormErrors errors={errors.filter((e) => !e.path.match(/^\/\w+$/))} />
           <div className="flex flex-wrap items-center gap-3">

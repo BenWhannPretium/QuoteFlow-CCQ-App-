@@ -54,13 +54,7 @@ async function fillRequired(page: Page) {
   await page.locator('#intake-market').selectOption({ label: 'Food' });
   await page.locator('#intake-sub-market').selectOption({ label: 'Snacks & Confections' });
   await selectIfEmpty(page, 'intake-resin', 'HDPE');
-  // W13-07: the stock colors are offered for HDPE.
-  const resin = await page.locator('#intake-resin').inputValue();
-  if (resin === 'HDPE' || resin === 'PP') {
-    await page.locator('#intake-color-type').selectOption({ label: 'Stock white' });
-  } else {
-    await page.locator('#intake-color-type').selectOption({ label: 'Natural' });
-  }
+  // W13-07's stock colours were retired by FB-48 (N1209-02): no colour is added here.
   await selectIfEmpty(page, 'intake-neck-diameter', '38 mm');
   await selectIfEmpty(page, 'intake-neck-finish-type', '400');
   await page.locator('#intake-height-mm').fill('180');

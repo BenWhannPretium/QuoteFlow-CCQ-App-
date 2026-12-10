@@ -111,6 +111,9 @@ async function request(sfOpportunityId: string): Promise<IntakeDraftData> {
     quoteNeededBy: addCalendarDays(today(), 60),
     description: 'Synthetic re-quote test',
     commentsForEngineering: 'Same tooling as the last quote',
+    // FB-49: the distributor flag and the end user are copied by a re-quote.
+    customerIsDistributor: true,
+    endUserName: 'Synthetic Retail Brand',
   };
 }
 
@@ -119,11 +122,19 @@ const item = (key: string, over: Partial<IntakeItemData> = {}): IntakeItemData =
   label: '16 oz bottle',
   productFamily: 'BOTTLE',
   components: ['CONTAINER'],
-  resin: 'HDPE',
+  // FB-51: a blend's rows are copied with the item.
+  resin: 'BLEND',
+  resinBlend: [
+    { resin: 'HDPE', pct: 50 },
+    { resin: 'LDPE', pct: 50 },
+  ],
   neckDiameter: '38',
   neckFinishType: '400',
   pcrLevel: '0',
-  colorType: 'NATURAL',
+  // FB-48: the colour box and the like item are copied with the item.
+  colorAdded: true,
+  colorType: 'IN_HOUSE',
+  likeItemRef: 'LIKE-REQ-001',
   heightMm: 180,
   widthOrDiameterMm: 65,
   depthMm: 65,
@@ -351,6 +362,8 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       subMarket: 'FOOD_SNACKS',
       description: 'Synthetic re-quote test',
       commentsForEngineering: 'Same tooling as the last quote',
+      customerIsDistributor: true,
+      endUserName: 'Synthetic Retail Brand',
     });
     expect(draft.data.quoteNeededBy).toBeUndefined();
     expect(draft.data.items).toHaveLength(1);
@@ -359,7 +372,17 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       .from(schema.quoteItem)
       .where(eq(schema.quoteItem.quoteId, old.id));
     expect(draft.data.items![0]!.key).not.toBe(oldItem!.id);
-    expect(draft.data.items![0]).toMatchObject({ resin: 'HDPE', containerSize: '16 oz' });
+    expect(draft.data.items![0]).toMatchObject({
+      resin: 'BLEND',
+      resinBlend: [
+        { resin: 'HDPE', pct: 50 },
+        { resin: 'LDPE', pct: 50 },
+      ],
+      containerSize: '16 oz',
+      colorAdded: true,
+      colorType: 'IN_HOUSE',
+      likeItemRef: 'LIKE-REQ-001',
+    });
 
     // Starting again returns the same draft to its owner.
     const again = await requote(qn, { note: 'again' });

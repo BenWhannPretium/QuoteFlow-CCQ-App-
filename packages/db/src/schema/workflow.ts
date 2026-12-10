@@ -343,6 +343,11 @@ export const quote = documented(
         'FB-02 (F-011): supplier / grade of a customer-specified resin (≤ 120), e.g. "LyondellBasell Pro-fax 6331". FB-09: also required when resin is Other. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        'FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}]: a value_list resin code and a whole percent 1 to 99, two rows or more, totalling 100. Empty otherwise. Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. Fabric reads resin_blend_json.',
+        KAM,
+      ),
       pcrLevel: c(
         text('pcr_level'),
         'FB-02 (F-055): value_list pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other). FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
@@ -356,6 +361,17 @@ export const quote = documented(
       colorDescription: c(
         text('color_description'),
         'FB-02 (F-023): the custom color (≤ 120); null for Natural. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
+      // FB-48 (N1209-01, N1209-03): whether a colorant is added, and the like item. Mirror item 1.
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin": a colorant is mixed in, so Pricing costs it (false: the resin is already that colour, or natural). The colour choice applies only while true. Not inferred for quotes from before FB-48 (false). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (its Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
       pcrLevelOther: c(
@@ -475,6 +491,11 @@ export const quote = documented(
       distributorOrFillerName: c(
         text('distributor_or_filler_name'),
         'FB-34 (N1201-02, provisional): the distributor the customer buys through, or the filler who fills the product, when that applies. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce.',
+        KAM,
+      ),
+      customerIsDistributor: c(
+        boolean('customer_is_distributor').notNull().default(false),
+        'FB-49 (N1209-05, provisional): the customer is a distributor: the KAM ticked "The customer is a distributor", or its Salesforce account is on app_setting intake_distributor_account_ids (then always true). While true the end user is required at submit. Copied by a re-quote. Not read from or written to Salesforce.',
         KAM,
       ),
       // FB-11 (D-032, F-080, F-063 dunnage only, F-085): commercial inputs at intake. All optional.
@@ -1096,6 +1117,11 @@ export const quoteItem = documented(
         KAM,
       ),
       resinGrade: c(text('resin_grade'), 'FB-02 (F-011): supplier / grade of the resin.', KAM),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        "FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}] in the KAM's order: a value_list resin code (not a blend, not Other) and a whole percent 1 to 99, two rows or more, totalling 100. Empty for any other resin. Audited with the item. Fabric reads resin_blend_json.",
+        KAM,
+      ),
       pcrLevel: c(text('pcr_level'), 'FB-02 (F-055): value_list pcr_level code.', KAM),
       pcrLevelOther: c(
         text('pcr_level_other'),
@@ -1106,6 +1132,16 @@ export const quoteItem = documented(
       colorDescription: c(
         text('color_description'),
         'FB-02 (F-023): the custom color; null for Natural.',
+        KAM,
+      ),
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin" (a colorant is mixed in, so Pricing costs it). The colour choice applies only while true; unticking clears color_type and color_description, never like_item_ref. Not inferred for items from before FB-48 (false, their colour kept).',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Engineering may record a closer one; this stays as the KAM entered it. Copied by a re-quote; not by "Copy from Item N".',
         KAM,
       ),
       additive: c(text('additive'), 'FB-09: value_list additive code.', KAM),

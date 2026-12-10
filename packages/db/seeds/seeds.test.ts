@@ -172,6 +172,7 @@ describe('config seeds derive from the domain', () => {
       'Other',
     ]);
     // FB-46 (N1208-04): MDPE, added after her sign-off, is provisional until approved.
+    // FB-51 (N1209-06): "Blend of resins" before Other, provisional too (not part of her sign-off).
     expect(list('resin')).toEqual([
       'PET',
       'HDPE',
@@ -179,11 +180,16 @@ describe('config seeds derive from the domain', () => {
       'LDPE',
       'PS',
       'MDPE (HDPE / LDPE blend)',
+      'Blend of resins',
       'Other',
     ]);
     const mdpe = valueListRows().find((r) => r.listKey === 'resin' && r.code === 'MDPE')!;
-    expect(mdpe).toMatchObject({ provisional: true, meta: {} });
+    // FB-51: MDPE is a blend in itself, never a row of a "Blend of resins".
+    expect(mdpe).toMatchObject({ provisional: true, meta: { blendPart: false } });
     expect(mdpe).not.toHaveProperty('approvedAt');
+    const blend = rows.find((r) => r.listKey === 'resin' && r.code === 'BLEND');
+    expect(blend).toMatchObject({ provisional: true, meta: { blend: true } });
+    expect(blend && 'approvedAt' in blend).toBe(false);
     expect(list('pcr_level')).toEqual(['0% / Virgin', '25%', '30%', '50%', '100%', 'Other']);
     expect(list('additive')).toEqual([
       'None',

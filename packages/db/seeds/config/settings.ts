@@ -89,6 +89,12 @@ import {
   STALLED_REMINDER_REPEAT_DAYS_SEED,
   STALLED_REMINDER_REPEAT_DAYS_SETTING,
   STALLED_REMINDERS_ENABLED_SETTING,
+  COLOR_MATCH_FORM_URL_SEED,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+  COLOR_MATCH_FORM_URL_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -315,7 +321,11 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   // FB-15 (W13-11, Bailey Schmitt): the Midas name for Spirits & Mixers.
   sub_market:
     'Pick the closest sub-market. It sets the strategic-fit score. Beverage › Spirits & Mixers covers alcoholic drinks (Midas calls it Alcoholic).',
-  resin: 'Resin decides the process, the machine and much of the cost.',
+  // FB-51 (N1209-06): the blend choice and its rows.
+  resin:
+    'Resin decides the process, the machine and much of the cost. Pick Blend of resins only when the resin is a mix of resins.',
+  resin_blend:
+    'Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below.',
   neck_finish: 'The neck finish is one of the details Engineering most often has to chase.',
   neck_diameter:
     'Neck diameter in mm. Pick Custom and describe it if it is not on the list. Engineering most often has to chase the neck.',
@@ -331,16 +341,25 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   pcr_level_other: 'Required when PCR is Other: the PCR level the customer asked for.',
   additive:
     'Anything added to the resin, from the standard list. Pick Other for a specialty additive.',
+  // FB-48 (N1209-01 to N1209-03): the colour box, the two choices and the like item.
   color_type:
-    'Color and additives drive material cost. Describe a custom color. A stock color is the colorant Pretium uses for its stock items at that plant.',
+    'In-house colour: a colour Pretium already runs; give the like item so Pricing can read its colour cost. Custom colour: describe it and fill in the colour match form.',
+  color_added:
+    'Tick this when a colorant is mixed in, so Pricing costs it. Leave it clear when the resin is already that colour or natural.',
+  like_item_ref:
+    'An item we already make that is closest to this one in size and colour. Use the item number from Salesforce, or the name if you do not have it.',
   additives:
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
   // FB-34 (N1201-02, provisional): migration 0060 adds these where the key is absent.
+  // FB-49 (N1209-05): "Optional." became "Required when the customer is a distributor." (migration 0076).
   end_user_name:
-    'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+    'The brand or company the product is for, when that is not the customer (for example a retail brand). Required when the customer is a distributor.',
   distributor_or_filler_name:
     'Who the customer buys through, or who fills the product, when that applies. Optional.',
+  // FB-49 (N1209-05, provisional): migration 0076 adds it where the key is absent.
+  customer_is_distributor:
+    'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
   packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
@@ -625,6 +644,41 @@ export const FB47_SETTINGS: readonly { key: string; value: unknown; description:
     key: STALLED_REMINDER_HOUR_SETTING,
     value: STALLED_REMINDER_HOUR_SEED,
     description: STALLED_REMINDER_HOUR_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-48 (N1209-04; Cait Catanzaro, Bailey Schmitt, Dec 9 pricing walkthrough): the colour match form link.
+ * Existing environments get the same row and words from the bundle's migration.
+ */
+export const COLOR_MATCH_FORM_URL_DESCRIPTION =
+  'FB-48 (N1209-04): the colour match form a KAM fills in for a custom colour: the Power Portal link Salesforce already shows when its custom-colour box is ticked. Empty or an https URL. While set, the intake shows "Fill in the colour match form" (opens in a new tab) beside a custom colour; while empty it shows only "Pricing uses it to cost the custom colour." The link is never put in a notification or a PDF. Provisional and empty: waits on Cait Catanzaro to send the link.';
+export const FB48_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: COLOR_MATCH_FORM_URL_SETTING,
+    value: COLOR_MATCH_FORM_URL_SEED,
+    description: COLOR_MATCH_FORM_URL_DESCRIPTION,
+  },
+];
+
+export const INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION =
+  'FB-49 (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt): the Salesforce account ids (15 or 18 characters) Pretium treats as distributors. For a listed account the intake ticks "The customer is a distributor" and the KAM cannot untick it; while a customer is a distributor the end user is required at submit, so Pretium does not quote its own direct business, or another distributor\'s, through a distributor. Any other customer can be marked by the KAM. Empty = no account listed (only the KAM\'s box). Provisional and empty: waits on Lawrence Monroe and Bailey Schmitt for the list; later this may come from Salesforce (an account type), if the Salesforce owner confirms one exists.';
+export const FB49_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+    value: [...INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED],
+    description: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION,
+  },
+];
+
+/** FB-51 (N1209-06): the most resins in a blend. */
+export const INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION =
+  'FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann): the most rows (resins) a "Blend of resins" may have at intake. A blend needs two rows or more, each a resin from the Resin list (not a blend choice, not Other) with a whole percent, totalling 100. Whole number from 2 to 10. Provisional: Bailey Schmitt confirms four.';
+export const FB51_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+    value: INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+    description: INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION,
   },
 ];
 
@@ -1202,6 +1256,10 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB46_SETTINGS,
   // ── FB-47 (N1208-07): reminders for stalled items. Provisional, OFF; existing environments get them from 0075.
   ...FB47_SETTINGS,
+  // ── FB-48 (N1209-04): the colour match form link. Provisional, empty; the FB-48 to FB-51 migration.
+  ...FB48_SETTINGS,
+  ...FB49_SETTINGS,
+  ...FB51_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

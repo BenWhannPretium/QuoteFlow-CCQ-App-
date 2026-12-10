@@ -7,9 +7,15 @@ import {
 } from '@ccq/contracts';
 import {
   activeFollowUps,
+  customerIsDistributor,
+  distributorForcedByList,
   INTAKE_TEXT_LIMITS,
   isDeliveredPrice,
   isNonStandardPaymentTerms,
+  isResinBlend,
+  resinBlendTotal,
+  resinDisplayText,
+  resinBlendTotalMessage,
   isSharedFunding,
   shipToChanged,
   TERMS_DOCUMENT_REQUIRED_TEXT,
@@ -31,7 +37,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { AttachmentsPanel } from '@/components/attachments/Attachments';
 import { FinanceReviewLine, FundingHelp } from '@/components/commercial/FundingHelp';
-import { RequiredKey } from '@/components/forms';
+import { RequiredKey, RequiredLabel } from '@/components/forms';
 import {
   answerText,
   stockHoldText,
@@ -210,6 +216,13 @@ const ADDRESS_PARTS: { key: keyof IntakeAddress; label: string; autoComplete: st
 export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
   const customer = data.customer ?? { status: 'existing' as const };
   const notYetCustomer = customer.status === 'not_yet_established';
+  // FB-49 (N1209-05): a listed account is a distributor whatever the box says (ticked and locked).
+  const distributorValues = {
+    customer_is_distributor: data.customerIsDistributor,
+    customer: { sf_account_id: customer.sfAccountId },
+  };
+  const distributorListed = distributorForcedByList(distributorValues, cfg.intake);
+  const distributor = customerIsDistributor(distributorValues, cfg.intake);
   const hasDefault = Boolean(formatAddress(data.shipToDefault));
   // FB-15 (W13-01 d): a changed destination opens with its reason box, so "Fix" has a field to land on.
   const [editingShipTo, setEditingShipTo] = useState(
@@ -278,6 +291,43 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             {cfg.help.customer}
           </p>
         )}
+        {/* FB-49 (N1209-05, provisional): a distributor needs the end user. A listed account is one. */}
+        <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
+          <input
+            id={fid('customer_is_distributor')}
+            type="checkbox"
+            className="size-5"
+            aria-describedby={
+              [
+                cfg.help.customer_is_distributor ? `${fid('customer_is_distributor')}-help` : '',
+                distributorListed ? `${fid('customer_is_distributor')}-listed` : '',
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            checked={distributor}
+            disabled={distributorListed}
+            onChange={(e) => update({ customerIsDistributor: e.target.checked })}
+          />
+          {FIELD_META.customer_is_distributor!.label}
+        </label>
+        {distributorListed && (
+          <p
+            id={`${fid('customer_is_distributor')}-listed`}
+            className="-mt-3 pl-8 text-sm"
+            data-testid="distributor-listed"
+          >
+            Pretium treats this customer as a distributor.
+          </p>
+        )}
+        {cfg.help.customer_is_distributor && (
+          <p
+            id={`${fid('customer_is_distributor')}-help`}
+            className="text-muted-foreground -mt-3 pl-8 text-xs"
+          >
+            {cfg.help.customer_is_distributor}
+          </p>
+        )}
         {/* FB-34 (N1201-02, provisional): optional free text; not read from or written to Salesforce. */}
         <div className="grid gap-4 sm:grid-cols-2">
           {(
@@ -289,11 +339,14 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             const invalid = evaluation.blocking.find(
               (b) => b.code === 'INVALID_VALUE' && b.field === field,
             );
+            // FB-49: the end user is required while the customer is a distributor.
+            const required = field === 'end_user_name' && distributor;
             return (
-              <Field key={field} {...meta(cfg, field)}>
+              <Field key={field} {...meta(cfg, field)} required={required}>
                 <Input
                   id={fid(field)}
                   data-testid={`intake-${field.replaceAll('_', '-')}`}
+                  aria-required={required || undefined}
                   aria-describedby={cfg.help[field] ? `${fid(field)}-help` : undefined}
                   aria-invalid={Boolean(invalid) || undefined}
                   maxLength={cfg.intake.endUserDistributorMaxLength}
@@ -579,6 +632,12 @@ function ResinFields({
                   ? {}
                   : { resinGrade: null }),
                 ...(clearColor ? { colorType: null } : {}),
+                // FB-51 (N1209-06): a blend starts with two empty rows; any other resin clears them.
+                ...(isResinBlend(v, cfg.intake)
+                  ? isResinBlend(data.resin, cfg.intake)
+                    ? {}
+                    : { resinBlend: EMPTY_BLEND_ROWS }
+                  : { resinBlend: [] }),
               });
             }}
             cfg={cfg}
@@ -595,6 +654,9 @@ function ResinFields({
             />
           )}
         </Field>
+        {isResinBlend(data.resin, cfg.intake) && (
+          <ResinBlendRows data={data} update={update} cfg={cfg} evaluation={evaluation} />
+        )}
         <Field {...meta(cfg, 'pcr_level')}>
           <Select
             id={fid('pcr_level')}
@@ -662,6 +724,129 @@ function ResinFields({
         placeholder="e.g. 35%"
       />
     </div>
+  );
+}
+
+const EMPTY_BLEND_ROWS = [
+  { resin: null, pct: null },
+  { resin: null, pct: null },
+];
+
+/** A whole percent from what was typed (0 to 100; blank or not a number is "not given yet"). */
+const pctFrom = (text: string): number | null => {
+  if (text.trim() === '') return null;
+  const n = Math.trunc(Number(text));
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null;
+};
+
+/**
+ * FB-51 (N1209-06): "Blend of resins": one row per resin, a whole percent and a resin from the Resin list
+ * (not a blend, not Other), at least two rows and at most `intake_resin_blend_max_rows`, totalling 100.
+ * The running total says what is missing. PCR stays its own list.
+ */
+function ResinBlendRows({ data, update, cfg, evaluation }: StepProps) {
+  const rows = data.resinBlend ?? [];
+  const max = cfg.intake.resinBlendMaxRows;
+  const total = resinBlendTotal(rows);
+  const totalMessage = resinBlendTotalMessage(total);
+  const issues = evaluation.blocking.filter((b) => b.field === 'resin_blend');
+  const id = fid('resin_blend');
+  const set = (next: typeof rows) => update({ resinBlend: next });
+  const parts = (resin: string | null) => (e: WizardConfig['lists'][string][number]) =>
+    cfg.intake.resinBlendPartCodes.includes(e.code) &&
+    // Each resin once: a resin another row holds is not offered again.
+    (e.code === resin || !rows.some((r) => r.resin === e.code));
+  return (
+    <fieldset
+      className="grid gap-3 rounded-md border p-3 sm:col-span-2"
+      data-field={id}
+      data-testid="resin-blend"
+      aria-describedby={cfg.help.resin_blend ? `${id}-help` : undefined}
+    >
+      <legend className="px-1 text-sm font-medium">
+        <RequiredLabel required>{FIELD_META.resin_blend?.label ?? 'Blend of resins'}</RequiredLabel>
+      </legend>
+      <FieldMarks id={id} />
+      {cfg.help.resin_blend && (
+        <p id={`${id}-help`} className="text-muted-foreground text-xs">
+          {cfg.help.resin_blend}
+        </p>
+      )}
+      <ol className="grid gap-2">
+        {rows.map((row, i) => (
+          <li
+            key={i}
+            className="flex flex-wrap items-end gap-2"
+            data-testid="resin-blend-row"
+            aria-label={`Resin ${i + 1}`}
+          >
+            <div className="grid w-28 gap-1">
+              <label htmlFor={`${id}-pct-${i}`} className="text-xs font-medium">
+                Share (%)
+              </label>
+              <Input
+                id={`${id}-pct-${i}`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                step={1}
+                value={row.pct ?? ''}
+                onChange={(e) =>
+                  set(rows.map((r, j) => (j === i ? { ...r, pct: pctFrom(e.target.value) } : r)))
+                }
+              />
+            </div>
+            <div className="grid min-w-40 flex-1 gap-1">
+              <label htmlFor={`${id}-resin-${i}`} className="text-xs font-medium">
+                Resin
+              </label>
+              <Select
+                id={`${id}-resin-${i}`}
+                listKey="resin"
+                value={row.resin}
+                filter={parts(row.resin)}
+                onChange={(v) => set(rows.map((r, j) => (j === i ? { ...r, resin: v } : r)))}
+                cfg={cfg}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              aria-label={`Remove resin ${i + 1}`}
+              onClick={() => set(rows.filter((_, j) => j !== i))}
+            >
+              <Trash2Icon aria-hidden className="size-4" />
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={rows.length >= max}
+          onClick={() => set([...rows, { resin: null, pct: null }])}
+        >
+          <PlusIcon aria-hidden className="size-4" />
+          Add a resin
+        </Button>
+        <p className="text-sm" data-testid="resin-blend-total" aria-live="polite">
+          Total: {total}%{totalMessage ? ` · ${totalMessage}` : ''}
+        </p>
+      </div>
+      {rows.length >= max && (
+        <p className="text-muted-foreground text-xs">A blend can have at most {max} resins.</p>
+      )}
+      {issues
+        .filter((issue) => issue.code === 'INVALID_VALUE' && !issue.message.includes('adds up'))
+        .map((issue) => (
+          <FieldError key={issue.message} issue={issue} />
+        ))}
+    </fieldset>
   );
 }
 
@@ -747,7 +932,12 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
   );
 }
 
-/** F-023: color (Custom reveals a description) and an additives note. */
+/**
+ * F-023: colour and an additives note. FB-48 (N1209-01 to N1209-04): "Colour is added to the resin" asks
+ * for the colour (In-house or Custom); an in-house colour needs the like item, a custom colour its
+ * description and the colour match form. The like item is always offered (it also answers "a like item
+ * number, if available").
+ */
 function ColorFields({ data, update, cfg, evaluation }: StepProps) {
   const sf = data.sfPrefill ?? {};
   // FB-32 (N19-04): "Salesforce says X, Use this", only with the setting on and only for an exact list
@@ -759,16 +949,56 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
       s.quoteflowField === 'colorType' &&
       colorForResin(listEntry(cfg, 'color_type', s.code), data.resin),
   );
+  const added = data.colorAdded === true;
+  const custom = added && isCustom(cfg, 'color_type', data.colorType);
+  const likeItemRequired =
+    added && !!data.colorType && cfg.intake.likeItemColorCodes.includes(data.colorType);
+  // FB-48: an item from before FB-48 may hold a colour while the box is clear (it was never asked).
+  const held = !added && !!data.colorType;
+  const heldRetired = held && !(cfg.lists.color_type ?? []).some((e) => e.code === data.colorType);
+  const likeIssue = evaluation.blocking.find((b) => b.field === 'like_item_ref');
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field {...meta(cfg, 'color_type')}>
+      <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
+        <input
+          id={fid('color_added')}
+          type="checkbox"
+          className="size-5"
+          aria-describedby={cfg.help.color_added ? `${fid('color_added')}-help` : undefined}
+          checked={added}
+          onChange={(e) =>
+            update(
+              e.target.checked
+                ? { colorAdded: true }
+                : // Unticking clears the colour, never the like item.
+                  { colorAdded: false, colorType: null, colorDescription: null },
+            )
+          }
+        />
+        {FIELD_META.color_added!.label}
+      </label>
+      {cfg.help.color_added && (
+        <p id={`${fid('color_added')}-help`} className="text-muted-foreground -mt-3 pl-8 text-xs">
+          {cfg.help.color_added}
+        </p>
+      )}
+      {held && (
+        <p className="text-muted-foreground text-sm" data-testid="color-held">
+          Colour on this item: {valueLabel(cfg, 'color_type', data.colorType)}
+          {heldRetired
+            ? ' (no longer offered).'
+            : '. Tick the box above to keep it; otherwise it is cleared when you submit.'}
+        </p>
+      )}
+      <Reveal when={added}>
+        <Field {...meta(cfg, 'color_type')} required>
           <Select
             id={fid('color_type')}
             listKey="color_type"
-            // FB-15 (W13-07): a stock color shows only for the resins it is made for.
+            // FB-15 (W13-07): a colour offered only for some resins (`meta.resins`) shows only for them.
             filter={(e) => colorForResin(e, data.resin)}
             value={data.colorType}
+            invalid={evaluation.blocking.some((b) => b.field === 'color_type')}
             onChange={(v) =>
               update({
                 colorType: v,
@@ -791,6 +1021,7 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
                 className="h-auto min-h-0 px-0"
                 onClick={() =>
                   update({
+                    colorAdded: true,
                     colorType: hint.code,
                     colorDescription: null,
                     sfPrefill: { ...sf, colorType: hint.code },
@@ -809,6 +1040,49 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
               onReset={() => update({ colorType: sf.colorType ?? null, colorDescription: null })}
             />
           )}
+        </Field>
+      </Reveal>
+      <ConditionalText
+        when={custom}
+        field="color_description"
+        value={data.colorDescription}
+        onChange={(v) => update({ colorDescription: v })}
+        cfg={cfg}
+        evaluation={evaluation}
+        max={120}
+        placeholder="e.g. Pantone 286 C blue"
+      />
+      {custom && (
+        <p
+          className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
+          data-testid="color-match-form"
+        >
+          {cfg.colorMatchFormUrl && (
+            <a
+              href={cfg.colorMatchFormUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary inline-flex min-h-6 items-center font-medium underline underline-offset-2"
+            >
+              Fill in the colour match form
+            </a>
+          )}
+          <span>Pricing uses it to cost the custom colour.</span>
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field {...meta(cfg, 'like_item_ref')} required={likeItemRequired}>
+          <Input
+            id={fid('like_item_ref')}
+            aria-describedby={`${fid('like_item_ref')}-help`}
+            aria-invalid={likeIssue ? true : undefined}
+            aria-required={likeItemRequired || undefined}
+            maxLength={60}
+            placeholder="e.g. item number from Salesforce"
+            value={data.likeItemRef ?? ''}
+            onChange={(e) => update({ likeItemRef: nullIfBlank(e.target.value) })}
+          />
+          {likeIssue?.code === 'INVALID_VALUE' && <FieldError issue={likeIssue} />}
         </Field>
         <Field {...meta(cfg, 'additive')}>
           <Select
@@ -845,16 +1119,6 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
           />
         </Field>
       )}
-      <ConditionalText
-        when={isCustom(cfg, 'color_type', data.colorType)}
-        field="color_description"
-        value={data.colorDescription}
-        onChange={(v) => update({ colorDescription: v })}
-        cfg={cfg}
-        evaluation={evaluation}
-        max={120}
-        placeholder="e.g. Pantone 286 C blue"
-      />
     </div>
   );
 }
@@ -2486,7 +2750,12 @@ function itemReviewRows(data: IntakeDraftData, cfg: WizardConfig, drawing: strin
       'Resin',
       isCustom(cfg, 'resin', data.resin)
         ? (data.resinGrade ?? label('resin', data.resin))
-        : label('resin', data.resin),
+        : // FB-51 (N1209-06): a blend as its rows ("50% HDPE, 50% LDPE").
+          (resinDisplayText(
+            data.resin,
+            isResinBlend(data.resin, cfg.intake) ? data.resinBlend : [],
+            (code) => label('resin', code),
+          ) ?? ''),
     ],
     ['Customer-specified resin', data.resinCustomerSpecified ? (data.resinGrade ?? 'Yes') : 'No'],
     [
@@ -2496,12 +2765,15 @@ function itemReviewRows(data: IntakeDraftData, cfg: WizardConfig, drawing: strin
         : label('pcr_level', data.pcrLevel),
     ],
     ['Neck', neckLabel(cfg, data) || null],
+    // FB-48 (N1209-01, N1209-03): whether a colorant is added, the colour, and the like item.
+    ['Colour added to the resin', data.colorAdded === true ? 'Yes' : 'No'],
     [
-      'Color',
+      'Colour',
       isCustom(cfg, 'color_type', data.colorType)
         ? (data.colorDescription ?? 'Custom')
         : label('color_type', data.colorType),
     ],
+    ['Like item', data.likeItemRef ?? null],
     [
       'Additives',
       [
@@ -2616,6 +2888,16 @@ export function ReviewStep({
             ? `${data.customer.name} (${data.customer.status === 'existing' ? 'Pretium customer' : 'not yet a Pretium customer'})`
             : null,
         ],
+        // FB-49 (N1209-05): a distributor (the KAM's box, or a listed account).
+        ...(customerIsDistributor(
+          {
+            customer_is_distributor: data.customerIsDistributor,
+            customer: { sf_account_id: data.customer?.sfAccountId },
+          },
+          cfg.intake,
+        )
+          ? ([['Distributor', 'Yes']] as ReviewRow[])
+          : []),
         // FB-34 (N1201-02).
         ['End user', data.endUserName],
         ['Distributor or filler', data.distributorOrFillerName],

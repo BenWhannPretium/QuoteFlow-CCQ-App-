@@ -33,6 +33,7 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
   sub_market: { level: 'request', fields: ['subMarket'] },
   end_user_name: { level: 'request', fields: ['endUserName'] },
   distributor_or_filler_name: { level: 'request', fields: ['distributorOrFillerName'] },
+  customer_is_distributor: { level: 'request', fields: ['customerIsDistributor'] },
   ship_to: { level: 'request', fields: ['shipTo'] },
   requested_payment_terms: {
     level: 'request',
@@ -60,10 +61,14 @@ export const INTAKE_SOURCE_FIELDS: Readonly<
   product_family_other: { level: 'item', fields: ['productFamilyOther'] },
   components: { level: 'item', fields: ['components'] },
   component_other: { level: 'item', fields: ['componentOther'] },
-  resin: { level: 'item', fields: ['resin', 'resinCustomerSpecified'] },
+  // FB-51 (N1209-06): the blend rows are part of the resin answer.
+  resin: { level: 'item', fields: ['resin', 'resinCustomerSpecified', 'resinBlend'] },
   resin_grade: { level: 'item', fields: ['resinGrade'] },
   pcr_level: { level: 'item', fields: ['pcrLevel', 'pcrLevelOther'] },
+  // FB-48 (N1209-01, N1209-03): the colour box and the like item are their own answers.
+  color_added: { level: 'item', fields: ['colorAdded'] },
   color_type: { level: 'item', fields: ['colorType', 'colorDescription'] },
+  like_item_ref: { level: 'item', fields: ['likeItemRef'] },
   additive: { level: 'item', fields: ['additive', 'additives'] },
   liner_spec: { level: 'item', fields: ['linerSpec'] },
   labels_purchased_by: { level: 'item', fields: ['labelsPurchasedBy'] },

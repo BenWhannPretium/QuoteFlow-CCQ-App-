@@ -89,7 +89,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
