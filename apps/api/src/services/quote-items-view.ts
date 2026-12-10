@@ -1,7 +1,7 @@
 import type { QuoteItemSummary } from '@ccq/contracts';
 import type { DbOrTx } from '@ccq/db';
 import { listEngReviews, listQuoteItems, listValueList, type Quote } from '@ccq/db/repos';
-import { canSeeCommercialFields, itemName, type Actor } from '@ccq/domain';
+import { canSeeCommercialFields, itemName, resinDisplayText, type Actor } from '@ccq/domain';
 
 /**
  * FB-19 (W13-32): the quote's items as Quoting, Final Review, the hand-off and the quote page list them:
@@ -15,13 +15,15 @@ export async function quoteItemSummaries(
   actor: Actor,
   q: Quote,
 ): Promise<QuoteItemSummary[]> {
-  const [items, reviews, families, resins, plants, machines] = await Promise.all([
+  const [items, reviews, families, resins, plants, machines, colors, pcrs] = await Promise.all([
     listQuoteItems(db, q.id),
     listEngReviews(db, q.id),
     listValueList(db, 'product_family', { activeOnly: false }),
     listValueList(db, 'resin', { activeOnly: false }),
     listValueList(db, 'plant', { activeOnly: false }),
     listValueList(db, 'machine_type', { activeOnly: false }),
+    listValueList(db, 'color_type', { activeOnly: false }),
+    listValueList(db, 'pcr_level', { activeOnly: false }),
   ]);
   const label = (list: { code: string; label: string }[], code: string | null | undefined) =>
     code ? (list.find((v) => v.code === code)?.label ?? code) : null;
@@ -34,6 +36,14 @@ export async function quoteItemSummaries(
     const productFamily = single ? q.productFamily : item!.productFamily;
     const resin = single ? q.resin : item!.resin;
     const itemNo = item?.itemNo ?? index + 1;
+    // FB-48: the colour facts (a one-item quote reads them from the quote, as the other facts).
+    const colorSrc = single || !item ? q : item;
+    const colorType = colorSrc.colorType;
+    const colorEntry = colors.find((v) => v.code === colorType);
+    // FB-50 (N1209-07): the PCR level as words, with an "Other" level's description.
+    const pcrLevel = colorSrc.pcrLevel;
+    const pcrOther = colorSrc.pcrLevelOther?.trim();
+    const pcrText = label(pcrs, pcrLevel);
     return {
       id: item?.id ?? null,
       itemNo,
@@ -42,7 +52,20 @@ export async function quoteItemSummaries(
       productFamily,
       productFamilyLabel: label(families, productFamily),
       resin,
-      resinLabel: label(resins, resin),
+      // FB-51 (N1209-06): a blend reads "50% HDPE, 50% LDPE" (the offer letter and Pricing's summary).
+      resinLabel: resinDisplayText(
+        resin,
+        single ? q.resinBlend : item!.resinBlend,
+        (code) => label(resins, code) ?? code,
+      ),
+      colorAdded: colorSrc.colorAdded,
+      colorLabel: !colorType
+        ? null
+        : (colorEntry?.meta as { freeText?: boolean } | undefined)?.freeText === true
+          ? (colorSrc.colorDescription ?? colorEntry!.label)
+          : (colorEntry?.label ?? colorType),
+      likeItemRef: colorSrc.likeItemRef,
+      pcrLabel: pcrText && pcrOther ? `${pcrText}: ${pcrOther}` : pcrText,
       containerSize: single
         ? (structured.size ?? item?.containerSize ?? null)
         : item!.containerSize,

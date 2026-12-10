@@ -120,7 +120,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -202,7 +201,8 @@ async function inFinalReview(o: Opts = {}) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd,
+      costLines:
+        prelimCapitalUsd > 0 ? [{ lineKey: 'unit_mold', amountUsd: prelimCapitalUsd }] : [],
     }),
     200,
   );
@@ -550,6 +550,8 @@ describe('the review summary (GET /quotes/:qn/review-summary)', () => {
       machineType: 'EBM',
       plantCode: 'AURORA',
       cavitation: 8,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
+      // FB-45: the budgetary capital figure, calculated from the cost lines, is in the Approver's summary.
       prelimCapitalUsd: 250_000,
     });
     expect(dto.engineering.capacityEvidence).toHaveLength(1);

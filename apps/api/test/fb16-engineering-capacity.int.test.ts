@@ -94,7 +94,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -205,8 +204,8 @@ const SOLUTION = {
   machineType: 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  // FB-17 (W13-22): G2 needs a preliminary capital figure; $0 means no capital is needed.
-  prelimCapitalUsd: 0,
+  // FB-45: G2 needs the saved cost estimate; an empty one is $0, no capital needed.
+  costLines: [],
 };
 const row = async (over: Record<string, unknown> = {}) => ({
   site: 'AURORA',

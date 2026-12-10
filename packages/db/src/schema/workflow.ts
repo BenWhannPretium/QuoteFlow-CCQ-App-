@@ -343,6 +343,11 @@ export const quote = documented(
         'FB-02 (F-011): supplier / grade of a customer-specified resin (≤ 120), e.g. "LyondellBasell Pro-fax 6331". FB-09: also required when resin is Other. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        'FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}]: a value_list resin code and a whole percent 1 to 99, two rows or more, totalling 100. Empty otherwise. Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. Fabric reads resin_blend_json.',
+        KAM,
+      ),
       pcrLevel: c(
         text('pcr_level'),
         'FB-02 (F-055): value_list pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other). FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
@@ -356,6 +361,17 @@ export const quote = documented(
       colorDescription: c(
         text('color_description'),
         'FB-02 (F-023): the custom color (≤ 120); null for Natural. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
+      // FB-48 (N1209-01, N1209-03): whether a colorant is added, and the like item. Mirror item 1.
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin": a colorant is mixed in, so Pricing costs it (false: the resin is already that colour, or natural). The colour choice applies only while true. Not inferred for quotes from before FB-48 (false). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (its Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item.',
         KAM,
       ),
       pcrLevelOther: c(
@@ -475,6 +491,11 @@ export const quote = documented(
       distributorOrFillerName: c(
         text('distributor_or_filler_name'),
         'FB-34 (N1201-02, provisional): the distributor the customer buys through, or the filler who fills the product, when that applies. Optional free text (limit: intake_end_user_distributor_max_length). Not read from or written to Salesforce.',
+        KAM,
+      ),
+      customerIsDistributor: c(
+        boolean('customer_is_distributor').notNull().default(false),
+        'FB-49 (N1209-05, provisional): the customer is a distributor: the KAM ticked "The customer is a distributor", or its Salesforce account is on app_setting intake_distributor_account_ids (then always true). While true the end user is required at submit. Copied by a re-quote. Not read from or written to Salesforce.',
         KAM,
       ),
       // FB-11 (D-032, F-080, F-063 dunnage only, F-085): commercial inputs at intake. All optional.
@@ -1096,6 +1117,11 @@ export const quoteItem = documented(
         KAM,
       ),
       resinGrade: c(text('resin_grade'), 'FB-02 (F-011): supplier / grade of the resin.', KAM),
+      resinBlend: c(
+        jsonb('resin_blend').$type<{ resin: string; pct: number }[]>().notNull().default([]),
+        "FB-51 (N1209-06, provisional): while resin is a blend choice (value_list resin meta blend, seeded BLEND), the blend as [{resin, pct}] in the KAM's order: a value_list resin code (not a blend, not Other) and a whole percent 1 to 99, two rows or more, totalling 100. Empty for any other resin. Audited with the item. Fabric reads resin_blend_json.",
+        KAM,
+      ),
       pcrLevel: c(text('pcr_level'), 'FB-02 (F-055): value_list pcr_level code.', KAM),
       pcrLevelOther: c(
         text('pcr_level_other'),
@@ -1106,6 +1132,16 @@ export const quoteItem = documented(
       colorDescription: c(
         text('color_description'),
         'FB-02 (F-023): the custom color; null for Natural.',
+        KAM,
+      ),
+      colorAdded: c(
+        boolean('color_added').notNull().default(false),
+        'FB-48 (N1209-01): "Colour is added to the resin" (a colorant is mixed in, so Pricing costs it). The colour choice applies only while true; unticking clears color_type and color_description, never like_item_ref. Not inferred for items from before FB-48 (false, their colour kept).',
+        KAM,
+      ),
+      likeItemRef: c(
+        text('like_item_ref'),
+        'FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour (Salesforce item number or a name, ≤ 60). Optional; required at submit for an in-house colour (color_type meta likeItem). Engineering may record a closer one; this stays as the KAM entered it. Copied by a re-quote; not by "Copy from Item N".',
         KAM,
       ),
       additive: c(text('additive'), 'FB-09: value_list additive code.', KAM),
@@ -1472,7 +1508,7 @@ export const engReview = documented(
       ),
       prelimCapitalUsd: c(
         money('prelim_capital_usd'),
-        'Budgetary capital estimate (USD): preliminary, includes contingency; refined after award, before any CER (FB-03, F-064).' +
+        "Budgetary capital estimate (USD): preliminary; refined after award, before any CER (FB-03, F-064). FB-45 (N1208-01): system-written, never typed: the server writes it from the item's cost lines (eng_cost_line) and app_setting.budgetary_capital_basis each time the cost estimate is saved ($0 when every line is blank). Null until the cost estimate is first saved; an item saved before FB-45 with no cost lines keeps its typed figure." +
           COMMERCIAL,
       ),
       downstreamEquipmentNotes: c(
@@ -1611,6 +1647,15 @@ export const engReview = documented(
         'FB-23 (N18-14, D5): markup on customer-funded tooling noted for this item, 0 to 100 %. Blank = tooling_markup_default_pct (0: no markup unless noted). Customer tooling price = customer funded × (1 + markup / 100).' +
           COMMERCIAL,
       ),
+      // ── FB-46 (N1208-02, N1208-06; provisional): two optional solution fields ──
+      colorLetdownPct: c(
+        numeric('color_letdown_pct', { precision: 5, scale: 2, mode: 'number' }),
+        'FB-46 (N1208-02): the color letdown ratio, 0 to 100 %, optional. Often an estimate until a color sample is run. Never required by a gate rule.',
+      ),
+      likeItemNote: c(
+        text('like_item_note'),
+        'FB-46 (N1208-06, provisional): the existing item Engineering compared this one to (item number or description), optional. Its length limit is app_setting.eng_like_item_max_length (seed 300); the column allows up to 2000. Never required by a gate rule.',
+      ),
     },
     (t) => [
       index('eng_review_quote_idx').on(t.quoteId),
@@ -1638,6 +1683,11 @@ export const engReview = documented(
       check(
         'eng_review_pack_out_detail_check',
         sql`(${t.packContainerItemNo} is null or char_length(${t.packContainerItemNo}) <= 40) and (${t.packContainerDescription} is null or char_length(${t.packContainerDescription}) <= 120) and (${t.containersPerLayer} is null or ${t.containersPerLayer} between 1 and 9999) and (${t.layersPerPallet} is null or ${t.layersPerPallet} between 1 and 999) and (${t.palletBuildHeight} is null or char_length(${t.palletBuildHeight}) <= 20) and (${t.palletsPerTrailer} is null or ${t.palletsPerTrailer} between 1 and 999) and (${t.specialPackagingNote} is null or char_length(${t.specialPackagingNote}) <= 300) and (${t.returnableDunnageDescription} is null or char_length(${t.returnableDunnageDescription}) <= 200)`,
+      ),
+      // FB-46: the color letdown (0 to 100 %) and the like-item note (the setting limits it; 2000 at most).
+      check(
+        'eng_review_fb46_check',
+        sql`(${t.colorLetdownPct} is null or ${t.colorLetdownPct} between 0 and 100) and (${t.likeItemNote} is null or char_length(${t.likeItemNote}) <= 2000)`,
       ),
     ],
   ),

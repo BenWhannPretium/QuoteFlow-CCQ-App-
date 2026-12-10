@@ -70,7 +70,7 @@ async function inQuoting(request: APIRequestContext, engineerId: string): Promis
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 420000,
+    costLines: [{ lineKey: 'unit_mold', amountUsd: 420000 }],
   });
   await put('capacity-evidence', 'eng-lead', {
     rows: [

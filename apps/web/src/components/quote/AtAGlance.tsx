@@ -28,7 +28,7 @@ import { SalesforceLink } from '@/components/SalesforceLink';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { stageLabel, usePublicConfig, useValueList } from '@/config/public-config';
 import { absoluteTime } from '@/lib/time';
-import { marketText, valueListLabel } from '@/lib/value-label';
+import { marketText, resinText, valueListLabel } from '@/lib/value-label';
 
 /**
  * FB-25 (N18-18; Ben Whann, Bailey Schmitt, 2026-11-18): the Overview is a read-only summary of
@@ -144,7 +144,11 @@ export function IntakeSummary({
             // FB-12 (F-073): the market and the sub-market that sets the strategic-fit score.
             { label: 'Market', value: marketText(config, quote.market, quote.subMarket) },
             { label: 'Product family', value: label('product_family', quote.productFamily) },
-            { label: 'Resin', value: label('resin', quote.resin) },
+            // FB-51 (N1209-06): a blend as its rows.
+            {
+              label: 'Resin',
+              value: resinText(config, quote.resin, quote.intakeFacts.resinBlend),
+            },
             {
               label: 'Components',
               value: quote.components.map((c) => label('component', c)).join(', '),

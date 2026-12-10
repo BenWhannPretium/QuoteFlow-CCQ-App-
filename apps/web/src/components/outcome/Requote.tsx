@@ -1,5 +1,5 @@
 import type { QuoteDetail, RequoteSourceResponse } from '@ccq/contracts';
-import { REQUOTE_NOTE_MAX } from '@ccq/contracts';
+import { COLOR_LETDOWN_LABEL, LIKE_ITEM_LABEL, REQUOTE_NOTE_MAX } from '@ccq/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CopyPlusIcon, Link2Icon } from 'lucide-react';
@@ -321,6 +321,13 @@ function SourceBody({ quote, source }: { quote: QuoteDetail; source: RequoteSour
                       : `$${item.prelimCapitalUsd.toLocaleString()}`,
                 },
                 { id: 'tooling', label: 'Tooling notes', value: item.toolingNotes },
+                // FB-46 (N1208-02, N1208-06): blank, never 0, when not entered.
+                {
+                  id: 'letdown',
+                  label: COLOR_LETDOWN_LABEL,
+                  value: fmt(item.colorLetdownPct, ' %'),
+                },
+                { id: 'like-item', label: LIKE_ITEM_LABEL, value: item.likeItemNote },
               ]}
             />
           </section>

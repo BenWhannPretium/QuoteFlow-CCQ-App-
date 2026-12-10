@@ -18,7 +18,6 @@ const ITEM = {
   neckDiameter: '28',
   neckFinishType: '410',
   pcrLevel: '0',
-  colorType: 'NATURAL',
   heightMm: 180,
   widthOrDiameterMm: 65,
   depthMm: 65,
@@ -113,18 +112,15 @@ test('an engineer enters tooling, labor and pack-out per item; the pricer sees t
   );
   await expect(newLine.getByTestId('new-line-form')).toHaveCount(0);
 
-  // The budgetary capital estimate is untouched; "Use the project total" fills it.
-  const capitalLine = tab.getByTestId('cost-lines-capital');
-  await expect(capitalLine).toContainText('project total $271,000.00');
-  await capitalLine.getByRole('button', { name: 'Use the project total' }).click();
+  // FB-45 (N1208-01): the save wrote the budgetary capital estimate from the lines (the project total,
+  // seed); nobody types it, and there is no "Use the project total" any more.
+  const capitalLine = tooling.getByTestId('budgetary-capital');
+  await expect(capitalLine.getByTestId('budgetary-capital-value')).toHaveText('$271,000.00');
+  await expect(capitalLine).toContainText('customer-funded lines are included');
+  await expect(tab.getByRole('button', { name: 'Use the project total' })).toHaveCount(0);
   await expect(
     tab.getByTestId('solution-form').getByLabel(/Budgetary capital estimate/),
-  ).toHaveValue('271000');
-  // Saving the solution is the normal, audited edit.
-  await tab.getByTestId('solution-form').getByRole('button', { name: 'Save solution' }).click();
-  await expect(tab.getByTestId('solution-form').getByTestId('save-progress')).toHaveText(
-    'Progress saved',
-  );
+  ).toHaveCount(0);
 
   // ── Labor ──
   const labor = tab.getByTestId('labor-form');

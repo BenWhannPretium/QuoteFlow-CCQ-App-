@@ -1,4 +1,10 @@
-import { BUDGETARY_CAPITAL_LABEL, type QuoteDetail, type ReviewSummary } from '@ccq/contracts';
+import {
+  BUDGETARY_CAPITAL_LABEL,
+  COLOR_LETDOWN_LABEL,
+  LIKE_ITEM_LABEL,
+  type QuoteDetail,
+  type ReviewSummary,
+} from '@ccq/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -18,7 +24,7 @@ import { stageLabel, usePublicConfig, useValueList } from '@/config/public-confi
 import { api } from '@/lib/api';
 import { absoluteTime, relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
-import { marketText, valueListLabel } from '@/lib/value-label';
+import { marketText, resinText, valueListLabel } from '@/lib/value-label';
 
 import { releaseBlockers, type ReleaseBlocker } from './blockers';
 import { reviewSummaryKey } from './keys';
@@ -638,7 +644,8 @@ function RequestSection({ s }: { s: ReviewSummary }) {
     { label: 'Opportunity', value: <SalesforceLink quote={q} label={q.opportunityName} /> },
     { label: 'Product', value: i.standardDescription ?? i.description },
     { label: 'Product family', value: label('product_family', q.productFamily) },
-    { label: 'Resin', value: label('resin', q.resin) },
+    // FB-51 (N1209-06): a blend as its rows.
+    { label: 'Resin', value: resinText(config, q.resin, i.facts.resinBlend) },
     // FB-12 (F-073): the market and the sub-market that sets the strategic-fit score.
     { label: 'Market', value: marketText(config, q.market, q.subMarket) },
     {
@@ -741,6 +748,12 @@ function EngineeringSection({ s }: { s: ReviewSummary }) {
             { label: 'Plant / site', value: label('plant', r.plantCode) },
             { label: 'Cavitation', value: r.cavitation },
             { label: 'Cycle time', value: r.cycleTimeS != null ? `${r.cycleTimeS} s` : null },
+            // FB-46 (N1208-02, N1208-06): read-only, left out when blank.
+            {
+              label: COLOR_LETDOWN_LABEL,
+              value: r.colorLetdownPct != null ? `${r.colorLetdownPct} %` : null,
+            },
+            { label: LIKE_ITEM_LABEL, value: r.likeItemNote },
             { label: 'Engineer', value: e.assignedEngineerName },
             ...(e.commercialRedacted
               ? []

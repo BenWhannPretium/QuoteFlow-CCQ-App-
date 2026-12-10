@@ -99,7 +99,6 @@ const item = (key: string, over: Partial<IntakeItemData> = {}): IntakeItemData =
   neckDiameter: '38',
   neckFinishType: '400',
   pcrLevel: '0',
-  colorType: 'NATURAL',
   heightMm: 180,
   widthOrDiameterMm: 65,
   depthMm: 65,
@@ -162,7 +161,7 @@ async function inQuoting(n = 2) {
         processType: 'EBM',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 0,
+        costLines: [],
       }),
     );
     ok(

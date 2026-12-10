@@ -81,7 +81,8 @@ async function inEngineering(request: APIRequestContext, prelimCapitalUsd = 0) {
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd,
+        costLines:
+          prelimCapitalUsd > 0 ? [{ lineKey: 'unit_mold', amountUsd: prelimCapitalUsd }] : [],
       },
     }),
   );

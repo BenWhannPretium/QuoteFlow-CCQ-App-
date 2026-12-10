@@ -114,6 +114,9 @@ const ENG_REVIEW_FIELDS = [
   'returnableDunnageDescription',
   'returnableDunnageCostUsd',
   'toolingMarkupPct',
+  // FB-46 (N1208-02, N1208-06)
+  'colorLetdownPct',
+  'likeItemNote',
 ] as const;
 
 /**

@@ -62,7 +62,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -306,9 +305,15 @@ describe('W13-09: customer share of Shared funding', () => {
   });
 });
 
-describe('W13-07, W13-08: stock colors and Fluorination are on the lists', () => {
-  it('a stock color and Fluorination submit', async () => {
-    const ok = await submitQuote({ colorType: 'STOCK_WHITE', additive: 'FLUORINATION' });
-    expect(ok.quote).toMatchObject({ colorType: 'STOCK_WHITE', additive: 'FLUORINATION' });
+describe('W13-07, W13-08: Fluorination is on the list (FB-48 retired the stock colours)', () => {
+  it('Fluorination submits; a stock colour is refused on a new intake', async () => {
+    const ok = await submitQuote({ additive: 'FLUORINATION' });
+    expect(ok.quote).toMatchObject({ additive: 'FLUORINATION' });
+    // Refused when it is saved, as every retired list code is (DR-cross-cutting-02).
+    const res = await kam().post('/api/v1/quotes/drafts', {
+      data: { ...(await prefill(nextFree())), colorAdded: true, colorType: 'STOCK_WHITE' },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'invalid_list_value' });
   });
 });

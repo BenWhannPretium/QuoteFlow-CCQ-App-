@@ -14,9 +14,23 @@ import { SectionLockView } from './problem';
  */
 export const BUDGETARY_CAPITAL_LABEL =
   'Budgetary capital estimate (USD): preliminary, includes contingency';
-// FB-17 (W13-22): G2 needs the figure, and a figure above $0 means capital is needed, so $0 is an answer.
+/**
+ * FB-45 (N1208-01): the figure is no longer typed. The server writes it from the item's cost lines every
+ * time the cost estimate is saved (`app_setting.budgetary_capital_basis`); a save with every line blank
+ * writes $0 ("No capital or tooling needed"). G2 still needs it (FB-17), so the cost estimate must be saved.
+ */
+export const BUDGETARY_CAPITAL_FROM_COST_LINES_LABEL =
+  'Budgetary capital estimate (from the cost lines)';
+/** FB-46 (N1208-02): the field's words, shared by the Engineering tab, Quoting and Final Review. */
+export const COLOR_LETDOWN_LABEL = 'Color letdown ratio (%)';
+export const COLOR_LETDOWN_HINT = 'Your best estimate. It is often confirmed after a color sample.';
+/** FB-46 (N1208-06, provisional). */
+export const LIKE_ITEM_LABEL = 'Like item reviewed';
+export const LIKE_ITEM_HINT =
+  'The existing item number or description you compared this to, or leave blank if there is none.';
+
 export const BUDGETARY_CAPITAL_HELP =
-  'A rough estimate for quoting. It is firmed up after award. Enter 0 when no capital is needed.';
+  'A rough estimate for quoting, firmed up after award. It is calculated from the cost lines each time you save them.';
 
 const text = (max: number) => z.string().trim().max(max).nullable();
 /** A pack-out count: a whole number from 1 to 9,999,999 (the domain's PACK_OUT_MAX). */
@@ -48,8 +62,9 @@ export type CostLineBody = z.infer<typeof CostLineBody>;
 
 /**
  * PUT /api/v1/quotes/:quoteNumber/eng-review. Only the keys sent change; null clears a field.
- * `prelimCapitalUsd` is the **budgetary capital estimate** (F-064): preliminary, includes contingency, refined
- * after award and before any CER. The key keeps its name; only the label changed.
+ * FB-45 (N1208-01): `prelimCapitalUsd` (the budgetary capital estimate, F-064) is no longer accepted: the
+ * server writes it from the cost lines whenever a save carries `costLines` (an empty list included, which
+ * is "no capital or tooling needed"). The schema is strict, so a stale client that sends it is refused.
  *
  * FB-16 (W13-12, W13-13): the form sends the plant and one "Process & machine type" pick (`machineType`).
  * The server derives `processType` from it (`machine_type_process_map`) and refuses a machine type the
@@ -71,7 +86,6 @@ export const EngReviewBody = z
      * text, not a list: platforms differ by plant and machines move.
      */
     machinePlatform: text(80),
-    prelimCapitalUsd: numberFrom(0, 999_999_999_999, 'USD').nullable(),
     // FB-22 (N17-12): `technicalConceptNotes` and `supplyChainNotes` are no longer accepted (deprecated,
     // read-only "Legacy notes").
     /**
@@ -113,7 +127,20 @@ export const EngReviewBody = z
     toolingMarkupPct: numberFrom(0, 100, '%')
       .multipleOf(0.01, 'Use at most two decimals')
       .nullable(),
-    /** Cost lines to add, change (an amount) or remove (null). */
+    // ── FB-46 (N1208-02, N1208-06; provisional): two optional solution fields, never required ──
+    /** The color letdown ratio, 0 to 100 %, at most two decimals; often an estimate. */
+    colorLetdownPct: numberFrom(0, 100, '%')
+      .multipleOf(0.01, 'Use at most two decimals')
+      .nullable(),
+    /**
+     * The existing item Engineering compared this one to. The server measures it against
+     * `app_setting.eng_like_item_max_length` (seed 300); 2000 is the column's cap.
+     */
+    likeItemNote: text(2000),
+    /**
+     * Cost lines to add, change (an amount) or remove (null). FB-45: sending the key (even `[]`) saves the
+     * item's cost estimate, which writes its budgetary capital estimate from the lines.
+     */
     costLines: z.array(CostLineBody).max(40),
     /**
      * FB-19 (W13-34): the item this solution is for (a `quote_item` id). Omitted: item 1, as a one-item
@@ -236,7 +263,10 @@ export const EngReviewFields = z.object({
    * free-text fields keep what was written before and accept no new writes.
    */
   downstreamEquipmentNotes: z.string().nullable(),
-  /** Absent for roles without commercial access. */
+  /**
+   * The budgetary capital estimate. FB-45: written by the server from the cost lines when the cost estimate
+   * is saved (an older quote may hold a figure typed before). Absent for roles without commercial access.
+   */
   prelimCapitalUsd: z.number().nullable().optional(),
   /** Deprecated (FB-22, N17-12): read-only "Legacy notes"; no longer accepted on writes. */
   technicalConceptNotes: z.string().nullable(),
@@ -271,6 +301,10 @@ export const EngReviewFields = z.object({
   returnableDunnageDescription: z.string().nullable(),
   returnableDunnageCostUsd: z.number().nullable().optional(),
   toolingMarkupPct: z.number().nullable().optional(),
+  /** FB-46 (N1208-02): the color letdown ratio (%); blank when not entered (never 0). */
+  colorLetdownPct: z.number().nullable(),
+  /** FB-46 (N1208-06): the like item Engineering reviewed (item number or description). */
+  likeItemNote: z.string().nullable(),
   /** The item's cost lines (only lines with a row; blank lines have none), in config order. */
   costLines: z.array(CostLineView).default([]),
   /** Calculated from the lines; null when no line has an amount. */
@@ -527,7 +561,6 @@ export type StageTimesResponse = z.infer<typeof StageTimesResponse>;
 export const ENG_INPUT_RULES = {
   cavitation: EngReviewBody.shape.cavitation,
   cycleTimeS: EngReviewBody.shape.cycleTimeS,
-  prelimCapitalUsd: EngReviewBody.shape.prelimCapitalUsd,
   unitsPerBag: EngReviewBody.shape.unitsPerBag,
   unitsPerTray: EngReviewBody.shape.unitsPerTray,
   unitsPerCase: EngReviewBody.shape.unitsPerCase,
@@ -540,6 +573,8 @@ export const ENG_INPUT_RULES = {
   palletsPerTrailer: EngReviewBody.shape.palletsPerTrailer,
   returnableDunnageCostUsd: EngReviewBody.shape.returnableDunnageCostUsd,
   toolingMarkupPct: EngReviewBody.shape.toolingMarkupPct,
+  // FB-46
+  colorLetdownPct: EngReviewBody.shape.colorLetdownPct,
   costAmountUsd: CostLineBody.shape.amountUsd,
   assumedEffectivenessPct: CapacityEvidenceRowBody.shape.assumedEffectivenessPct,
   rowCycleTimeS: CapacityEvidenceRowBody.shape.cycleTimeS,

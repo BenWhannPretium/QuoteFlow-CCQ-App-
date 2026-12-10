@@ -236,6 +236,8 @@ describe('evaluateIntake', () => {
     ] as const)('key %s needs %j', (key, fields) => {
       const only = { ...config, requiredFields: [], minSpecFields: [key] };
       const without = Object.fromEntries(fields.map((f) => [f, null]));
+      // FB-48 (N1209-01): the colour is missing only while "Colour is added to the resin" is ticked.
+      if (key === 'color') Object.assign(without, { color_added: true });
       const issue = ev({ ...noDrawing, ...spec, ...without }, only).blocking.find(
         (b) => b.code === 'DRAWING_OR_MIN_SPEC_REQUIRED',
       );

@@ -48,7 +48,7 @@ async function fillItem(page: Page, name: string, size: string) {
   await page.locator('#intake-product-family').selectOption({ label: 'Bottle' });
   await page.locator('#intake-container-size').fill(size);
   await selectIfEmpty(page, 'intake-resin', 'HDPE');
-  await page.locator('#intake-color-type').selectOption({ label: 'Natural' });
+  // FB-48: no colour added (Natural is no longer a choice).
   await selectIfEmpty(page, 'intake-neck-diameter', '38 mm');
   await selectIfEmpty(page, 'intake-neck-finish-type', '400');
   for (const [id, v] of [
@@ -176,7 +176,7 @@ test('a KAM builds a three-item quote; Engineering works each item; G2 waits for
     machineType: 'EBM',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
   };
   const row = {
     site: 'AURORA',
@@ -226,8 +226,13 @@ test('a KAM builds a three-item quote; Engineering works each item; G2 waits for
   await form.getByLabel('Process & machine type').selectOption({ label: 'EBM' });
   await form.getByLabel('Cavitation').fill('8');
   await form.getByLabel('Cycle time (s)').fill('14.5');
-  await form.getByLabel('Budgetary capital estimate (USD)').fill('0');
   await form.getByRole('button', { name: 'Save solution' }).click();
+  await expect(eng.getByText('Solution saved')).toBeVisible();
+  // FB-45: no capital on this item: the cost estimate saved blank.
+  await eng.getByTestId('tooling-card').getByTestId('no-capital-needed').click();
+  await expect(eng.getByTestId('tooling-card').getByTestId('budgetary-capital-value')).toHaveText(
+    '$0.00: no capital or tooling needed',
+  );
   await expect(switcher.getByTestId('item-tab').nth(2)).not.toContainText('to do');
   // The other items kept their own solutions.
   await switcher.getByTestId('item-tab').nth(0).click();

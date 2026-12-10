@@ -121,7 +121,7 @@ async function makeQuotes(request: APIRequestContext): Promise<Quotes> {
     plantCode: 'AURORA',
     cavitation: 8,
     cycleTimeS: 14.5,
-    prelimCapitalUsd: 0,
+    costLines: [],
   };
   const capacity = {
     rows: [
@@ -221,7 +221,6 @@ async function makeQuotes(request: APIRequestContext): Promise<Quotes> {
           neckDiameter: '28',
           neckFinishType: '410',
           pcrLevel: '0',
-          colorType: 'NATURAL',
           heightMm: 180,
           widthOrDiameterMm: 65,
           depthMm: 65,

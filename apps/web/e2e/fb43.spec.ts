@@ -91,7 +91,7 @@ async function fillItem(page: Page, name: string, size: string, height: string) 
   await page.locator('#intake-product-family').selectOption({ label: 'Bottle' });
   await page.locator('#intake-container-size').fill(size);
   await selectIfEmpty(page, 'intake-resin', 'HDPE');
-  await page.locator('#intake-color-type').selectOption({ label: 'Natural' });
+  // FB-48: no colour added (Natural is no longer a choice).
   await selectIfEmpty(page, 'intake-neck-diameter', '38 mm');
   await selectIfEmpty(page, 'intake-neck-finish-type', '400');
   for (const [id, v] of [
@@ -221,6 +221,15 @@ test('FB-43: one drawing for a two-item quote; switching items keeps typed value
   const tabs = switcher.getByTestId('item-tab');
   await expect(tabs).toHaveCount(2);
   const form = tab.getByTestId('solution-form');
+  // FB-45 (N1208-01): the budgetary capital estimate is the item's cost lines, saved on the tooling card.
+  const saveUnitMold = async (amount: string) => {
+    const tooling = tab.getByTestId('tooling-card');
+    await tooling.getByTestId('cost-amount-unit_mold').fill(amount);
+    await tooling.getByRole('button', { name: 'Save tooling and start-up' }).click();
+    await expect(tooling.getByTestId('budgetary-capital-value')).toHaveText(
+      `$${Number(amount).toLocaleString('en-US')}.00`,
+    );
+  };
   await form.getByLabel('Plant / site').selectOption({ label: 'Aurora' });
   await form.getByLabel('Process & machine type').selectOption({ label: 'EBM' });
   await form.getByLabel('Machine platform').fill('Synthetic EBM-12');
@@ -245,10 +254,11 @@ test('FB-43: one drawing for a two-item quote; switching items keeps typed value
   await checkScreens(eng, 'engineering, item 1 unsaved');
   // Saved on its own card: the mark goes.
   await form.getByLabel('Cycle time (s)').fill('14.5');
-  await form.getByLabel('Budgetary capital estimate (USD)').fill('250000');
   await form.getByRole('button', { name: 'Save solution' }).click();
   await expect(eng.getByText('Solution saved')).toBeVisible();
   await expect(tabs.nth(0).getByTestId('item-unsaved')).toHaveCount(0);
+  // FB-45: item 1's capital comes from its cost lines.
+  await saveUnitMold('250000');
 
   // ── N1204-20: "Copy from Item 1" on item 2 fills the form; the engineer saves ──
   await tabs.nth(1).click();
@@ -267,9 +277,9 @@ test('FB-43: one drawing for a two-item quote; switching items keeps typed value
   await expect(tabs.nth(1).getByTestId('item-unsaved')).toContainText('Unsaved');
   await form.getByLabel('Cavitation').fill('6');
   await form.getByLabel('Cycle time (s)').fill('12');
-  await form.getByLabel('Budgetary capital estimate (USD)').fill('180000');
   await form.getByRole('button', { name: 'Save solution' }).click();
   await expect(tabs.nth(1).getByTestId('item-unsaved')).toHaveCount(0);
+  await saveUnitMold('180000');
   await expect(form.getByLabel('Machine platform')).toHaveValue('Synthetic EBM-12');
   expect(dialogs).toHaveLength(1);
 

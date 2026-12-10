@@ -17,7 +17,7 @@ const SOLUTION = {
   machineType: 'EBM',
   cavitation: 8,
   cycleTimeS: 14.5,
-  prelimCapitalUsd: 0,
+  costLines: [],
 };
 
 /** A quote past G1 with the given engineer (and scheduler) assigned. */

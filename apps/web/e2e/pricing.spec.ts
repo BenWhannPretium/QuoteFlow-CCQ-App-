@@ -75,7 +75,7 @@ test('Pricing records the approval and submits to Final Review; the KAM reads th
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 420000,
+        costLines: [{ lineKey: 'unit_mold', amountUsd: 420000 }],
       },
     }),
   );
@@ -369,8 +369,8 @@ test('the pricing lead assigns a pricer from the Quoting tab and from the queue'
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        // FB-17 (W13-22): G2 needs a preliminary capital figure; $0 means no capital is needed.
-        prelimCapitalUsd: 0,
+        // FB-45: G2 needs the saved cost estimate; an empty one is $0, no capital needed.
+        costLines: [],
       },
     }),
   );

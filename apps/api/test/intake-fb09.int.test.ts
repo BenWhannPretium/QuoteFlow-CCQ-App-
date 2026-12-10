@@ -75,7 +75,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -238,11 +237,15 @@ describe('"Other" resin, PCR level and additive (FB-09)', () => {
       '100%',
       'Other',
     ]);
+    // FB-46 (N1208-04): MDPE sits between LDPE and PET; Other stays last.
     expect(config.valueLists.resin?.map((e) => e.label)).toEqual([
       'HDPE',
       'LDPE',
+      'MDPE (HDPE / LDPE blend)',
       'PET',
       'PP',
+      // FB-51: the blend choice, before Other.
+      'Blend of resins',
       'Other',
     ]);
     expect(config.retiredValues?.resin).toEqual({ PS: 'PS' });

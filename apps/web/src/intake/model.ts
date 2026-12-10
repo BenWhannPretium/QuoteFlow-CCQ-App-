@@ -15,6 +15,7 @@ import {
 } from '@ccq/contracts';
 import {
   activeFollowUps,
+  colorMatchFormLink,
   COMPONENT_FOLLOW_UP_FIELDS,
   type ComponentFollowUpField,
   evaluateIntake,
@@ -67,6 +68,8 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   // FB-34 (N1201-02, N1201-04).
   end_user_name: { label: 'End user', step: 2 },
   distributor_or_filler_name: { label: 'Distributor or filler', step: 2 },
+  // FB-49 (N1209-05).
+  customer_is_distributor: { label: 'The customer is a distributor', step: 2 },
   no_channel_conflict_confirmed: {
     label: 'No conflict with existing sales channels or distribution agreements for this product',
     step: 3,
@@ -88,6 +91,8 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   market: { label: 'Market', step: 3 },
   sub_market: { label: 'Sub-market', step: 3 },
   resin: { label: 'Resin', step: 3 },
+  // FB-51 (N1209-06): the blend rows while the resin is "Blend of resins".
+  resin_blend: { label: 'Blend of resins', step: 3 },
   neck_diameter: { label: 'Neck diameter', step: 3 },
   neck_diameter_custom: { label: 'Custom neck diameter', step: 3 },
   neck_finish_type: { label: 'Neck finish', step: 3 },
@@ -99,8 +104,11 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   pcr_level: { label: 'PCR %', step: 3 },
   pcr_level_other: { label: 'Customer-specified PCR level', step: 3 },
   additive: { label: 'Additive', step: 3 },
-  color_type: { label: 'Color', step: 3 },
-  color_description: { label: 'Custom color', step: 3 },
+  // FB-48 (N1209-01 to N1209-03): the colour box, the two choices and the like item.
+  color_added: { label: 'Colour is added to the resin', step: 3 },
+  color_type: { label: 'Colour', step: 3 },
+  color_description: { label: 'Custom colour', step: 3 },
+  like_item_ref: { label: 'Like item', step: 3 },
   additives: { label: 'Additives', step: 3 },
   quote_variants_note: { label: 'Quote variants requested', step: 3 },
   liner_spec: { label: 'Liner spec', step: 3 },
@@ -180,6 +188,8 @@ export interface WizardConfig {
   shipToSources: ShipToSourceKey[];
   /** FB-32 (N19-04): show the "Salesforce says X, Use this" hints (`intake_sf_suggestions_enabled`, provisional, off). */
   sfSuggestionsEnabled: boolean;
+  /** FB-48 (N1209-04): the colour match form beside a custom colour (`color_match_form_url`); null = not set. */
+  colorMatchFormUrl: string | null;
 }
 
 /**
@@ -213,6 +223,7 @@ export function wizardConfig(config: PublicConfigResponse | undefined): WizardCo
       retired: config.retiredValues ?? {},
       shipToSources: parseShipToSources(s.ship_to_sources),
       sfSuggestionsEnabled: s.intake_sf_suggestions_enabled === true,
+      colorMatchFormUrl: colorMatchFormLink(s.color_match_form_url),
     };
   } catch {
     return null;
@@ -525,6 +536,8 @@ const asListEntries = (cfg: WizardConfig, listKey: string): ListEntry[] =>
     code: e.code,
     label: e.label,
     freeText: e.meta.freeText === true,
+    // FB-51: a blend choice is never matched from Salesforce (it needs its rows).
+    blend: e.meta.blend === true,
   }));
 
 /** F-010: an SF Neck_Finish__c text ("28-410", "120 DC") as the three-list neck; null when unparseable. */

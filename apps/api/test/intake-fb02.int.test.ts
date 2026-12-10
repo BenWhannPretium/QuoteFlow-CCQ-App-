@@ -64,7 +64,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -120,6 +119,8 @@ describe('product facts (FB-02 §3–4: F-010, F-011, F-055, F-023, F-075, F-013
       resinCustomerSpecified: true,
       resinGrade: 'LyondellBasell Pro-fax 6331',
       pcrLevel: '25',
+      // FB-48: a colour is asked only while the box is ticked.
+      colorAdded: true,
       colorType: 'CUSTOM',
       colorDescription: 'Pantone 286 C',
       additives: 'UV inhibitor',
@@ -146,6 +147,8 @@ describe('product facts (FB-02 §3–4: F-010, F-011, F-055, F-023, F-075, F-013
       resinCustomerSpecified: true,
       resinGrade: 'LyondellBasell Pro-fax 6331',
       pcrLevel: '25',
+      // FB-48: a colour is asked only while the box is ticked.
+      colorAdded: true,
       colorType: 'CUSTOM',
       colorDescription: 'Pantone 286 C',
       additives: 'UV inhibitor',
@@ -175,6 +178,8 @@ describe('product facts (FB-02 §3–4: F-010, F-011, F-055, F-023, F-075, F-013
       ...(await prefill(nextFree())),
       neckFinishType: 'CUSTOM',
       resinCustomerSpecified: true,
+      // FB-48: a colour is asked only while the box is ticked.
+      colorAdded: true,
       colorType: 'CUSTOM',
       components: ['LABEL', 'DECORATION'],
       decorationPrintColors: 13,
@@ -196,7 +201,10 @@ describe('product facts (FB-02 §3–4: F-010, F-011, F-055, F-023, F-075, F-013
       ...(await prefill(nextFree())),
       // Left over from earlier edits in the draft:
       neckFinishTypeCustom: 'stale',
-      colorType: 'NATURAL',
+      // FB-48: an in-house colour (not custom), so the custom description is stale.
+      colorAdded: true,
+      colorType: 'IN_HOUSE',
+      likeItemRef: 'LIKE-001',
       // F-016: the minimum spec, so these intakes submit without a drawing file.
       heightMm: 180,
       widthOrDiameterMm: 65,

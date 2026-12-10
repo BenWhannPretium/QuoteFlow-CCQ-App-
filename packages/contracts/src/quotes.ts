@@ -246,15 +246,25 @@ export const QuoteIntakeFacts = z.object({
   pcrLevelOther: z.string().nullable(),
   /** FB-09: additive code; the `additives` note is the customer-specified additive when it is Other. */
   additive: z.string().nullable(),
-  /** F-023 */
+  /** F-023. FB-48 (N1209-01): whether a colorant is added to the resin (false on quotes from before FB-48). */
+  colorAdded: z.boolean().default(false),
+  /**
+   * FB-51 (N1209-06): while the resin is a blend (value-list meta `blend`), the rows in the KAM's order:
+   * a resin code and a whole percent, totalling 100. Empty for any other resin and on older quotes.
+   */
+  resinBlend: z.array(z.object({ resin: z.string(), pct: z.number() })).default([]),
   colorType: z.string().nullable(),
   colorDescription: z.string().nullable(),
+  /** FB-48 (N1209-03): the KAM's like item (an item Pretium already makes; number or name). */
+  likeItemRef: z.string().nullable().default(null),
   additives: z.string().nullable(),
   /** F-075 */
   quoteVariantsNote: z.string().nullable(),
   /** FB-34 (N1201-02, provisional): the end user and the distributor or filler (optional free text). */
   endUserName: z.string().nullable(),
   distributorOrFillerName: z.string().nullable(),
+  /** FB-49 (N1209-05): the customer is a distributor (the KAM's box, or a listed account). */
+  customerIsDistributor: z.boolean().default(false),
   /**
    * FB-34 (N1201-04, provisional): each item's "No channel conflict confirmed" answer, only while
    * `intake_channel_conflict_check_enabled` is on and only for an item that has one (true or false).
@@ -331,6 +341,18 @@ export const QuoteItemSummary = z.object({
   productFamilyLabel: z.string().nullable(),
   resin: z.string().nullable(),
   resinLabel: z.string().nullable(),
+  /**
+   * FB-48 (N1209-01 to N1209-03): whether a colorant is added, the colour as words ("In-house colour", a
+   * custom colour's description, a retired label) and the KAM's like item. Optional: absent = not known.
+   */
+  colorAdded: z.boolean().optional(),
+  colorLabel: z.string().nullable().optional(),
+  likeItemRef: z.string().nullable().optional(),
+  /**
+   * FB-50 (N1209-07): the item's PCR level as words (the list label; an "Other" level with the KAM's
+   * description). Optional: absent = not known.
+   */
+  pcrLabel: z.string().nullable().optional(),
   containerSize: z.string().nullable(),
   standardDescription: z.string().nullable(),
   estAnnualVolume: z.number().nullable(),

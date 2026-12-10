@@ -30,7 +30,6 @@ const item = (n: number, over: Record<string, unknown> = {}) => ({
   neckDiameter: '38',
   neckFinishType: '400',
   pcrLevel: '0',
-  colorType: 'NATURAL',
   heightMm: 180,
   widthOrDiameterMm: 65,
   depthMm: 65,
@@ -105,7 +104,7 @@ async function approvedThreeItemQuote(request: APIRequestContext): Promise<strin
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
     });
     await put('capacity-evidence', 'eng-lead', {
       itemId,

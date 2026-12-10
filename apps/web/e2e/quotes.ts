@@ -227,7 +227,6 @@ export async function submitQuoteOn(
         neckDiameter: '28',
         neckFinishType: '410',
         pcrLevel: '0',
-        colorType: 'NATURAL',
         heightMm: 180,
         widthOrDiameterMm: 65,
         depthMm: 65,

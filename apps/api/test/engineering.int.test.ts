@@ -95,7 +95,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -174,8 +173,9 @@ const SOLUTION = {
   toolingNotes: 'New 8-cavity mold, hot runner not needed',
   // FB-22 (N17-12, N17-13): Technical concept is no longer accepted; the machine platform is asked.
   machinePlatform: 'Shuttle EBM, line 4',
-  // FB-17 (W13-22): every G2 Advance needs the preliminary capital figure; $0 says no capital is needed.
-  prelimCapitalUsd: 0,
+  // FB-17 (W13-22): every G2 Advance needs the preliminary capital figure. FB-45 (N1208-01): the server
+  // writes it when the cost estimate is saved; a save with no cost line is $0, no capital needed.
+  costLines: [],
 };
 const capacityRow = async (over: Record<string, unknown> = {}) => ({
   site: 'AURORA',
@@ -589,10 +589,13 @@ describe('Engineering Review and capacity evidence', () => {
       items: { type: string; payload: unknown }[];
     }>();
     const updated = timeline.items.find((i) => i.type === 'eng_review_updated')!;
-    expect(updated.payload).toEqual({ fields: Object.keys(SOLUTION) });
+    // FB-45: the figure the cost-estimate save writes is named last.
+    expect(updated.payload).toEqual({
+      fields: [...Object.keys(SOLUTION).filter((k) => k !== 'costLines'), 'prelimCapitalUsd'],
+    });
   });
 
-  it('budgetary capital: the Engineer who enters it and the KAM both read it; saving it rescores the quote', async () => {
+  it('budgetary capital (FB-45: from the cost lines): the Engineer who saves them and the KAM both read it; saving rescores the quote', async () => {
     const qn = await inQueue();
     const owner = await userId('Engineer', 'owner');
     await assign(qn, owner);
@@ -600,7 +603,7 @@ describe('Engineering Review and capacity evidence', () => {
     expect(before.priority.unknowns).toContain('capital_exposure');
 
     const res = await as('Engineer', 'owner').put(`/api/v1/quotes/${qn}/eng-review`, {
-      prelimCapitalUsd: 400_000,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 400_000 }],
     });
     expect(res.statusCode, res.body).toBe(200);
     const asEngineer = EngineeringDetail.parse(res.json());
@@ -614,8 +617,14 @@ describe('Engineering Review and capacity evidence', () => {
     const kam = await detail(qn, 'KAM');
     expect(kam.engineering.commercialRedacted).toBe(false);
     expect(kam.engineering.review.prelimCapitalUsd).toBe(400_000);
-    // A save sends only the keys it changes: one without the capital keeps it.
+    // A save sends only the keys it changes: one without the cost lines keeps the figure.
     await as('Engineer', 'owner').put(`/api/v1/quotes/${qn}/eng-review`, { cavitation: 6 });
+    expect((await detail(qn)).engineering.review.prelimCapitalUsd).toBe(400_000);
+    // FB-45: the figure is never typed; the contract refuses it.
+    const typed = await as('Engineer', 'owner').put(`/api/v1/quotes/${qn}/eng-review`, {
+      prelimCapitalUsd: 1,
+    });
+    expect(typed.statusCode).toBe(400);
     expect((await detail(qn)).engineering.review.prelimCapitalUsd).toBe(400_000);
   });
 
@@ -1168,9 +1177,17 @@ describe('G2 Feasible solution? (generic gate route)', () => {
   // the equipment BOM, capital readiness on pending) is now proved on Advance: capital is needed when
   // the preliminary capital is above capital_needed_above_usd (seed 0).
   it('FB-17: capital needed (the capital figure above $0) needs the equipment BOM (F-058), flags the quote capital likely and sets capital readiness to pending', async () => {
-    const qn = await ready();
-    const put = (prelimCapitalUsd: number | null) =>
-      as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, { prelimCapitalUsd });
+    // FB-45: the solution saved, the cost estimate never saved (so no figure yet).
+    const qn = await ready({ solution: false });
+    const { costLines: _noCostEstimate, ...solutionOnly } = SOLUTION;
+    expect(_noCostEstimate).toEqual([]);
+    expect(
+      (await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, solutionOnly)).statusCode,
+    ).toBe(200);
+    const put = (amountUsd: number) =>
+      as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, {
+        costLines: [{ lineKey: 'unit_mold', amountUsd }],
+      });
     // "Advance – capital required" is not accepted any more, however complete the quote is.
     const retired = await decide(qn, 'G2', {
       outcomeKey: 'capital_required',
@@ -1178,8 +1195,8 @@ describe('G2 Feasible solution? (generic gate route)', () => {
     });
     expect(retired.statusCode).toBe(422);
     expect(errorCodes(retired)).toEqual(['OUTCOME_INACTIVE']);
-    // A blank figure is refused, and never read as "no capital": the BOM is asked for as well.
-    expect((await put(null)).statusCode).toBe(200);
+    // A blank figure (the cost estimate never saved) is refused, and never read as "no capital": the BOM is
+    // asked for as well.
     expect(errorPaths(await decide(qn, 'G2', { outcomeKey: 'proceed' }))).toEqual([
       '/eng_capital_needed,equipment_bom_on_file',
       '/prelim_capital_usd',
@@ -1258,7 +1275,9 @@ describe('G2 Feasible solution? (generic gate route)', () => {
 
   it('FB-17: capital_needed_above_usd moves the line (an Admin setting)', async () => {
     const qn = await ready();
-    await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, { prelimCapitalUsd: 40_000 });
+    await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, {
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 40_000 }],
+    });
     await setSetting('capital_needed_above_usd', 50_000);
     try {
       // At or below the threshold no capital is needed, so no BOM is asked for.
@@ -1267,7 +1286,9 @@ describe('G2 Feasible solution? (generic gate route)', () => {
       expect(d.engineering.equipmentBom.requiredWhenText).toBe(
         'Required to advance when preliminary capital is above $50,000',
       );
-      await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, { prelimCapitalUsd: 50_001 });
+      await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, {
+        costLines: [{ lineKey: 'unit_mold', amountUsd: 50_001 }],
+      });
       expect(errorPaths(await decide(qn, 'G2', { outcomeKey: 'proceed' }))).toEqual([
         '/eng_capital_needed,equipment_bom_on_file',
       ]);

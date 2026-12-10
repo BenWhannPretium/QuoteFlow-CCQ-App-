@@ -173,15 +173,19 @@ describe('conditional requirements', () => {
     ['neck_special_feature', 'neck_special_feature_custom'],
     ['color_type', 'color_description'],
   ])('Custom %s needs %s (≤ 120)', (field, description) => {
-    expect(blocking({ [field]: 'CUSTOM' })).toEqual([`MISSING_FIELD:${description}`]);
-    expect(blocking({ [field]: 'CUSTOM', [description]: 'Custom thing' })).toEqual([]);
-    expect(blocking({ [field]: 'CUSTOM', [description]: 'x'.repeat(121) })).toEqual([
+    // FB-48 (N1209-01): a colour applies only while "Colour is added to the resin" is ticked.
+    const on = field === 'color_type' ? { color_added: true } : {};
+    expect(blocking({ ...on, [field]: 'CUSTOM' })).toEqual([`MISSING_FIELD:${description}`]);
+    expect(blocking({ ...on, [field]: 'CUSTOM', [description]: 'Custom thing' })).toEqual([]);
+    expect(blocking({ ...on, [field]: 'CUSTOM', [description]: 'x'.repeat(121) })).toEqual([
       `INVALID_VALUE:${description}`,
     ]);
     // Not Custom: no description needed (and one left over is cleared on store).
-    expect(blocking({ [field]: 'X' })).toEqual([]);
-    expect(inapplicableIntakeFields({ [field]: 'X' }, config)).toContain(description);
-    expect(inapplicableIntakeFields({ [field]: 'CUSTOM' }, config)).not.toContain(description);
+    expect(blocking({ ...on, [field]: 'X' })).toEqual([]);
+    expect(inapplicableIntakeFields({ ...on, [field]: 'X' }, config)).toContain(description);
+    expect(inapplicableIntakeFields({ ...on, [field]: 'CUSTOM' }, config)).not.toContain(
+      description,
+    );
   });
 
   it('a customer-specified resin needs the supplier / grade (F-011)', () => {

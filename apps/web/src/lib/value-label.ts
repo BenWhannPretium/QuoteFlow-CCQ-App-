@@ -1,5 +1,5 @@
 import type { PublicConfigResponse } from '@ccq/contracts';
-import { marketPath } from '@ccq/domain';
+import { marketPath, resinDisplayText } from '@ccq/domain';
 
 /** What the UI shows beside a value that has been taken off its list (FB-03's EBM wheel, FB-09's retired resins, FB-12's old markets). */
 export const RETIRED_SUFFIX = ' (no longer offered)';
@@ -20,6 +20,18 @@ export function valueListLabel(
   if (active) return active.label;
   const retired = config?.retiredValues?.[list]?.[code];
   return retired ? `${retired}${RETIRED_SUFFIX}` : code;
+}
+
+/**
+ * FB-51 (N1209-06): the resin as words: a blend as its rows ("50% HDPE, 50% LDPE"), never the blend choice
+ * alone; any other resin as its label.
+ */
+export function resinText(
+  config: Pick<PublicConfigResponse, 'valueLists' | 'retiredValues'> | undefined,
+  resin: string | null | undefined,
+  blend: readonly { resin: string | null; pct: number | null }[] | null | undefined,
+): string | null {
+  return resinDisplayText(resin, blend, (code) => valueListLabel(config, 'resin', code) ?? code);
 }
 
 /** FB-12 (F-073): "Food › Snacks & Confections", or just the market when no sub-market is picked. */

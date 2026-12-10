@@ -74,10 +74,26 @@ export function intakeFactItems(
       label: 'PCR %',
       value: factLabel(lists, 'pcr_level', f.pcrLevel, f.pcrLevelOther),
     },
+    // FB-48 (N1209-01): "No" only when no colour is held (an older quote that keeps one was never asked).
+    ...(f.colorAdded || !f.colorType
+      ? [
+          {
+            id: 'color-added',
+            label: 'Colour added to the resin',
+            value: f.colorAdded ? 'Yes' : 'No',
+          },
+        ]
+      : []),
     {
       id: 'color',
-      label: 'Color',
+      label: 'Colour',
       value: factLabel(lists, 'color_type', f.colorType, f.colorDescription),
+    },
+    // FB-48 (N1209-03): the KAM's like item.
+    {
+      id: 'like-item',
+      label: 'Like item (from the KAM)',
+      value: f.likeItemRef ? <span data-testid="fact-like-item">{f.likeItemRef}</span> : null,
     },
     {
       id: 'additives',
@@ -184,6 +200,16 @@ export function intakeFactItems(
         </span>
       ) : null,
     },
+    // FB-49 (N1209-05): shown only for a distributor customer (the end user is then required).
+    ...(f.customerIsDistributor
+      ? [
+          {
+            id: 'customer-is-distributor',
+            label: 'Distributor',
+            value: <span data-testid="fact-customer-is-distributor">Yes</span>,
+          },
+        ]
+      : []),
     // FB-34 (N1201-02): who the product is for, and the distributor or filler (optional free text).
     {
       id: 'end-user',
@@ -248,6 +274,8 @@ export const INTAKE_FACT_FLAG_KEYS: Readonly<Record<string, string>> = {
   'resin-grade': 'resin_grade',
   pcr: 'pcr_level',
   color: 'color_type',
+  'color-added': 'color_added',
+  'like-item': 'like_item_ref',
   additives: 'additive',
   'product-family-other': 'product_family_other',
   'component-other': 'component_other',
@@ -260,6 +288,7 @@ export const INTAKE_FACT_FLAG_KEYS: Readonly<Record<string, string>> = {
   'quote-needed-by': 'quote_needed_by',
   'product-needed-by': 'product_needed_by',
   variants: 'quote_variants_note',
+  'customer-is-distributor': 'customer_is_distributor',
   'end-user': 'end_user_name',
   'distributor-or-filler': 'distributor_or_filler_name',
   'channel-conflict': 'no_channel_conflict_confirmed',

@@ -70,7 +70,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -324,7 +323,7 @@ describe('QuoteDetail.nextStep', () => {
         plantCode: 'AURORA',
         cavitation: 8,
         cycleTimeS: 14.5,
-        prelimCapitalUsd: 0,
+        costLines: [],
       }),
       200,
     );

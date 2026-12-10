@@ -162,4 +162,15 @@ export const PUBLIC_SETTING_KEYS = [
   // FB-42 (N1204-11; provisional, on): whether Finance opens the costing workbook (the Finance landing and
   // welcome card follow it, as the Quoting step and the payback notice do).
   'finance_reads_costing_workbook',
+  // FB-45 (N1208-01; provisional): which cost-line total the Engineering tab calls the budgetary capital
+  // estimate, so it can say whether customer-funded lines are included.
+  'budgetary_capital_basis',
+  // FB-46 (N1208-06; provisional): the longest "Like item reviewed" note, for the Engineering tab's field.
+  'eng_like_item_max_length',
+  // FB-48 (N1209-04; provisional, empty): the colour match form link beside a custom colour.
+  'color_match_form_url',
+  // FB-49 (N1209-05): the accounts treated as distributors (the wizard ticks and locks the box).
+  'intake_distributor_account_ids',
+  // FB-51 (N1209-06): the most resins in a blend (the wizard's row editor).
+  'intake_resin_blend_max_rows',
 ] as const;

@@ -77,7 +77,6 @@ async function prefill(sfOpportunityId: string): Promise<IntakeDraftData> {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -116,7 +115,7 @@ async function inQuoting(): Promise<string> {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 250_000,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
     }),
     200,
   );

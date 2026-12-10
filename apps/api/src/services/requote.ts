@@ -348,6 +348,12 @@ export class RequoteService {
             cycleTimeS: review?.cycleTimeS === undefined ? null : Number(review.cycleTimeS) || null,
             toolingNotes: review?.toolingNotes ?? null,
             capacitySignoffStatus: review?.capacitySignoffStatus ?? null,
+            // FB-46 (N1208-02, N1208-06)
+            colorLetdownPct:
+              review?.colorLetdownPct === undefined || review.colorLetdownPct === null
+                ? null
+                : Number(review.colorLetdownPct),
+            likeItemNote: review?.likeItemNote ?? null,
           };
         }),
         priceApproval: pricing

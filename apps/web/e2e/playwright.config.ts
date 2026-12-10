@@ -98,6 +98,16 @@ export default defineConfig({
         'fb40.spec.ts',
         // FB-44 (Dec 4 feedback): task links land on the section; the hand-off list; evidence first.
         'fb44.spec.ts',
+        // FB-45 and FB-46 (Dec 8 walkthroughs): capital from the cost lines; letdown, like item, MDPE.
+        'fb45-46.spec.ts',
+        // FB-48 (Dec 9 sessions): colour added, In-house / Custom colour, the like item, the form link.
+        'fb48.spec.ts',
+        // FB-49 (Dec 9 sessions): a distributor customer needs the end user.
+        'fb49.spec.ts',
+        // FB-50 (Dec 9 sessions): Pricing's engineering summary, every item side by side.
+        'fb50.spec.ts',
+        // FB-51 (Dec 9 sessions): a resin blend as percent-and-resin rows.
+        'fb51.spec.ts',
         // MCP-04 (P0-4): the wizard marks the answers an assistant filled.
         'mcp04.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
@@ -139,6 +149,14 @@ export default defineConfig({
       name: 'fb42-settings',
       testMatch: ['fb42.spec.ts'],
       dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings', 'fb38-flags'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
+      // FB-47 (N1208-07): the stalled-item reminders switched on, and one quote's stay moved back in the
+      // database. Global app settings, so it runs after every other project and puts each back.
+      name: 'fb47-reminders',
+      testMatch: ['fb47.spec.ts'],
+      dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings', 'fb38-flags', 'fb42-settings'],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
@@ -210,6 +228,11 @@ export default defineConfig({
         SF_WRITE_MODE: 'fake',
         SF_WRITE_FAKE_FAIL_FIRST: '1',
         SF_WRITE_INTERVAL_SECONDS: '2',
+        // FB-47: the stalled-item reminder job checks every 2 s (it stays off until fb47.spec.ts turns
+        // it on, and runs at most once a day per process).
+        STALLED_REMINDER_CHECK_SECONDS: '2',
+        // A retry gets a run of its own: every check, not once a day (refused in production).
+        STALLED_REMINDER_EVERY_CHECK: 'true',
       },
     },
     {

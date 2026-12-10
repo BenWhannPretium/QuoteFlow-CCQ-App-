@@ -111,6 +111,9 @@ async function request(sfOpportunityId: string): Promise<IntakeDraftData> {
     quoteNeededBy: addCalendarDays(today(), 60),
     description: 'Synthetic re-quote test',
     commentsForEngineering: 'Same tooling as the last quote',
+    // FB-49: the distributor flag and the end user are copied by a re-quote.
+    customerIsDistributor: true,
+    endUserName: 'Synthetic Retail Brand',
   };
 }
 
@@ -119,11 +122,19 @@ const item = (key: string, over: Partial<IntakeItemData> = {}): IntakeItemData =
   label: '16 oz bottle',
   productFamily: 'BOTTLE',
   components: ['CONTAINER'],
-  resin: 'HDPE',
+  // FB-51: a blend's rows are copied with the item.
+  resin: 'BLEND',
+  resinBlend: [
+    { resin: 'HDPE', pct: 50 },
+    { resin: 'LDPE', pct: 50 },
+  ],
   neckDiameter: '38',
   neckFinishType: '400',
   pcrLevel: '0',
-  colorType: 'NATURAL',
+  // FB-48: the colour box and the like item are copied with the item.
+  colorAdded: true,
+  colorType: 'IN_HOUSE',
+  likeItemRef: 'LIKE-REQ-001',
   heightMm: 180,
   widthOrDiameterMm: 65,
   depthMm: 65,
@@ -160,8 +171,11 @@ async function inCustomerDecision() {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 0,
+      costLines: [],
       toolingNotes: 'Reuse the 2025 mold base',
+      // FB-46 (N1208-02, N1208-06): shown read only on the re-quote's "From the expired quote" panel.
+      colorLetdownPct: 4.5,
+      likeItemNote: 'Bottle 1234, 16 oz round',
     }),
     200,
   );
@@ -348,6 +362,8 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       subMarket: 'FOOD_SNACKS',
       description: 'Synthetic re-quote test',
       commentsForEngineering: 'Same tooling as the last quote',
+      customerIsDistributor: true,
+      endUserName: 'Synthetic Retail Brand',
     });
     expect(draft.data.quoteNeededBy).toBeUndefined();
     expect(draft.data.items).toHaveLength(1);
@@ -356,7 +372,17 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       .from(schema.quoteItem)
       .where(eq(schema.quoteItem.quoteId, old.id));
     expect(draft.data.items![0]!.key).not.toBe(oldItem!.id);
-    expect(draft.data.items![0]).toMatchObject({ resin: 'HDPE', containerSize: '16 oz' });
+    expect(draft.data.items![0]).toMatchObject({
+      resin: 'BLEND',
+      resinBlend: [
+        { resin: 'HDPE', pct: 50 },
+        { resin: 'LDPE', pct: 50 },
+      ],
+      containerSize: '16 oz',
+      colorAdded: true,
+      colorType: 'IN_HOUSE',
+      likeItemRef: 'LIKE-REQ-001',
+    });
 
     // Starting again returns the same draft to its owner.
     const again = await requote(qn, { note: 'again' });
@@ -447,6 +473,16 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       cavitation: 8,
       cycleTimeS: 14.5,
       toolingNotes: 'Reuse the 2025 mold base',
+      colorLetdownPct: 4.5,
+      likeItemNote: 'Bottle 1234, 16 oz round',
+    });
+    // FB-46: a re-quote copies nothing of Engineering (FB-26), the two new fields included.
+    const freshReview = (await persona('eng-lead').get(`/api/v1/quotes/${newQn}`)).json<{
+      engineering: { review: { colorLetdownPct: unknown; likeItemNote: unknown } };
+    }>();
+    expect(freshReview.engineering.review).toMatchObject({
+      colorLetdownPct: null,
+      likeItemNote: null,
     });
     // FB-42 (N1204-11): capital readiness is commercial; Finance reads the panel without it.
     const finPanel = RequoteSourceResponse.parse(

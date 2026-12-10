@@ -16,6 +16,7 @@ import {
   parseTermsExceptionRoutes,
 } from '../commercial';
 import { parseAssignmentRules } from '../engineering/assignment-rules';
+import { parseBudgetaryCapitalBasis } from '../engineering/budgetary-capital';
 import { parseCapacityBasis } from '../engineering/capacity';
 import { parseCapacitySignoffMinEvidence } from '../engineering/capacity-evidence-rule';
 import { parseCapitalNeededAboveUsd } from '../engineering/capital-needed';
@@ -25,6 +26,7 @@ import {
   parseEngineeringCostLines,
   parseToolingMarkupDefaultPct,
 } from '../engineering/cost-estimate';
+import { parseLikeItemMaxLength } from '../engineering/intake-fields';
 import { parsePackOutRule } from '../engineering/pack-out';
 import {
   parseMachineTypeProcessMap,
@@ -42,6 +44,11 @@ import { parseAdditionalApprovals } from '../final-review/additional-approvals';
 import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
 import { parseFinalReviewHiddenWarnings } from '../final-review/warnings';
+import { COLOR_MATCH_FORM_URL_SETTING, parseColorMatchFormUrl } from '../intake/colour';
+import {
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+  intakeDistributorAccountIdsSchema,
+} from '../intake/distributor';
 import { intakeGuardrailsSchema } from '../intake/guardrails';
 import { intakeConfigSchema } from '../intake/intake';
 import {
@@ -51,6 +58,10 @@ import {
   parseQuoteItemsMax,
 } from '../intake/items';
 import { MIN_SPEC_KEYS } from '../intake/product-facts';
+import {
+  INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+  intakeResinBlendMaxRowsSchema,
+} from '../intake/resin-blend';
 import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
@@ -61,6 +72,18 @@ import {
   parseModelSummaryVisible,
 } from '../model-summary';
 import { COMMENT_EMAIL_COLLAPSE_MINUTES_MAX } from '../notifications/events';
+import {
+  STALLED_REMINDER_AFTER_DAYS_SETTING,
+  STALLED_REMINDER_HOUR_SETTING,
+  STALLED_REMINDER_MAX_SETTING,
+  STALLED_REMINDER_REPEAT_DAYS_SETTING,
+  STALLED_REMINDERS_ENABLED_SETTING,
+  parseStalledReminderAfterDays,
+  parseStalledReminderHour,
+  parseStalledReminderMax,
+  parseStalledReminderRepeatDays,
+  parseStalledRemindersEnabled,
+} from '../notifications/stalled';
 import {
   OFFER_MOLD_CHARGE_SOURCES,
   parseOfferMoldChargeSource,
@@ -502,6 +525,30 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'boolean',
     z_('intake_channel_conflict_check_enabled', z.boolean()),
   ),
+  // FB-48 (N1209-04; provisional, empty): the colour match form a custom colour links to.
+  spec(
+    COLOR_MATCH_FORM_URL_SETTING,
+    'intake',
+    'Colour match form link shown beside a custom colour (blank = not shown; https only)',
+    'text',
+    parseColorMatchFormUrl,
+  ),
+  // FB-49 (N1209-05; provisional, seeded []): the accounts treated as distributors (end user required).
+  spec(
+    INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+    'intake',
+    'Salesforce account ids Pretium treats as distributors: the intake then requires the end user, and the KAM cannot untick "The customer is a distributor" (empty = none listed)',
+    'json',
+    z_(INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING, intakeDistributorAccountIdsSchema),
+  ),
+  // FB-51 (N1209-06; provisional, seeded 4): the most resins in a "Blend of resins".
+  spec(
+    INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+    'intake',
+    'Most resins in a "Blend of resins" at intake (2 to 10; a blend needs at least two)',
+    'integer',
+    z_(INTAKE_RESIN_BLEND_MAX_ROWS_SETTING, intakeResinBlendMaxRowsSchema),
+  ),
   // FB-09 (F-019, D-016 default, provisional): cap for new edits of the packaging note.
   spec(
     'intake_free_text_max_length',
@@ -615,7 +662,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
   spec(
     'eng_copy_from_item_fields',
     'engineering',
-    'Multi-item quotes: the Solution fields "Copy from Item N" fills on item 2 and up (plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd; the process follows the machine type; empty = no button)',
+    'Multi-item quotes: the Solution fields "Copy from Item N" fills on item 2 and up (plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes; the process follows the machine type; empty = no button)',
     'json',
     z_('eng_copy_from_item_fields', engCopyFromItemFieldsSchema),
   ),
@@ -654,6 +701,22 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Markup on customer-funded tooling when none is noted on the item (%; 0 = no markup unless noted)',
     'number',
     notNull('tooling_markup_default_pct', parseToolingMarkupDefaultPct),
+  ),
+  // FB-45 (N1208-01, open decision 18; provisional): which cost-line total is the budgetary capital estimate.
+  spec(
+    'budgetary_capital_basis',
+    'engineering',
+    "Which total of the cost lines is the budgetary capital estimate: project_total (every line, customer-funded included) or net_cost (net cost to Pretium). Applies the next time an item's cost estimate is saved",
+    'text',
+    notNull('budgetary_capital_basis', parseBudgetaryCapitalBasis),
+  ),
+  // FB-46 (N1208-06; provisional): the like-item note's limit (the column allows 2000).
+  spec(
+    'eng_like_item_max_length',
+    'engineering',
+    'Longest "Like item reviewed" note on the Engineering tab (characters, 20 to 2000)',
+    'integer',
+    notNull('eng_like_item_max_length', parseLikeItemMaxLength),
   ),
   spec(
     'capital_readiness_on_outcome',
@@ -1047,6 +1110,42 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Capacity evidence rows each item needs before capacity can be approved (0 = no check)',
     'integer',
     notNull('capacity_signoff_min_evidence_per_item', parseCapacitySignoffMinEvidence),
+  ),
+  // FB-47 (N1208-07; provisional, seeded off): reminders for stalled items, in-app only.
+  spec(
+    STALLED_REMINDERS_ENABLED_SETTING,
+    'notifications',
+    'Remind whoever has the move when a quote has sat in its stage too long (in-app only; off = no reminders)',
+    'boolean',
+    notNull(STALLED_REMINDERS_ENABLED_SETTING, parseStalledRemindersEnabled),
+  ),
+  spec(
+    STALLED_REMINDER_AFTER_DAYS_SETTING,
+    'notifications',
+    'Business days in a stage before the first reminder, by stage key (a stage not listed is never reminded)',
+    'numberMap',
+    notNull(STALLED_REMINDER_AFTER_DAYS_SETTING, parseStalledReminderAfterDays),
+  ),
+  spec(
+    STALLED_REMINDER_REPEAT_DAYS_SETTING,
+    'notifications',
+    'Business days between reminders for the same quote and stage',
+    'integer',
+    notNull(STALLED_REMINDER_REPEAT_DAYS_SETTING, parseStalledReminderRepeatDays),
+  ),
+  spec(
+    STALLED_REMINDER_MAX_SETTING,
+    'notifications',
+    'Most reminders for one quote in one stage',
+    'integer',
+    notNull(STALLED_REMINDER_MAX_SETTING, parseStalledReminderMax),
+  ),
+  spec(
+    STALLED_REMINDER_HOUR_SETTING,
+    'notifications',
+    'Hour of the day (US Central, 0 to 23) the daily reminder run starts',
+    'integer',
+    notNull(STALLED_REMINDER_HOUR_SETTING, parseStalledReminderHour),
   ),
 ];
 

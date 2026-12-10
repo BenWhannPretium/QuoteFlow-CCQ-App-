@@ -74,8 +74,9 @@ async function fillCustomerAndProduct(
   await selectIfEditable(page, 'intake-neck-diameter', '38 mm');
   await selectIfEditable(page, 'intake-neck-finish-type', '400');
   await page.locator('#intake-neck-special-feature').selectOption({ label: 'Tamper Evident' });
-  // F-023: Custom color reveals its description.
-  await page.locator('#intake-color-type').selectOption({ label: 'Custom color' });
+  // F-023: Custom colour reveals its description. FB-48: asked once "Colour is added" is ticked.
+  await page.locator('#intake-color-added').check();
+  await page.locator('#intake-color-type').selectOption({ label: 'Custom colour' });
   await page.locator('#intake-color-description').fill('Pantone 286 C blue');
   await page.locator('#intake-additives').fill('UV inhibitor');
   // F-013: Decoration reveals its type and print colors. FB-24 (N17-02): several types at once.

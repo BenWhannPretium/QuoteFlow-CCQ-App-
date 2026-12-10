@@ -123,6 +123,21 @@ const productShapeOf = (kinds: FieldKinds) => ({
   resinCustomerSpecified: z.boolean().optional(),
   /** e.g. "LyondellBasell Pro-fax 6331". */
   resinGrade: text(120),
+  /**
+   * FB-51 (N1209-06, provisional): while the resin is a blend (value-list meta `blend`, seeded BLEND),
+   * one row per resin: a resin code from the Resin list (not a blend, not Other) and a whole percent.
+   * Two rows or more, at most `intake_resin_blend_max_rows`, each resin once, totalling 100 (checked by
+   * the domain). A draft may hold an unfinished row (null resin or percent). Cleared for any other resin.
+   */
+  resinBlend: z
+    .array(
+      z.object({
+        resin: z.string().trim().max(60).nullable(),
+        pct: z.number().int().min(0).max(100).nullable(),
+      }),
+    )
+    .max(10)
+    .optional(),
   /** FB-02 (F-055): pcr_level code (0% / Virgin, 25, 30, 50, 100 %, Other; provisional). */
   pcrLevel: text(60),
   /** FB-09 (Danielle Leu): the customer-specified PCR level; required at submit while PCR is Other. */
@@ -140,9 +155,24 @@ const productShapeOf = (kinds: FieldKinds) => ({
   /** Optional. */
   neckSpecialFeature: text(60),
   neckSpecialFeatureCustom: text(120),
-  /** FB-02 (F-023): color_type code (Natural / Custom color); Custom needs `colorDescription`. */
+  /**
+   * FB-48 (N1209-01): "Colour is added to the resin" (a colorant is mixed in, so Pricing costs it). The
+   * colour choice applies only while it is ticked; unticking clears `colorType` and `colorDescription`
+   * (never `likeItemRef`). Old items are never inferred: they read false and keep their colour.
+   */
+  colorAdded: z.boolean().optional(),
+  /**
+   * FB-02 (F-023): color_type code. FB-48 (N1209-02): In-house colour or Custom colour (a retired Natural /
+   * Stock white / Stock black stays readable on old items). Custom needs `colorDescription`.
+   */
   colorType: text(60),
   colorDescription: text(120),
+  /**
+   * FB-48 (N1209-03): the like item, an item Pretium already makes that is closest in size and colour
+   * (its Salesforce item number, or a name). Optional, except required for an in-house colour (value-list
+   * meta `likeItem`). Engineering may record a closer one; the KAM's stays as entered.
+   */
+  likeItemRef: text(60),
   /** FB-02 (F-023): optional short note on additives. FB-09: required, as the customer-specified additive, while the additive is Other. */
   additives: text(200),
   packagingType: text(60),
@@ -259,6 +289,12 @@ const draftDataOf = (kinds: FieldKinds) =>
      */
     endUserName: text(2000),
     distributorOrFillerName: text(2000),
+    /**
+     * FB-49 (N1209-05, provisional): "The customer is a distributor". While true the end user is
+     * required at submit. An account on `intake_distributor_account_ids` is a distributor whatever this
+     * says (the server stores true).
+     */
+    customerIsDistributor: z.boolean().optional(),
     /** FB-02 (F-017, D-012): the ship / fill destination; city and state are required (config). */
     shipTo: IntakeAddress.nullable().optional(),
     /** The customer default the ship-to was pre-filled from. Kept when the KAM changes the ship-to. */
@@ -778,6 +814,8 @@ export function intakeItemValues(item: IntakeItemData, hasDrawingAttachment?: bo
     resin: item.resin ?? null,
     resin_customer_specified: item.resinCustomerSpecified ?? false,
     resin_grade: blank(item.resinGrade),
+    // FB-51 (N1209-06): the blend rows (checked only while the resin is a blend).
+    resin_blend: item.resinBlend ?? [],
     pcr_level: item.pcrLevel ?? null,
     pcr_level_other: blank(item.pcrLevelOther),
     additive: item.additive ?? null,
@@ -787,8 +825,11 @@ export function intakeItemValues(item: IntakeItemData, hasDrawingAttachment?: bo
     neck_finish_type_custom: blank(item.neckFinishTypeCustom),
     neck_special_feature: item.neckSpecialFeature ?? null,
     neck_special_feature_custom: blank(item.neckSpecialFeatureCustom),
+    // FB-48 (N1209-01, N1209-03): an absent box reads as not ticked; a blank like item is null.
+    color_added: item.colorAdded ?? false,
     color_type: item.colorType ?? null,
     color_description: blank(item.colorDescription),
+    like_item_ref: blank(item.likeItemRef),
     additives: blank(item.additives),
     liner_spec: blank(item.linerSpec),
     labels_purchased_by: item.labelsPurchasedBy ?? null,
@@ -842,6 +883,8 @@ export function intakeValues(
     // FB-34 (N1201-02): optional free text; a blank is null.
     end_user_name: blank(data.endUserName),
     distributor_or_filler_name: blank(data.distributorOrFillerName),
+    // FB-49 (N1209-05): the KAM's box (a listed account is a distributor anyway).
+    customer_is_distributor: data.customerIsDistributor === true,
     request_class: data.requestClass ?? null,
     concept_assumptions: blank(data.conceptAssumptions),
     market: data.market ?? null,

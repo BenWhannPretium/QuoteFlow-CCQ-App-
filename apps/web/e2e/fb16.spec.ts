@@ -44,8 +44,8 @@ async function inEngineering(request: Parameters<typeof submitQuote>[0]) {
     machineType: 'EBM',
     cavitation: 8,
     cycleTimeS: 14.5,
-    // FB-17 (W13-22): the engineer's part includes the capital figure; $0 means no capital is needed.
-    prelimCapitalUsd: 0,
+    // FB-45: the engineer's part includes the saved cost estimate; an empty one is $0, no capital needed.
+    costLines: [],
   });
   return { quoteNumber, call, engineer, scheduler };
 }

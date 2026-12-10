@@ -76,6 +76,25 @@ import {
   HANDOFF_NPI_ASSIGNEE_ROLES_SETTING,
   CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED,
   CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
+  BUDGETARY_CAPITAL_BASIS_SEED,
+  BUDGETARY_CAPITAL_BASIS_SETTING,
+  ENG_LIKE_ITEM_MAX_LENGTH_SEED,
+  ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
+  STALLED_REMINDER_AFTER_DAYS_SEED,
+  STALLED_REMINDER_AFTER_DAYS_SETTING,
+  STALLED_REMINDER_HOUR_SEED,
+  STALLED_REMINDER_HOUR_SETTING,
+  STALLED_REMINDER_MAX_SEED,
+  STALLED_REMINDER_MAX_SETTING,
+  STALLED_REMINDER_REPEAT_DAYS_SEED,
+  STALLED_REMINDER_REPEAT_DAYS_SETTING,
+  STALLED_REMINDERS_ENABLED_SETTING,
+  COLOR_MATCH_FORM_URL_SEED,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+  INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+  INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+  COLOR_MATCH_FORM_URL_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -265,6 +284,9 @@ export const STOCK_HOLD_HELP_FB24 =
   'Holding bottles for a customer for a long time costs Pretium money, so Pricing needs to know. Say for how long if you know.';
 
 /** "Why we ask", one line per intake field (keys are the snake_case intake field names). */
+/** FB-46 (N1208-05, Dec 8 walkthroughs): depth is unclear for a round item. */
+export const DEPTH_HELP_FB46 = 'For a round item, enter the diameter.';
+
 export const INTAKE_FIELD_HELP: Record<string, string> = {
   sf_opportunity_id:
     'Every Commercial Capital Quote (CCQ) starts from a Salesforce opportunity, so pipeline and outcomes stay linked.',
@@ -299,7 +321,11 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   // FB-15 (W13-11, Bailey Schmitt): the Midas name for Spirits & Mixers.
   sub_market:
     'Pick the closest sub-market. It sets the strategic-fit score. Beverage › Spirits & Mixers covers alcoholic drinks (Midas calls it Alcoholic).',
-  resin: 'Resin decides the process, the machine and much of the cost.',
+  // FB-51 (N1209-06): the blend choice and its rows.
+  resin:
+    'Resin decides the process, the machine and much of the cost. Pick Blend of resins only when the resin is a mix of resins.',
+  resin_blend:
+    'Use this only when the resin is a mix of resins. Enter each resin and its share. PCR is chosen separately below.',
   neck_finish: 'The neck finish is one of the details Engineering most often has to chase.',
   neck_diameter:
     'Neck diameter in mm. Pick Custom and describe it if it is not on the list. Engineering most often has to chase the neck.',
@@ -315,16 +341,25 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   pcr_level_other: 'Required when PCR is Other: the PCR level the customer asked for.',
   additive:
     'Anything added to the resin, from the standard list. Pick Other for a specialty additive.',
+  // FB-48 (N1209-01 to N1209-03): the colour box, the two choices and the like item.
   color_type:
-    'Color and additives drive material cost. Describe a custom color. A stock color is the colorant Pretium uses for its stock items at that plant.',
+    'In-house colour: a colour Pretium already runs; give the like item so Pricing can read its colour cost. Custom colour: describe it and fill in the colour match form.',
+  color_added:
+    'Tick this when a colorant is mixed in, so Pricing costs it. Leave it clear when the resin is already that colour or natural.',
+  like_item_ref:
+    'An item we already make that is closest to this one in size and colour. Use the item number from Salesforce, or the name if you do not have it.',
   additives:
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
   // FB-34 (N1201-02, provisional): migration 0060 adds these where the key is absent.
+  // FB-49 (N1209-05): "Optional." became "Required when the customer is a distributor." (migration 0076).
   end_user_name:
-    'The brand or company the product is for, when that is not the customer (for example a retail brand). Optional.',
+    'The brand or company the product is for, when that is not the customer (for example a retail brand). Required when the customer is a distributor.',
   distributor_or_filler_name:
     'Who the customer buys through, or who fills the product, when that applies. Optional.',
+  // FB-49 (N1209-05, provisional): migration 0076 adds it where the key is absent.
+  customer_is_distributor:
+    'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
   packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
@@ -339,6 +374,8 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   description: 'Anything else about the request, in your own words.',
   drawing_status:
     'A drawing is the fastest way to an accurate quote. Without a bottle or competitor drawing attached, the minimum spec is required.',
+  // FB-46 (N1208-05): the help under Depth. Migration 0074 adds it where the key is absent.
+  depth_mm: DEPTH_HELP_FB46,
   dimensions:
     'Height, width or diameter, depth and gram weight. Required (with neck, resin and color) when no drawing is attached; the red asterisks go away once a drawing is attached.',
   modify_existing_mold:
@@ -453,7 +490,10 @@ export const FB39_SETTINGS: readonly { key: string; value: unknown; description:
  * multi-item quote. Provisional: waits on Jim Zweifel. Existing environments get the same row and words
  * from the FB-43 migration.
  */
-export const ENG_COPY_FROM_ITEM_DESCRIPTION = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd. The process is derived from the machine type, so it follows. An empty list hides the button. Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
+/** The FB-43 wording, as migration 0065 inserted it (before FB-45 took the budgetary capital estimate out). */
+export const ENG_COPY_FROM_ITEM_DESCRIPTION_FB43 = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes, prelim_capital_usd. The process is derived from the machine type, so it follows. An empty list hides the button. Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
+/** FB-45: migration 0074 writes the same words on a row nobody has edited. */
+export const ENG_COPY_FROM_ITEM_DESCRIPTION = `FB-43 (N1204-20): on a quote with more than one item, the Engineering tab's Solution card offers "Copy from Item N" on item 2 and up. It fills these fields from the chosen item into the form, unsaved, for the engineer to check and save; a field that already holds something else is overwritten only when the engineer confirms. Allowed: plant_code, machine_type, machine_platform, cavitation, cycle_time_s, tooling_notes. The process is derived from the machine type, so it follows. An empty list hides the button. FB-45: the budgetary capital estimate is no longer copied (it is calculated from each item's own cost lines). Provisional: waits on Jim Zweifel to say which fields are usually the same across items.`;
 export const FB43_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: ENG_COPY_FROM_ITEM_SETTING,
@@ -540,6 +580,105 @@ export const FB44_SETTINGS: readonly { key: string; value: unknown; description:
     key: CAPACITY_SIGNOFF_MIN_EVIDENCE_SETTING,
     value: CAPACITY_SIGNOFF_MIN_EVIDENCE_SEED,
     description: CAPACITY_SIGNOFF_MIN_EVIDENCE_DESCRIPTION,
+  },
+];
+
+/** FB-45 (N1208-01, decision 18): migration 0074 inserts the same row. */
+export const BUDGETARY_CAPITAL_BASIS_DESCRIPTION =
+  'FB-45 (N1208-01, open decision 18): which total of an item\'s cost lines is its budgetary capital estimate. The estimate is no longer typed: the server writes it every time the item\'s cost estimate is saved (a save with every line blank writes $0, "no capital or tooling needed"), and capital needed, capital readiness, the approver tier, the priority score and the quote list read it as before. project_total (seed): every cost line, customer-funded lines (molds, freight, start-up, tariffs) included. net_cost: the net cost to Pretium, customer-funded lines left out. A change applies to an item the next time its cost estimate is saved. Provisional: waits on Bailey Schmitt and Gemma Cebolla.';
+export const FB45_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: BUDGETARY_CAPITAL_BASIS_SETTING,
+    value: BUDGETARY_CAPITAL_BASIS_SEED,
+    description: BUDGETARY_CAPITAL_BASIS_DESCRIPTION,
+  },
+];
+
+export const ENG_LIKE_ITEM_MAX_LENGTH_DESCRIPTION =
+  'FB-46 (N1208-06): the longest "Like item reviewed" note on the Engineering tab (characters, 20 to 2000). Optional field, no gate rule. Provisional: who owns the like-item check, and whether it becomes a lookup of Salesforce products, waits on Bailey Schmitt and a session with the sales-operations lead.';
+export const FB46_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
+    value: ENG_LIKE_ITEM_MAX_LENGTH_SEED,
+    description: ENG_LIKE_ITEM_MAX_LENGTH_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-47 (N1208-07; Dec 8 walkthroughs, provisional, seeded off): reminders for stalled items, in-app only.
+ * The cadence is Bailey Schmitt's and Ben Whann's to set; the day counts are placeholders. Existing
+ * environments get the same rows and words from FB-47's migration.
+ */
+export const STALLED_REMINDERS_ENABLED_DESCRIPTION =
+  'FB-47 (N1208-07): when on, a daily job reminds whoever has the move on a quote (the assigned engineer, production scheduler or pricer, the KAM, or where nobody is assigned the people who hold the role that assigns or decides) once the quote has been in its stage longer than stalled_reminder_after_days. In-app only, never emailed. Quotes on hold, closed or waiting on the customer are never reminded about. Off = nothing is sent or written. Seeded off: provisional until Bailey Schmitt and Ben Whann set the cadence.';
+export const STALLED_REMINDER_AFTER_DAYS_DESCRIPTION =
+  'FB-47 (N1208-07): business days (weekdays, US Central) a quote may sit in each stage, by stage key, before its first reminder. A stage not listed is never reminded about. PLACEHOLDERS, set on the slow side: the only input is how the ERF ran (N1209-16: the sales leader qualified within about a day; engineering review in under seven days, about five business days). Bailey Schmitt will set the real numbers from the launch data. Provisional.';
+export const STALLED_REMINDER_REPEAT_DAYS_DESCRIPTION =
+  'FB-47 (N1208-07): business days between reminders for the same quote in the same stage. A new stage starts the count again. Placeholder (3); provisional, waits on Bailey Schmitt.';
+export const STALLED_REMINDER_MAX_DESCRIPTION =
+  'FB-47 (N1208-07): the most reminders for one quote in one stage; after that the job stops reminding until the quote moves. Placeholder (3); provisional, waits on Bailey Schmitt.';
+export const STALLED_REMINDER_HOUR_DESCRIPTION =
+  'FB-47 (N1208-07): the hour of the day (US Central, 0 to 23) the daily reminder run starts. It runs once a day from this hour. Placeholder (6, before the 7:00 to-qualify digest); provisional.';
+export const FB47_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: STALLED_REMINDERS_ENABLED_SETTING,
+    value: false,
+    description: STALLED_REMINDERS_ENABLED_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_AFTER_DAYS_SETTING,
+    value: { ...STALLED_REMINDER_AFTER_DAYS_SEED },
+    description: STALLED_REMINDER_AFTER_DAYS_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_REPEAT_DAYS_SETTING,
+    value: STALLED_REMINDER_REPEAT_DAYS_SEED,
+    description: STALLED_REMINDER_REPEAT_DAYS_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_MAX_SETTING,
+    value: STALLED_REMINDER_MAX_SEED,
+    description: STALLED_REMINDER_MAX_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_HOUR_SETTING,
+    value: STALLED_REMINDER_HOUR_SEED,
+    description: STALLED_REMINDER_HOUR_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-48 (N1209-04; Cait Catanzaro, Bailey Schmitt, Dec 9 pricing walkthrough): the colour match form link.
+ * Existing environments get the same row and words from the bundle's migration.
+ */
+export const COLOR_MATCH_FORM_URL_DESCRIPTION =
+  'FB-48 (N1209-04): the colour match form a KAM fills in for a custom colour: the Power Portal link Salesforce already shows when its custom-colour box is ticked. Empty or an https URL. While set, the intake shows "Fill in the colour match form" (opens in a new tab) beside a custom colour; while empty it shows only "Pricing uses it to cost the custom colour." The link is never put in a notification or a PDF. Provisional and empty: waits on Cait Catanzaro to send the link.';
+export const FB48_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: COLOR_MATCH_FORM_URL_SETTING,
+    value: COLOR_MATCH_FORM_URL_SEED,
+    description: COLOR_MATCH_FORM_URL_DESCRIPTION,
+  },
+];
+
+export const INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION =
+  'FB-49 (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt): the Salesforce account ids (15 or 18 characters) Pretium treats as distributors. For a listed account the intake ticks "The customer is a distributor" and the KAM cannot untick it; while a customer is a distributor the end user is required at submit, so Pretium does not quote its own direct business, or another distributor\'s, through a distributor. Any other customer can be marked by the KAM. Empty = no account listed (only the KAM\'s box). Provisional and empty: waits on Lawrence Monroe and Bailey Schmitt for the list; later this may come from Salesforce (an account type), if the Salesforce owner confirms one exists.';
+export const FB49_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
+    value: [...INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SEED],
+    description: INTAKE_DISTRIBUTOR_ACCOUNT_IDS_DESCRIPTION,
+  },
+];
+
+/** FB-51 (N1209-06): the most resins in a blend. */
+export const INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION =
+  'FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann): the most rows (resins) a "Blend of resins" may have at intake. A blend needs two rows or more, each a resin from the Resin list (not a blend choice, not Other) with a whole percent, totalling 100. Whole number from 2 to 10. Provisional: Bailey Schmitt confirms four.';
+export const FB51_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
+    value: INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
+    description: INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION,
   },
 ];
 
@@ -1112,6 +1251,15 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB42_SETTINGS,
   // ── FB-44 (N1204-27): capacity evidence before a capacity approval. Provisional, 1; migration 0069.
   ...FB44_SETTINGS,
+  // ── FB-45 (N1208-01): which cost-line total is the budgetary capital estimate. Provisional; 0074.
+  ...FB45_SETTINGS,
+  ...FB46_SETTINGS,
+  // ── FB-47 (N1208-07): reminders for stalled items. Provisional, OFF; existing environments get them from 0075.
+  ...FB47_SETTINGS,
+  // ── FB-48 (N1209-04): the colour match form link. Provisional, empty; the FB-48 to FB-51 migration.
+  ...FB48_SETTINGS,
+  ...FB49_SETTINGS,
+  ...FB51_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

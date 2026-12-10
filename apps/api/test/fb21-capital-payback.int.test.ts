@@ -75,7 +75,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
     depthMm: 65,
@@ -119,7 +118,8 @@ async function engineered(qn: string, prelimCapitalUsd: number) {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd,
+      costLines:
+        prelimCapitalUsd > 0 ? [{ lineKey: 'unit_mold', amountUsd: prelimCapitalUsd }] : [],
     }),
     200,
   );

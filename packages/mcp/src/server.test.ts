@@ -170,7 +170,7 @@ describe('get_intake_schema', () => {
     expect(sources.kinds.map((k) => k.code)).toEqual(['email', 'drawing']);
     expect(sources.answers.resin).toEqual({
       where: 'item',
-      fields: ['resin', 'resinCustomerSpecified'],
+      fields: ['resin', 'resinCustomerSpecified', 'resinBlend'],
     });
     expect(sources.answers.market).toEqual({ where: 'request', fields: ['market'] });
     expect(sources.answers.no_channel_conflict_confirmed).toBeUndefined();

@@ -31,7 +31,19 @@ const ADDED_BY_FB42 = new Set([
   'priceTableHidden',
   // FB-44 (N1204-27): a new contract key (why approving capacity is disabled), set aside on purpose.
   'capacityApproveBlockedReason',
+  // FB-48 (N1209-02, N1209-03): the colour-added box, the like item and the item's colour label.
+  'colorAdded',
+  'likeItemRef',
+  'colorLabel',
+  // FB-49 (N1209-05): the distributor flag in the intake facts.
+  'customerIsDistributor',
+  // FB-50 (N1209-07): the item's PCR level as words, for Pricing's engineering summary.
+  'pcrLabel',
+  // FB-51 (N1209-06): the resin blend rows in the intake facts.
+  'resinBlend',
 ]);
+/** FB-48 (N1209-01, N1209-03): two product facts added to the Engineering tab, set aside likewise. */
+const FACTS_ADDED_BY_FB48 = new Set(['color_added', 'like_item']);
 const ROLES_READ: Role[] = ['PricingLead', 'KAM'];
 
 let db: DbClient;
@@ -62,7 +74,16 @@ function normalize(body: unknown): unknown {
   ) as unknown;
   const drop = (v: unknown): unknown =>
     Array.isArray(v)
-      ? v.map(drop)
+      ? v
+          .filter(
+            (e) =>
+              !(
+                e &&
+                typeof e === 'object' &&
+                FACTS_ADDED_BY_FB48.has((e as { key?: string }).key ?? '')
+              ),
+          )
+          .map(drop)
       : v && typeof v === 'object'
         ? Object.fromEntries(
             Object.entries(v)
@@ -103,6 +124,8 @@ async function prefill(sfOpportunityId: string) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
+    // FB-48 retired Natural; the beforeAll reactivates it (as an Admin can) so the baseline stands.
+    colorAdded: true,
     colorType: 'NATURAL',
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -139,7 +162,7 @@ async function throughG3(): Promise<string> {
       plantCode: 'AURORA',
       cavitation: 8,
       cycleTimeS: 14.5,
-      prelimCapitalUsd: 250_000,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 250_000 }],
     }),
     200,
   );
@@ -194,6 +217,9 @@ beforeAll(async () => {
     now: () => clock,
   });
   await app.ready();
+  await db.db.execute(
+    sql`update value_list set active = true where list_key = 'color_type' and code = 'NATURAL'`,
+  );
   const rows = await db.db.execute<{ id: string }>(sql`
     select s.sf_opportunity_id as id from sf_opportunity_snapshot s
     where not s.is_closed and s.account_id is not null

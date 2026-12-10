@@ -132,6 +132,17 @@ Added 2026-11-19 (FB-26, N17-31, N17-30). Bailey prepares `<CCQ-EXPIRING-1>`: a 
 | 48 | On an expired quote of your team, click **Start a linked re-quote**, give the reason and the note. | A re-quote draft opens for you. When you submit it, the new quote's KAM is still the old quote's KAM (not you). | | |
 | 49 | When several sales leaders cover one account, who should hear about its expiring quotes? | Write the answer in Notes for Bailey. | | |
 
+## Part H: FB-47 checks (stalled-item reminders, 2026-12-10)
+
+Added 2026-12-10 (FB-47, N1209-16). The reminders are **off** unless an Admin has switched on `stalled_reminders_enabled` for the session. Bailey prepares `<CCQ-STALLED-1>`: a quote waiting at G1 for longer than `stalled_reminder_after_days` for Intake (2 business days in the seed).
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 50 | The morning after the reminders are switched on (after 6:00 AM Central), click the bell. | One notice: "<CCQ-STALLED-1> has been with you for <n> business days: qualify quote." Under it: "In Intake since <date>. Reminder 1 of 3." No email is sent for it. A quote waiting on someone else (an engineer, the KAM) does not remind you. | | |
+| 51 | Click the notice. | The quote opens. Nothing on it has changed: the reminder never moves a quote. | | |
+| 52 | Check the bell later the same day, and again 3 business days later if the quote is still waiting. | No second notice the same day. The next one says "Reminder 2 of 3"; after the third there are no more for this stay. Qualifying the quote stops them. | | |
+| 53 | How many business days should a quote wait at each stage before the person is reminded, and should a quote waiting on the customer or on hold be left out? | Write the answer in Notes for Bailey. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

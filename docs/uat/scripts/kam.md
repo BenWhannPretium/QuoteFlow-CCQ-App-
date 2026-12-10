@@ -57,7 +57,7 @@ Stage, gate, outcome and reason-code labels are configuration and still provisio
 |---|---|---|---|---|
 | 5 | Click **New intake**. | Page **New intake**. Step 1 of 4, **Opportunity**. A search box **Find the Salesforce opportunity**, with **Mine** selected. | | |
 | 6 | Type part of the name of `<SF-OPP-1 chosen by Bailey>`. | Its card shows the name, account, **Amount**, **Close**, **SF stage** and **Owner**. They match Salesforce. | | |
-| 7 | Click **Use this opportunity**. | Step 2, **Customer & destination**. The customer is the Salesforce Account on the opportunity, shown read-only. There is no new-customer form and nothing to type about the customer. One checkbox: **Not yet a Pretium customer (no ERP account)**, unticked for an existing customer. FB-34: two optional fields, **End user** and **Distributor or filler**, each with a short help line; leaving them blank is fine. | | |
+| 7 | Click **Use this opportunity**. | Step 2, **Customer & destination**. The customer is the Salesforce Account on the opportunity, shown read-only. There is no new-customer form and nothing to type about the customer. One checkbox: **Not yet a Pretium customer (no ERP account)**, unticked for an existing customer. FB-34: two optional fields, **End user** and **Distributor or filler**, each with a short help line; leaving them blank is fine. FB-49: a box **The customer is a distributor**, unticked for this customer. | | |
 | 8 | Look at **Ship / fill destination**. Read the line under the stepper. | It shows the default address with the label from Salesforce. **City** and **State** are required. A **Change destination** button is there. FB-15: the line reads "\* Required to submit", and required fields have a red **\*** before their label. If Salesforce has no city or state for this address, a **City** or **State / region** box shows under it: fill it; no reason is asked for filling a blank. | | |
 | 9 | Click **Next**. On step 3 (**Request & items**) read **Request**, **Items**, **Product** and **Packaging**. Fill **Request class**, **Product family**, **Container size**, **Market**, **Components** and **Packaging type**. | FB-19: **Items** shows one item ("1 item"); this quote stays a one-item quote, and the item fields below it are the product's. **Request class** lists **Commercial Capital Quote (CCQ): new business that needs engineering or capital**, **Concept / innovation**, and three classes that are handled elsewhere (**Stock / stock-plus**, **Price inquiry / RFP check**, **Other capital**): only the first two can be submitted (step 29). Each field has a one-line "why we ask" help. Nothing asks you to pick a plant, an engineer or a priority. | | |
 | 9a | Open the **Market** list. | Eight markets: Food, Beverage, Nutrition & Wellness, OTC Health, Clinical, Personal Care, Home Care, Auto & Commercial Chemical. The five old ones (Nutrition/Supplements, Household Chemical, Pharma/Health, Industrial/Chemical, Pet) are not offered. | | |
@@ -70,8 +70,8 @@ Stage, gate, outcome and reason-code labels are configuration and still provisio
 | 10c | Set **Additive** to **Other**. Look at the list first. Leave the note empty and go to step 4, then type `UV inhibitor, grade and supplier`. Then pick **UV**. | The list reads None, UV, Barrier, Antistat, Impact Modifier, Other. For **Other** the note is called **Customer-specified additive**, is required (**Additives is required** under **Needed before you can submit**) and stops at 200 characters. For any other additive the note is **Additives** and optional, and it keeps your text. | | |
 | 10d | With **Other** picked for resin, PCR and additive and their boxes filled, finish the intake, **Submit to CCQ** and open the quote → **Overview** → **Intake**. | **Resin** reads "Other". **Customer-specified resin**, **PCR %** and **Additives** show what you typed. Engineering and Pricing see the same (engineering.md steps 62–64). A draft saved with an empty box still saves: it only blocks the submit. | | |
 | 10e | Is Danielle Leu's "Other" rule easy to follow? Is anything you quote often missing from the resin, PCR or additive list? | Write the answer in Notes. (The resin list is approved. The PCR and additive lists are provisional until Engineering and Supply Chain confirm.) | | |
-| 11 | Set **Color** to a custom color. Pick an **Additive** and fill **Additives** (see step 10c). Tick **Decoration** under **Components**. Tick **Silk screen** and **Other** under **Decoration types**. | The custom color asks for a description. **Decoration types** (checkboxes, FB-24: several at once) and **Number of print colors** appear and are required. FB-15: **Other** decoration opens **Describe the decoration** (required). The **Additive** list also has **Fluorination** (provisional). | | |
-| 11a | FB-15: with **Resin** HDPE or PP, open **Color**. Then change **Resin** to PET. | **Stock white** and **Stock black** are offered for HDPE and PP (help: "A stock color is the colorant Pretium uses for its stock items at that plant."). With PET they are not offered; if one was picked, it is cleared with a note "Color cleared: … is not offered for PET." | | |
+| 11 | Tick **Colour is added to the resin** and set **Colour** to **Custom colour** (FB-48). Pick an **Additive** and fill **Additives** (see step 10c). Tick **Decoration** under **Components**. Tick **Silk screen** and **Other** under **Decoration types**. | The custom colour asks for a description (FB-48: and shows the colour match form line). **Decoration types** (checkboxes, FB-24: several at once) and **Number of print colors** appear and are required. FB-15: **Other** decoration opens **Describe the decoration** (required). The **Additive** list also has **Fluorination** (provisional). | | |
+| 11a | FB-48 (replaces the FB-15 stock colours): tick **Colour is added to the resin** and open **Colour**. | Two choices only: **In-house colour** and **Custom colour**. Natural, Stock white and Stock black are no longer offered (an older quote still shows its colour). | | |
 | 12 | Look at the labels of **Height (mm)**, **Width or diameter (mm)**, **Depth (mm)**, **Gram weight (g)** and the neck fields before step 14 (no drawing yet). Fill **Height (mm)**, **Width or diameter (mm)**, **Depth (mm)** and **Gram weight (g)**. Fill **Estimated annual volume (units)** and **Estimated annual revenue (USD)**. | The numbers are accepted. A volume that looks like a placeholder (for example 1,000,000) asks you to confirm it is the real annual volume. FB-15: while no drawing is attached they carry the red **\*** (they are the minimum spec); once a drawing is attached the asterisks go away. | | |
 | 13 | Look at the dates. Fill **Quote needed by** and **Product needed by (best estimate of launch need)**. Optionally fill **Quote variants requested**. | **Salesforce close date (updates with Salesforce)** is shown read-only: you cannot type it. The two needed-by dates are yours and required. The variants note stops at its character limit. | | |
 | 13a | Still on step 3, find **Commercial inputs for Pricing** and the **Customer bid / RFP reference (if the customer gave one)** under **Request**. Pick **Payment terms the customer requests**: first **Net 30**, then **Net 60**. | **Net 30** shows no flag. **Net 60** shows **Non-standard: Pricing will review**. **Other** asks for a short description. | | |
@@ -316,7 +316,7 @@ Added for the Nov 19 feedback (N19-04, Sarah Brennan). The Color hint is **off**
 | 138 | **New intake**, pick an opportunity that has a Salesforce product, go to step 3. Read **Item name** under **Item**. | It is filled with the Salesforce product's name (else its size) and carries **from Salesforce** and "Change it here if it is wrong. Salesforce is not updated." | | |
 | 139 | Type your own item name. Read the line under it. Click **Use the Salesforce value**. | The line says what Salesforce has and offers the way back; the click puts the Salesforce name back. | | |
 | 140 | Go back to step 1, pick the same opportunity again (or another), return to step 3 with an item name you typed yourself. | Your typed name is still there; Salesforce does not replace it. | | |
-| 141 | (Admin turns the setting on first.) On step 3 under **Color** for an opportunity whose Salesforce **Color** is "Natural". | "Color in Salesforce says "Natural"." and a **Use this** button; nothing is chosen for you. **Use this** picks Natural, tags it **from Salesforce** and offers the way back. With the setting off, or a Salesforce color that is not on the list, there is no hint. | | |
+| 141 | (Admin turns the setting on first.) On step 3 for an opportunity whose Salesforce **Color** is "Natural"; then tick **Colour is added to the resin**. | FB-48: no hint, ticked or not: Natural is no longer a colour choice. A hint appears only when Salesforce's colour is exactly a choice on the list ("Colour in Salesforce says …" and **Use this**, which ticks the box). With the setting off there is no hint. | | |
 | 142 | Is anything still typed twice (in Salesforce and here) that a KAM would expect QuoteFlow to know? Which of these should Zachary confirm first (market, sub-market, container size, neck finish, finished-good type)? | Write the answers in Notes; they go to `docs/build-guide/feedback/salesforce-prefill-candidates.md`. | | |
 
 ## FB-36: who receives an award (2026-12-02; when the roles are in place)
@@ -388,6 +388,55 @@ Added 2026-12-04 (Dec 4 QuoteFlow Sync, N1204-25 and N1204-26). Use a quote of y
 | 170 | In the menu, click **Commit & Hand Off** (the stage's name; an Admin can rename it). | A list of your quotes in that stage, the latest award first. Each row: the quote number and customer, when it was awarded, the NPI project engineer and the CSR (or "not yet"), the promise date (or "not yet") and the next step in a sentence. Quotes of other KAMs are not there. With none, the page says your quotes appear here once the customer has awarded them. | | |
 | 171 | Click a quote number in the list. | The quote opens on **Overview** at the **Hand-off** card, scrolled to it, with the keyboard focus on its first field. | | |
 | 172 | Open a notice about a commercial terms exception on one of your quotes. | It opens **Commercial terms** at the exception card. | | |
+
+## FB-46: MDPE and the depth of a round item (2026-12-10)
+
+Added 2026-12-10 (Dec 8 walkthroughs, N1208-04 and N1208-05). **Provisional:** the resin **MDPE (HDPE / LDPE blend)** is not yet signed off.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 173 | On a new intake, open **Resin**. Pick **MDPE (HDPE / LDPE blend)**. | It is on the list (between LDPE and PET; **Other** stays last). No resin grade is asked for (as for HDPE). The standard description suggestion names it. | | |
+| 174 | With **MDPE** picked, tick **Colour is added to the resin** and open **Colour**. | **In-house colour** and **Custom colour**, as for every resin (FB-48 retired **Stock white** and **Stock black**, so the question of offering them for MDPE no longer arises). | | |
+| 175 | Read the help under **Depth (mm)**. | "For a round item, enter the diameter." | | |
+
+
+## FB-48: colour added, In-house or Custom colour, and the like item (2026-12-10)
+
+Added for the Dec 9 QuoteFlow sessions (N1209-01 to N1209-04, Bailey Schmitt; provisional). Start a new intake and go to step 3.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 176 | Look at the colour block. | **Colour is added to the resin** is a box, clear, with a hint under it. No colour is asked while it is clear. **Like item** is always there and optional. | | |
+| 177 | Tick the box. Open **Colour**. | **Colour** appears, required, with two choices: **In-house colour** and **Custom colour**. | | |
+| 178 | Pick **In-house colour**, leave **Like item** empty, go to step 4 and press **Submit to CCQ**. | **Like item** carries the red **\***. The submit is refused and the list names the like item ("An in-house colour needs a like item, so Pricing can read its colour cost"). | | |
+| 179 | Go back, type a like item (an item number from Salesforce, or the name), and submit. | The quote submits. The review and the quote's **Overview** show **Colour added to the resin: Yes**, **In-house colour** and **Like item (from the KAM)**. | | |
+| 180 | On another intake, tick the box and pick **Custom colour**. | A description is required. Under it: "Pricing uses it to cost the custom colour." When an Admin has set the colour match form link, **Fill in the colour match form** is shown too and opens in a new tab. | | |
+| 181 | Untick the box. | The colour and its description are cleared; the like item stays. | | |
+
+## FB-49: a distributor customer needs the end user (2026-12-10)
+
+Added for the Dec 9 QuoteFlow sessions (N1209-05, Lawrence Monroe, agreed by Bailey Schmitt; provisional). The list of distributor accounts (`intake_distributor_account_ids`) is empty until Lawrence Monroe and Bailey Schmitt supply it; for rows 181 and 182 an Admin first adds the test opportunity's Salesforce account id to it.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 182 | On step 2 of a new intake, tick **The customer is a distributor**. | **End user** now carries the red **\***. | | |
+| 183 | Leave **End user** empty (or type only spaces), go to step 4 and press **Submit to CCQ**. | The submit is refused and the list names the end user ("The customer is a distributor: give the end user…"). Type an end user and submit: the quote submits and its **Overview** shows **Distributor: Yes** and the end user. | | |
+| 184 | (Admin adds the account first.) Start an intake on an opportunity whose account is listed. | **The customer is a distributor** is ticked and cannot be unticked; under it: "Pretium treats this customer as a distributor." **End user** is required. | | |
+| 185 | Give an end user and submit. | The quote submits, with **Distributor: Yes**. | | |
+| 186 | On an intake for a customer that is not listed, leave the box clear and **End user** empty, and submit. | It submits exactly as before; the **Overview** shows no **Distributor** line. | | |
+
+## FB-51: a resin blend, a percent and a resin for each part (2026-12-10)
+
+Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by Ben Whann; provisional). **Blend of resins** is on the Resin list as a **Provisional** entry until Danielle Leu, who owns the approved list, approves it; an Admin can deactivate it meanwhile (step 189). If you cannot see it, ask the build team whether it was deactivated. Pricing says blends are rare; use one only for a true mix of resins.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 187 | On step 3, pick **Resin: Blend of resins**. | A **Blend of resins** box opens with two rows (**Share (%)** and **Resin**) and the help "Use this only when the resin is a mix of resins…". The resin list in a row has no **Blend of resins**, no **Other** and no **MDPE (HDPE / LDPE blend)** (a blend in itself; it stays on the main Resin list). | | |
+| 188 | Enter 50 and HDPE, then 30 and LDPE. | Under the rows: "Total: 80% · The blend adds up to 80%. Add 20%." HDPE is no longer offered in the second row. | | |
+| 189 | Go to step 4 and press **Submit to CCQ**. | The submit is refused; the list says "The blend adds up to 80%. Add 20%." | | |
+| 190 | Go back, change 30 to 50 and submit. | "Total: 100%". The review and the quote's **Overview** show **Resin: 50% HDPE, 50% LDPE**; Engineering's header and Pricing's **Engineering summary** show the same words. | | |
+| 191 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
+| 192 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
 
 ## Sign-off
 

@@ -102,7 +102,6 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     neckDiameter: '38',
     neckFinishType: '400',
     pcrLevel: '0',
-    colorType: 'NATURAL',
     // F-016: the minimum spec, so these intakes submit without a drawing file.
     heightMm: 180,
     widthOrDiameterMm: 65,
@@ -1181,7 +1180,7 @@ describe('no pricing or capital figure in any email', () => {
     // note: none of them may appear in anything sent, whoever the recipient.
     const qn = await inQueue({ estAnnualRevenue: 4_321_987 });
     const put = await as('EngLead').put(`/api/v1/quotes/${qn}/eng-review`, {
-      prelimCapitalUsd: 7_654_321,
+      costLines: [{ lineKey: 'unit_mold', amountUsd: 7_654_321 }],
       toolingNotes: 'Tooling budget about $875,000',
     });
     expect(put.statusCode, put.body).toBe(200);
