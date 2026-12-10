@@ -144,6 +144,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-47 (N1208-07): the stalled-item reminders switched on, and one quote's stay moved back in the
+      // database. Global app settings, so it runs after every other project and puts each back.
+      name: 'fb47-reminders',
+      testMatch: ['fb47.spec.ts'],
+      dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings', 'fb38-flags', 'fb42-settings'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       testMatch: [
         'mobile.spec.ts',
@@ -212,6 +220,11 @@ export default defineConfig({
         SF_WRITE_MODE: 'fake',
         SF_WRITE_FAKE_FAIL_FIRST: '1',
         SF_WRITE_INTERVAL_SECONDS: '2',
+        // FB-47: the stalled-item reminder job checks every 2 s (it stays off until fb47.spec.ts turns
+        // it on, and runs at most once a day per process).
+        STALLED_REMINDER_CHECK_SECONDS: '2',
+        // A retry gets a run of its own: every check, not once a day (refused in production).
+        STALLED_REMINDER_EVERY_CHECK: 'true',
       },
     },
     {

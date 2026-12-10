@@ -17,6 +17,8 @@ export const ADVISORY_LOCKS = {
   migrations: 2_001_001n,
   /** FB-29: the Salesforce write-back worker (sends the outbox; off unless switched on). */
   sfWriteback: 2_901_001n,
+  /** FB-47: the daily stalled-item reminders (off unless switched on). */
+  stalledReminders: 4_701_001n,
 } as const;
 
 /**

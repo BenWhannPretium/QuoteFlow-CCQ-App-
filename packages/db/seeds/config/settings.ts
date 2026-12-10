@@ -80,6 +80,15 @@ import {
   BUDGETARY_CAPITAL_BASIS_SETTING,
   ENG_LIKE_ITEM_MAX_LENGTH_SEED,
   ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
+  STALLED_REMINDER_AFTER_DAYS_SEED,
+  STALLED_REMINDER_AFTER_DAYS_SETTING,
+  STALLED_REMINDER_HOUR_SEED,
+  STALLED_REMINDER_HOUR_SETTING,
+  STALLED_REMINDER_MAX_SEED,
+  STALLED_REMINDER_MAX_SETTING,
+  STALLED_REMINDER_REPEAT_DAYS_SEED,
+  STALLED_REMINDER_REPEAT_DAYS_SETTING,
+  STALLED_REMINDERS_ENABLED_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -573,6 +582,49 @@ export const FB46_SETTINGS: readonly { key: string; value: unknown; description:
     key: ENG_LIKE_ITEM_MAX_LENGTH_SETTING,
     value: ENG_LIKE_ITEM_MAX_LENGTH_SEED,
     description: ENG_LIKE_ITEM_MAX_LENGTH_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-47 (N1208-07; Dec 8 walkthroughs, provisional, seeded off): reminders for stalled items, in-app only.
+ * The cadence is Bailey Schmitt's and Ben Whann's to set; the day counts are placeholders. Existing
+ * environments get the same rows and words from FB-47's migration.
+ */
+export const STALLED_REMINDERS_ENABLED_DESCRIPTION =
+  'FB-47 (N1208-07): when on, a daily job reminds whoever has the move on a quote (the assigned engineer, production scheduler or pricer, the KAM, or where nobody is assigned the people who hold the role that assigns or decides) once the quote has been in its stage longer than stalled_reminder_after_days. In-app only, never emailed. Quotes on hold, closed or waiting on the customer are never reminded about. Off = nothing is sent or written. Seeded off: provisional until Bailey Schmitt and Ben Whann set the cadence.';
+export const STALLED_REMINDER_AFTER_DAYS_DESCRIPTION =
+  'FB-47 (N1208-07): business days (weekdays, US Central) a quote may sit in each stage, by stage key, before its first reminder. A stage not listed is never reminded about. PLACEHOLDERS, set on the slow side: the only input is how the ERF ran (N1209-16: the sales leader qualified within about a day; engineering review in under seven days, about five business days). Bailey Schmitt will set the real numbers from the launch data. Provisional.';
+export const STALLED_REMINDER_REPEAT_DAYS_DESCRIPTION =
+  'FB-47 (N1208-07): business days between reminders for the same quote in the same stage. A new stage starts the count again. Placeholder (3); provisional, waits on Bailey Schmitt.';
+export const STALLED_REMINDER_MAX_DESCRIPTION =
+  'FB-47 (N1208-07): the most reminders for one quote in one stage; after that the job stops reminding until the quote moves. Placeholder (3); provisional, waits on Bailey Schmitt.';
+export const STALLED_REMINDER_HOUR_DESCRIPTION =
+  'FB-47 (N1208-07): the hour of the day (US Central, 0 to 23) the daily reminder run starts. It runs once a day from this hour. Placeholder (6, before the 7:00 to-qualify digest); provisional.';
+export const FB47_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: STALLED_REMINDERS_ENABLED_SETTING,
+    value: false,
+    description: STALLED_REMINDERS_ENABLED_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_AFTER_DAYS_SETTING,
+    value: { ...STALLED_REMINDER_AFTER_DAYS_SEED },
+    description: STALLED_REMINDER_AFTER_DAYS_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_REPEAT_DAYS_SETTING,
+    value: STALLED_REMINDER_REPEAT_DAYS_SEED,
+    description: STALLED_REMINDER_REPEAT_DAYS_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_MAX_SETTING,
+    value: STALLED_REMINDER_MAX_SEED,
+    description: STALLED_REMINDER_MAX_DESCRIPTION,
+  },
+  {
+    key: STALLED_REMINDER_HOUR_SETTING,
+    value: STALLED_REMINDER_HOUR_SEED,
+    description: STALLED_REMINDER_HOUR_DESCRIPTION,
   },
 ];
 
@@ -1148,6 +1200,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-45 (N1208-01): which cost-line total is the budgetary capital estimate. Provisional; 0074.
   ...FB45_SETTINGS,
   ...FB46_SETTINGS,
+  // ── FB-47 (N1208-07): reminders for stalled items. Provisional, OFF; existing environments get them from 0075.
+  ...FB47_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

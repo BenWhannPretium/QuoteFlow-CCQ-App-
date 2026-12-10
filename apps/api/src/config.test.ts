@@ -27,6 +27,25 @@ describe('loadConfig', () => {
     );
   });
 
+  it('FB-47: runs the stalled reminders once a day unless STALLED_REMINDER_EVERY_CHECK, refused in production', () => {
+    expect(loadConfig({ ...base, AUTH_MODE: 'dev' }).STALLED_REMINDER_EVERY_CHECK).toBe(false);
+    expect(
+      loadConfig({ ...base, AUTH_MODE: 'dev', STALLED_REMINDER_EVERY_CHECK: 'true' })
+        .STALLED_REMINDER_EVERY_CHECK,
+    ).toBe(true);
+    expect(() =>
+      loadConfig({
+        ...base,
+        AUTH_MODE: 'entra',
+        NODE_ENV: 'production',
+        ENTRA_TENANT_ID: 't',
+        ENTRA_API_AUDIENCE: 'api://quoteflow',
+        ENTRA_SPA_CLIENT_ID: 's',
+        STALLED_REMINDER_EVERY_CHECK: 'true',
+      }),
+    ).toThrow(/STALLED_REMINDER_EVERY_CHECK=true is forbidden when NODE_ENV=production/);
+  });
+
   it('requires Entra settings when AUTH_MODE=entra', () => {
     try {
       loadConfig({ ...base, AUTH_MODE: 'entra' });

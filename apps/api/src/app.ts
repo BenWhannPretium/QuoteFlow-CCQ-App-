@@ -59,6 +59,10 @@ import {
 } from './jobs/notificationDispatch';
 import { createSfSyncScheduler, type SfSyncScheduler } from './jobs/sfSync';
 import { createSfWritebackScheduler, type SfWritebackScheduler } from './jobs/sfWriteback';
+import {
+  createStalledRemindersScheduler,
+  type StalledRemindersScheduler,
+} from './jobs/stalledReminders';
 import { createValidityExpiryScheduler, type ValidityExpiryScheduler } from './jobs/validityExpiry';
 import { loggerOptions } from './logger';
 import { mcpPlugin } from './mcp/plugin';
@@ -143,6 +147,8 @@ declare module 'fastify' {
     sfSync: SfSyncScheduler | null;
     /** B-13: the daily proposal validity expiry flags; null without a database. server.ts starts it. */
     validityExpiry: ValidityExpiryScheduler | null;
+    /** FB-47: the daily stalled-item reminders (off unless switched on); null without a database. server.ts starts it. */
+    stalledReminders: StalledRemindersScheduler | null;
     /** B-18: the email dispatcher (and the 7:00 AM Central to-qualify digest); null without a database. server.ts starts it. */
     notificationDispatch: NotificationDispatchScheduler | null;
     /** B-27: the hourly Fabric mirror health check; null without a database or FABRIC_* ids. server.ts starts it. */
@@ -658,6 +664,26 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
       : null;
   app.decorate('validityExpiry', validityExpiry);
 
+  // FB-47 (N1208-07): reminders for stalled items, once a day; nothing happens while the switch is off.
+  const stalledLog = app.log.child({ component: 'stalled-reminders' });
+  const stalledReminders =
+    deps.db.db && deps.db.sql
+      ? createStalledRemindersScheduler(
+          {
+            database: deps.db.db,
+            sql: deps.db.sql,
+            logger: {
+              info: (obj, msg) => stalledLog.info(obj, msg),
+              error: (obj, msg) => stalledLog.error(obj, msg),
+            },
+            ...(deps.now ? { now: deps.now } : {}),
+          },
+          config.STALLED_REMINDER_CHECK_SECONDS,
+          { everyCheck: config.STALLED_REMINDER_EVERY_CHECK },
+        )
+      : null;
+  app.decorate('stalledReminders', stalledReminders);
+
   // B-27 (L-8): the Fabric mirror health check, once D&A's mirror exists (both ids set).
   const fabricLog = app.log.child({ component: 'fabric-mirror' });
   const fabricReader =
@@ -763,6 +789,7 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
   app.addHook('onClose', async () => {
     await sfSync?.stop();
     await validityExpiry?.stop();
+    await stalledReminders?.stop();
     await notificationDispatch?.stop();
     await fabricMirrorCheck?.stop();
     await sfWriteback?.stop();

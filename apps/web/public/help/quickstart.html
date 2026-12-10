@@ -20,6 +20,7 @@
   and CSR teams in the hand-off section; the hand-off settings in the Admin section.
   Updated 2026-12-04 for FB-44: task notices land on the section (Finance, Production scheduler); the
   KAM's Commit &amp; Hand Off list; capacity evidence before the capacity sign-off.
+  Updated 2026-12-10 for FB-47: the stalled-item reminder settings in the Admin section (switched off).
 -->
   <link rel="stylesheet" href="./quickstart.css" />
 </head>
@@ -328,6 +329,7 @@
 <li><strong>Set user scope.</strong> <strong>Admin</strong> → <strong>Users and scope</strong> → <strong>Scope</strong>. Roles come from the <code>SG-CCQ-*</code> groups in Entra; ask IT to change those.</li>
 <li><strong>Watch the integrations.</strong> <strong>Admin</strong> → <strong>Integrations</strong>: Salesforce sync runs, the Fabric mirror check and the pricing-history import. Set the <strong>Salesforce Lightning URL</strong> in <strong>App settings</strong> so every quote links to its Salesforce opportunity. Until it is set, quotes show the opportunity ID, and you (only Admins) see <strong>Set the Salesforce URL in Admin → Settings</strong> beside it.</li>
 <li><strong>Hand-off settings (FB-42, provisional).</strong> <strong>App settings</strong> → <strong>csr_teams</strong>: each CSR lead's email and their team's emails (any case). Under the editor, <strong>Who has signed in</strong> shows who has signed in and holds the CSR lead or CSR role, and who still needs the role from IT. <strong>handoff_npi_assignee_roles</strong>: who the NPI hand-off lead may assign (PostAward, ProductEngineer). <strong>finance_reads_costing_workbook</strong>: whether Finance opens the costing model file.</li>
+<li><strong>Stalled-item reminders (FB-47, provisional, off).</strong> <strong>App settings</strong> → <strong>stalled_reminders_enabled</strong> switches on a once-a-day bell reminder to whoever a quote has waited on too long: <strong>stalled_reminder_after_days</strong> (business days per stage), <strong>stalled_reminder_repeat_days</strong>, <strong>stalled_reminder_max</strong> and <strong>stalled_reminder_hour_central</strong>. It stays off until Bailey approves the numbers. Each reminder is in the <strong>Audit log</strong>.</li>
 <li><strong>Triage UAT reports.</strong> <strong>Admin</strong> → <strong>Feedback</strong>: set status, owner and a GitHub issue link.</li>
 <li><strong>Read the audit.</strong> <strong>Admin</strong> → <strong>Audit log</strong>, <strong>Decision log</strong>, <strong>Usage report</strong>, <strong>ERF linkage</strong>.</li>
 </ol>

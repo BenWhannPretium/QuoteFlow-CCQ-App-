@@ -148,6 +148,21 @@ const EnvSchema = z
      * flags and notifies; nothing auto-closes (D-12).
      */
     VALIDITY_EXPIRY_INTERVAL_HOURS: z.coerce.number().int().min(0).max(168).default(24),
+    /**
+     * FB-47: seconds between checks for the daily stalled-item reminder run (it runs once a day from
+     * `stalled_reminder_hour_central`, and only while `stalled_reminders_enabled` is on); 0 disables the
+     * schedule (tests run it by hand).
+     */
+    STALLED_REMINDER_CHECK_SECONDS: z.coerce.number().int().min(0).max(86_400).default(900),
+    /**
+     * FB-47, development and end-to-end only: `true` runs the stalled-item reminders at every check from
+     * the configured hour instead of once a day (a retried end-to-end test needs a run of its own).
+     * Refused in production.
+     */
+    STALLED_REMINDER_EVERY_CHECK: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
 
     /**
      * B-16 attachments. sharepoint = Graph, app-only, Sites.Selected on the CCQ site (the target, M7);
@@ -229,6 +244,14 @@ const EnvSchema = z
         path: ['AUTH_MODE'],
         message:
           'AUTH_MODE=dev is forbidden when NODE_ENV=production. Dev auth uses fake users and must never run in production.',
+      });
+    }
+    if (env.STALLED_REMINDER_EVERY_CHECK && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STALLED_REMINDER_EVERY_CHECK'],
+        message:
+          'STALLED_REMINDER_EVERY_CHECK=true is forbidden when NODE_ENV=production. The reminders run once a day there.',
       });
     }
     if (env.SF_MODE === 'live') {
