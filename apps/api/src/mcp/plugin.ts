@@ -81,11 +81,19 @@ const requestsOf = (body: unknown): JSONRPCRequest[] => messagesOf(body).filter(
 
 const auditedCalls = (body: unknown) => requestsOf(body).filter((m) => AUDITED.has(m.method));
 
-/** A tool or prompt name as recorded: a string, at most 100 characters. */
+/** The name a call asked for, as sent (not recorded: see `recordedName`). */
 const callName = (m: JSONRPCRequest): string => {
   const name = (m.params as { name?: unknown } | undefined)?.name;
-  return typeof name === 'string' && name !== '' ? name.slice(0, 100) : '(none)';
+  return typeof name === 'string' ? name : '';
 };
+
+/**
+ * The tool or prompt name the audit row records: the name itself only when the hosted server declares it,
+ * otherwise the fixed `(unknown)`, so a caller cannot write free text into an append-only row by calling a
+ * name that does not exist.
+ */
+const recordedName = (m: JSONRPCRequest, declared: DeclaredArguments): string =>
+  declared.has(`${m.method}:${callName(m)}`) ? callName(m) : '(unknown)';
 
 /** `tools/call:<tool>` or `prompts/get:<prompt>` → the argument names its input schema declares. */
 type DeclaredArguments = ReadonlyMap<string, ReadonlySet<string>>;
@@ -210,7 +218,7 @@ export const mcpPlugin = fp(
 
     /** Sign-in, the client check and the web-token refusal, before the body is read. */
     async function signIn(req: FastifyRequest, reply: FastifyReply) {
-      const signedIn = await app.signInRequest(req);
+      const signedIn = await app.signInRequest(req, { mcp: true });
       if (!signedIn.ok) {
         if (signedIn.limited) {
           log.info({ reason: 'too_many_refused', reqId: req.id }, 'mcp request refused');
@@ -384,7 +392,8 @@ export const mcpPlugin = fp(
 
     /**
      * One `tool_call` row per `tools/call` and `prompts/get` in the body, success or failure: the caller's
-     * actor, client, address and user agent (the `/mcp` request's), the tool or prompt name, and in `after`
+     * actor, client, address and user agent (the `/mcp` request's), the tool or prompt name (`(unknown)` for a
+     * name the server does not declare), and in `after`
      * whether it worked, why not, the inner request ids and the declared argument names (with a count of any
      * others). Never an argument value or a result: they hold customer text, and what changed is in the inner
      * routes' own rows. Also when the handler threw: each call is then `not_answered`, 500. A failure to write
@@ -433,7 +442,7 @@ export const mcpPlugin = fp(
         return {
           action: 'tool_call' as const,
           entity: 'mcp_tool',
-          entityId: callName(call),
+          entityId: recordedName(call, declared),
           after: {
             ...outcome,
             innerRequestIds: ctx?.innerRequestIds ?? [],

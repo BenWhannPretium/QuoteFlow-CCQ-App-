@@ -49,7 +49,7 @@ declare module 'fastify' {
      * `req.actor` and `req.currentUser` on success. The hook calls it; so does `/mcp`, which is not an API
      * route and answers a refusal with its own challenge. Never checks a route's permission or agentAllowed.
      */
-    signInRequest(req: FastifyRequest): Promise<SignInResult>;
+    signInRequest(req: FastifyRequest, opts?: SignInOptions): Promise<SignInResult>;
   }
   interface FastifyRequest {
     /** Set on every authenticated request; null on public routes. Use `requireActor(req)`. */
@@ -64,6 +64,17 @@ export interface ApiRouteDeclaration {
   permission: RoutePermission | 'public';
   /** MCP-01: the route is open to AI assistants' requests. */
   agentAllowed?: true;
+}
+
+/** MCP-07: how `signInRequest` counts a refusal. */
+export interface SignInOptions {
+  /**
+   * `/mcp`: every connector user reaches it from the assistant's shared addresses, so its refusals must not
+   * use up the budget the web app's sign-ins share, or lock all its users out together. A request with no
+   * token at all (the connector's routine discovery probe: no signature checked, nothing looked up) is not
+   * counted; any other refusal counts in its own per-address bucket (`auth-fail:mcp:<address>`).
+   */
+  mcp?: boolean;
 }
 
 /** MCP-07: what `signInRequest` decided. */
@@ -156,6 +167,13 @@ export const authPlugin = fp(
           allowList: () => false,
         })
       : null;
+    // MCP-07: `/mcp`'s own bucket (`SignInOptions.mcp`), the same budget.
+    const mcpAuthFailureLimit = app.hasDecorator('createRateLimit')
+      ? app.createRateLimit({
+          keyGenerator: (req) => `auth-fail:mcp:${clientIp(req)}`,
+          allowList: () => false,
+        })
+      : null;
 
     app.decorateRequest('actor', null);
     app.decorateRequest('currentUser', null);
@@ -187,7 +205,10 @@ export const authPlugin = fp(
       }
     });
 
-    async function signInRequest(req: FastifyRequest): Promise<SignInResult> {
+    async function signInRequest(
+      req: FastifyRequest,
+      opts: SignInOptions = {},
+    ): Promise<SignInResult> {
       let user: ProvisionedUser;
       let personaKey: string | undefined;
       let client: Identity['client'];
@@ -202,7 +223,9 @@ export const authPlugin = fp(
         });
       } catch (err) {
         if (!(err instanceof AuthError)) throw err;
-        const limit = await authFailureLimit?.(req);
+        if (opts.mcp && err.reason === 'missing_token')
+          return { ok: false, limited: false, error: err };
+        const limit = await (opts.mcp ? mcpAuthFailureLimit : authFailureLimit)?.(req);
         if (limit && !limit.isAllowed && limit.isExceeded) {
           return { ok: false, limited: true, retryAfterSeconds: Math.ceil(limit.ttl / 1000) };
         }

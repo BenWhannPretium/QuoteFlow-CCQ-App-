@@ -276,10 +276,16 @@ describe('POST /mcp refuses every request without a usable token with the challe
     }
   });
 
-  it('counts refused sign-ins per address like the API (429 past RATE_LIMIT_MAX)', async () => {
+  it('counts refused tokens per address in its own bucket (429 past RATE_LIMIT_MAX)', async () => {
     const app = await entraApp({ RATE_LIMIT_MAX: '2' });
+    const bad = await signedByAnotherKey();
     const from = (n: number) =>
-      app.inject({ method: 'POST', url: '/mcp', remoteAddress: `198.51.100.${n}` });
+      app.inject({
+        method: 'POST',
+        url: '/mcp',
+        remoteAddress: `198.51.100.${n}`,
+        headers: { authorization: `Bearer ${bad}` },
+      });
     expect((await from(1)).statusCode).toBe(401);
     expect((await from(1)).statusCode).toBe(401);
     const third = await from(1);
@@ -287,6 +293,23 @@ describe('POST /mcp refuses every request without a usable token with the challe
     expect(Number(third.headers['retry-after'])).toBeGreaterThan(0);
     // Another address has its own budget.
     expect((await from(2)).statusCode).toBe(401);
+    // The web app's sign-ins from the same address keep theirs: /mcp's refusals used none of it.
+    const api = await app.inject({
+      method: 'GET',
+      url: '/api/v1/me',
+      remoteAddress: '198.51.100.1',
+      headers: { authorization: `Bearer ${bad}` },
+    });
+    expect(api.statusCode).toBe(401);
+  });
+
+  it("a request with no token (the connector's discovery probe) is not counted: always the 401 challenge", async () => {
+    const app = await entraApp({ RATE_LIMIT_MAX: '2' });
+    for (let i = 0; i < 5; i++) {
+      const res = await app.inject({ method: 'POST', url: '/mcp', remoteAddress: '198.51.100.9' });
+      expect(res.statusCode).toBe(401);
+      expect(res.headers['www-authenticate']).toContain('resource_metadata=');
+    }
   });
 });
 

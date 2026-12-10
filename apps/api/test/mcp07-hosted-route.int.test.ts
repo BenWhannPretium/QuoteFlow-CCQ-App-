@@ -462,8 +462,20 @@ describe('nothing more than Phase 0', () => {
     const answer = res.json<{ error?: { code: number }; result?: CallToolResult }>();
     expect(answer.error ?? answer.result?.isError).toBeTruthy();
     const [row] = await toolCallRows(ua);
-    expect(row!.entityId).toBe('submit_intake_draft');
-    expect(row!.after).toMatchObject({ ok: false, innerRequestIds: [] });
+    // Not the name as sent: a name the server does not declare could be any text.
+    expect(row!.entityId).toBe('(unknown)');
+    expect(row!.after).toMatchObject({ ok: false, innerRequestIds: [], argumentKeys: [] });
+  });
+
+  it('a made-up name carrying free text is not written into the row', async () => {
+    const ua = 'MCP07-FreeName/1.0';
+    const freeText = 'MCP07-FREE-NAME customer note: please call back about the tooling';
+    const res = await rpc(app, 'tools/call', { name: freeText, arguments: {} }, { userAgent: ua });
+    expect(res.statusCode).toBe(200);
+    const rows = await toolCallRows(ua);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.entityId).toBe('(unknown)');
+    expect(JSON.stringify(rows[0])).not.toContain('MCP07-FREE-NAME');
   });
 });
 
