@@ -352,12 +352,12 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
     'Optional note on additives. Required, as the customer-specified additive, when the additive is Other.',
   quote_variants_note: 'Variants the customer wants priced, e.g. "0, 25 and 50% PCR". Optional.',
   // FB-34 (N1201-02, provisional): migration 0060 adds these where the key is absent.
-  // FB-49 (N1209-05): "Optional." became "Required when the customer is a distributor." (migration 0073).
+  // FB-49 (N1209-05): "Optional." became "Required when the customer is a distributor." (migration 0075).
   end_user_name:
     'The brand or company the product is for, when that is not the customer (for example a retail brand). Required when the customer is a distributor.',
   distributor_or_filler_name:
     'Who the customer buys through, or who fills the product, when that applies. Optional.',
-  // FB-49 (N1209-05, provisional): migration 0073 adds it where the key is absent.
+  // FB-49 (N1209-05, provisional): migration 0075 adds it where the key is absent.
   customer_is_distributor:
     'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
   packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
