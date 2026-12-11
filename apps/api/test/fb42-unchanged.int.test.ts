@@ -50,6 +50,9 @@ const ADDED_BY_FB42 = new Set([
   'customerContactName',
   // FB-58 (N1210-21): the answers that raise a flag ([] while switched off).
   'flaggedAnswers',
+  // FB-62 (N1210-25): the "nothing has changed" re-quote, in the quote's re-quote links.
+  'unchanged',
+  'unchangedAvailable',
 ]);
 /** FB-53 (N1210-06): Pricing's tooling markup, new on the pricing record only (Engineering's is not new). */
 const PRICING_RECORD_ADDED = new Set(['toolingMarkupPct']);
