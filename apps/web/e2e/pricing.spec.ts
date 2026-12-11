@@ -230,8 +230,14 @@ test('Pricing records the approval and submits to Final Review; the KAM reads th
   expect((await saved).status()).toBe(200);
   await expect(form.getByLabel('Legacy ERF #')).toHaveValue('ERF26-211, ERF25-340');
   await pricing.unroute('**/api/v1/quotes/*/pricing-context');
-  // No price figure can be typed anywhere on the tab.
-  await expect(tab.locator('input[type="number"]')).toHaveCount(0);
+  // No price figure can be typed anywhere on the tab. FB-53 (N1210-06): the one number Pricing types is the
+  // tooling markup, a percentage (QuoteFlow works out the customer tooling price from it); nothing else.
+  const markup = form.getByLabel('Tooling markup (%)');
+  await expect(markup).toHaveAttribute('type', 'number');
+  await expect(markup).toHaveAttribute('max', '100');
+  await expect(
+    tab.locator('input[type="number"]:not([data-testid="pricing-tooling-markup"])'),
+  ).toHaveCount(0);
 
   // ── FB-21 (N17-19, N17-20): capital starts on pending (Engineering said capital is needed) and
   // pending never blocks; a note is optional. "Not required" is not offered. ──
