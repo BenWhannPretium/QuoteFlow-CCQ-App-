@@ -108,6 +108,8 @@ export default defineConfig({
         'fb50.spec.ts',
         // FB-51 (Dec 9 sessions): a resin blend as percent-and-resin rows.
         'fb51.spec.ts',
+        // FB-59 (Dec 10 feedback): "Customer accepts several" at intake and on the Engineering tab.
+        'fb59.spec.ts',
         // MCP-04 (P0-4): the wizard marks the answers an assistant filled.
         'mcp04.spec.ts',
         // UX proposals approved 2026-11-17 (docs/audit/03-ux-proposals.md), one spec per area.
@@ -157,6 +159,22 @@ export default defineConfig({
       name: 'fb47-reminders',
       testMatch: ['fb47.spec.ts'],
       dependencies: ['shell', 'mobile', 'fb36', 'fb37-settings', 'fb38-flags', 'fb42-settings'],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
+      // FB-58 and FB-63 (Dec 10 feedback): a global switch and the KAM persona's own preference, so after
+      // every other project; each spec puts its setting back when it ends.
+      name: 'fb58-63-settings',
+      testMatch: ['fb58.spec.ts', 'fb63.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+      ],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {

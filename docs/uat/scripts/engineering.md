@@ -340,6 +340,18 @@ Added 2026-12-10 (Dec 8 walkthroughs, N1208-02 to N1208-06). **Provisional:** `e
 | 175 | Lead, Engineer | **Questions for Notes:** (1) Should the letdown ever be required (at Pricing, or for "advance with risk")? (2) Who should own the like-item check, and should it look up Salesforce products? (3) Should the two fields be offered by "Copy from Item N"? | Write the answers in Notes. | | |
 | 176 | Admin, Engineer | FB-45: as Admin, change **Budgetary capital basis** (`budgetary_capital_basis`) from `project_total` to `net_cost` on a test environment. As Engineer, open a quote whose cost lines include **Molds** (customer funded) and read **Budgetary capital estimate (from the cost lines)**. Then change any cost line and save. Set the basis back afterwards. | Changing the basis alone changes no figure: the estimate still reads the project total until a cost line is next saved. After the save it reads the net cost (customer-funded lines left out), the save is audited, and the quote is rescored. Quotes nobody touches keep their figure. | | |
 
+## FB-59: "Customer accepts several" and Other pack-outs (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-20; Matthew Graden, Bailey Schmitt; provisional).
+
+| # | Role | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 177 | Engineer | Open the **Engineering** tab of a quote whose KAM picked **Packaging: Customer accepts several** and listed "Bags or trays". | The facts from the intake show **Pack-out (from the KAM): Customer accepts several: Bags or trays**. The pack-out card says "The KAM said the customer accepts several: Bags or trays. Choose the one you will quote." | | |
+| 178 | Engineer | Without choosing a pack method, press **Submit to lead**. | Refused: "Pack-out: the customer accepts several, so choose the pack method you will quote". The lead's **Advance** (G2) lists the same line as missing. | | |
+| 179 | Engineer | Choose **Pack method: Tray** with units per tray, then submit. | The submit goes through; the note says "You chose the one you will quote below." | | |
+| 180 | Engineer | Set **Pack method: Other** (or **Pallet: Other**) and leave **Special packaging** empty; save. | Refused: "Say what the other pack method is in 'Special packaging'" (or "…other pallet…"). With a few words in **Special packaging** it saves. | | |
+| 181 | KAM | Generate the offer letter for a quote with **Customer accepts several**. | The Packaging row reads "To be confirmed with Engineering", never the KAM's list. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |
