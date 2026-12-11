@@ -1,6 +1,5 @@
 import { sentenceTokens, type OfferLetterTemplate, type OfferLetterToken } from './config';
 import { formatUsd } from './money';
-import { toolingPaymentText, toolingTermTokens, upfrontAmount } from './tooling-terms';
 import {
   offerItemPrices,
   type OfferFacts,
@@ -8,6 +7,7 @@ import {
   type OfferItemFacts,
   type OfferSettings,
 } from './readiness';
+import { toolingPaymentText, toolingTermTokens, upfrontAmount } from './tooling-terms';
 import { proposalCalendarDate } from '../final-review/release';
 
 /**
