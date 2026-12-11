@@ -1170,7 +1170,7 @@ function DecisionBar({
 }
 
 /**
- * FB-52 (N1210-04; Matthew Graden, Bailey Schmitt, Dec 10): the order of the buttons, as a short checklist
+ * FB-52 (N1210-04, Dec 10): the order of the buttons, as a short checklist
  * above the decision bar. Each step is done or not from what the screen already knows (`reviewChecklist`);
  * the next one is highlighted with the control that does it. Words and order only: no new rule.
  */

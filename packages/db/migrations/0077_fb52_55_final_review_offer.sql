@@ -8,7 +8,7 @@
 -- Synthetic data only. No jsonb or array column is added; every numeric has a precision of 38 or less;
 -- nothing is dropped or truncated.
 --
--- ── FB-52 (N1210-01 to N1210-04; Matthew Graden, Bailey Schmitt, Ben Whann; provisional) ─────────────────
+-- ── FB-52 (N1210-01 to N1210-04; provisional) ───────────────────────────────────────────────────────────────
 -- The Legal review moves to Commit & Hand Off behind `legal_review_stage` (COMMIT_HANDOFF; FINAL_REVIEW is the
 -- rule before FB-52). No schema change: "Proposed agreement" is a label on the same column.
 -- FB-52: data.
@@ -22,7 +22,7 @@ SELECT encode(
     'hex')::uuid, s.key, s.value::jsonb, s.description, true
 FROM (VALUES
   ('legal_review_stage', '"COMMIT_HANDOFF"',
-   'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey (asking Oleg Yarovinski and the sales directors).')
+   'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey Schmitt.')
 ) AS s(key, value, description)
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
@@ -37,7 +37,14 @@ SET "required_fields" = "required_fields" || '[{"anyOf":[{"field":"handoff_legal
 WHERE "gate_key" = 'G6' AND "key" = 'advance' AND "approved_at" IS NULL
   AND "required_fields" = '[{"field":"handoff_record.cer_status","op":"oneOf","value":["approved","not_required"]},{"field":"handoff_record.completed_at","op":"present"},{"field":"cer_proof_ok","op":"equals","value":true}]'::jsonb;--> statement-breakpoint
 --
--- ── FB-53 (N1210-06, N1210-08; Bailey Schmitt, the sales leaders; provisional) ──────────────────────────────
+-- 3. capital_terms_required's words say "proposed agreement" (N1210-01), only where they are still FB-08's.
+UPDATE "app_setting"
+  SET "description" = 'FB-08 (F-068, D-003 provisional): the capital terms the approver must fill before confirming them at Final Review: funding_model, mold_ownership, amortization (yes/no, and the months when yes), min_supply (minimum supply / shortfall terms), agreement (FB-52: a proposed agreement yes/no, and the duration when yes; nothing has gone to the customer at Final Review).',
+      "updated_at" = now()
+  WHERE "key" = 'capital_terms_required'
+    AND "description" = 'FB-08 (F-068, D-003 provisional): the capital terms the approver must fill before confirming them at Final Review: funding_model, mold_ownership, amortization (yes/no, and the months when yes), min_supply (minimum supply / shortfall terms), agreement (in place yes/no, and the duration when yes).';--> statement-breakpoint
+--
+-- ── FB-53 (N1210-06, N1210-08; provisional) ─────────────────────────────────────────────────────────────────
 -- The tooling markup: a default of 15 % that Pricing owns on the Quoting tab. Schema: one nullable column on
 -- the pricing record (numeric(5,2), mirror-safe), 0 to 100.
 ALTER TABLE "pricing_record" ADD COLUMN "tooling_markup_pct" numeric(5, 2);--> statement-breakpoint
@@ -46,7 +53,7 @@ ALTER TABLE "pricing_record" ADD CONSTRAINT "pricing_record_tooling_markup_check
 --
 -- 1. tooling_markup_default_pct 0 → 15, with FB-53's words, only where it is still the FB-23 seed (0), nobody
 --    approved it and no Admin edited it (version 1). This changes the customer tooling price of every quote
---    with no markup entered by 15 %, which is the intent (Bailey Schmitt, Dec 10). An approved or edited row,
+--    with no markup entered by 15 %, which is the intent (Dec 10). An approved or edited row,
 --    and a fresh database (the seed inserts 15), are left alone.
 UPDATE "app_setting"
   SET "value" = '15'::jsonb,
@@ -55,7 +62,7 @@ UPDATE "app_setting"
   WHERE "key" = 'tooling_markup_default_pct' AND "approved_at" IS NULL AND "version" = 1
     AND "value" = '0'::jsonb;--> statement-breakpoint
 --
--- ── FB-55 (N1210-10 to N1210-14; the sales leaders, Bailey Schmitt; provisional) ───────────────────────────
+-- ── FB-55 (N1210-10 to N1210-14; provisional) ───────────────────────────────────────────────────────────────
 -- The offer letter: a customer contact for "Attention", payment wording that follows the terms, an up-front
 -- box, a terms and conditions link. Schema: one nullable text column on the quote (mirror-safe).
 ALTER TABLE "quote" ADD COLUMN "customer_contact_name" text;--> statement-breakpoint
@@ -69,7 +76,7 @@ SELECT encode(
     set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
       placing substring(int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3)
       FROM 1 FOR 6), 52, 1), 53, 1),
-    'hex')::uuid, 'offer_terms_url', '""'::jsonb, 'FB-55 (N1210-14): the link to Pretium''s online terms and conditions, printed on the offer letter after the sentence "Pretium standard terms & conditions apply." An https address; blank = no link. Provisional and empty: a Legal contact is sending the links to Ben Whann. If there is one link per plant or region, this becomes a map (question 2 for Bailey Schmitt).', true
+    'hex')::uuid, 'offer_terms_url', '""'::jsonb, 'FB-55 (N1210-14): the link to Pretium''s online terms and conditions, printed on the offer letter after the sentence "Pretium standard terms & conditions apply." An https address; blank = no link. The link prints only after the assumption the template marks kind "terms": a template an Admin edited or approved before FB-55 has no such mark, so a set link prints nothing there and the letter shows a warning until an Admin marks the terms sentence. Provisional and empty until Legal sends the link (waits on Danielle Leu). If there is one link per plant or region, this becomes a map.', true
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint
 --

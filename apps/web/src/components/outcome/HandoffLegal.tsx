@@ -26,7 +26,7 @@ import { timelineQueryKey } from '../Overrides';
 const LEGAL_PATHS = new Set(['legal/reviewedOn', 'legal/reviewerName', 'legal/note']);
 
 /**
- * FB-52 (N1210-02; Matthew Graden, Bailey Schmitt, Dec 10): "Legal review is premature at Final Review":
+ * FB-52 (N1210-02, Dec 10): "Legal review is premature at Final Review":
  * Legal looks once the customer wants to proceed. With `legal_review_stage` = COMMIT_HANDOFF the review is
  * recorded here, on the hand-off card, when a Legal trigger applies to the final terms (or one is already
  * recorded), and Commit & Hand Off cannot close the quote Won without it. The date may not be in the future

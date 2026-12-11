@@ -260,8 +260,11 @@ export const DEFAULT_PAYMENT_TERMS = 'NET_30';
 /** The setting descriptions FB-08 changes (migration 0038 writes the same text). */
 export const G4_REQUIRED_CHECKS_DESCRIPTION =
   'FB-01 (F-069) and FB-08 (D-003 provisional): which checks block G4 Advance (release the offer). terms_checked: the Sales / Pricing terms check. legal_review: the Legal review, when a legal_review_triggers trigger applies. terms_exception: non-standard payment terms need the pricing lead to approve the exception (a pending or rejected one blocks). terms_finalized: the approver confirmed the capital terms. tooling_commitment_answered (FB-25, N17-26): the customer tooling commitment is answered yes or no (the KAM may answer it at intake). A check not listed shows to the approver as a warning, and the G4 decision records that they saw it. Seed: terms_exception, terms_finalized and tooling_commitment_answered.';
-export const CAPITAL_TERMS_REQUIRED_DESCRIPTION =
+/** FB-08's words (migration 0038); FB-52's replace them where unedited (migration 0077). */
+export const CAPITAL_TERMS_REQUIRED_DESCRIPTION_FB08 =
   'FB-08 (F-068, D-003 provisional): the capital terms the approver must fill before confirming them at Final Review: funding_model, mold_ownership, amortization (yes/no, and the months when yes), min_supply (minimum supply / shortfall terms), agreement (in place yes/no, and the duration when yes).';
+export const CAPITAL_TERMS_REQUIRED_DESCRIPTION =
+  'FB-08 (F-068, D-003 provisional): the capital terms the approver must fill before confirming them at Final Review: funding_model, mold_ownership, amortization (yes/no, and the months when yes), min_supply (minimum supply / shortfall terms), agreement (FB-52: a proposed agreement yes/no, and the duration when yes; nothing has gone to the customer at Final Review).';
 export const G4_ADDITIONAL_APPROVALS_DESCRIPTION =
   'FB-08 (F-082, D-002, A-035 open): extra Final Review sign-offs before the approver may release the offer, by funding model, in order. Seeded with the Nov 9 proposal (customer-funded or $0 CER: the sales leader, then leadership) switched OFF (active: false). Set active: true only once Oleg and Sarah confirm it (A-035). Signers need finalReview.signoff (SalesLeader, Leadership).';
 export const DEFAULT_PAYMENT_TERMS_DESCRIPTION =
@@ -678,7 +681,7 @@ export const FB49_SETTINGS: readonly { key: string; value: unknown; description:
  * rows and words from the bundle's migration (0077), inserted only where absent.
  */
 export const LEGAL_REVIEW_STAGE_DESCRIPTION =
-  'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey (asking Oleg Yarovinski and the sales directors).';
+  'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey Schmitt.';
 /**
  * FB-53 (N1210-06): the tooling markup default's words from FB-53 on (FB-23's are kept for its migration).
  * Migration 0077 moves an unedited, unapproved 0 to 15 with these words.
@@ -687,7 +690,7 @@ export const TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION =
   "FB-53 (N1210-06): the markup on customer-funded tooling, in %, applied when neither Pricing (the Quoting tab) nor Engineering (the item's suggested markup) entered one. Customer tooling price = customer funded × (1 + markup / 100). The old form used about 15 %. Seed 15 (was 0 until FB-53): it changes the customer tooling price of every quote with no markup entered. Provisional until Bailey Schmitt confirms with the pricing lead's team.";
 /** FB-55 (N1210-14): the terms and conditions link on the offer letter. */
 export const OFFER_TERMS_URL_DESCRIPTION =
-  'FB-55 (N1210-14): the link to Pretium\'s online terms and conditions, printed on the offer letter after the sentence "Pretium standard terms & conditions apply." An https address; blank = no link. Provisional and empty: a Legal contact is sending the links to Ben Whann. If there is one link per plant or region, this becomes a map (question 2 for Bailey Schmitt).';
+  'FB-55 (N1210-14): the link to Pretium\'s online terms and conditions, printed on the offer letter after the sentence "Pretium standard terms & conditions apply." An https address; blank = no link. The link prints only after the assumption the template marks kind "terms": a template an Admin edited or approved before FB-55 has no such mark, so a set link prints nothing there and the letter shows a warning until an Admin marks the terms sentence. Provisional and empty until Legal sends the link (waits on Danielle Leu). If there is one link per plant or region, this becomes a map.';
 export const FB52_55_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: 'legal_review_stage',
@@ -1291,7 +1294,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB48_SETTINGS,
   ...FB49_SETTINGS,
   ...FB51_SETTINGS,
-  // ── FB-52 to FB-55 (Dec 10): Legal review stage, markup, floor price check, offer letter. Provisional; 0077.
+  // ── FB-52, FB-53, FB-55 (Dec 10; FB-54 cut): Legal review stage, markup, offer letter. Provisional; 0077.
   ...FB52_55_SETTINGS,
 ];
 

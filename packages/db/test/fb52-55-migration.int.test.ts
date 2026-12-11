@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
 import {
+  CAPITAL_TERMS_REQUIRED_DESCRIPTION,
+  CAPITAL_TERMS_REQUIRED_DESCRIPTION_FB08,
   FB23_SETTING_DESCRIPTIONS,
   LEGAL_REVIEW_STAGE_DESCRIPTION,
   OFFER_TERMS_URL_DESCRIPTION,
@@ -167,6 +169,36 @@ describe('FB-52 migration (the Legal review at Commit & Hand Off)', () => {
       );
       await run('52')(tx);
       for (const r of await g6(tx)) expect(r).toEqual(edited);
+    });
+  });
+});
+
+describe('FB-52 migration: capital_terms_required says "proposed agreement" (N1210-01)', () => {
+  const KEY = 'capital_terms_required';
+  const description = async (tx: Tx) =>
+    (
+      await raw<{ description: string }>(
+        tx,
+        sql`select description from app_setting where key = ${KEY}`,
+      )
+    )[0]?.description;
+
+  it('the seed holds the new words; FB-08 words move to them, once; edited words are left alone', async () => {
+    expect(await description(db as never)).toBe(CAPITAL_TERMS_REQUIRED_DESCRIPTION);
+    expect(MIGRATION).toContain(CAPITAL_TERMS_REQUIRED_DESCRIPTION.replace(/'/g, "''"));
+    await rolledBack(async (tx) => {
+      await tx.execute(
+        sql`update app_setting set description = ${CAPITAL_TERMS_REQUIRED_DESCRIPTION_FB08} where key = ${KEY}`,
+      );
+      await run('52')(tx);
+      expect(await description(tx)).toBe(CAPITAL_TERMS_REQUIRED_DESCRIPTION);
+      await run('52')(tx);
+      expect(await description(tx)).toBe(CAPITAL_TERMS_REQUIRED_DESCRIPTION);
+    });
+    await rolledBack(async (tx) => {
+      await tx.execute(sql`update app_setting set description = 'Our words' where key = ${KEY}`);
+      await run('52')(tx);
+      expect(await description(tx)).toBe('Our words');
     });
   });
 });

@@ -220,7 +220,7 @@ function withSignoffs(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
 }
 
 /**
- * FB-52 (N1210-03; Matthew Graden, Bailey Schmitt, Ben Whann, Dec 10): "Finance review (Leadership)" stayed
+ * FB-52 (N1210-03, Dec 10): "Finance review (Leadership)" stayed
  * on the screen after the capital terms were confirmed because nobody in the signing role had signed, and
  * the screen did not say so. The line now names who signs (the rule's roles, from config) and whether the
  * reader can: "Final Review also needs: Finance review (Leadership). You can sign it off below." or "…
@@ -345,8 +345,7 @@ export interface ChecklistStep {
 }
 
 /**
- * FB-52 (N1210-04; Matthew Graden: "the only thing that I struggle with is knowing the sequence of
- * buttons"): "1. Terms entered 2. Terms confirmed 3. Sign-offs 4. Decide", each done or not from what the
+ * FB-52 (N1210-04, Dec 10): the order of the buttons was not obvious: "1. Terms entered 2. Terms confirmed 3. Sign-offs 4. Decide", each done or not from what the
  * review summary already says (the same facts the blockers read; no new rule):
  * - entered: nothing on the Commercial terms tab still open apart from the approver's confirmation;
  * - confirmed: the approver confirmed the capital terms (done when `g4_required_checks` does not ask);

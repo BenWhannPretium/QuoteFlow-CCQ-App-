@@ -167,8 +167,8 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
-      // FB-52 to FB-55 (bundle D): the Legal review at Commit & Hand Off (the seed), the tooling markup,
-      // the floor price check and the offer letter. Global app settings, so it runs after every other
+      // FB-52, FB-53 and FB-55 (bundle D; FB-54 is cut): the Legal review at Commit & Hand Off (the seed),
+      // the tooling markup and the offer letter. Global app settings, so it runs after every other
       // project and puts each back when it ends.
       name: 'fb52-55',
       testMatch: ['fb52-55.spec.ts'],

@@ -66,7 +66,7 @@ export function lockedAfterText(stageLabel: string | null | undefined): string {
 }
 
 /**
- * FB-52 (N1210-04; Matthew Graden, Dec 10): the locked Commercial terms tab says why and what to do, not
+ * FB-52 (N1210-04, Dec 10): the locked Commercial terms tab says why and what to do, not
  * only that it is read-only: "Locked because Final Review advanced on <date>; send it back to change it."
  * No reopen control is offered: the send-back is the way, as before.
  */

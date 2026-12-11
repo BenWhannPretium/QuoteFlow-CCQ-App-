@@ -12,12 +12,13 @@ import {
   type IntakeDraftData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import { addCalendarDays, proposalCalendarDate } from '@ccq/domain';
+import { ROLES, addCalendarDays, holdsPermission, proposalCalendarDate } from '@ccq/domain';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { signOffCapacity } from './capacity-helpers';
 import { confirmCapitalTerms, prepareModels } from './model-helpers';
+import { personaFor } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
 import { testConfig } from '../src/test-utils';
@@ -1551,11 +1552,28 @@ describe('FB-52 (N1210-02): the Legal review at Commit & Hand Off', () => {
       termsNotes: 'x',
     });
     expect(mixed.statusCode, mixed.body).toBe(409);
-    // ... and a role without terms.edit cannot record the review.
-    for (const key of ['eng-lead', 'approver', 'finance']) {
-      const res = await persona(key).put(`/api/v1/quotes/${qn}/terms`, { legal });
-      expect(res.statusCode, `${key}: ${res.body}`).toBe(403);
+    // ... and every role in ROLES: allowed with terms.edit (the review is cleared again after each), denied
+    // otherwise. The hand-off roles can read the quote at Commit & Hand Off, so they get a 403 too.
+    const { id: quoteId } = await quoteRow(qn);
+    for (const role of ROLES) {
+      if (role === 'KAM') continue; // the KAM records it below
+      const res = await persona(personaFor(role)).put(`/api/v1/quotes/${qn}/terms`, { legal });
+      if (holdsPermission({ roles: [role] }, 'terms.edit')) {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(200);
+        await db.db
+          .update(schema.quote)
+          .set({
+            legalReviewedOn: null,
+            legalReviewerName: null,
+            legalReviewNote: null,
+            legalRecordedBy: null,
+          })
+          .where(eq(schema.quote.id, quoteId));
+      } else {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(403);
+      }
     }
+    expect(holdsPermission({ roles: ['KAM'] }, 'terms.edit')).toBe(true);
     // The KAM records the Legal review on its own; it is audited.
     ok(await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { legal }), 200);
     const audits = await db.db

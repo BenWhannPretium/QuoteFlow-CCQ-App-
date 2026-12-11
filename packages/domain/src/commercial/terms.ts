@@ -89,7 +89,7 @@ export function parseLegalToolingCommitmentAnswer(input: unknown): LegalToolingC
 }
 
 /**
- * FB-52 (N1210-02; Matthew Graden, Bailey Schmitt, Dec 10): where the Legal review is recorded
+ * FB-52 (N1210-02, Dec 10): where the Legal review is recorded
  * (`app_setting.legal_review_stage`). Legal does not look until a customer wants to proceed, so the review
  * belongs to Commit & Hand Off, not Final Review.
  * - `FINAL_REVIEW`: exactly the rule before FB-52 (the Final Review warning `LEGAL_REVIEW_NOT_RECORDED`, or a

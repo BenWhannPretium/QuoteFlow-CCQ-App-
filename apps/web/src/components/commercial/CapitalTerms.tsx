@@ -73,7 +73,7 @@ function formFrom(v: CapitalTermsView): Form {
  * on the Commercial terms tab, where the one Commercial-terms blocker line lands.
  */
 /**
- * FB-52 (N1210-01; Matthew Graden, Bailey Schmitt, Dec 10): at Final Review nothing has gone to the customer,
+ * FB-52 (N1210-01, Dec 10): at Final Review nothing has gone to the customer,
  * so no agreement can be "in place". The stored column keeps its name (`terms_agreement_in_place`); the
  * question is now the agreement Pretium intends to propose. Screen text, not config (the app holds no
  * label config for the capital terms).
