@@ -179,6 +179,7 @@ describe('FB-56 the "have you sent the offer?" prompt', () => {
     letterAt: new Date('2026-12-07T16:00:00Z'), // Monday
     offerSentAt: null,
     snoozedUntil: null,
+    validityUntil: '2027-01-06',
     ...over,
   });
   const thursday = new Date('2026-12-10T16:00:00Z');
@@ -210,14 +211,16 @@ describe('FB-56 the "have you sent the offer?" prompt', () => {
     ).toMatchObject({ due: false, reason: 'too_soon' });
   });
 
-  it('not needed once sent, closed, without a letter or past Customer Decision', () => {
+  it('not needed once sent, closed, lapsed, without a letter or past Customer Decision', () => {
     for (const f of [
       facts({ offerSentAt: new Date('2026-12-08T18:00:00Z') }),
       facts({ status: 'closed' }),
       facts({ letterAt: null }),
       facts({ stageKey: 'COMMIT_HANDOFF' }),
+      // The offer's validity ended yesterday (US Central): it lapsed and drops out.
+      facts({ validityUntil: '2026-12-09' }),
     ]) {
-      expect(offerNeedsSending(f)).toBe(false);
+      expect(offerNeedsSending(f, '2026-12-10')).toBe(false);
       expect(offerPromptDue({ settings: on, facts: f, prior: null, now: thursday })).toMatchObject({
         due: false,
         reason: 'not_needed',

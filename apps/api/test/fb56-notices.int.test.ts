@@ -25,6 +25,7 @@ import { asRole } from './permissions/asRole';
 import { freshSfDatabase } from './sf-helpers';
 import { buildApp } from '../src/app';
 import { runOfferSentPrompts } from '../src/jobs/offerSentPrompts';
+import { createStalledRemindersScheduler } from '../src/jobs/stalledReminders';
 import { testConfig } from '../src/test-utils';
 
 /**
@@ -140,8 +141,8 @@ const noticesFor = async (qn: string, userIdOf: string, type?: string): Promise<
 const g = (qn: string, gate: string, role: Role, body: Record<string, unknown>) =>
   as(role).post(`/api/v1/quotes/${qn}/gates/${gate}/decisions`, body);
 
-/** Submitted, G1, engineered, G2, priced, G3, terms, G4: in Customer Decision. Returns the KAM's notices at each step. */
-async function toCustomerDecision() {
+/** Submitted, G1, engineered, G2: in Quoting. */
+async function toQuoting() {
   const draft = await as('KAM').post('/api/v1/quotes/drafts', { data: await request(nextFree()) });
   ok(draft, 201);
   const sub = await as('KAM').post(
@@ -186,6 +187,12 @@ async function toCustomerDecision() {
   await signOffCapacity(app, qn);
   ok(await g(qn, 'G2', 'EngLead', { outcomeKey: 'proceed' }), 201);
   tick();
+  return { qn, quoteId };
+}
+
+/** Then priced, G3, terms, G4: in Customer Decision. */
+async function toCustomerDecision() {
+  const { qn, quoteId } = await toQuoting();
   ok(
     await uploadModelFile(
       app,
@@ -309,6 +316,28 @@ describe('FB-56 (A): what the KAM is told at each decision', () => {
     expect(approved.length).toBeGreaterThan(0);
     // Emailed as well as in-app (the catalogue: quote.progress is immediate).
     expect(progress.some((n) => n.channel === 'email')).toBe(true);
+  }, 120_000);
+
+  it('a send-back: the KAM is told where it went back to and what is next', async () => {
+    const { qn } = await toQuoting();
+    const kam = await userId('KAM');
+    const before = (await noticesFor(qn, kam, 'quote.progress')).length;
+    ok(
+      await g(qn, 'G3', 'PricingLead', {
+        outcomeKey: 'rework',
+        reasonCode: 'missing_information',
+        note: 'Check the cavitation',
+      }),
+      201,
+    );
+    const back = (await noticesFor(qn, kam, 'quote.progress')).slice(before);
+    const inApp = back.filter((n) => n.channel === 'in_app');
+    expect(inApp).toHaveLength(1);
+    expect(inApp[0]!.title).toMatch(new RegExp(`^${qn} was sent back to Engineering`));
+    expect(inApp[0]!.body).toMatch(/Next: .+/);
+    expect(inApp[0]!.body).toMatch(/Waiting on/);
+    // The same words by email.
+    expect(back.some((n) => n.channel === 'email')).toBe(true);
   }, 120_000);
 
   it('setup: a second quote reaches Customer Decision', async () => {
@@ -435,6 +464,35 @@ describe('FB-56 (B): switched on', () => {
     expect(row[0]!.sentAt).toBeNull();
   });
 
+  it('a lapsed offer drops out of the block and gets no reminder', async () => {
+    expect((await kamDashboard()).offersToSend!.items.map((i) => i.quoteNumber)).toContain(qnB);
+    const [{ validity }] = [
+      ...(await db.db.execute<{ validity: string }>(sql`
+        select to_char(validity_until, 'YYYY-MM-DD') as validity from quote where quote_number = ${qnB}`)),
+    ] as [{ validity: string }];
+    // The validity ended yesterday (US Central, by the app's clock), and the "Not yet" hold has passed.
+    await db.db.execute(sql`
+      update quote set validity_until = (${clock.toISOString()}::timestamptz at time zone 'America/Chicago')::date - 1,
+        offer_prompt_snoozed_until = null
+      where quote_number = ${qnB}`);
+    try {
+      expect((await kamDashboard()).offersToSend!.items.map((i) => i.quoteNumber)).not.toContain(
+        qnB,
+      );
+      const before = (await noticesFor(qnB, await userId('KAM'), 'quote.offer_not_sent')).length;
+      tick(4 * 24 * HOUR);
+      const run = await runJob();
+      expect(run.quoteNumbers).not.toContain(qnB);
+      expect(await noticesFor(qnB, await userId('KAM'), 'quote.offer_not_sent')).toHaveLength(
+        before,
+      );
+    } finally {
+      await db.db.execute(
+        sql`update quote set validity_until = ${validity}::date where quote_number = ${qnB}`,
+      );
+    }
+  });
+
   it('switching it off again hides the block and the card line; nothing recorded is lost', async () => {
     await setSetting('offer_sent_prompt_enabled', false);
     expect((await kamDashboard()).offersToSend).toBeUndefined();
@@ -444,6 +502,67 @@ describe('FB-56 (B): switched on', () => {
       .from(schema.quote)
       .where(eq(schema.quote.quoteNumber, qnA));
     expect(row[0]!.sentAt).not.toBeNull();
+  });
+});
+
+describe('FB-56: the daily task rides the stalled-item schedule', () => {
+  it('runs each task once per US Central day, keeps the day open when off or failed, then runs the reminders', async () => {
+    const calls: string[] = [];
+    let offerOutcome = 'off';
+    const scheduler = createStalledRemindersScheduler(
+      {
+        database: db.db,
+        sql: db.sql,
+        logger: { info: () => undefined, error: () => undefined },
+        now: () => clock,
+      },
+      0,
+      {
+        daily: [
+          {
+            name: 'offer-sent',
+            run: async () => {
+              calls.push('offer-sent');
+              return { outcome: offerOutcome };
+            },
+          },
+          {
+            name: 'throws',
+            run: async () => {
+              calls.push('throws');
+              throw new Error('synthetic failure');
+            },
+          },
+        ],
+      },
+    );
+    const saved = clock;
+    try {
+      clock = new Date('2027-01-22T18:00:00Z'); // Friday, noon Central (after the 6:00 run hour).
+      // Off: the task runs, the day stays open; the one that throws does not stop the reminders' run.
+      const first = await scheduler.tick();
+      expect(first).not.toBeNull();
+      expect(calls).toEqual(['offer-sent', 'throws']);
+      // Switched on later the same day: it runs today, then not again today.
+      offerOutcome = 'succeeded';
+      calls.length = 0;
+      expect(await scheduler.tick()).not.toBeNull();
+      expect(calls).toEqual(['offer-sent', 'throws']);
+      calls.length = 0;
+      await scheduler.tick();
+      expect(calls).toEqual(['throws']);
+      // Before the run hour nothing runs; the next Central day it runs again.
+      clock = new Date('2027-01-25T10:00:00Z'); // Monday, 4:00 Central.
+      calls.length = 0;
+      expect(await scheduler.tick()).toBeNull();
+      expect(calls).toEqual([]);
+      clock = new Date('2027-01-25T18:00:00Z');
+      expect(await scheduler.tick()).not.toBeNull();
+      expect(calls).toEqual(['offer-sent', 'throws']);
+    } finally {
+      clock = saved;
+      await scheduler.stop();
+    }
   });
 });
 

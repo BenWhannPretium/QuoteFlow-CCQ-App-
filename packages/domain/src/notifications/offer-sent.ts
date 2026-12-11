@@ -142,20 +142,25 @@ export interface OfferSentFacts {
   letterAt: Date | null;
   offerSentAt: Date | null;
   snoozedUntil: Date | null;
+  /** The offer's validity date (YYYY-MM-DD, US Central); null = none set. Past it, the offer lapsed. */
+  validityUntil: string | null;
 }
 
 export const OFFER_TO_SEND_STAGE_KEY = 'CUSTOMER_DECISION';
 
 /**
  * The quote still needs its offer recorded as sent: a letter exists, nothing is recorded, the quote is
- * open and waiting for the customer (closed, expired and later stages drop out).
+ * open and waiting for the customer, and the offer has not lapsed (closed, expired and later stages
+ * drop out). `today` is the US Central calendar date; an offer valid until today is still open, as the
+ * capacity-by-line table counts it.
  */
-export function offerNeedsSending(f: OfferSentFacts): boolean {
+export function offerNeedsSending(f: OfferSentFacts, today: string): boolean {
   return (
     f.letterAt !== null &&
     f.offerSentAt === null &&
     f.status !== 'closed' &&
-    f.stageKey === OFFER_TO_SEND_STAGE_KEY
+    f.stageKey === OFFER_TO_SEND_STAGE_KEY &&
+    (f.validityUntil === null || f.validityUntil >= today)
   );
 }
 
@@ -185,7 +190,7 @@ export function offerPromptDue(input: {
     businessDays,
   });
   if (!settings.enabled) return skip('off');
-  if (!offerNeedsSending(facts)) return skip('not_needed');
+  if (!offerNeedsSending(facts, proposalCalendarDate(now))) return skip('not_needed');
   if (facts.snoozedUntil && facts.snoozedUntil.getTime() > now.getTime()) return skip('snoozed');
   if (businessDays < settings.afterDays) return skip('too_soon');
   const count = input.prior?.count ?? 0;

@@ -20,6 +20,7 @@ import {
   offerPromptDue,
   offerPromptText,
   offerSentSettings,
+  proposalCalendarDate,
   type OfferSentSettings,
 } from '@ccq/domain';
 import type { Sql } from 'postgres';
@@ -75,7 +76,7 @@ async function promptLocked(deps: OfferSentPromptsDeps, at: Date): Promise<Offer
   return withSystemContext(deps.database, async (tx) => {
     const settings = await loadSettings(tx);
     if (!settings.enabled) return { outcome: 'off' as const, ...EMPTY };
-    const candidates = await listOffersToSend(tx);
+    const candidates = await listOffersToSend(tx, { today: proposalCalendarDate(at) });
     if (candidates.length === 0) return { outcome: 'succeeded' as const, ...EMPTY };
     // The rounds already sent, per letter (the notices carry the letter id as `stayId`).
     const history = await listStalledReminderHistory(
@@ -100,6 +101,7 @@ async function promptLocked(deps: OfferSentPromptsDeps, at: Date): Promise<Offer
               letterAt: c.letterAt,
               offerSentAt: null,
               snoozedUntil: c.snoozedUntil,
+              validityUntil: c.validityUntil,
             },
             prior,
             now: at,

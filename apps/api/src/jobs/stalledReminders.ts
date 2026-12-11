@@ -297,14 +297,14 @@ export interface StalledRemindersScheduleOptions {
    */
   everyCheck?: boolean;
   /**
-   * FB-56, FB-57: other daily nudges that ride this schedule (the same hour, the same check), each run once
+   * FB-56: other daily nudges that ride this schedule (the same hour, the same check), each run once
    * per US Central day; each reads its own switch and does nothing while it is off. A failure of one never
    * stops the stalled-item run or another task.
    */
   daily?: readonly DailyNudgeTask[];
 }
 
-/** A daily nudge run by the stalled-item schedule (FB-56's offer-sent prompt, FB-57's time budgets). */
+/** A daily nudge run by the stalled-item schedule (FB-56's offer-sent prompt). */
 export interface DailyNudgeTask {
   name: string;
   run(): Promise<{ outcome: string }>;

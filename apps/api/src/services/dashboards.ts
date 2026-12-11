@@ -349,7 +349,7 @@ export class DashboardService {
       },
       // FB-56 (N1210-18): only while the prompt is switched on; off, the page is exactly as before.
       ...((await getSetting(tx, OFFER_SENT_PROMPT_ENABLED_SETTING)) === true
-        ? { offersToSend: await this.offersToSend(tx, actor) }
+        ? { offersToSend: await this.offersToSend(tx, actor, now) }
         : {}),
     };
   }
@@ -358,8 +358,12 @@ export class DashboardService {
   private async offersToSend(
     tx: Tx,
     actor: Actor,
+    now: Date,
   ): Promise<NonNullable<KamDashboard['offersToSend']>> {
-    const rows = await listOffersToSend(tx, actor.userId);
+    const rows = await listOffersToSend(tx, {
+      today: proposalCalendarDate(now),
+      kamUserId: actor.userId,
+    });
     return {
       info: info(
         'Quotes whose offer letter was generated and not yet recorded as sent to the customer. Record the day you sent it, or "Not yet" to be asked again later. Nothing here sends anything outside QuoteFlow.',

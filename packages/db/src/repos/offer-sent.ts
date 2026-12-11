@@ -27,11 +27,17 @@ const asDateOrNull = (v: unknown): Date | null =>
   v === null || v === undefined ? null : asDate(v);
 
 /**
- * Quotes waiting for the customer (Customer Decision, not closed) whose current version has an offer
- * letter and whose offer is not recorded as sent, oldest letter first. `kamUserId` narrows to one KAM's
- * quotes (the landing block, read with the KAM's own RLS); without it every quote (the job: system context).
+ * Quotes waiting for the customer (Customer Decision, not closed, the offer not past its validity) whose
+ * current version has an offer letter and whose offer is not recorded as sent, oldest letter first.
+ * `today` is the caller's US Central date (YYYY-MM-DD; the app's clock, not the database's).
+ * `kamUserId` narrows to one KAM's quotes (the landing block, read with the KAM's own RLS); without it
+ * every quote (the job: system context).
  */
-export async function listOffersToSend(db: DbOrTx, kamUserId?: string): Promise<OfferToSendRow[]> {
+export async function listOffersToSend(
+  db: DbOrTx,
+  opts: { today: string; kamUserId?: string },
+): Promise<OfferToSendRow[]> {
+  const { today, kamUserId } = opts;
   const rows = await db.execute<{
     quote_id: string;
     quote_number: string;
@@ -61,6 +67,8 @@ export async function listOffersToSend(db: DbOrTx, kamUserId?: string): Promise<
       select min(o.generated_at) as first_at from offer_letter o where o.quote_id = q.id
     ) fl on true
     where q.stage_key = 'CUSTOMER_DECISION' and q.status <> 'closed' and q.offer_sent_at is null
+      -- A lapsed offer drops out (valid until today, US Central, is still open; as capacity-load.ts).
+      and (q.validity_until is null or q.validity_until >= ${today}::date)
       ${kamUserId ? sql`and q.kam_user_id = ${kamUserId}` : sql``}
     order by ol.generated_at, q.quote_number`);
   return [...rows].map((r) => ({
