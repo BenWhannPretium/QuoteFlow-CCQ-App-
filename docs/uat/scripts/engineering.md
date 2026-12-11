@@ -358,7 +358,7 @@ Added for the Dec 10 QuoteFlow sessions (N1210-09, N1210-24; read-only, nothing 
 
 | # | Who | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|---|
-| 182 | Lead, Scheduler | **Engineering queue** → scroll to **Capacity by line**. | Groups by site and line, each with the number of quotes and the total allocated volume a year; the note "Lines are matched by the name typed … two spellings are two lines"; rows with no line under **No line entered**. Closed quotes are not listed. | | |
+| 182 | Lead, Scheduler | **Engineering queue** → scroll to **Capacity by line** → **Show capacity by line** (it is closed until opened). | Groups by site and line, each with the number of quotes and the total allocated volume a year; the note "Lines are matched by the name typed … two spellings are two lines"; rows with no line under **No line entered**. Closed quotes are not listed. | | |
 | 183 | Lead | Type `line 4` in **Line contains**. | The two quotes are in one group ("Line 4"); each row shows the stage, the KAM, the utilization before and after as saved, the allocated volume and the sign-off. | | |
 | 184 | Scheduler | Tick **My sign-offs only**. | Only the quotes you are the production scheduler on. | | |
 | 185 | Lead | Click a quote number, then go back and click **Export CSV**. | The quote opens on its **Capacity** tab. The CSV has one line per capacity row with the group totals; **Admin** → **Audit log** shows the export. | | |

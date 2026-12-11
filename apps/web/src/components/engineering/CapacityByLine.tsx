@@ -26,7 +26,42 @@ const SIGNOFF_WORDS: Record<CapacityLoadRow['signoff'], string> = {
   pending: 'Not signed off yet',
 };
 
+/**
+ * FB-61: closed by default, so the queue page loads and reads as before (its quote links stay the only
+ * ones on the page) and the table is fetched only when someone opens it.
+ */
 export function CapacityByLine({ scheduler }: { scheduler: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <CapacityByLineOpen scheduler={scheduler} onHide={() => setOpen(false)} />;
+  return (
+    <section
+      className="flex flex-wrap items-center justify-between gap-3"
+      aria-labelledby="capacity-by-line-heading"
+      data-testid="capacity-by-line-closed"
+    >
+      <div className="grid gap-1">
+        <h2 id="capacity-by-line-heading" className="text-base font-semibold">
+          Capacity by line
+        </h2>
+        <p className="text-muted-foreground text-xs">
+          Open quotes grouped by plant and line, with the volume on each line.
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+        data-testid="capacity-by-line-show"
+      >
+        Show capacity by line
+      </Button>
+    </section>
+  );
+}
+
+function CapacityByLineOpen({ scheduler, onHide }: { scheduler: boolean; onHide: () => void }) {
   const ids = { site: useId(), line: useId(), mine: useId() };
   const [site, setSite] = useState('');
   const [lineText, setLineText] = useState('');
@@ -72,17 +107,29 @@ export function CapacityByLine({ scheduler }: { scheduler: boolean }) {
           Capacity by line{' '}
           {data && <span className="text-muted-foreground font-normal">({data.totalGroups})</span>}
         </h2>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => exportCsv.mutate()}
-          disabled={exportCsv.isPending || !data || data.totalGroups === 0}
-          data-testid="capacity-by-line-export"
-        >
-          <DownloadIcon aria-hidden="true" />
-          Export CSV
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => exportCsv.mutate()}
+            disabled={exportCsv.isPending || !data || data.totalGroups === 0}
+            data-testid="capacity-by-line-export"
+          >
+            <DownloadIcon aria-hidden="true" />
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded
+            onClick={onHide}
+            data-testid="capacity-by-line-hide"
+          >
+            Hide
+          </Button>
+        </div>
       </div>
       <p
         className="text-muted-foreground flex items-start gap-1.5 text-xs"

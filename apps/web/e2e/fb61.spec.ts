@@ -80,6 +80,9 @@ test('Capacity by line groups two quotes on one line and opens the Capacity tab'
 
   await signInAs(page, 'eng-lead');
   await page.goto('/queue/engineering');
+  // Closed by default: the queue reads as before until someone opens the table.
+  await expect(page.getByTestId('capacity-line-group')).toHaveCount(0);
+  await page.getByTestId('capacity-by-line-show').click();
   const section = page.getByTestId('capacity-by-line');
   await expect(section).toBeVisible();
   await expect(section.getByTestId('capacity-by-line-caveat')).toContainText(
