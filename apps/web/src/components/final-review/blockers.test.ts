@@ -511,11 +511,7 @@ describe('FB-52 (N1210-04): the Final Review checklist', () => {
           const expected = Object.fromEntries(
             (['entered', 'confirmed', 'signoffs', 'decide'] as const).map((k) => [
               k,
-              k === first
-                ? 'next'
-                : k !== 'decide' && done[k]
-                  ? 'done'
-                  : 'open',
+              k === first ? 'next' : k !== 'decide' && done[k] ? 'done' : 'open',
             ]),
           );
           expect(state(steps)).toEqual(expected);
