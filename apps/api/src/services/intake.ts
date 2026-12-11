@@ -19,6 +19,7 @@ import {
 import type { DbOrTx, Tx } from '@ccq/db';
 import { schema, uuidv7 } from '@ccq/db';
 import {
+  copyRequoteEngineering,
   deleteOpenQuoteDraft,
   findUserById,
   getActiveQuoteForOpportunity,
@@ -56,6 +57,7 @@ import {
   type QuoteDraftRow,
 } from '@ccq/db/repos';
 import {
+  requoteUnchangedRouteReason,
   activeQuoteWarning,
   asksScopeChange,
   availableActions,
@@ -1083,6 +1085,8 @@ export class IntakeService {
         version: 1,
         ...fields,
         requotedFromQuoteId: requoteOf?.id ?? null,
+        // FB-62 (N1210-10): how the re-quote was started (null on any other quote).
+        requoteMode: requoteOf ? (draft.requoteMode ?? 'full') : null,
         createdAt: now,
         createdBy: actor.userId,
       });
@@ -1103,8 +1107,15 @@ export class IntakeService {
           sfOpportunityId,
           draftId: draft.id,
           warnings: warningCodes,
-          // FB-26 (N17-30): "Re-quote of CCQ-…" on the new quote's timeline.
-          ...(requoteOf ? { requoteOf: requoteOf.quoteNumber } : {}),
+          // FB-26 (N17-30): "Re-quote of CCQ-…" on the new quote's timeline. FB-62 (N1210-12): with
+          // the expiry and the mode ("Re-quote after expiry (CCQ-… expired <date>)").
+          ...(requoteOf
+            ? {
+                requoteOf: requoteOf.quoteNumber,
+                requoteExpiredOn: requoteOf.validityUntil,
+                requoteMode: draft.requoteMode ?? 'full',
+              }
+            : {}),
         },
         createdBy: actor.userId,
       });
@@ -1189,6 +1200,35 @@ export class IntakeService {
       now,
       linkedFromQuoteId: requoteOf?.id ?? null,
     });
+
+    // FB-62 (N1210-10): "nothing has changed": the expired quote's engineering inputs and capacity rows
+    // are copied by the explicit lists (never the sign-off, pricing, terms or decisions; audited).
+    const unchangedRequote = requoteOf && draft.requoteMode === 'unchanged' ? requoteOf : null;
+    if (unchangedRequote) {
+      const copied = await copyRequoteEngineering(tx, {
+        fromQuoteId: unchangedRequote.id,
+        toQuoteId: quote.id,
+        actorId: actor.userId,
+      });
+      await insertAuditEvent(tx, {
+        at: now,
+        actorId: actor.userId,
+        actorRoles: [...actor.roles],
+        action: 'create',
+        entity: 'eng_review',
+        entityId: quote.id,
+        quoteId: quote.id,
+        before: null,
+        after: {
+          event: 'quote.requote_copied',
+          copiedFromQuoteId: unchangedRequote.id,
+          copiedFrom: unchangedRequote.quoteNumber,
+          ...copied,
+        },
+        ...audit,
+        createdBy: actor.userId,
+      });
+    }
 
     // Priority score (B-08): advisory; orders the G1 and engineering queues.
     const scored = this.opts.scoring
@@ -1278,15 +1318,22 @@ export class IntakeService {
     // FB-10 (T-011): with volume-band routing on, the band decides G1 or Engineering for THIS submit
     // (outside the band: the sales leader qualifies; inside: straight to Engineering). Off by default,
     // and then `g1_enabled` alone decides. The stored workflow config is never changed.
-    const volumeRoute = routeByVolumeBand(
-      parseVolumeRouting(await getSetting(tx, 'g1_volume_routing')),
-      {
-        quote: {
-          est_annual_volume: quote.estAnnualVolume,
-          est_annual_revenue: quote.estAnnualRevenue,
-        },
-      },
-    );
+    // FB-62 (N1210-10): an "unchanged" re-quote was qualified as the earlier quote: straight to
+    // Engineering review to re-confirm (the KAM's submit gate, as volume-band routing does). Every gate
+    // after that runs as usual.
+    const volumeRoute: ReturnType<typeof routeByVolumeBand> = unchangedRequote
+      ? {
+          applies: true,
+          route: 'engineering',
+          inBand: null,
+          reason: requoteUnchangedRouteReason(unchangedRequote.quoteNumber),
+        }
+      : routeByVolumeBand(parseVolumeRouting(await getSetting(tx, 'g1_volume_routing')), {
+          quote: {
+            est_annual_volume: quote.estAnnualVolume,
+            est_annual_revenue: quote.estAnnualRevenue,
+          },
+        });
     const routed = workflowForRoute(workflow, volumeRoute);
     if (volumeRoute.applies) {
       await insertAuditEvent(tx, {
@@ -1299,7 +1346,7 @@ export class IntakeService {
         quoteId: quote.id,
         before: null,
         after: {
-          event: 'quote.volume_routed',
+          event: unchangedRequote ? 'quote.requote_unchanged_routed' : 'quote.volume_routed',
           route: volumeRoute.route,
           inBand: volumeRoute.inBand,
           reason: volumeRoute.reason,

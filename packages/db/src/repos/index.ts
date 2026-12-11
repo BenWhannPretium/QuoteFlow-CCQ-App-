@@ -39,3 +39,4 @@ export * from './stalled-reminders';
 // FB-56 (N1210-18): offers generated and not yet recorded as sent.
 export * from './offer-sent';
 export * from './capacity-load';
+export * from './requote-copy';

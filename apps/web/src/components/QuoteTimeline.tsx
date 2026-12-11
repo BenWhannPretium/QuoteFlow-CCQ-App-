@@ -71,15 +71,31 @@ export function describeEvent(
   switch (e.type) {
     case 'quote_created':
       // FB-26 (N17-30): a linked re-quote names the expired quote it re-quotes.
+      // FB-62 (N1210-12): with the expiry, and "nothing has changed" when it was started that way.
       return {
         title: str(p.requoteOf)
-          ? `Quote created as a re-quote of ${str(p.requoteOf)}`
+          ? str(p.requoteExpiredOn)
+            ? `Quote created: re-quote after expiry (${str(p.requoteOf)} expired ${calendarDate(str(p.requoteExpiredOn))})`
+            : `Quote created as a re-quote of ${str(p.requoteOf)}`
           : 'Quote created from the Salesforce opportunity',
+        detail:
+          p.requoteMode === 'unchanged'
+            ? note(
+                'Nothing changed for the customer: the engineering inputs and capacity rows were copied; Engineering re-confirms them.',
+              )
+            : undefined,
         kind: 'stage',
       };
     // FB-26 (N17-30): on the expired quote, the linked re-quote started and created.
     case 'requote_started':
       return { title: 'Linked re-quote started', detail: note(str(p.note)), kind: 'stage' };
+    // FB-62 (N1210-11): "Nothing has changed" confirmed on an unchanged re-quote.
+    case 'requote_unchanged_confirmed':
+      return {
+        title: 'Re-quote confirmed unchanged',
+        detail: note('Cost lines, pack-out and capacity rechecked; nothing changed.'),
+        kind: 'stage',
+      };
     case 'requoted_as':
       return { title: `Re-quoted as ${str(p.quoteNumber) ?? 'a new quote'}`, kind: 'stage' };
     case 'quote_resubmitted':

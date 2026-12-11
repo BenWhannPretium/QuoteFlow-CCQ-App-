@@ -127,6 +127,8 @@ export default defineConfig({
         'ux-a11y.spec.ts',
         // FB-61: read-only, no settings changed.
         'fb61.spec.ts',
+        // FB-62: no settings changed (the switch is read as seeded, on).
+        'fb62.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },

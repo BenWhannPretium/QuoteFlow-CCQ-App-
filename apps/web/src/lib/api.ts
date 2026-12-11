@@ -48,6 +48,7 @@ import {
   BoardResponse,
   QuoteListResponse,
   HandoffResponse,
+  RequoteConfirmResponse,
   RequoteResponse,
   RequoteSourceResponse,
   type RequoteBody,
@@ -510,6 +511,12 @@ export const api = {
     getJson(`${quotePath(quoteNumber)}/requote`, RequoteResponse, { method: 'POST', body }),
   requoteSource: (quoteNumber: string) =>
     getJson(`${quotePath(quoteNumber)}/requote-source`, RequoteSourceResponse),
+  // FB-62 (N1210-11): "Nothing has changed: confirm" on an unchanged re-quote (all three ticked).
+  confirmRequoteUnchanged: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/requote-confirm`, RequoteConfirmResponse, {
+      method: 'POST',
+      body: { costLines: true, packOut: true, capacity: true },
+    }),
 
   // FB-20 (F-070): the customer offer letter (Word), made after Final Review approves the quote.
   offerLetter: (quoteNumber: string) =>

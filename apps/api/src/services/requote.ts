@@ -3,6 +3,8 @@ import {
   normalizeDraftData,
   type IntakeDraftData,
   type RequoteBody,
+  type RequoteConfirmBody,
+  type RequoteConfirmResponse,
   type RequoteResponse,
   type RequoteSourceResponse,
   type SfOpportunityDetail,
@@ -16,6 +18,7 @@ import {
   getQuoteByNumber,
   getQuoteLinkInfo,
   getRequoteOf,
+  getSetting,
   insertActivityEvent,
   insertQuoteDraft,
   listAttachments,
@@ -24,6 +27,7 @@ import {
   listValueList,
   loadQuoteState,
   lockQuoteByNumber,
+  updateQuoteDraft,
   type Quote,
 } from '@ccq/db/repos';
 import {
@@ -31,8 +35,11 @@ import {
   DRAWING_ATTACHMENT_KINDS,
   can,
   canSeeCommercialFields,
+  ENG_QUEUE_STAGE_KEY,
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
   linkedRequoteEligibility,
   requoteItems,
+  requoteUnchangedEnabled,
   requoteRequestFields,
   type Actor,
   type CapitalReadiness,
@@ -173,11 +180,26 @@ export class RequoteService {
             "Only the quote's KAM or a sales leader can start a linked re-quote",
           );
         }
+        // FB-62 (N1210-10): "nothing has changed" only while the setting offers it.
+        const mode = body.mode ?? 'full';
+        if (
+          mode === 'unchanged' &&
+          !requoteUnchangedEnabled(await getSetting(tx, REQUOTE_UNCHANGED_ENABLED_SETTING))
+        ) {
+          throw new ServiceProblem(
+            409,
+            REQUOTE_PROBLEM_CODES.modeOff,
+            'A re-quote with nothing changed is switched off: start the re-quote as usual',
+          );
+        }
         const child = await this.sys(withTx, (s) => getRequoteOf(s, q.id));
         const open = await this.sys(withTx, (s) => getOpenRequoteDraft(s, q.id));
         if (!child && open) {
-          if (open.ownerUserId === actor.userId)
-            return { draftId: open.id, recordedExpired: false };
+          if (open.ownerUserId === actor.userId) {
+            // FB-62: starting again keeps the draft and takes the answer given now.
+            await updateQuoteDraft(tx, open.id, { requoteMode: mode });
+            return { draftId: open.id, recordedExpired: false, mode };
+          }
           throw new ServiceProblem(
             409,
             REQUOTE_PROBLEM_CODES.draftOpen,
@@ -234,6 +256,7 @@ export class RequoteService {
           step: 2,
           data,
           requoteOfQuoteId: q.id,
+          requoteMode: mode,
           createdBy: actor.userId,
         });
         await insertActivityEvent(tx, {
@@ -241,7 +264,7 @@ export class RequoteService {
           type: 'requote_started',
           actorId: actor.userId,
           at: now,
-          payload: { note: body.note, from: eligibility.from },
+          payload: { note: body.note, from: eligibility.from, mode },
           createdBy: actor.userId,
         });
         await recordAudit(tx, actor, meta, {
@@ -254,6 +277,7 @@ export class RequoteService {
             requoteOfQuoteId: q.id,
             quoteNumber,
             from: eligibility.from,
+            mode,
             note: body.note,
             items: (data.items ?? []).length,
             liveOpportunity: live !== null,
@@ -269,7 +293,7 @@ export class RequoteService {
           meta,
           at: now,
         });
-        return { draftId: draft.id, recordedExpired };
+        return { draftId: draft.id, recordedExpired, mode };
       });
     } catch (err) {
       if (pgCode(err) === '23505') {
@@ -282,6 +306,64 @@ export class RequoteService {
       }
       throw err;
     }
+  }
+
+  /**
+   * POST /quotes/:qn/requote-confirm (FB-62, N1210-11): on an "unchanged" re-quote in Engineering review,
+   * the engineer or the lead records that the cost lines, the pack-out and the capacity were rechecked
+   * and nothing changed (timeline and audit). It decides nothing: the existing G2 submit and decision
+   * follow, and the capacity is signed off again.
+   */
+  async confirmUnchanged(
+    withTx: RequoteWithTx,
+    actor: Actor,
+    quoteNumber: string,
+    body: RequoteConfirmBody,
+    meta: AuditMeta,
+  ): Promise<RequoteConfirmResponse> {
+    const now = this.now();
+    return withTx(async (tx) => {
+      const q = await getQuoteByNumber(tx, quoteNumber);
+      if (!q) throw new ServiceProblem(404, 'not_found', `No quote ${quoteNumber}`);
+      if (q.requoteMode !== 'unchanged' || !q.requotedFromQuoteId) {
+        throw new ServiceProblem(
+          409,
+          REQUOTE_PROBLEM_CODES.notUnchanged,
+          `${quoteNumber} is not a re-quote with nothing changed`,
+        );
+      }
+      if (q.stageKey !== ENG_QUEUE_STAGE_KEY || q.status !== 'active') {
+        throw new ServiceProblem(
+          409,
+          REQUOTE_PROBLEM_CODES.notUnchanged,
+          'Confirm it while the re-quote is in Engineering review',
+        );
+      }
+      const source = await this.sys(withTx, (s) => getQuoteLinkInfo(s, q.requotedFromQuoteId!));
+      const checked = { costLines: body.costLines, packOut: body.packOut, capacity: body.capacity };
+      await insertActivityEvent(tx, {
+        quoteId: q.id,
+        type: 'requote_unchanged_confirmed',
+        actorId: actor.userId,
+        at: now,
+        payload: { ...checked, requoteOf: source?.quoteNumber ?? null },
+        createdBy: actor.userId,
+      });
+      await recordAudit(tx, actor, meta, {
+        action: 'update',
+        entity: 'quote',
+        entityId: q.id,
+        quoteId: q.id,
+        after: {
+          event: 'quote.requote_unchanged_confirmed',
+          copiedFromQuoteId: q.requotedFromQuoteId,
+          requoteOf: source?.quoteNumber ?? null,
+          ...checked,
+        },
+        at: now,
+      });
+      return { confirmedAt: now.toISOString() };
+    });
   }
 
   /**

@@ -920,4 +920,13 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
   // EngLead, Engineer, ProductionScheduler, Leadership, Admin). The CSV is audited as an export.
   { method: 'GET', route: '/api/v1/capacity/load', permission: 'engQueue.read' },
   { method: 'GET', route: '/api/v1/capacity/load.csv', permission: 'engQueue.read' },
+  // FB-62 (N1210-11): "Nothing has changed: confirm" on an unchanged re-quote: the engineering edit
+  // permission (no new one). Allowed roles get 404 on the sample quote.
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/requote-confirm',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/requote-confirm`,
+    permission: 'engReview.edit',
+    sampleBody: { costLines: true, packOut: true, capacity: true },
+  },
 ];

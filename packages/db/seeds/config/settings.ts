@@ -5,6 +5,8 @@ import {
   OFFER_SENT_PROMPT_ENABLED_SETTING,
   OFFER_SENT_PROMPT_MAX_SEED,
   OFFER_SENT_PROMPT_MAX_SETTING,
+  REQUOTE_UNCHANGED_ENABLED_SEED,
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
   ENGINEERING_COST_DEFAULTS_SEED,
   ENGINEERING_COST_LINES_SEED,
   OFFER_MOLD_CHARGE_SOURCE_SEED,
@@ -700,6 +702,20 @@ export const FB56_SETTINGS: readonly { key: string; value: unknown; description:
     key: OFFER_SENT_PROMPT_MAX_SETTING,
     value: OFFER_SENT_PROMPT_MAX_SEED,
     description: OFFER_SENT_PROMPT_MAX_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-62 (N1210-10; Dec 10 Final Review walkthrough, provisional): the "nothing has changed" re-quote,
+ * seeded on. Existing environments get the same row and words from the bundle E migration.
+ */
+export const REQUOTE_UNCHANGED_ENABLED_DESCRIPTION =
+  'FB-62 (N1210-10): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote\'s engineering inputs, cost lines and capacity rows (never the capacity sign-off, pricing, terms, decisions or the offer letter) and sends the new quote straight to Engineering review to re-confirm; every gate after that runs as usual, and the capacity is signed off again. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.';
+export const FB62_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: REQUOTE_UNCHANGED_ENABLED_SETTING,
+    value: REQUOTE_UNCHANGED_ENABLED_SEED,
+    description: REQUOTE_UNCHANGED_ENABLED_DESCRIPTION,
   },
 ];
 
@@ -1409,6 +1425,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB63_SETTINGS,
   // ── FB-56 (N1210-17, N1210-18): email modes (empty) and the offer-sent prompt (OFF). Bundle E migration.
   ...FB56_SETTINGS,
+  ...FB62_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

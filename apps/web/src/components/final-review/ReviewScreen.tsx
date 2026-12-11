@@ -19,6 +19,7 @@ import {
 import { useRef, useState, type ReactNode } from 'react';
 
 import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
+import { RequoteExpiryNote } from '@/components/outcome/RequoteUnchanged';
 import { QuoteItemsList } from '@/components/QuoteItems';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BLOCKING_BOX, FlagKey, WARNING_BOX } from '@/components/ui/flag-key';
@@ -208,6 +209,8 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
 
       <Header s={s} now={summary.dataUpdatedAt} />
       {decided && <AfterDecision text={decided} />}
+      {/* FB-62 (N1210-12): a re-quote after expiry says so. */}
+      <RequoteExpiryNote quoteNumber={q.quoteNumber} />
       {q.status === 'on_hold' && <OnHoldBanner reviewDate={q.reviewDate} />}
       {!s.inFinalReview && <NotInFinalReview s={s} />}
       <FlagKey scope={pageRef} />

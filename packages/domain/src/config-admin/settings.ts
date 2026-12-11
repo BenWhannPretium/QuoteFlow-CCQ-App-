@@ -125,6 +125,10 @@ import {
   parseLinkedRequoteAllowedFrom,
   parseValidityNoticeRecipients,
 } from '../outcome/requote';
+import {
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
+  parseRequoteUnchangedEnabled,
+} from '../outcome/requote-unchanged';
 import { parseSalesforceInstanceUrl, parseSfOutcomeStageNames } from '../outcome/sf-stage';
 import { parseValidityWarningDays } from '../outcome/validity';
 import { overridableFieldSchema, parseOverrideSettings } from '../overrides/config';
@@ -1258,6 +1262,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Most "have you sent the offer?" reminders for one letter',
     'integer',
     notNull(OFFER_SENT_PROMPT_MAX_SETTING, parseOfferSentPromptMax),
+  ),
+  // FB-62 (N1210-10, provisional).
+  spec(
+    REQUOTE_UNCHANGED_ENABLED_SETTING,
+    'proposal',
+    'Offer "nothing has changed" when a linked re-quote starts (copies engineering and capacity; off = the re-quote as before)',
+    'boolean',
+    notNull(REQUOTE_UNCHANGED_ENABLED_SETTING, parseRequoteUnchangedEnabled),
   ),
 ];
 

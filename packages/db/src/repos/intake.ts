@@ -26,7 +26,13 @@ export async function updateQuoteDraft(
   patch: Partial<
     Pick<
       typeof quoteDraft.$inferInsert,
-      'data' | 'step' | 'sfOpportunityId' | 'submittedQuoteId' | 'submittedAt' | 'reworkOfQuoteId'
+      | 'data'
+      | 'step'
+      | 'sfOpportunityId'
+      | 'submittedQuoteId'
+      | 'submittedAt'
+      | 'reworkOfQuoteId'
+      | 'requoteMode'
     >
   >,
 ) {

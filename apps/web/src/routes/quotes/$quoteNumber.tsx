@@ -36,6 +36,7 @@ import {
 } from '@/components/outcome/CustomerDecision';
 import { OfferLetterCard } from '@/components/outcome/OfferLetterCard';
 import { RequoteLinks, RequoteSourcePanel } from '@/components/outcome/Requote';
+import { RequoteExpiryLine, RequoteUnchangedBanner } from '@/components/outcome/RequoteUnchanged';
 import { QuotingTab } from '@/components/pricing/QuotingTab';
 import {
   CapacityGlance,
@@ -540,6 +541,11 @@ function QuotePage() {
         {/* FB-30: the Engineering and Capacity tabs show the same item of a multi-item quote. */}
         <EngineeringItemProvider key={q.quoteNumber} quoteNumber={q.quoteNumber}>
           <Tabs.Content value="engineering" {...kept('engineering')}>
+            {/* FB-62 (N1210-11): an "unchanged" re-quote: what was copied, and "Nothing has changed". */}
+            <RequoteUnchangedBanner
+              quote={q}
+              onDecide={() => setDeciding({ gate: 'G2', outcome: 'proceed' })}
+            />
             {/* FB-26 (N17-30): on a linked re-quote, the expired quote's solution (read only). */}
             <RequoteSourcePanel quote={q} className="mb-4" />
             <FlaggedAnswers flags={q.flaggedAnswers} place="engineering" className="mb-4" />
@@ -602,6 +608,8 @@ function QuotePage() {
           </Card>
         </Tabs.Content>
         <Tabs.Content value="quoting" {...kept('quoting')}>
+          {/* FB-62 (N1210-12): the expiry, called out for Pricing. */}
+          <RequoteExpiryLine quote={q} />
           <RequoteSourcePanel quote={q} className="mb-4" />
           <FlaggedAnswers flags={q.flaggedAnswers} place="quoting" className="mb-4" />
           <QuotingTab
