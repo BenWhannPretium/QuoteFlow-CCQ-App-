@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CommercialDetail } from './commercial';
 import { EngineeringDetail } from './eng-review';
 import { ReworkFieldFlag } from './field-flags';
+import { FlaggedAnswerView } from './flagged-answers';
 import { IntakeAddress } from './intake';
 import { CustomerDecisionDetail } from './outcome';
 import { QuoteOverridableField } from './overrides';
@@ -489,6 +490,8 @@ export const QuoteDetail = QuoteSummary.extend({
   nextStep: QuoteNextStep.optional(),
   /** FB-26 (N17-30): the linked re-quote, both ends, and whether the caller may start one. */
   requote: QuoteRequoteLinks.optional(),
+  /** FB-58 (N1210-21): the answers that raise a flag, and where each shows; empty while switched off. */
+  flaggedAnswers: z.array(FlaggedAnswerView).default([]),
 });
 export type QuoteDetail = z.infer<typeof QuoteDetail>;
 

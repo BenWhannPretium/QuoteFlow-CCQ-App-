@@ -52,6 +52,7 @@ import { commercialView, loadCommercialSettings, type CommercialSettings } from 
 import { engineeringView, loadEngQueueSettings, loadPackOutRule } from './engineering-view';
 import { reworkFlagsFor } from './field-flags';
 import { loadReleaseSettings, type ReleaseSettings } from './final-review-view';
+import { flaggedAnswersView } from './flagged-answers';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { engineeringSubmissionExtras } from './lead-review';
 import { customerDecisionView, loadOutcomeSettings, type OutcomeSettings } from './outcome-view';
@@ -523,6 +524,8 @@ export class QuoteReadService {
         sfWriterLive: this.sfWriterLive(),
       }),
       commercial: await commercialView(db, ctx.actor, ctx.commercial, q, state!, workflow),
+      // FB-58 (N1210-21): the answers that raise a flag; [] while switched off.
+      flaggedAnswers: await flaggedAnswersView(db, ctx.actor, q),
     };
     // UX-002: whose move it is, read from the detail itself so it agrees with everything above.
     return {

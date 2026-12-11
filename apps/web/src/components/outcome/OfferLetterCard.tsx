@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { AlertTriangleIcon, DownloadIcon, FileTextIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -80,6 +81,8 @@ export function OfferLetterCard({ quote }: { quote: QuoteDetail }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
+          {/* FB-58 (N1210-21): answers to check before the letter goes out (none while switched off). */}
+          <FlaggedAnswers flags={quote.flaggedAnswers} place="offer_letter" />
           {!data.available ? (
             <p className="text-foreground-2 text-sm" data-testid="offer-letter-not-available">
               Not available yet. The offer letter is made once Final Review approves the quote.

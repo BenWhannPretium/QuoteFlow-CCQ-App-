@@ -44,6 +44,13 @@ import { parseAdditionalApprovals } from '../final-review/additional-approvals';
 import { parseValidityDays } from '../final-review/release';
 import { parseApproverTierRules } from '../final-review/tiers';
 import { parseFinalReviewHiddenWarnings } from '../final-review/warnings';
+import {
+  FLAGGED_ANSWERS_ENABLED_SETTING,
+  FLAGGED_ANSWERS_SETTING,
+  INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+  flaggedAnswersSchema,
+  intakePriceBasisDefaultSchema,
+} from '../flags';
 import { COLOR_MATCH_FORM_URL_SETTING, parseColorMatchFormUrl } from '../intake/colour';
 import {
   INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
@@ -516,6 +523,29 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
       FIELD_FLAG_NOTE_MAX_SETTING,
       z.number().int().min(FIELD_FLAG_NOTE_MAX_MIN).max(FIELD_FLAG_NOTE_MAX_HARD),
     ),
+  ),
+  // FB-58 (N1210-21; provisional, seeded off): answers that raise a flag on the quote's screens.
+  spec(
+    FLAGGED_ANSWERS_ENABLED_SETTING,
+    'intake',
+    'Show a flag on the quote when it holds one of the answers listed in "Answers that raise a flag" (off = no flag shown anywhere)',
+    'boolean',
+    z_(FLAGGED_ANSWERS_ENABLED_SETTING, z.boolean()),
+  ),
+  spec(
+    FLAGGED_ANSWERS_SETTING,
+    'intake',
+    'Answers that raise a flag: the field, the answers, the label and help, notice or warning, and where it shows (quote_header, engineering, quoting, final_review, offer_letter)',
+    'json',
+    z_(FLAGGED_ANSWERS_SETTING, flaggedAnswersSchema),
+  ),
+  spec(
+    INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+    'intake',
+    'Price basis a new intake starts on when the KAM has not chosen (a Delivered or FOB code; not set = blank, as before)',
+    'text',
+    z_(INTAKE_PRICE_BASIS_DEFAULT_SETTING, intakePriceBasisDefaultSchema),
+    { nullable: true },
   ),
   // FB-34 (N1201-04; provisional, seeded off): the per-item "no channel conflict" check box.
   spec(
