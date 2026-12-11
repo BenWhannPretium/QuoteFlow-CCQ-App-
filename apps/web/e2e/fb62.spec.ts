@@ -6,8 +6,9 @@ import { signInAs } from './personas';
 import { isoDaysFromNow } from './quotes';
 
 // FB-62 (Dec 10 feedback, N1210-25): an expired quote is re-quoted with "nothing has
-// changed": the new question, the new quote straight to Engineering review with the "copied from" banner,
-// and "Nothing has changed: confirm" leading the lead into the usual G2 decision. 1366 × 768 and 390 px,
+// changed": the new question, the new quote qualified at G1 as any re-quote (the G1 skip is its own
+// switch, seeded off), then Engineering review with the "copied from" banner, and "Nothing has changed:
+// confirm" leading the lead into the usual G2 decision. 1366 × 768 and 390 px,
 // light and dark, axe clean. Synthetic data only (SF_MODE=fake). The validity is put in the past through
 // the approval's send date, as in fb26.spec.ts.
 
@@ -36,7 +37,7 @@ const id = async (request: APIRequestContext, persona: string) =>
     }
   ).user.id;
 
-test('an expired quote re-quoted with nothing changed goes straight to Engineering to re-confirm', async ({
+test('an expired quote re-quoted with nothing changed is qualified, then Engineering re-confirms the copy', async ({
   page,
   request,
 }) => {
@@ -81,6 +82,12 @@ test('an expired quote re-quoted with nothing changed goes straight to Engineeri
   const newNumber = (await page.locator('h1').first().textContent())?.match(/CCQ-\d{4}-\d{5}/)?.[0];
   expect(newNumber).toBeTruthy();
   expect(newNumber).not.toBe(old);
+  // With requote_unchanged_skip_g1 off (the seed) it waits for G1 like any re-quote.
+  const g1 = await request.post(`/api/v1/quotes/${newNumber!}/gates/G1/decisions`, {
+    headers: as('sales-leader'),
+    data: { outcomeKey: 'advance' },
+  });
+  expect(g1.status(), await g1.text()).toBe(201);
 
   // The engineering lead: the banner, what was copied, and the confirm control.
   await signInAs(page, 'eng-lead');

@@ -7,6 +7,8 @@ import {
   OFFER_SENT_PROMPT_MAX_SETTING,
   REQUOTE_UNCHANGED_ENABLED_SEED,
   REQUOTE_UNCHANGED_ENABLED_SETTING,
+  REQUOTE_UNCHANGED_SKIP_G1_SEED,
+  REQUOTE_UNCHANGED_SKIP_G1_SETTING,
   ENGINEERING_COST_DEFAULTS_SEED,
   ENGINEERING_COST_LINES_SEED,
   OFFER_MOLD_CHARGE_SOURCE_SEED,
@@ -710,12 +712,19 @@ export const FB56_SETTINGS: readonly { key: string; value: unknown; description:
  * seeded on. Existing environments get the same row and words from the bundle E migration.
  */
 export const REQUOTE_UNCHANGED_ENABLED_DESCRIPTION =
-  'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote\'s engineering inputs, cost lines and capacity rows (never the capacity sign-off, pricing, terms, decisions or the offer letter) and sends the new quote straight to Engineering review to re-confirm; every gate after that runs as usual, and the capacity is signed off again. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.';
+  'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote\'s engineering inputs, cost lines and capacity inputs (never the calculated utilization, the capacity sign-off, pricing, terms, decisions or the offer letter) for Engineering to re-confirm. G1 Qualify still runs unless requote_unchanged_skip_g1 is on; every later gate runs as usual, and the capacity is re-calculated and signed off again. Read again when the KAM submits: switched off by then, the re-quote is submitted as a full one with nothing copied. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.';
+export const REQUOTE_UNCHANGED_SKIP_G1_DESCRIPTION =
+  'FB-62 (N1210-25): when on (with requote_unchanged_enabled on), a "nothing has changed" re-quote skips G1 Qualify: the KAM\'s submit sends it straight to Engineering review, because the expired quote was qualified. Off = the sales leader qualifies it like any re-quote. Seeded off: provisional and not approved; waits on Ben Whann and Bailey Schmitt.';
 export const FB62_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: REQUOTE_UNCHANGED_ENABLED_SETTING,
     value: REQUOTE_UNCHANGED_ENABLED_SEED,
     description: REQUOTE_UNCHANGED_ENABLED_DESCRIPTION,
+  },
+  {
+    key: REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+    value: REQUOTE_UNCHANGED_SKIP_G1_SEED,
+    description: REQUOTE_UNCHANGED_SKIP_G1_DESCRIPTION,
   },
 ];
 

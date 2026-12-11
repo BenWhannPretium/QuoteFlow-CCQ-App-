@@ -493,9 +493,10 @@ Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional, waits on Bailey 
 |---|---|---|---|---|
 | 201 | Open `<CCQ-EXPIRED-1>` and click **Start a linked re-quote**. | The dialog asks first **Has anything changed for the customer?**: *Yes, something changed* or *No, same item and spec*. Start is refused until you answer. | | |
 | 202 | Choose *Yes, something changed*, fill the rest and start (or cancel and use another expired quote). | The re-quote as before: a new intake draft, reviewed again from the start. | | |
-| 203 | On a second expired quote choose *No, same item and spec*, start, enter **Quote needed by** and submit. | The new quote goes straight to **Engineering & Capacity** (no qualification step). Its timeline says "re-quote after expiry (<old> expired <date>)". | | |
+| 203 | On a second expired quote choose *No, same item and spec*, start, enter **Quote needed by** and submit. | The new quote waits for the sales leader's **G1 Qualify** like any re-quote (`requote_unchanged_skip_g1` is off); once qualified, Engineering finds the copied inputs. Its timeline says "re-quote after expiry (<old> expired <date>)". | | |
 | 204 | Open the new quote's **Quoting** tab when it gets there, and Final Review. | One line: "Re-quote after expiry (<old> expired <date>)", the old number a link. Pricing, the price approval and Final Review are needed again as usual. | | |
-| 205 | As Admin, switch `requote_unchanged_enabled` off; start a re-quote of a third expired quote; switch it back on. | With it off the dialog is exactly as before (no question). | | |
+| 205 | As Admin, switch `requote_unchanged_enabled` off; start a re-quote of a third expired quote; switch it back on. | With it off the dialog is exactly as before (no question). A draft started with *No, same item and spec* and submitted while it is off is an ordinary re-quote (nothing copied). | | |
+| 205a | **Question for Notes:** may a re-quote with nothing changed skip the sales leader's qualify step (G1)? | Write the answer in Notes (it stays off until Ben Whann and Bailey Schmitt agree). | | |
 | 206 | **Question for Notes:** should an expired quote within a few days go straight to Pricing instead of Engineering? | Write the answer in Notes. | | |
 
 ## Sign-off

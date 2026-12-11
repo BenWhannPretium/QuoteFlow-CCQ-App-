@@ -125,7 +125,7 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
           : 'Re-quote draft started',
         description: `${
           res.mode === 'unchanged'
-            ? 'Enter the needed-by date and submit it: it goes straight to Engineering to re-confirm.'
+            ? 'Enter the needed-by date and submit it: Engineering then re-confirms what was copied.'
             : 'Check every value, then submit it.'
         }${res.recordedExpired ? sfOutcomeSentence(quote.customerDecision, EXPIRED_OUTCOME) : ''}`,
       });
@@ -204,7 +204,7 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
                   [
                     'unchanged',
                     'No, same item and spec',
-                    'Only the price and capacity need re-checking: the engineering inputs and capacity rows are copied and it goes straight to Engineering to re-confirm. Pricing and Final Review run as usual.',
+                    'Only the price and capacity need re-checking: the engineering inputs and capacity rows are copied for Engineering to re-confirm, and capacity is re-checked. Every gate runs as usual.',
                   ],
                 ] as const
               ).map(([value, label, hint]) => (

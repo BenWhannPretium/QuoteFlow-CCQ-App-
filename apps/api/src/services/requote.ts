@@ -325,6 +325,16 @@ export class RequoteService {
     return withTx(async (tx) => {
       const q = await getQuoteByNumber(tx, quoteNumber);
       if (!q) throw new ServiceProblem(404, 'not_found', `No quote ${quoteNumber}`);
+      // The route's permission is checked again on this quote's state (rule 1): the EngLead, or the
+      // engineer assigned to this quote; any other engineer is refused.
+      const state = await loadQuoteState(tx, q.id);
+      if (!state || !can(actor, 'engReview.edit', state)) {
+        throw new ServiceProblem(
+          403,
+          'forbidden',
+          'Only the engineering lead or the engineer assigned to this quote can confirm it',
+        );
+      }
       if (q.requoteMode !== 'unchanged' || !q.requotedFromQuoteId) {
         throw new ServiceProblem(
           409,

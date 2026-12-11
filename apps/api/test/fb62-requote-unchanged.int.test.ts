@@ -281,7 +281,10 @@ afterAll(async () => {
 });
 
 /** An expired quote, re-quoted in `mode` (omitted = the default), the draft submitted as it is. */
-async function requoted(mode?: 'full' | 'unchanged') {
+async function requoted(
+  mode?: 'full' | 'unchanged',
+  beforeSubmit: () => Promise<void> = async () => {},
+) {
   const qn = await inCustomerDecision();
   await lapse(qn);
   const res = await requote(qn, {
@@ -298,6 +301,7 @@ async function requoted(mode?: 'full' | 'unchanged') {
     }),
     200,
   );
+  await beforeSubmit();
   const sub = await persona('kam').post(`/api/v1/quotes/drafts/${started.draftId}/submit`);
   ok(sub);
   const { quoteNumber, stageKey } = SubmitIntakeResponse.parse(sub.json());
@@ -328,10 +332,13 @@ describe('FB-62 the "nothing has changed" re-quote', () => {
     expect((await detail(qn)).requote?.unchanged).toBeNull();
   });
 
-  it('"unchanged" copies engineering and capacity by the lists, never the sign-off, and starts at Engineering review', async () => {
+  it('"unchanged" copies engineering and capacity by the lists, never the sign-off or the utilization; G1 still qualifies it', async () => {
     const { old, qn, stageKey, started } = await requoted('unchanged');
     expect(started.mode).toBe('unchanged');
-    expect(stageKey).toBe('ENG_REVIEW');
+    // requote_unchanged_skip_g1 is seeded off: the sales leader qualifies it as any re-quote.
+    expect(stageKey).toBe('INTAKE');
+    ok(await decide(qn, 'G1', { outcomeKey: 'advance' }, 'sales-leader'));
+    expect((await quoteRow(qn)).stageKey).toBe('ENG_REVIEW');
     const oldRow = await quoteRow(old);
     const row = await quoteRow(qn);
     expect(row.requoteMode).toBe('unchanged');
@@ -355,10 +362,16 @@ describe('FB-62 the "nothing has changed" re-quote', () => {
       ['molds', 40_000, oldRow.id],
     ]);
     expect(now.capacity).toHaveLength(1);
+    expect(before.capacity[0]!.utilizationAfterPct).not.toBeNull();
     expect(now.capacity[0]).toMatchObject({
       site: 'AURORA',
       lineAsset: 'Line 4',
       copiedFromQuoteId: oldRow.id,
+      // The calculated utilization is not copied: the capacity owner's save calculates it again.
+      utilizationAfterPct: null,
+      // Required columns: the earlier analysis's, until the capacity owner saves the rows again.
+      analysisDate: before.capacity[0]!.analysisDate,
+      analystId: before.capacity[0]!.analystId,
     });
     // Nothing of pricing comes with it.
     expect(
@@ -379,7 +392,7 @@ describe('FB-62 the "nothing has changed" re-quote', () => {
         capacityRows: 1,
       }),
     );
-    expect(audit).toContainEqual(
+    expect(audit).not.toContainEqual(
       expect.objectContaining({ event: 'quote.requote_unchanged_routed' }),
     );
     const [createdEvent] = await events(qn, 'quote_created');
@@ -443,6 +456,69 @@ describe('FB-62 the "nothing has changed" re-quote', () => {
     await prepareBom(app, qn);
     ok(await decide(qn, 'G2', { outcomeKey: 'proceed' }, 'eng-lead'));
     expect((await quoteRow(qn)).stageKey).toBe('QUOTING');
+  });
+
+  it('with requote_unchanged_skip_g1 on, it goes past G1 straight to Engineering review (audited)', async () => {
+    await setSetting('requote_unchanged_skip_g1', true);
+    try {
+      const { qn, stageKey } = await requoted('unchanged');
+      expect(stageKey).toBe('ENG_REVIEW');
+      const audit = (await audits(qn)).map((a) => a.after as Record<string, unknown> | null);
+      expect(audit).toContainEqual(
+        expect.objectContaining({ event: 'quote.requote_unchanged_routed', route: 'engineering' }),
+      );
+      expect((await rows(qn)).capacity).toHaveLength(1);
+    } finally {
+      await setSetting('requote_unchanged_skip_g1', false);
+    }
+  });
+
+  it('switched off after the draft started: submitted as a full re-quote, nothing copied', async () => {
+    try {
+      const { qn, stageKey, started } = await requoted('unchanged', async () => {
+        await setSetting('requote_unchanged_enabled', false);
+      });
+      expect(started.mode).toBe('unchanged');
+      expect(stageKey).toBe('INTAKE');
+      expect((await quoteRow(qn)).requoteMode).toBe('full');
+      const copied = await rows(qn);
+      expect(copied.reviews).toHaveLength(0);
+      expect(copied.lines).toHaveLength(0);
+      expect(copied.capacity).toHaveLength(0);
+      const audit = (await audits(qn)).map((a) => (a.after as { event?: string } | null)?.event);
+      expect(audit).not.toContain('quote.requote_copied');
+    } finally {
+      await setSetting('requote_unchanged_enabled', true);
+    }
+  });
+
+  it('confirm: the engineering lead or the assigned engineer; another engineer is refused', async () => {
+    const { qn } = await requoted('unchanged');
+    ok(await decide(qn, 'G1', { outcomeKey: 'advance' }, 'sales-leader'));
+    const confirm = (who: string) =>
+      persona(who).post(`/api/v1/quotes/${qn}/requote-confirm`, {
+        costLines: true,
+        packOut: true,
+        capacity: true,
+      });
+    // An engineer not assigned to this quote: 403, nothing recorded.
+    const refused = await confirm('engineer');
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(await events(qn, 'requote_unchanged_confirmed')).toHaveLength(0);
+    // Assigned, the same engineer may confirm; so may the lead.
+    ok(
+      await persona('eng-lead').post(`/api/v1/quotes/${qn}/assignment`, {
+        engineerId: await userId('engineer'),
+      }),
+      200,
+    );
+    ok(await confirm('engineer'), 200);
+    ok(await confirm('eng-lead'), 200);
+    expect(await events(qn, 'requote_unchanged_confirmed')).toHaveLength(2);
+    // Roles without engReview.edit never reach the service.
+    for (const who of ['kam', 'pricing', 'finance']) {
+      expect((await confirm(who)).statusCode).toBe(403);
+    }
   });
 
   it('confirm is refused on any other quote', async () => {

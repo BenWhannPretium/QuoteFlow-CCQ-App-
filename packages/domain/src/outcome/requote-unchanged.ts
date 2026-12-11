@@ -4,11 +4,12 @@ import { DomainError } from '../errors';
  * FB-62 (N1210-25; Dec 10 Final Review walkthrough, provisional): a **quick** linked re-quote
  * of an expired quote when nothing has changed for the customer. The start asks "Has anything changed?";
  * `full` is FB-26's re-quote as it was (a new intake, every stage again); `unchanged` also copies the
- * earlier quote's engineering inputs and capacity rows, and the new quote goes straight to Engineering
- * review (the earlier quote was qualified at G1; the KAM's submit gate routes it, as volume-band routing
- * does) where the engineer confirms what was copied. **No gate after that is skipped:** G2 (with a new
- * capacity sign-off: the line's load may have changed), Pricing (a new costing workbook and price
- * approval), Final Review and the customer decision all run as for any quote.
+ * earlier quote's engineering inputs and capacity rows for Engineering to confirm. **No gate is skipped**
+ * unless an Admin switches on `requote_unchanged_skip_g1` (seeded off, waits on Ben Whann and Bailey
+ * Schmitt): off, the re-quote is qualified at G1 like any re-quote; on, the KAM's submit gate sends it
+ * straight to Engineering review (as volume-band routing does). Either way G2 (with a new capacity
+ * sign-off and the utilization re-calculated: the line's load may have changed), Pricing (a new costing
+ * workbook and price approval), Final Review and the customer decision all run as for any quote.
  *
  * Pure: the column lists below are the copy, and a guard test fails when a new column of these tables is
  * in neither list.
@@ -33,6 +34,26 @@ export function parseRequoteUnchangedEnabled(value: unknown): boolean {
 
 /** Anything but `false` keeps the seed (on); a missing row is on. */
 export const requoteUnchangedEnabled = (value: unknown): boolean => value !== false;
+
+/**
+ * Whether an "unchanged" re-quote may go past G1 Qualify straight to Engineering review. Seeded **off**
+ * (provisional, waits on Ben Whann and Bailey Schmitt): the sales leader qualifies it as any re-quote.
+ */
+export const REQUOTE_UNCHANGED_SKIP_G1_SETTING = 'requote_unchanged_skip_g1';
+export const REQUOTE_UNCHANGED_SKIP_G1_SEED = false;
+
+export function parseRequoteUnchangedSkipG1(value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw new DomainError(
+      'INVALID_CONFIG',
+      `${REQUOTE_UNCHANGED_SKIP_G1_SETTING} must be true or false`,
+    );
+  }
+  return value;
+}
+
+/** Only `true` skips G1; a missing row, or anything else, keeps the seed (off). */
+export const requoteUnchangedSkipG1 = (value: unknown): boolean => value === true;
 
 /** The rework reason Final Review may pick when it sends back an expired re-quote (provisional). */
 export const REWORK_EXPIRED_REASON_CODE = 'expired';
@@ -124,7 +145,12 @@ export const REQUOTE_NEVER_COPY_ENG_COST_LINE = [
   'copiedFromQuoteId',
 ] as const;
 
-/** `capacity_evidence`, per item: the capacity rows as entered (the utilization after as stored). */
+/**
+ * `capacity_evidence`, per item: the capacity inputs as entered. The calculated utilization after is
+ * **not** copied (it stays empty, so G2 refuses until the capacity owner saves the rows again, which
+ * re-calculates it). `analysisDate` and `analystId` are required columns: they are copied as the
+ * earlier analysis's, the row is marked `copiedFromQuoteId`, and the capacity owner's re-save sets them.
+ */
 export const REQUOTE_COPY_CAPACITY_EVIDENCE = [
   'site',
   'lineAsset',
@@ -133,12 +159,14 @@ export const REQUOTE_COPY_CAPACITY_EVIDENCE = [
   'utilizationBeforePct',
   'allocatedAnnualVolume',
   'scheduledRunDaysPerYear',
-  'utilizationAfterPct',
   'analysisDate',
   'analystId',
   'notes',
 ] as const;
-/** The two deprecated FB-03 columns are history only and are not carried to a new quote. */
+/**
+ * The two deprecated FB-03 columns are history only and are not carried to a new quote; the utilization
+ * after is calculated again on the new quote.
+ */
 export const REQUOTE_NEVER_COPY_CAPACITY_EVIDENCE = [
   'id',
   'createdAt',
@@ -149,6 +177,7 @@ export const REQUOTE_NEVER_COPY_CAPACITY_EVIDENCE = [
   'copiedFromQuoteId',
   'utilizationPct',
   'bufferPct',
+  'utilizationAfterPct',
 ] as const;
 
 /** The listed keys of a row, and nothing else. */

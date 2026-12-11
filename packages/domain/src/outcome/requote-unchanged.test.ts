@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  REQUOTE_COPY_CAPACITY_EVIDENCE,
   REQUOTE_COPY_ENG_REVIEW,
+  REQUOTE_NEVER_COPY_CAPACITY_EVIDENCE,
   REQUOTE_NEVER_COPY_ENG_REVIEW,
+  REQUOTE_UNCHANGED_SKIP_G1_SEED,
   mapItemsByNumber,
   parseRequoteUnchangedEnabled,
+  parseRequoteUnchangedSkipG1,
   pickCopied,
   requoteCopyChanged,
   requoteUnchangedBanner,
   requoteUnchangedEnabled,
+  requoteUnchangedSkipG1,
 } from './requote-unchanged';
 import { SEED_REASON_CODES } from '../workflow/seeds/reason-codes';
 
@@ -72,6 +77,20 @@ describe('FB-62 the "unchanged" re-quote', () => {
     expect(() => parseRequoteUnchangedEnabled('yes')).toThrow();
     expect(requoteUnchangedEnabled(undefined)).toBe(true);
     expect(requoteUnchangedEnabled(false)).toBe(false);
+  });
+
+  it('skipping G1 is its own switch, seeded off; only true skips it', () => {
+    expect(REQUOTE_UNCHANGED_SKIP_G1_SEED).toBe(false);
+    expect(parseRequoteUnchangedSkipG1(true)).toBe(true);
+    expect(() => parseRequoteUnchangedSkipG1('on')).toThrow();
+    expect(requoteUnchangedSkipG1(undefined)).toBe(false);
+    expect(requoteUnchangedSkipG1('true')).toBe(false);
+    expect(requoteUnchangedSkipG1(true)).toBe(true);
+  });
+
+  it('never copies the calculated utilization after', () => {
+    expect(REQUOTE_COPY_CAPACITY_EVIDENCE).not.toContain('utilizationAfterPct');
+    expect(REQUOTE_NEVER_COPY_CAPACITY_EVIDENCE).toContain('utilizationAfterPct');
   });
 
   it('"Expired" is a provisional send-back reason, appended so earlier codes keep their order', () => {

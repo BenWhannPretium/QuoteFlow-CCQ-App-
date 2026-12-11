@@ -127,7 +127,9 @@ import {
 } from '../outcome/requote';
 import {
   REQUOTE_UNCHANGED_ENABLED_SETTING,
+  REQUOTE_UNCHANGED_SKIP_G1_SETTING,
   parseRequoteUnchangedEnabled,
+  parseRequoteUnchangedSkipG1,
 } from '../outcome/requote-unchanged';
 import { parseSalesforceInstanceUrl, parseSfOutcomeStageNames } from '../outcome/sf-stage';
 import { parseValidityWarningDays } from '../outcome/validity';
@@ -1270,6 +1272,13 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Offer "nothing has changed" when a linked re-quote starts (copies engineering and capacity; off = the re-quote as before)',
     'boolean',
     notNull(REQUOTE_UNCHANGED_ENABLED_SETTING, parseRequoteUnchangedEnabled),
+  ),
+  spec(
+    REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+    'proposal',
+    'Let a "nothing has changed" re-quote skip G1 Qualify and go straight to Engineering (off = the sales leader qualifies it)',
+    'boolean',
+    notNull(REQUOTE_UNCHANGED_SKIP_G1_SETTING, parseRequoteUnchangedSkipG1),
   ),
 ];
 

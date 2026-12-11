@@ -19,7 +19,7 @@ import type { Tx } from '../src/client';
  *
  * FB-62: quote.requote_mode and quote_draft.requote_mode (nullable, checked), copied_from_quote_id on
  * eng_review, eng_cost_line and capacity_evidence (nullable, nothing backfilled); the setting
- * requote_unchanged_enabled (on, provisional) and the "Expired" send-back reason (rework), inserted only
+ * requote_unchanged_enabled (on) and requote_unchanged_skip_g1 (off), both provisional, and the "Expired" send-back reason (rework), inserted only
  * where absent.
  *
  * The migration ran in the global setup (an empty database, then the seed); each test re-runs a data
@@ -233,7 +233,7 @@ describe('bundle E migration: FB-62 (the "nothing has changed" re-quote)', () =>
     });
   });
 
-  it('the seed holds the setting (on) and the reason (provisional, sorted as the seed)', async () => {
+  it('the seed holds the two settings (the choice on, the G1 skip off) and the reason (provisional, sorted as the seed)', async () => {
     await rolledBack(async (tx) => {
       expect(await settings(tx)).toEqual(
         FB62_SETTINGS.map((s) => ({
@@ -244,7 +244,10 @@ describe('bundle E migration: FB-62 (the "nothing has changed" re-quote)', () =>
           version: 1,
         })),
       );
-      expect((await settings(tx))[0]?.value).toBe(true);
+      expect((await settings(tx)).map((r) => [r.key, r.value])).toEqual([
+        ['requote_unchanged_enabled', true],
+        ['requote_unchanged_skip_g1', false],
+      ]);
       expect(await expiredReason(tx)).toEqual([
         {
           label: 'Expired',
@@ -262,7 +265,9 @@ describe('bundle E migration: FB-62 (the "nothing has changed" re-quote)', () =>
     await rolledBack(async (tx) => {
       const seeded = await settings(tx);
       const reason = await expiredReason(tx);
-      await tx.execute(sql`delete from app_setting where key = 'requote_unchanged_enabled'`);
+      await tx.execute(
+        sql`delete from app_setting where key in ('requote_unchanged_enabled', 'requote_unchanged_skip_g1')`,
+      );
       await tx.execute(sql`delete from reason_code where context = 'rework' and code = 'expired'`);
       await run(tx, FB62_DATA);
       expect(await settings(tx)).toEqual(seeded);

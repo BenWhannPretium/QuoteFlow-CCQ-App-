@@ -48,7 +48,7 @@ ALTER TABLE "eng_review" ADD CONSTRAINT "eng_review_copied_from_quote_id_quote_i
 ALTER TABLE "quote" ADD CONSTRAINT "quote_requote_mode_check" CHECK ("quote"."requote_mode" is null or "quote"."requote_mode" in ('full', 'unchanged'));--> statement-breakpoint
 ALTER TABLE "quote_draft" ADD CONSTRAINT "quote_draft_requote_mode_check" CHECK ("quote_draft"."requote_mode" is null or ("quote_draft"."requote_of_quote_id" is not null and "quote_draft"."requote_mode" in ('full', 'unchanged')));
 --> statement-breakpoint
--- FB-62: data. The setting (seeded on, provisional) and the "Expired" send-back reason (rework, sort 490 as
+-- FB-62: data. The two settings (the choice seeded on, the G1 skip seeded off; provisional) and the "Expired" send-back reason (rework, sort 490 as
 -- the seed). As FB-56 above: a row that exists is left alone; a no-op on a fresh database. Safe to re-run.
 INSERT INTO "app_setting" ("id", "key", "value", "description", "provisional")
 SELECT encode(
@@ -58,7 +58,9 @@ SELECT encode(
     'hex')::uuid, s.key, s.value::jsonb, s.description, true
 FROM (VALUES
   ('requote_unchanged_enabled', 'true',
-   'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote''s engineering inputs, cost lines and capacity rows (never the capacity sign-off, pricing, terms, decisions or the offer letter) and sends the new quote straight to Engineering review to re-confirm; every gate after that runs as usual, and the capacity is signed off again. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.')
+   'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote''s engineering inputs, cost lines and capacity inputs (never the calculated utilization, the capacity sign-off, pricing, terms, decisions or the offer letter) for Engineering to re-confirm. G1 Qualify still runs unless requote_unchanged_skip_g1 is on; every later gate runs as usual, and the capacity is re-calculated and signed off again. Read again when the KAM submits: switched off by then, the re-quote is submitted as a full one with nothing copied. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.'),
+  ('requote_unchanged_skip_g1', 'false',
+   'FB-62 (N1210-25): when on (with requote_unchanged_enabled on), a "nothing has changed" re-quote skips G1 Qualify: the KAM''s submit sends it straight to Engineering review, because the expired quote was qualified. Off = the sales leader qualifies it like any re-quote. Seeded off: provisional and not approved; waits on Ben Whann and Bailey Schmitt.')
 ) AS s(key, value, description)
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint

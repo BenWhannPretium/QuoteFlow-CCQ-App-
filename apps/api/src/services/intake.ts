@@ -58,6 +58,11 @@ import {
 } from '@ccq/db/repos';
 import {
   requoteUnchangedRouteReason,
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
+  REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+  requoteUnchangedEnabled,
+  requoteUnchangedSkipG1,
+  type RequoteMode,
   activeQuoteWarning,
   asksScopeChange,
   availableActions,
@@ -848,6 +853,18 @@ export class IntakeService {
     const requoteOf = draft.requoteOfQuoteId
       ? await getQuoteById(tx, draft.requoteOfQuoteId)
       : null;
+    // FB-62 (N1210-25): the mode is read against the settings at submit, not only at the start: an
+    // "unchanged" draft submitted after an Admin switched the choice off is a full re-quote (nothing is
+    // copied, it is qualified as any re-quote). Whether it may skip G1 is its own switch, seeded off.
+    const requoteMode: RequoteMode | null = requoteOf
+      ? draft.requoteMode === 'unchanged' &&
+        requoteUnchangedEnabled(await getSetting(tx, REQUOTE_UNCHANGED_ENABLED_SETTING))
+        ? 'unchanged'
+        : 'full'
+      : null;
+    const requoteSkipsG1 =
+      requoteMode === 'unchanged' &&
+      requoteUnchangedSkipG1(await getSetting(tx, REQUOTE_UNCHANGED_SKIP_G1_SETTING));
     if (draft.requoteOfQuoteId) {
       if (!requoteOf) throw notFound();
       const existing = await getRequoteOf(tx, requoteOf.id);
@@ -1086,7 +1103,7 @@ export class IntakeService {
         ...fields,
         requotedFromQuoteId: requoteOf?.id ?? null,
         // FB-62 (N1210-25): how the re-quote was started (null on any other quote).
-        requoteMode: requoteOf ? (draft.requoteMode ?? 'full') : null,
+        requoteMode,
         createdAt: now,
         createdBy: actor.userId,
       });
@@ -1113,7 +1130,7 @@ export class IntakeService {
             ? {
                 requoteOf: requoteOf.quoteNumber,
                 requoteExpiredOn: requoteOf.validityUntil,
-                requoteMode: draft.requoteMode ?? 'full',
+                requoteMode,
               }
             : {}),
         },
@@ -1203,7 +1220,7 @@ export class IntakeService {
 
     // FB-62 (N1210-25): "nothing has changed": the expired quote's engineering inputs and capacity rows
     // are copied by the explicit lists (never the sign-off, pricing, terms or decisions; audited).
-    const unchangedRequote = requoteOf && draft.requoteMode === 'unchanged' ? requoteOf : null;
+    const unchangedRequote = requoteOf && requoteMode === 'unchanged' ? requoteOf : null;
     if (unchangedRequote) {
       const copied = await copyRequoteEngineering(tx, {
         fromQuoteId: unchangedRequote.id,
@@ -1318,22 +1335,23 @@ export class IntakeService {
     // FB-10 (T-011): with volume-band routing on, the band decides G1 or Engineering for THIS submit
     // (outside the band: the sales leader qualifies; inside: straight to Engineering). Off by default,
     // and then `g1_enabled` alone decides. The stored workflow config is never changed.
-    // FB-62 (N1210-25): an "unchanged" re-quote was qualified as the earlier quote: straight to
-    // Engineering review to re-confirm (the KAM's submit gate, as volume-band routing does). Every gate
-    // after that runs as usual.
-    const volumeRoute: ReturnType<typeof routeByVolumeBand> = unchangedRequote
-      ? {
-          applies: true,
-          route: 'engineering',
-          inBand: null,
-          reason: requoteUnchangedRouteReason(unchangedRequote.quoteNumber),
-        }
-      : routeByVolumeBand(parseVolumeRouting(await getSetting(tx, 'g1_volume_routing')), {
-          quote: {
-            est_annual_volume: quote.estAnnualVolume,
-            est_annual_revenue: quote.estAnnualRevenue,
-          },
-        });
+    // FB-62 (N1210-25): an "unchanged" re-quote goes past G1 straight to Engineering review only while
+    // `requote_unchanged_skip_g1` is on (seeded off, not approved); off, it is routed as any quote. Every
+    // gate after that runs as usual.
+    const volumeRoute: ReturnType<typeof routeByVolumeBand> =
+      unchangedRequote && requoteSkipsG1
+        ? {
+            applies: true,
+            route: 'engineering',
+            inBand: null,
+            reason: requoteUnchangedRouteReason(unchangedRequote.quoteNumber),
+          }
+        : routeByVolumeBand(parseVolumeRouting(await getSetting(tx, 'g1_volume_routing')), {
+            quote: {
+              est_annual_volume: quote.estAnnualVolume,
+              est_annual_revenue: quote.estAnnualRevenue,
+            },
+          });
     const routed = workflowForRoute(workflow, volumeRoute);
     if (volumeRoute.applies) {
       await insertAuditEvent(tx, {
@@ -1346,7 +1364,10 @@ export class IntakeService {
         quoteId: quote.id,
         before: null,
         after: {
-          event: unchangedRequote ? 'quote.requote_unchanged_routed' : 'quote.volume_routed',
+          event:
+            unchangedRequote && requoteSkipsG1
+              ? 'quote.requote_unchanged_routed'
+              : 'quote.volume_routed',
           route: volumeRoute.route,
           inBand: volumeRoute.inBand,
           reason: volumeRoute.reason,
