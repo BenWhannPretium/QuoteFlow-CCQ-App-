@@ -57,6 +57,7 @@ export const meRoutes: FastifyPluginAsyncZod<{
             ? { type: actor.scope.type, values: [...actor.scope.values] }
             : { type: actor.scope.type },
         featureFlags: await identity.featureFlags(),
+        uiPreferences: await identity.uiPreferences(user.userId),
         authMode: config.AUTH_MODE,
         ...(user.devPersona ? { devPersona: user.devPersona } : {}),
       };

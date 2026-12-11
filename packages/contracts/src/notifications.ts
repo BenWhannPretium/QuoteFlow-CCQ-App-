@@ -78,12 +78,23 @@ export const PreferencesResponse = z.object({
   email: z.array(EmailPreference),
   /** False when the app sends no email at all (in-app only), so the page can say so. */
   emailAvailable: z.boolean(),
+  /** FB-63 (N1210-26): screen preferences that follow the user to any device. */
+  ui: z.object({
+    /** Show the help under each field (true, the default) or behind an "i" (false). */
+    showFieldDefinitions: z.boolean(),
+  }),
 });
 export type PreferencesResponse = z.infer<typeof PreferencesResponse>;
 
-/** PUT /api/v1/me/preferences. Only the types sent change; an unknown type is a 422. */
+/**
+ * PUT /api/v1/me/preferences. Only the types sent change; an unknown type is a 422. FB-63: `ui` carries
+ * the screen preferences; either part may be left out.
+ */
 export const UpdatePreferencesBody = z
-  .object({ email: z.record(z.string().max(80), z.boolean()) })
+  .object({
+    email: z.record(z.string().max(80), z.boolean()).optional(),
+    ui: z.object({ showFieldDefinitions: z.boolean().optional() }).strict().optional(),
+  })
   .strict();
 export type UpdatePreferencesBody = z.infer<typeof UpdatePreferencesBody>;
 

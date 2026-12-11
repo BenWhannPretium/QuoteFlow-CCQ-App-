@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { FieldHelpButton } from '@/components/FieldHelp';
+import { useShowFieldDefinitions } from '@/help/context';
 import { isApiError } from '@/lib/api';
 import {
   saveFailureReason,
@@ -46,9 +48,10 @@ export function errorFor(errors: ServerError[], field: string): string | undefin
  */
 export function Field({
   label,
-  hint,
+  hint: hintText,
   error,
   required = false,
+  term,
   children,
 }: {
   label: string;
@@ -56,9 +59,16 @@ export function Field({
   error?: string | undefined;
   /** FB-25: the FB-15 red asterisk before the label (and "required" for screen readers). */
   required?: boolean;
+  /** FB-63: a glossary key; the field's "i" then ends with "More in the glossary". */
+  term?: string | undefined;
   children: (id: string) => ReactNode;
 }) {
   const id = useId();
+  // FB-63 (N1210-26): with "Show field definitions" off the hint moves behind an "i" (never the error).
+  const showDefinitions = useShowFieldDefinitions();
+  const hint = showDefinitions ? hintText : undefined;
+  // A term's "i" shows either way (it carries the glossary link); otherwise only while definitions are off.
+  const helpButton = Boolean(term) || (!showDefinitions && Boolean(hintText));
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
@@ -76,9 +86,18 @@ export function Field({
       data-slot="field"
       className={cn('grid content-start gap-1.5', error && 'text-destructive')}
     >
-      <label htmlFor={id} className="text-sm font-medium">
-        <RequiredLabel required={required}>{label}</RequiredLabel>
-      </label>
+      {helpButton ? (
+        <div className="flex items-center gap-1">
+          <label htmlFor={id} className="text-sm font-medium">
+            <RequiredLabel required={required}>{label}</RequiredLabel>
+          </label>
+          <FieldHelpButton label={label} text={hintText} term={term} />
+        </div>
+      ) : (
+        <label htmlFor={id} className="text-sm font-medium">
+          <RequiredLabel required={required}>{label}</RequiredLabel>
+        </label>
+      )}
       {wired}
       {(hint || error) && (
         <div className="grid content-start gap-1.5">

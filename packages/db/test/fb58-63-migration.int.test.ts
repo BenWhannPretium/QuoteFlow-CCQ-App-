@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
-import { FB58_SETTINGS } from '../seeds/config/settings';
+import { FB58_SETTINGS, FB63_SETTINGS } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
@@ -275,6 +275,63 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
       await tx.execute(sql`delete from app_setting`);
       await runMigration(tx);
       expect(await raw(tx, sql`select 1 from value_list`)).toEqual([]);
+      expect(await raw(tx, sql`select 1 from app_setting`)).toEqual([]);
+    });
+  });
+});
+
+describe('FB-63 migration (the glossary)', () => {
+  const statements = section('FB-63');
+  const runMigration = run(statements);
+  const settings = settingsOf(['glossary_terms']);
+
+  it('has one settings insert and touches no quote and no preference', () => {
+    expect(statements).toHaveLength(1);
+    const body = statements.join('\n').replace(/--.*$/gm, '');
+    expect(body).not.toMatch(/"quote"|quote_item|user_preference/);
+  });
+
+  it('the seed holds the glossary, provisional, every term with a plain definition', async () => {
+    await rolledBack(async (tx) => {
+      const [row] = await settings(tx);
+      expect(row).toEqual({
+        key: 'glossary_terms',
+        value: FB63_SETTINGS[0]!.value,
+        description: FB63_SETTINGS[0]!.description,
+        provisional: true,
+        version: 1,
+      });
+      const keys = (row!.value as { key: string }[]).map((t) => t.key);
+      expect(keys).toContain('outcome_capture_rate');
+    });
+  });
+
+  it('brings an existing environment to the seed; a re-run changes nothing', async () => {
+    await rolledBack(async (tx) => {
+      const seeded = await settings(tx);
+      await deleteSettings(tx, ['glossary_terms']);
+      await runMigration(tx);
+      expect(await settings(tx)).toEqual(seeded);
+      await runMigration(tx);
+      expect(await settings(tx)).toEqual(seeded);
+    });
+  });
+
+  it('leaves an Admin-edited glossary alone', async () => {
+    await rolledBack(async (tx) => {
+      await tx.execute(
+        sql`update app_setting set value = '[]'::jsonb, provisional = false, version = version + 1
+            where key = 'glossary_terms'`,
+      );
+      await runMigration(tx);
+      expect((await settings(tx))[0]).toMatchObject({ value: [], provisional: false, version: 2 });
+    });
+  });
+
+  it('a database with no config yet is untouched', async () => {
+    await rolledBack(async (tx) => {
+      await tx.execute(sql`delete from app_setting`);
+      await runMigration(tx);
       expect(await raw(tx, sql`select 1 from app_setting`)).toEqual([]);
     });
   });

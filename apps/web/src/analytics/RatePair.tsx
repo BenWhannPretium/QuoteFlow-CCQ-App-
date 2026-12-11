@@ -42,6 +42,7 @@ export function RatePair({
           value={fmtPct(rates.captureRate)}
           hint={`${fmtCount(rates.recorded)} recorded, ${fmtCount(rates.goneDark)} past validity with no outcome recorded, ${fmtCount(rates.awaiting)} still waiting.`}
           info={captureInfo}
+          term="outcome_capture_rate"
           {...(rates.lowCapture ? { tone: 'alert' as const } : {})}
         />
       </div>

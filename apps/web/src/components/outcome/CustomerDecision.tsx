@@ -525,6 +525,7 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
               </Field>
               <Field
                 label="CER ID (Apex)"
+                term="cer"
                 hint={form.cerStatus === 'approved' ? 'Required when approved.' : 'Reference only.'}
                 error={errorFor(errors, 'cerId')}
               >

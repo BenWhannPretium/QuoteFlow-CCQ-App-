@@ -32,3 +32,4 @@
 - **Gemma Cebolla**, Sr Director Pricing: pricing rules. **Stacy Slocum**, Finance: the payback model.
 - **Bailey Schmitt**, product owner. **Tre Curry**, coordination. **Ben Whann**, builder.
 - Found a problem? Click **Report an issue** in your user menu or at the bottom of any page.
+- **Not sure what a term means?** Click the **i** beside a field, or open **Glossary** in your user menu. Once you know the forms, untick **Show field definitions** in the same menu (or on the **Email preferences** page): the help under each field then sits behind its **i**. The setting follows you to any device.

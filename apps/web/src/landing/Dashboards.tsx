@@ -44,6 +44,7 @@ import { STAGE_AMOUNT_WORDS, captureHint, returnedAt } from './dashboard-text';
 function Block({
   title,
   info,
+  term,
   testId,
   action,
   children,
@@ -51,6 +52,8 @@ function Block({
 }: {
   title: string;
   info: MetricInfo;
+  /** FB-63: a glossary key for the info popover. */
+  term?: string;
   testId: string;
   action?: ReactNode;
   children: ReactNode;
@@ -64,7 +67,7 @@ function Block({
             <h2 className="text-base font-semibold">{title}</h2>
             <p className="text-muted-foreground text-xs font-normal">{info.window}</p>
           </div>
-          <InfoTip label={title} info={info} />
+          <InfoTip label={title} info={info} term={term} />
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -432,7 +435,12 @@ function Kam({ d }: { d: KamDashboard }) {
           <Expiring items={d.expiring.items} withinDays={d.expiring.withinDays} />
         )}
       </Block>
-      <Block title="My outcome capture rate" info={d.capture.info} testId="dash-capture">
+      <Block
+        title="My outcome capture rate"
+        info={d.capture.info}
+        term="outcome_capture_rate"
+        testId="dash-capture"
+      >
         <Stat
           label="Outcome capture rate"
           value={fmtPct(r.captureRate)}

@@ -1,8 +1,10 @@
 import { AlertTriangleIcon, CheckIcon, CircleAlertIcon } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
 
+import { FieldHelpButton, GlossaryLink } from '@/components/FieldHelp';
 import { RequiredLabel } from '@/components/forms';
 import { SectionToggle } from '@/components/SectionToggle';
+import { useShowFieldDefinitions } from '@/help/context';
 import { useCollapsible } from '@/lib/collapse';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +21,7 @@ export function Field({
   help,
   required,
   note,
+  term,
   children,
   className,
 }: {
@@ -26,29 +29,84 @@ export function Field({
   label: string;
   help?: string | undefined;
   required?: boolean;
+  /** FB-63: a glossary key; the field's "i" then ends with "More in the glossary". */
+  term?: string | undefined;
   /** Amber, non-blocking note (e.g. "Quotes without a drawing usually take longer"). */
   note?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
+  // FB-63 (N1210-26): with "Show field definitions" off the help moves behind an "i"; the required
+  // marks, the missing-answer marks and the amber note never hide.
+  const showDefinitions = useShowFieldDefinitions();
+  const label_ = (
+    <label htmlFor={id} className="text-sm font-medium" data-required={required || undefined}>
+      {/* FB-15 (W13-02): a red asterisk before the label, not a grey "(required)" after it. */}
+      <RequiredLabel required={Boolean(required)}>{label}</RequiredLabel>
+    </label>
+  );
   return (
     // `content-start`: in a row of fields, a taller neighbour (longer help, a Salesforce note) must not
     // stretch this field's label and control rows, or the controls drift out of line.
     <div className={cn('grid min-w-0 content-start gap-1.5', className)} data-field={id}>
-      <label htmlFor={id} className="text-sm font-medium" data-required={required || undefined}>
-        {/* FB-15 (W13-02): a red asterisk before the label, not a grey "(required)" after it. */}
-        <RequiredLabel required={Boolean(required)}>{label}</RequiredLabel>
-      </label>
+      {term || (help && !showDefinitions) ? (
+        <div className="flex items-center gap-1">
+          {label_}
+          <FieldHelpButton label={label} text={help} term={term} />
+        </div>
+      ) : (
+        label_
+      )}
       {children}
       {/* FB-38: a missing answer after Submit, or a field the send-back flagged. */}
       <FieldMarks id={id} />
-      {help && (
+      {help && showDefinitions && (
         <p id={`${id}-help`} className="text-muted-foreground text-xs">
           {help}
         </p>
       )}
       {note && <Notice tone="warning">{note}</Notice>}
     </div>
+  );
+}
+
+/**
+ * FB-63 (N1210-26): a "why we ask" line that is not under a `Field` (a check box, a group). On: the line,
+ * as today (with the glossary link for a term). Off: an "i" named "About <label>" in its place.
+ */
+export function HelpText({
+  id,
+  label,
+  text,
+  term,
+  className,
+}: {
+  id?: string;
+  label: string;
+  text: string | undefined;
+  term?: string | undefined;
+  /** Placement (indent, offset); the text classes are added here. */
+  className?: string;
+}) {
+  const showDefinitions = useShowFieldDefinitions();
+  if (!text) return null;
+  if (!showDefinitions) {
+    return (
+      <div className={className}>
+        <FieldHelpButton label={label} text={text} term={term} />
+      </div>
+    );
+  }
+  return (
+    <p id={id} className={cn('text-muted-foreground text-xs', className)}>
+      {text}
+      {term && (
+        <>
+          {' '}
+          <GlossaryLink term={term} />
+        </>
+      )}
+    </p>
   );
 }
 

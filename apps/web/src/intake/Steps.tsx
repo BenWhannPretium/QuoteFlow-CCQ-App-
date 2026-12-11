@@ -72,7 +72,7 @@ import {
   type WizardConfig,
 } from './model';
 import { ShipToSourceNote } from './ShipToSource';
-import { Field, Notice, ReadOnlyValue, Reveal, Section, SfTag } from './ui';
+import { Field, HelpText, Notice, ReadOnlyValue, Reveal, Section, SfTag } from './ui';
 
 export interface StepProps {
   data: IntakeDraftData;
@@ -114,12 +114,27 @@ export function focusIntakeField(field: string, tries = 20) {
 }
 
 /** Field props from config: label, "why we ask" help and the required marker. */
+/**
+ * FB-63 (N1210-26): the intake fields people asked about link to their glossary term (the "i" ends with
+ * "More in the glossary"). Only these: no other help is edited.
+ */
+const FIELD_TERMS: Readonly<Record<string, string>> = {
+  additive: 'additive',
+  pcr_level: 'pcr',
+  resin: 'mdpe',
+  resin_blend: 'resin_blend',
+  neck_finish: 'neck_finish',
+  neck_finish_type: 'neck_finish',
+  color_added: 'let_down_ratio',
+};
+
 function meta(cfg: WizardConfig, field: string) {
   return {
     id: fid(field),
     label: FIELD_META[field]?.label ?? field,
     help: cfg.help[field],
     required: cfg.requiredFields.has(field),
+    term: FIELD_TERMS[field],
   };
 }
 
@@ -287,11 +302,12 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
           />
           Not yet a Pretium customer (no ERP account)
         </label>
-        {cfg.help.customer && (
-          <p id={`${fid('customer')}-help`} className="text-muted-foreground pl-8 text-xs">
-            {cfg.help.customer}
-          </p>
-        )}
+        <HelpText
+          id={`${fid('customer')}-help`}
+          label="Not yet a Pretium customer"
+          text={cfg.help.customer}
+          className="pl-8"
+        />
         {/* FB-49 (N1209-05, provisional): a distributor needs the end user. A listed account is one. */}
         <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
           <input
@@ -321,14 +337,12 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             Pretium treats this customer as a distributor.
           </p>
         )}
-        {cfg.help.customer_is_distributor && (
-          <p
-            id={`${fid('customer_is_distributor')}-help`}
-            className="text-muted-foreground -mt-3 pl-8 text-xs"
-          >
-            {cfg.help.customer_is_distributor}
-          </p>
-        )}
+        <HelpText
+          id={`${fid('customer_is_distributor')}-help`}
+          label="The customer is a distributor"
+          text={cfg.help.customer_is_distributor}
+          className="-mt-3 pl-8"
+        />
         {/* FB-34 (N1201-02, provisional): optional free text; not read from or written to Salesforce. */}
         <div className="grid gap-4 sm:grid-cols-2">
           {(
@@ -372,7 +386,7 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
           ) : undefined
         }
       >
-        {cfg.help.ship_to && <p className="text-muted-foreground text-xs">{cfg.help.ship_to}</p>}
+        <HelpText label="Ship / fill destination" text={cfg.help.ship_to} />
         {/* FB-24 (N17-01): where the address came from, and the opportunity's own free-text ship-to. */}
         <ShipToSourceNote
           source={data.shipToSource ?? (hasDefault ? 'account' : null)}
@@ -694,14 +708,12 @@ function ResinFields({
         {/* FB-59 (N1210-22, Bailey Schmitt): the resin, not a stock resin with a colour in it. */}
         Customer-specified resin (the material, not its colour)
       </label>
-      {cfg.help.resin_customer_specified && (
-        <p
-          id={`${fid('resin_customer_specified')}-help`}
-          className="text-muted-foreground -mt-3 pl-8 text-xs"
-        >
-          {cfg.help.resin_customer_specified}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('resin_customer_specified')}-help`}
+        label="Customer-specified resin"
+        text={cfg.help.resin_customer_specified}
+        className="-mt-3 pl-8"
+      />
       <ConditionalText
         when={data.resinCustomerSpecified === true || isCustom(cfg, 'resin', data.resin)}
         field="resin_grade"
@@ -769,11 +781,12 @@ function ResinBlendRows({ data, update, cfg, evaluation }: StepProps) {
         <RequiredLabel required>{FIELD_META.resin_blend?.label ?? 'Blend of resins'}</RequiredLabel>
       </legend>
       <FieldMarks id={id} />
-      {cfg.help.resin_blend && (
-        <p id={`${id}-help`} className="text-muted-foreground text-xs">
-          {cfg.help.resin_blend}
-        </p>
-      )}
+      <HelpText
+        id={`${id}-help`}
+        label={FIELD_META.resin_blend?.label ?? 'Blend of resins'}
+        text={cfg.help.resin_blend}
+        term={FIELD_TERMS.resin_blend}
+      />
       <ol className="grid gap-2">
         {rows.map((row, i) => (
           <li
@@ -979,11 +992,13 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
         />
         {FIELD_META.color_added!.label}
       </label>
-      {cfg.help.color_added && (
-        <p id={`${fid('color_added')}-help`} className="text-muted-foreground -mt-3 pl-8 text-xs">
-          {cfg.help.color_added}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('color_added')}-help`}
+        label={FIELD_META.color_added!.label}
+        text={cfg.help.color_added}
+        term={FIELD_TERMS.color_added}
+        className="-mt-3 pl-8"
+      />
       {held && (
         <p className="text-muted-foreground text-sm" data-testid="color-held">
           Colour on this item: {valueLabel(cfg, 'color_type', data.colorType)}
@@ -1266,11 +1281,11 @@ function DecorationTypesField({
           </label>
         ))}
       </div>
-      {cfg.help.decoration_types && (
-        <p id={`${fid('decoration_types')}-help`} className="text-muted-foreground text-xs">
-          {cfg.help.decoration_types}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('decoration_types')}-help`}
+        label={FIELD_META.decoration_types?.label ?? 'Decoration types'}
+        text={cfg.help.decoration_types}
+      />
     </fieldset>
   );
 }
@@ -2172,6 +2187,15 @@ function ItemFields({
                   document under "Drawing and other files" on the next step.
                 </p>
               )}
+              {flexible && (
+                <p
+                  className="text-muted-foreground mt-1 text-xs"
+                  data-testid="packaging-flexible-hint"
+                >
+                  List the ways the customer will take it, for example bags or trays. Engineering
+                  will choose.
+                </p>
+              )}
               {length > cap && (
                 <p
                   className="mt-1 text-xs text-amber-700"
@@ -2187,15 +2211,6 @@ function ItemFields({
           );
         })()}
       </Section>
-              {flexible && (
-                <p
-                  className="text-muted-foreground mt-1 text-xs"
-                  data-testid="packaging-flexible-hint"
-                >
-                  List the ways the customer will take it, for example bags or trays. Engineering will
-                  choose.
-                </p>
-              )}
 
       <Section title="Volume and need-by">
         <div className="grid gap-4 sm:grid-cols-2">

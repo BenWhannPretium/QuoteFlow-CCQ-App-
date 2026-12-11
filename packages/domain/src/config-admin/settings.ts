@@ -51,6 +51,7 @@ import {
   flaggedAnswersSchema,
   intakePriceBasisDefaultSchema,
 } from '../flags';
+import { GLOSSARY_TERMS_SETTING, glossaryTermsSchema } from '../help';
 import { COLOR_MATCH_FORM_URL_SETTING, parseColorMatchFormUrl } from '../intake/colour';
 import {
   INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
@@ -546,6 +547,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'text',
     z_(INTAKE_PRICE_BASIS_DEFAULT_SETTING, intakePriceBasisDefaultSchema),
     { nullable: true },
+  ),
+  // FB-63 (N1210-26; provisional, waits on Bailey Schmitt): the glossary at /help/glossary.
+  spec(
+    GLOSSARY_TERMS_SETTING,
+    'other',
+    'Glossary: each term with its key (the link anchor), a plain definition, when to use it, an optional example and related keys',
+    'json',
+    z_(GLOSSARY_TERMS_SETTING, glossaryTermsSchema),
   ),
   // FB-34 (N1201-04; provisional, seeded off): the per-item "no channel conflict" check box.
   spec(

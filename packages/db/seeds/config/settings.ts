@@ -98,6 +98,8 @@ import {
   FLAGGED_ANSWERS_ENABLED_SEED,
   FLAGGED_ANSWERS_ENABLED_SETTING,
   FLAGGED_ANSWERS_SEED,
+  GLOSSARY_TERMS_SEED,
+  GLOSSARY_TERMS_SETTING,
   FLAGGED_ANSWERS_SETTING,
   INTAKE_PRICE_BASIS_DEFAULT_SEED,
   INTAKE_PRICE_BASIS_DEFAULT_SETTING,
@@ -337,9 +339,9 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
     'Neck diameter in mm. Pick Custom and describe it if it is not on the list. Engineering most often has to chase the neck.',
   neck_finish_type: 'The finish (thread or closure style). Pick Custom and describe it if needed.',
   neck_special_feature: 'Optional: continuous thread, multi lead, tamper evident, vented.',
+  // FB-59 (N1210-22, Bailey Schmitt): the resin only; a stock resin with a colour in it is not this.
   resin_customer_specified:
     'Tick this only when the customer names the resin itself, so Pricing costs that exact material, not just "polypropylene". A stock resin with a colour mixed in is not customer specified: answer the colour questions instead.',
-  // FB-59 (N1210-22, Bailey Schmitt): the resin only; a stock resin with a colour in it is not this.
   pcr_level:
     'Post-consumer recycled content, from the standard levels. Pick Other for a level that is not listed.',
   // FB-09 (Danielle Leu, 2026-11-09): the detail fields for an "Other" resin, PCR level or additive.
@@ -717,6 +719,21 @@ export const FB58_SETTINGS: readonly { key: string; value: unknown; description:
     key: INTAKE_PRICE_BASIS_DEFAULT_SETTING,
     value: INTAKE_PRICE_BASIS_DEFAULT_SEED,
     description: INTAKE_PRICE_BASIS_DEFAULT_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-63 (N1210-26; provisional, waits on Bailey Schmitt): the glossary at /help/glossary. Every definition
+ * is a draft written from the build guide; "Definition to come." where it does not support one.
+ */
+export const GLOSSARY_TERMS_DESCRIPTION =
+  'FB-63 (N1210-26): the glossary at /help/glossary, opened from an "i" on a term or from the help menu. Each term has a key (the link anchor), a plain definition, when to use it, an optional example and related keys. DRAFT wording written from the build guide, waiting on Bailey Schmitt to approve it; "Definition to come." where the guide does not support one. Provisional.';
+
+export const FB63_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: GLOSSARY_TERMS_SETTING,
+    value: GLOSSARY_TERMS_SEED.map((t) => ({ ...t, relatedKeys: [...t.relatedKeys] })),
+    description: GLOSSARY_TERMS_DESCRIPTION,
   },
 ];
 
@@ -1300,6 +1317,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB51_SETTINGS,
   // ── FB-58 (N1210-21): answers that raise a flag, and the intake price-basis default. Provisional, OFF.
   ...FB58_SETTINGS,
+  ...FB63_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

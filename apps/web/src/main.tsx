@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { AuthGate } from './auth';
 import { Toaster } from './components/Toaster';
+import { FieldDefinitionsProvider } from './help/field-definitions';
 import { createQueryClient } from './lib/query-client';
 import { routeTree } from './routeTree.gen';
 import { RouteError } from './shell/RouteError';
@@ -41,7 +42,10 @@ createRoot(rootEl).render(
       <QueryClientProvider client={queryClient}>
         {/* Sign-in (MSAL redirect or dev persona) and GET /me before any route renders. */}
         <AuthGate>
-          <RouterProvider router={router} />
+          {/* FB-63: "Show field definitions" from the session, for every form. */}
+          <FieldDefinitionsProvider>
+            <RouterProvider router={router} />
+          </FieldDefinitionsProvider>
         </AuthGate>
         <Toaster />
       </QueryClientProvider>
