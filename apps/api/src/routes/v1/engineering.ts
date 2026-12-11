@@ -5,6 +5,8 @@ import {
   AssignmentResponse,
   BulkReassignBody,
   BulkReassignResponse,
+  CapacityLoadQuery,
+  CapacityLoadResponse,
   CapacityEvidenceBody,
   CapacitySignoffBody,
   EngineeringDetail,
@@ -61,6 +63,57 @@ export const engineeringRoutes: FastifyPluginAsyncZod<{ service: EngineeringServ
     },
     async (req, reply) =>
       handleProblems(req, reply, () => service.queue(withTx(req), requireActor(req), req.query)),
+  );
+
+  // FB-61 (N1210-24): "Capacity by line", the capacity rows on open quotes grouped by site and line.
+  // Read-only, the queue's own floor (no new permission): Finance and the KAM hold no engQueue.read.
+  app.get(
+    '/capacity/load',
+    {
+      config: { permission: 'engQueue.read' },
+      schema: {
+        tags: ['engineering'],
+        summary:
+          'FB-61: the capacity rows on open quotes (not closed, offer not expired), grouped by site and then by the line typed on the row (case and extra spaces ignored; two spellings are two lines; rows with no line in "No line entered"), with each group\u2019s quote count and total allocated annual volume. Read-only; figures as stored. Groups are paged',
+        security,
+        querystring: CapacityLoadQuery,
+        response: { 200: CapacityLoadResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.capacityLoad(withTx(req), requireActor(req), req.query),
+      ),
+  );
+
+  app.get(
+    '/capacity/load.csv',
+    {
+      config: { permission: 'engQueue.read' },
+      schema: {
+        tags: ['engineering'],
+        summary:
+          'FB-61: "Capacity by line" as a CSV (every group, one line per capacity row, with the group totals). Audited as an `export`',
+        security,
+        querystring: CapacityLoadQuery,
+        produces: ['text/csv'],
+        response: { 200: z.string() },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, async () => {
+        const { fileName, lines, rows } = await service.capacityLoadCsv(
+          withTx(req),
+          requireActor(req),
+          req.query,
+          auditMeta(req),
+        );
+        return reply
+          .type('text/csv; charset=utf-8')
+          .header('content-disposition', `attachment; filename="${fileName}"`)
+          .header('x-ccq-rows', String(rows))
+          .send(Readable.from(lines.map((line) => `${line}\r\n`)) as unknown as string);
+      }),
   );
 
   app.post(

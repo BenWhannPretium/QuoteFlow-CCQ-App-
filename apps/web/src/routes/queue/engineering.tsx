@@ -21,6 +21,7 @@ import {
 } from '@/components';
 import { AssignDialog, engQueueQueryKey } from '@/components/engineering/AssignDialog';
 import { BulkReassignDialog } from '@/components/engineering/BulkReassignDialog';
+import { CapacityByLine } from '@/components/engineering/CapacityByLine';
 import { businessDays } from '@/components/engineering/format';
 import { MoldModificationChip } from '@/components/intake/IntakeFacts';
 import { ItemsBadge } from '@/components/QuoteItems';
@@ -188,6 +189,8 @@ function EngineeringQueuePage() {
             </div>
             <QueueTable data={data} />
           </section>
+          {/* FB-61 (N1210-24): the other open quotes on the same line, read-only. */}
+          <CapacityByLine scheduler={isScheduler} />
         </>
       )}
     </div>

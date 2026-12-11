@@ -125,6 +125,8 @@ export default defineConfig({
         'ux-command-center.spec.ts',
         'ux-decisions.spec.ts',
         'ux-a11y.spec.ts',
+        // FB-61: read-only, no settings changed.
+        'fb61.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },

@@ -5,6 +5,7 @@ import {
   type AssignmentResponse,
   type BulkReassignBody,
   type BulkReassignResponse,
+  type CapacityLoadFilters,
   type CapacitySignoffBody,
   type CapacityEvidenceBody,
   type EngineeringDetail,
@@ -124,6 +125,7 @@ import {
 import type { FastifyBaseLogger } from 'fastify';
 
 import { csvCell } from './auditAdmin';
+import { capacityLoad, capacityLoadCsv } from './capacity-load';
 import { returnForCapacityBlock, reviewColumns, writeCapacitySignoff } from './capacity-signoff';
 import {
   itemEvidenceCounts,
@@ -232,6 +234,16 @@ export class EngineeringService {
 
   constructor(private readonly opts: EngineeringServiceOptions) {
     this.now = opts.now ?? (() => new Date());
+  }
+
+  /** FB-61: "Capacity by line" (`services/capacity-load.ts`). */
+  capacityLoad(withTx: EngWithTx, actor: Actor, filters: CapacityLoadFilters) {
+    return capacityLoad(withTx, actor, filters);
+  }
+
+  /** FB-61: the same groups as a CSV, audited as an export. */
+  capacityLoadCsv(withTx: EngWithTx, actor: Actor, filters: CapacityLoadFilters, meta: AuditMeta) {
+    return capacityLoadCsv(withTx, actor, filters, meta, this.now());
   }
 
   private async queueContext(tx: Tx, actor: Actor, now: Date): Promise<QueueContext> {

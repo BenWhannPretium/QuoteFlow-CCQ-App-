@@ -916,4 +916,8 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     permission: 'terms.edit',
   },
   { method: 'GET', route: '/api/v1/admin/notifications', permission: 'config.read' },
+  // FB-61 (N1210-24): "Capacity by line", read-only, the Engineering queue's floor (engQueue.read:
+  // EngLead, Engineer, ProductionScheduler, Leadership, Admin). The CSV is audited as an export.
+  { method: 'GET', route: '/api/v1/capacity/load', permission: 'engQueue.read' },
+  { method: 'GET', route: '/api/v1/capacity/load.csv', permission: 'engQueue.read' },
 ];

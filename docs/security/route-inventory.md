@@ -5,7 +5,7 @@
 > `routeMatrix.test.ts` fails if this file is stale, and `test/permissions/matrix.int.test.ts` sends
 > every route below as every role (allowed: not 401/403; denied: 403 problem+json) and anonymously (401).
 
-153 routes: 3 public, 6 for any signed-in role, 144 gated by a matrix permission.
+155 routes: 3 public, 6 for any signed-in role, 146 gated by a matrix permission.
 
 Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the
 quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.
@@ -78,6 +78,8 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | DELETE | `/api/v1/attachments/:id` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/attachments/:id/download` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/auth/config` | `public` | anyone (no sign-in) | public | MSAL bootstrap (tenant, client id, auth mode): the SPA needs it before anyone can sign in |
+| GET | `/api/v1/capacity/load` | `engQueue.read` | EngLead, Engineer, ProductionScheduler, Leadership, Admin |  |  |
+| GET | `/api/v1/capacity/load.csv` | `engQueue.read` | EngLead, Engineer, ProductionScheduler, Leadership, Admin |  |  |
 | GET | `/api/v1/config/public` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) | ✔ |  |
 | GET | `/api/v1/dashboards/:role` | `quote.read` | SalesLeader, EngLead, Pricing, PricingLead, Approver, Leadership, Admin |  | also requires `analytics.read` |
 | POST | `/api/v1/feedback` | `feedback.submit` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin |  |  |

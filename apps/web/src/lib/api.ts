@@ -76,6 +76,7 @@ import {
   type PricingRecordBody,
   AssignmentResponse,
   BulkReassignResponse,
+  CapacityLoadResponse,
   PricerAssignmentResponse,
   type BulkReassignBody,
   type CapacitySignoffBody,
@@ -360,6 +361,12 @@ export const api = {
   /** List filters are comma-separated (`tier: 'CRITICAL,HIGH'`). */
   engQueue: (q: EngQueueParams = {}) =>
     getJson(`/api/v1/queue/engineering${queryString({ ...q })}`, EngQueueResponse),
+  /** FB-61 (N1210-24): "Capacity by line" (engQueue.read). */
+  capacityLoad: (q: CapacityLoadParams = {}) =>
+    getJson(`/api/v1/capacity/load${queryString({ ...q })}`, CapacityLoadResponse),
+  /** FB-61: the same groups as a CSV (audited as an export). */
+  capacityLoadCsv: (q: CapacityLoadParams = {}) =>
+    getCsv(`/api/v1/capacity/load.csv${queryString({ ...q })}`),
   /**
    * FB-16 (W13-15): `schedulerId` is the production scheduler, the second assignee: undefined leaves it
    * as it is, null clears it.
@@ -866,6 +873,15 @@ export async function importPricingHistory(
     );
   }
   return PricingHistoryImportResponse.parse(payload);
+}
+
+/** FB-61: the "Capacity by line" filters and page. */
+export interface CapacityLoadParams {
+  site?: string;
+  line?: string;
+  mine?: 'true';
+  page?: number;
+  pageSize?: number;
 }
 
 /** A signed-in GET of a file (CSV exports; B-23 feedback screenshots). */
