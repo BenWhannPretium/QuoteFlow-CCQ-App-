@@ -3320,6 +3320,161 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
   - **Decided (Ben Whann, 2026-12-10: "Yes, provisional"):** "Blend of resins" stays on the approved Resin list as a provisional entry until Danielle Leu approves it, and an Admin can deactivate it.
   - **Waiting on:** Danielle Leu to approve "Blend of resins" on her Resin list (until then it shows as Provisional, and an Admin can deactivate it). Bailey Schmitt for the questions below.
 
+## Dec 10 feedback (FB-52 to FB-63, added 2026-12-10)
+
+**Source:** a second pass over the two Dec 9 sessions with Lawrence Monroe ("Identifying Similar Items for Quoting") and with Pricing (Michael Ciccarelli, Kyle Arnold, Cait Catanzaro), and three Dec 10 sessions: "QuoteFlow Walkthrough | Final Review & End-to-End Handoff" (Bailey Schmitt, Ben Whann and the sales leaders, sales directors, a sales operations lead and a pricing lead who took the Final Review live), "New Item Creation Prototype" (a **separate** application; only a few points touch QuoteFlow) and "Quoteflow Notifications" (Bailey and Ben). Each item has an **N1210** ID, its triage and what the code did on 2026-12-10 in [`feedback/inputs/feedback-2026-12-10.md`](feedback/inputs/feedback-2026-12-10.md). It was written from Teams **auto-generated transcripts**; nobody has watched the recordings. The prompts are in [`prompts/feedback/`](prompts/feedback/) and every one follows [`FB-52-to-63-ground-rules.md`](prompts/feedback/FB-52-to-63-ground-rules.md).
+
+**Agreed (Bailey and Ben, with the users):** "agreement in place" becomes "proposed agreement"; the Legal review moves to Commit & Hand Off, by attributes still to be defined; the tooling markup defaults to 15 % and belongs to Pricing; the Quoting page stacks; the offer letter follows the funding terms and carries an Attention line, a part number, an up-front capital block and a terms link; the KAM is told at each approval and prompted to send the offer; dynamic reminders from the quote-needed-by date are wanted but not for the first rollout; a "show field definitions" tick-box and a glossary.
+
+**What the code survey changed (2026-12-10):** the Finance-review wait the sales leader met is the amortized rule working as written (it needs a Leadership sign-off nothing on screen mentions); the KAM already gets a notice at each gate decision, and email, per-type modes and a preferences page already exist; the offer letter already has Attention and Part # boxes but nothing fills them, and its payment sentence is fixed template text; a linked re-quote exists but copies no engineering; **QuoteFlow holds no price figure on purpose (rule 5)**, so the floor and target price cannot be entered in QuoteFlow without Ben's decision.
+
+### Steps and run order
+
+| Step | Scope | Items | Bundle · order | Model / effort | Why |
+|---|---|---|---|---|---|
+| **FB-52** | Legal review moves to Commit & Hand Off behind `legal_review_stage`; "proposed agreement"; the Finance-review wait reproduced, explained and its sign-off named; a Final Review checklist, a stay-on-the-quote message and a reason on the locked tab | N1210-01 to N1210-04 | **D · 1** | Opus 5.5 · high | Changes what a gate asks for and where; must not weaken the sign-off |
+| **FB-53** | Tooling markup default 15 % (provisional, guarded migration), Pricing's markup on the Quoting tab (pricing, then engineering, then setting), the source shown, the Quoting steps stacked | N1210-06, N1210-08 | **D · 2** | Opus 5.5 · high | A default that changes every unmarked quote's tooling price |
+| **FB-54** | Floor and target price **read from the costing workbook**, shown with the price the letter will use, a `PRICE_BELOW_FLOOR` warning, switched off. **A release price entered in QuoteFlow (part B) waits for Ben's written yes: it changes rule 5** | N1210-05 | **D · 3** (first to cut) | Opus 5.5 · high | Touches the "no price in CCQ" rule |
+| **FB-55** | Offer letter: payment wording that follows the terms, an up-front capital block, a customer contact that prefills Attention, a terms and conditions link setting | N1210-10 to N1210-14 | **D · 4** | Opus 5.5 · high | Legal-facing wording; a new quote field |
+| **FB-56** | The KAM notices verified at every decision; email in one place (Admin view, "turn all on", `email_default_modes`); "Have you sent the offer?" with a record, a landing block and a reminder, switched off | N1210-16 to N1210-18 | **E · 1** | Opus 5.5 · high | New quote columns, a job and a notice type |
+| **FB-57** | Time budgets from the quote-needed-by date, a notice with the knock-on, "I need more time because …", switched off | N1210-19 | **E · 2** (first to cut) | Opus 5.5 · high | A pure calculation, a job and a new table; not for the first rollout |
+| **FB-61** | A read-only "capacity by line" table across open quotes; the line shown at Final Review | N1210-09, N1210-24 | **E · 3** | Opus 5.5 · medium | Read-only over data held; the line is free text, so matching is by normalised text |
+| **FB-62** | A "nothing has changed" re-quote of an expired quote that copies engineering and capacity inputs and starts at Engineering | N1210-25 | **E · 4** | Opus 5.5 · high | A copy list that must never take sign-offs, price or terms |
+| **FB-58** | A config list of intake answers that raise a visible flag, delivered pricing first, switched off | N1210-21 | **F · 1** | Opus 5.5 · medium | A mechanism with a field allowlist; the list is Bailey's |
+| **FB-59** | "Customer accepts several" pack-out; Engineering's "Other" asks for words; resin and colour wording checked | N1210-20, N1210-22 | **F · 2** | Opus 5.5 · medium | A list value other code keys on |
+| **FB-60** | A like-item finder: suggestions from the pricing-history export and a Salesforce product search behind an interface with a **fake only**, switched off | N1210-23 | **F · 3** (first to cut) | Opus 5.5 · high | New read paths; nothing may query the real org |
+| **FB-63** | A per-user "show field definitions" switch and a glossary page | N1210-26 | **F · 4** | Opus 5.5 · medium | Changes the shared `Field` components |
+
+**Bundled into three pull requests.** Same reason as the Dec 8 and 9 steps (CI takes 25 to 32 minutes on every PR and again on `main`): **D · Final Review and offer letter** (FB-52 to FB-55), **E · Notices, capacity and re-quote** (FB-56, FB-57, FB-61, FB-62) and **F · Intake and help** (FB-58, FB-59, FB-60, FB-63): one branch, one draft PR and one migration each. [`FB-52-to-63-bundles.md`](prompts/feedback/FB-52-to-63-bundles.md) says how a bundle builder works and which step is cut first, and [`ORCHESTRATOR-FB-52-to-63.md`](prompts/feedback/ORCHESTRATOR-FB-52-to-63.md) starts the three builders, merges one PR at a time, asks for a rebase only when a PR is otherwise ready, and folds the docs consolidation into the last code PR.
+
+**Capacity:** Ben said on Dec 10 that the earlier feedback is built and the pricing and sales-leader feedback was next, with "end of day tomorrow" as the target, which matches the Dec 9 code-freeze proposal. **Before launch (week of Jan 4), the steps that remove a gap the sales leaders hit are FB-52, FB-53 and FB-55 (bundle D) and FB-56 (E).** FB-54, FB-57, FB-60 and FB-62 can follow in the freeze exception or after launch. That is Ben's and Bailey's call.
+
+**Migrations:** one per bundle (D, E, F), starting points 0075, 0076 and 0077, `when` 1795150000026 to 1795150000028, assuming bundles B and C of FB-45 to FB-51 have not merged (they take 0075 and 0076 in their own plan); each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
+
+**Not built (waiting on a decision, an example, or not code):**
+- gross margin and material margin on the Quoting page (N1210-07; the pricing lead says which figures and the costing workbook cells);
+- the offer letter as an Outlook draft (N1210-15; Ben would not promise it, needs the Outlook connection);
+- a release price entered in QuoteFlow (FB-54 part B; rule 5);
+- quote variance as a structured input (N1210-30 / N1209-10; a second example with different PCR percentages is awaited);
+- a guided intake from emails, chats and calls, and an assistant over historical ERFs (N1210-29; a vendor is being evaluated; FB-60 is the first narrow step);
+- the **New Item Creation** application (N1210-31; a separate project: set-up requests, routing, plant and finance steps; QuoteFlow borrows only the half-day-before-SLA idea in FB-57 and the field-definitions switch in FB-63);
+- Salesforce product types for write-back, ship-to addresses, the PTF form and a freight figure, standard custom-colour costs, Net 15, request classes (N1209-12 to N1209-23, unchanged from the Dec 9 list).
+
+**Actions outside the code:**
+- **Ben:** decide whether QuoteFlow may hold a release price (rule 5, FB-54 part B); ask the pricing lead for the floor and target cells and to confirm 15 %; ask Bailey which opportunities need a Legal review and which answers flag; ask the Salesforce owner and IT to approve a read of the product object (FB-60); give the sales leaders Leadership sign-off coverage or tell them who signs the amortized Finance review (FB-52); confirm `MAIL_MODE` is `graph` on the test site once IT has the mailbox; **confirm the code-freeze date**.
+- **Bailey:** the questions each PR lists; approve the glossary wording; take the Legal review attributes to Oleg Yarovinski and the sales directors; confirm 15 % with the pricing lead's team; the first-guess days per stage for the time budget; the hour to an hour and a half to plan training (including how to add the site to a phone home screen).
+- **A legal contact:** the terms and conditions links for the offer letter. **The pricing lead:** the floor and target cells. **The capacity owner:** whether machine name and line number should be separate fields.
+- **Dates (not code):** soft launch the week of Jan 4, training the first week of January (Bailey and Ben, with Zachary Cairns as backup).
+
+### FB-52: Final Review and Legal review · Ben (Opus 5.5 · high)
+- **Why:** nothing has gone to the customer at Final Review, so "agreement in place" cannot be true and Legal does not review yet; an amortized quote kept a Finance-review wait nobody could explain; the sales leader could not tell the order of buttons.
+- **Done when:**
+  - [ ] the Finance-review wait is reproduced and described; the screen names the role that signs and where; any real defect fixed with a test
+  - [ ] "Proposed agreement" replaces "agreement in place" in screen text and help; the column is untouched
+  - [ ] `legal_review_stage` seeded provisional; `FINAL_REVIEW` is exactly today's behaviour; `COMMIT_HANDOFF` moves the Legal line and the advance requirement to Commit & Hand Off
+  - [ ] the Final Review checklist, the after-decision message and the locked-tab reason work and pass axe
+  - [ ] no new permission; `pnpm verify` passes; the bundle migration passes `pnpm release:upgrade-check` and its test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-52-final-review-legal-and-navigation.md`
+
+### FB-53: Tooling markup and the Quoting layout · Ben (Opus 5.5 · high)
+- **Why:** two six-month-old quotes missed the 15 % markup; sales leaders want it as the default and Bailey wants Pricing, not Engineering, to own it.
+- **Done when:**
+  - [ ] `tooling_markup_default_pct` seeded 15, provisional; the migration moves only an unapproved, unedited 0; the PR says how many open quotes it affects
+  - [ ] Pricing sets the markup on the Quoting tab; effective markup is pricing, then engineering, then the setting; the source is shown wherever the customer tooling price is
+  - [ ] Finance and the other roles see what they saw before; the offer letter follows the effective markup
+  - [ ] the Quoting steps stack at every width; axe clean
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; `pnpm db:dictionary` run; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-53-tooling-markup-default-and-quoting-layout.md`
+
+### FB-54: Floor and target price · Ben (Opus 5.5 · high)
+- **Why:** a sales director wants the approved price treated as a floor, with room to quote above it; QuoteFlow holds no price figure (rule 5), so part A reads a floor and target from the costing workbook and part B (entering a release price) waits for Ben.
+- **Done when:**
+  - [ ] `final_review_price_check_enabled` seeded **off**; off changes nothing
+  - [ ] floor and target are read from the costing map (cells unmapped until Pricing names them) and shown read-only with the price the letter will use; `PRICE_BELOW_FLOOR` warns; Finance sees none
+  - [ ] part B is built only with Ben's written yes, and then rule 5's change is proposed, not applied
+  - [ ] no new permission in part A; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-54-floor-and-target-price.md`
+
+### FB-55: The offer letter · Ben (Opus 5.5 · high)
+- **Why:** the letter had an empty contact block, tooling wording that did not match the terms entered, and nothing to make an up-front capital payment stand out; today's quotes carry a link to the terms.
+- **Done when:**
+  - [ ] the tooling payment sentence follows the funding model, ownership, payment option and amortization months; an unmapped combination prints nothing and warns; unset terms print the old text
+  - [ ] an up-front capital paragraph prints when customer-paid capital is due up front (config, provisional)
+  - [ ] `customer_contact_name` prefills Attention; a blank Attention prints no empty block; `offer_terms_url` is a provisional empty setting
+  - [ ] no Outlook draft, no email; the template wording stays "not approved" until the business approves it
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; `pnpm db:dictionary` run; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-55-offer-letter-contact-terms-and-links.md`
+
+### FB-56: KAM notices, email and the offer-sent prompt · Ben (Opus 5.5 · high)
+- **Why:** the sales leaders want to hear at every approval and to turn email on in one go; the KAM is not prompted to send the offer once it is generated.
+- **Done when:**
+  - [ ] the PR has the verified table of KAM notices per decision, any gap fixed with a test
+  - [ ] an Admin sees each notice type, its email mode and recipients and whether email is live; a user can turn all email on or off in one click; `email_default_modes` seeded empty and changes nothing until set
+  - [ ] "Offers to send" and `quote.offer_not_sent` work with `offer_sent_prompt_enabled` on; off changes nothing; nothing is sent outside QuoteFlow
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; `pnpm db:dictionary` run; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-56-kam-notices-and-offer-sent-prompt.md`
+
+### FB-57: Time budgets from the needed-by date · Ben (Opus 5.5 · high)
+- **Why:** Bailey wants the KAM's date shared across the stages, a notice with the knock-on when a stage runs over, and a reason when an owner needs more time; not for the first rollout.
+- **Done when:**
+  - [ ] `time_budget_enabled` seeded **off**; off changes nothing; every setting provisional, the baseline a placeholder
+  - [ ] the pure calculation shares the days left across the remaining stages and says plainly when there is not enough time
+  - [ ] `quote.time_budget_over` goes to the person whose move it is, capped and audited; "I need more time" records a reason and never changes the date or the stage
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-57-time-budget-notices.md`
+
+### FB-61: Capacity by line · Ben (Opus 5.5 · medium)
+- **Why:** a sales leader asked which line an item runs on; a sales operations lead asked whether other open quotes on the same machine count; the capacity owner wants a table of what is coming in.
+- **Done when:**
+  - [ ] "Capacity by line" lists open quotes grouped by site and line with totals, read-only, exportable and audited; the grouping caveat is on screen
+  - [ ] Final Review shows the line, machine type and utilization, or "No line entered"
+  - [ ] no new permission, no new field; Finance sees nothing new; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-61-capacity-by-line.md`
+
+### FB-62: A quick re-quote of an expired quote · Ben (Opus 5.5 · high)
+- **Why:** a KAM whose offer expired wants only price and capacity looked at again; today the re-quote starts at intake and copies no engineering.
+- **Done when:**
+  - [ ] the start request has `mode` (default `full`, today's behaviour untouched); `unchanged` copies engineering and capacity inputs by an explicit list with a guard test, never the sign-off, pricing, terms or decisions
+  - [ ] the new quote enters at Engineering with a banner and a confirm control on the existing G2 path; capacity sign-off is required again; no gate is skipped
+  - [ ] the expiry is called out; "Expired" is a provisional send-back reason
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-62-quick-requote-expired.md`
+
+### FB-58: Flagged answers · Ben (Opus 5.5 · medium)
+- **Why:** a sales leader said delivered pricing is missed a lot; Bailey wants a list of answers that flash, agreed with all stakeholders, not a one-off.
+- **Done when:**
+  - [ ] `flagged_answers_enabled` seeded **off**; off changes nothing; one provisional entry (delivered pricing)
+  - [ ] the pure rule and one banner show the flag on the named screens; the field allowlist rejects an unreadable field; Finance sees a flag only where it may read the field
+  - [ ] no new permission, no gate change, no hard stop; the bundle migration passes `pnpm release:upgrade-check` and its test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-58-flagged-answers.md`
+
+### FB-59: Pack-out flexibility and plain questions · Ben (Opus 5.5 · medium)
+- **Why:** naming one pack-out can limit the plants and lines Engineering looks at; "customer specified" was read as the resin when it was a colour.
+- **Done when:**
+  - [ ] `FLEXIBLE` ("Customer accepts several") exists as a provisional list entry with a required note, added by a guarded migration; every reader of `packagingType` is listed and handles it; Engineering must choose a real pack method
+  - [ ] `OTHER` in Engineering's pack method and pallet type asks for words
+  - [ ] the resin and colour wording is checked and any ambiguous label and help changed; no new field, no logic change
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-59-packout-flexible-and-plain-questions.md`
+
+### FB-60: A like-item finder · Ben (Opus 5.5 · high)
+- **Why:** KAMs find a like item by hand three ways; costing needs one for an in-house colour and one bottle comes in many blacks; Bailey wants suggestions with a disclaimer, never decisions.
+- **Done when:**
+  - [ ] `like_item_finder_enabled` seeded **off**; off changes nothing
+  - [ ] the pure ranking requires the resin (and the neck finish when known), uses settings-held tolerances, never guesses with too few attributes, and says what matched, differed and was unknown
+  - [ ] suggestions come from the pricing-history export (item, description, plant, request only) and a Salesforce product search through the interface with a **fake only**; nothing queried the real org
+  - [ ] "Use this item" fills the like-item field, audited with its source; Finance sees nothing new; `pnpm verify` passes; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-60-like-item-finder.md`
+
+### FB-63: Field definitions and a glossary · Ben (Opus 5.5 · medium)
+- **Why:** new salespeople do not know the terms; the "i" icons are not on every field; Bailey promised a "show field definitions" tick-box and a glossary.
+- **Done when:**
+  - [ ] **Show field definitions** is a per-user preference (default on); on is exactly today's screens; off collapses visible help to an accessible "i" on every form using the shared `Field`; validation messages never hide
+  - [ ] `/help/glossary` lists the seeded terms from a provisional setting, with anchors and a filter; the asked-about fields and tiles link to it
+  - [ ] no definition invented beyond the repo's documents; no new permission
+  - [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; the quick start regenerated; close-out file written (ground rules)
+- **Prompt:** `prompts/feedback/FB-63-field-definitions-and-glossary.md`
+
 ## Post-MVP backlog (P1 / P2, not before Nov 13)
 
 | Item | Priority | Blocked by |
