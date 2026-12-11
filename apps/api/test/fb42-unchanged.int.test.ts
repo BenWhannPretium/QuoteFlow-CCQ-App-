@@ -41,6 +41,9 @@ const ADDED_BY_FB42 = new Set([
   'pcrLabel',
   // FB-51 (N1209-06): the resin blend rows in the intake facts.
   'resinBlend',
+  // FB-52 (N1210-02): where the Legal review is recorded, and whether the viewer may record it at hand-off.
+  'stage',
+  'canRecordAtHandoff',
 ]);
 /** FB-48 (N1209-01, N1209-03): two product facts added to the Engineering tab, set aside likewise. */
 const FACTS_ADDED_BY_FB48 = new Set(['color_added', 'like_item']);

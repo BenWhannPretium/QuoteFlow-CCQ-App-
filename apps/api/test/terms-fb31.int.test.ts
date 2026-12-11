@@ -660,6 +660,25 @@ describe('N19-08: funding', () => {
 
   it('FB-52 (N1210-03): reproduces the Finance-review wait: the AMORTIZED code, a Leadership sign-off, gone once signed', async () => {
     const qn = await inFinalReview();
+    // Customer funded with amortized terms does not trigger it: the trigger is the AMORTIZED code.
+    ok(
+      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, {
+        toolingFundingModel: 'CUSTOMER_FUNDED',
+      }),
+    );
+    ok(
+      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+        termsMoldOwnership: 'CUSTOMER',
+        termsAmortized: true,
+        termsAmortizationMonths: 36,
+        termsMinSupply: 'None',
+        termsAgreementInPlace: false,
+        finalized: true,
+      }),
+    );
+    expect(
+      detail(await as('Leadership').get(`/api/v1/quotes/${qn}`)).commercial.additionalApprovals,
+    ).toEqual([]);
     ok(
       await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, {
         toolingFundingModel: 'AMORTIZED',
@@ -703,28 +722,6 @@ describe('N19-08: funding', () => {
       expect(a!.canSign, role).toBe(false);
     }
     ok(await decide(qn, 'G4', { outcomeKey: 'approve' }, 'Approver'), 201);
-  });
-
-  it('FB-52 (N1210-03): customer funded with amortized terms does not trigger it (the trigger is the AMORTIZED code)', async () => {
-    const qn = await inFinalReview();
-    ok(
-      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, {
-        toolingFundingModel: 'CUSTOMER_FUNDED',
-      }),
-    );
-    ok(
-      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
-        termsMoldOwnership: 'CUSTOMER',
-        termsAmortized: true,
-        termsAmortizationMonths: 36,
-        termsMinSupply: 'None',
-        termsAgreementInPlace: false,
-        finalized: true,
-      }),
-    );
-    expect(
-      detail(await as('Leadership').get(`/api/v1/quotes/${qn}`)).commercial.additionalApprovals,
-    ).toEqual([]);
   });
 
   it('lump sum and Pretium funded need no extra sign-off', async () => {
