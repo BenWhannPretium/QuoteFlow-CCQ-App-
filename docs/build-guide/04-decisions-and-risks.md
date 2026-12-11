@@ -262,6 +262,76 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | 3 | One letter per quote, a pricing row per item (FB-19) | FB-20: one table row per item; each generation is a new letter number |
 | 4 | The wording is not approved: it is provisional config, and every letter carries "DRAFT: wording not yet approved by Legal" in its header until an Admin records Legal's approval | FB-20: `offer_letter_template`, `offer_letter_wording_approved` (false) |
 
+**Provisional values FB-63 seeded (built 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `glossary_terms` | 14 terms (additive, let-down ratio, PCR, MDPE, resin blend, OEE, assumed effectiveness, utilization, neck finish, preform, outcome capture rate, contribution margin, CER, MOQ) in draft wording from the build guide; preform, contribution margin and MOQ "Definition to come." | the wording, the three missing definitions, more terms | Bailey Schmitt |
+| `ui.show_field_definitions` default | on (a missing row) | whether experienced users should default to off | Bailey Schmitt |
+
+**Provisional values FB-62 seeded (built 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `requote_unchanged_enabled` | `true` (the quick re-quote is offered on an expired quote) | questions 1 and 2 below | Bailey Schmitt |
+| `requote_unchanged_skip_g1` | `false` (an "unchanged" re-quote is qualified at G1 like any re-quote) | question 5 below; not approved | Ben Whann, Bailey Schmitt |
+| Reason code `rework / expired` "Expired" | active, sort 490 | the send-back reason list | Bailey Schmitt |
+| What an "unchanged" re-quote copies (the allow-lists in `requote-unchanged.ts`) | engineering review inputs, cost lines, capacity inputs (with the earlier analysis date and analyst until re-saved); never the utilization after, the sign-off, pricing, terms or decisions | questions 2 and 6 below | Bailey Schmitt |
+
+**Provisional values FB-61 seeded (built 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).** None.
+
+**Provisional values FB-60 seeded (cut 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).** None.
+
+**Provisional values FB-59 seeded (built 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `packaging_type` `FLEXIBLE` "Customer accepts several" (active) | the KAM lists the ways in the packaging note | whether it should exist at all (earlier pushback on a "whatever suits the plant" type) | Bailey Schmitt, the engineering lead |
+| `pack_method` / `pallet_type` `OTHER` asks for words (meta `freeText`) | words in Special packaging | the engineering lead | the engineering lead |
+| `offer_letter_flexible_packaging_text` | "To be confirmed with Engineering" | the letter's wording | Bailey Schmitt |
+
+**Provisional values FB-58 seeded (built 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `flagged_answers_enabled` | `false` | the agreed list of answers that flag | Bailey Schmitt |
+| `flagged_answers` | one entry: Delivered pricing (price_basis = DELIVERED), warning, on Quoting, Final Review and the offer letter | the stakeholders' list (returnable dunnage, safety stock, terms…) and their wording | Bailey Schmitt |
+| `intake_price_basis_default` | `null` (no default) | whether the price basis may default to FOB | Ben Whann |
+
+**Provisional values FB-57 seeded (cut 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).** None (not built).
+
+**Provisional values FB-56 seeded (built 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `email_default_modes` | `{}` (every type as built) | which notices email at launch | Bailey Schmitt |
+| `offer_sent_prompt_enabled` | `false` (off) | the cadence below | Bailey Schmitt |
+| `offer_sent_prompt_after_days` | 2 business days (placeholder) | as above | Bailey Schmitt |
+| `offer_sent_prompt_max` | 2 reminders per letter (placeholder) | as above | Bailey Schmitt |
+
+**Provisional values FB-55 seeded (built 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `offer_letter_template.toolingPaymentWording` | sentences for UPFRONT, SPLIT_50_50, AMORTIZED_PER_PIECE, COMPANY_FUNDED, amortization, milestone | Legal and Sales approving the wording | Bailey Schmitt, Legal (via Danielle Leu) |
+| `offer_letter_template.upfrontNotice` | "Up-front payment required: {{upfrontAmount}} for tooling, due with the order."; minimum $0; shares UPFRONT 100 %, SPLIT_50_50 50 % | which figures matter most, and the wording | Bailey Schmitt |
+| `offer_terms_url` | empty (no link) | the link from Legal | Danielle Leu |
+
+**Provisional values FB-54 seeded (cut 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).** None.
+
+**Provisional values FB-53 seeded (built 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `tooling_markup_default_pct` | 15 (was 0) | confirmation with the pricing lead's team | Bailey Schmitt |
+
+**Provisional values FB-52 seeded (built 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `legal_review_stage` | `COMMIT_HANDOFF` | the attributes that trigger a Legal review at hand-off | Bailey Schmitt (with the sales directors and Oleg Yarovinski) |
+| G6 Advance: Legal review when a trigger applies | added to the seeded G6 rule | as above | Bailey Schmitt |
+
 **Provisional values FB-51 seeded (built 2026-12-10; PR [#179](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/179)).**
 
 | Value | Where | Seed | Waits on | Who signs off |
