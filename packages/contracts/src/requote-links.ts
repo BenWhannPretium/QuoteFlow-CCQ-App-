@@ -3,6 +3,14 @@ import { z } from 'zod';
 // FB-26 (N17-30): kept apart from requote.ts so quotes.ts can import it without a cycle.
 
 /** A quote at the other end of a link: its number always; `readable` false when RLS hides the rest. */
+/**
+ * FB-62 (N1210-25): "Has anything changed for the customer?". `full` (FB-26 as before) or `unchanged`
+ * (the engineering inputs and capacity rows are copied; straight to Engineering review).
+ */
+export const REQUOTE_MODES = ['full', 'unchanged'] as const;
+export const RequoteMode = z.enum(REQUOTE_MODES);
+export type RequoteMode = z.infer<typeof RequoteMode>;
+
 export const RequoteLinkedQuote = z.object({
   quoteNumber: z.string(),
   readable: z.boolean(),
@@ -29,5 +37,19 @@ export const QuoteRequoteLinks = z.object({
   canStart: z.boolean(),
   /** `open_lapsed`: starting it first records G5 "No response / Expired" (ask for the reason). */
   startFrom: z.enum(['closed_expired', 'open_lapsed']).nullable(),
+  /** FB-62 (N1210-25): the start may offer "nothing has changed" (`requote_unchanged_enabled`). */
+  unchangedAvailable: z.boolean().default(false),
+  /**
+   * FB-62 (N1210-25): on an "unchanged" re-quote, whether Engineering changed what was copied, and the
+   * last "Nothing has changed" confirmation. Null on any other quote.
+   */
+  unchanged: z
+    .object({
+      changed: z.boolean(),
+      confirmedAt: z.string().nullable(),
+      confirmedByName: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
 });
 export type QuoteRequoteLinks = z.infer<typeof QuoteRequoteLinks>;

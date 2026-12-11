@@ -470,6 +470,35 @@ Added for the Dec 10 QuoteFlow sessions (N1210-20 to N1210-22, N1210-26; provisi
 | 209 | Reload the page, then sign in on another device or browser. | The help stays hidden: the setting is saved for you, not for the browser. Tick it again in the menu or on **Email preferences**: the help is back. | | |
 | 210 | On **My quotes**, open the **i** on **My outcome capture rate**. | FB-63: the definition ends with **More in the glossary**, which opens **Outcome capture rate** (the share of proposals with an outcome recorded; the target is close to 100%). | | |
 
+## FB-56: what you are told, which notices email, and "have you sent the offer?" (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-16 to N1210-18, Bailey Schmitt; provisional). "Have you sent the offer?" is switched off until Bailey Schmitt agrees the cadence: for rows 214 to 218 an Admin turns on `offer_sent_prompt_enabled` first (Admin → Settings) and off again afterwards. Bailey prepares `<CCQ-OFFER-1>`: one of your quotes released by Final Review, waiting for the customer, with an offer letter generated.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 211 | When a quote of yours moves on (G1, G2, G3) or is sent back, open the bell notice. | It says where the quote went and ends with what is next, as the quote header does: "Waiting on: … Next: …". The email says the same. | | |
+| 212 | **Profile** → **Notification preferences**. Read the line above the list. | "Email is on for N of M notices", with **Turn all on** and **Turn all off**. | | |
+| 213 | Click **Turn all off**, then **Turn all on**. | The count goes to 0 of M, then M of M; every switch in the list follows. In-app notices are never switched off. | | |
+| 214 | (Switch on.) Open **My quotes**. | **Offers to send** is first, listing `<CCQ-OFFER-1>` with "Offer generated <date>", a date (today) and **Yes, sent** / **Not yet**. | | |
+| 215 | Set the date to tomorrow. | The date field does not allow it; the server refuses a future date too. | | |
+| 216 | Leave today's date and click **Yes, sent**. | The quote leaves the block. On the quote's **Offer letter** card: "Sent on <date>" and **Undo** (today only). Nothing is sent to the customer. | | |
+| 217 | On a second quote with a letter, click **Not yet**. | It stays in the block with "we will ask again <date>". | | |
+| 218 | Two working days after a letter that is still not recorded, open the bell. | "<quote>: have you sent the offer?" "We saw an offer was generated on <date>. Have you emailed it?" It opens the offer letter card. It comes at most twice for one letter. | | |
+
+## FB-62: a re-quote when nothing has changed (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional, waits on Bailey Schmitt). "Nothing has changed" is on as seeded (`requote_unchanged_enabled`). Bailey prepares `<CCQ-EXPIRED-1>`: one of your quotes whose offer has expired, with Engineering's solution, cost lines and a capacity row.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 219 | Open `<CCQ-EXPIRED-1>` and click **Start a linked re-quote**. | The dialog asks first **Has anything changed for the customer?**: *Yes, something changed* or *No, same item and spec*. Start is refused until you answer. | | |
+| 220 | Choose *Yes, something changed*, fill the rest and start (or cancel and use another expired quote). | The re-quote as before: a new intake draft, reviewed again from the start. | | |
+| 221 | On a second expired quote choose *No, same item and spec*, start, enter **Quote needed by** and submit. | The new quote waits for the sales leader's **G1 Qualify** like any re-quote (`requote_unchanged_skip_g1` is off); once qualified, Engineering finds the copied inputs. Its timeline says "re-quote after expiry (<old> expired <date>)". | | |
+| 222 | Open the new quote's **Quoting** tab when it gets there, and Final Review. | One line: "Re-quote after expiry (<old> expired <date>)", the old number a link. Pricing, the price approval and Final Review are needed again as usual. | | |
+| 223 | As Admin, switch `requote_unchanged_enabled` off; start a re-quote of a third expired quote; switch it back on. | With it off the dialog is exactly as before (no question). A draft started with *No, same item and spec* and submitted while it is off is an ordinary re-quote (nothing copied). | | |
+| 223a | **Question for Notes:** may a re-quote with nothing changed skip the sales leader's qualify step (G1)? | Write the answer in Notes (it stays off until Ben Whann and Bailey Schmitt agree). | | |
+| 224 | **Question for Notes:** should an expired quote within a few days go straight to Pricing instead of Engineering? | Write the answer in Notes. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

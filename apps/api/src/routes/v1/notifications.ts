@@ -1,6 +1,7 @@
 import {
   MarkNotificationReadResponse,
   MarkNotificationsReadResponse,
+  NotificationAdminResponse,
   NotificationIdParams,
   NotificationListQuery,
   NotificationListResponse,
@@ -94,6 +95,23 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ service: NotificationSe
     },
     async (req, reply) =>
       handleProblems(req, reply, () => service.preferences(withTx(req), requireActor(req))),
+  );
+
+  // FB-56 (N1210-17): the Admin's read-only view of every notice type and whether email is live. The
+  // floor is the configuration console's read (`config.read`: Leadership, Admin).
+  app.get(
+    '/admin/notifications',
+    {
+      config: { permission: 'config.read' },
+      schema: {
+        tags: ['notifications'],
+        summary:
+          'Every notification type, its email mode as built and after email_default_modes, who receives it, and whether email is live (MAIL_MODE, a sender set, the outbox in counts). Read-only; no addresses or bodies',
+        security,
+        response: { 200: NotificationAdminResponse },
+      },
+    },
+    async (req, reply) => handleProblems(req, reply, () => service.adminView(withTx(req))),
   );
 
   app.put(

@@ -7,6 +7,8 @@ import {
   type GenerateOfferLetterResponse,
   type OfferLetterResponse,
   type OfferLetterSummary,
+  type OfferSentResponse,
+  type RecordOfferSentBody,
 } from '@ccq/contracts';
 import type { Tx } from '@ccq/db';
 import {
@@ -74,6 +76,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import { costEstimateView, loadCostEstimateContext } from './engineering-view';
 import { fieldsOf, loadModelSummarySettings } from './model-summary';
+import { offerSentView, recordOfferSent, undoOfferSent } from './offer-sent';
 import { ServiceProblem } from './problem';
 import { quoteItemSummaries } from './quote-items-view';
 import { renderOfferLetterDocx } from '../documents/offer-letter-docx';
@@ -567,6 +570,15 @@ export class OfferLetterService {
           }),
         };
       }
+      const letters = await OfferLetterService.letters(tx, row.quote.id, row.quote.version);
+      const offerSent = await offerSentView(
+        tx,
+        actor,
+        row.quote,
+        state,
+        letters.length > 0,
+        this.now(),
+      );
       return {
         quoteNumber: facts.quoteNumber,
         available,
@@ -593,9 +605,34 @@ export class OfferLetterService {
           row.quote.customerContactName,
           facts,
         ),
-        letters: await OfferLetterService.letters(tx, row.quote.id, row.quote.version),
+        letters,
+        // FB-56 (N1210-18): absent while the offer-sent prompt is switched off.
+        ...(offerSent ? { offerSent } : {}),
       };
     });
+  }
+
+  /** FB-56 (N1210-18): POST /quotes/:qn/offer-sent ("Sent on <date>" or "Not yet"). */
+  recordSent(
+    withTx: OfferLetterWithTx,
+    actor: Actor,
+    quoteNumber: string,
+    body: RecordOfferSentBody,
+    meta: AuditMeta,
+  ): Promise<OfferSentResponse> {
+    const now = this.now();
+    return withTx((tx) => recordOfferSent(tx, actor, quoteNumber, body, meta, now));
+  }
+
+  /** FB-56: DELETE /quotes/:qn/offer-sent (the recorder, the same day). */
+  undoSent(
+    withTx: OfferLetterWithTx,
+    actor: Actor,
+    quoteNumber: string,
+    meta: AuditMeta,
+  ): Promise<OfferSentResponse> {
+    const now = this.now();
+    return withTx((tx) => undoOfferSent(tx, actor, quoteNumber, meta, now));
   }
 
   /** POST /quotes/:qn/offer-letter. */

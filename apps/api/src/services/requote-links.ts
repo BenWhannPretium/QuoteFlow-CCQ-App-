@@ -1,20 +1,26 @@
 import type { QuoteRequoteLinks } from '@ccq/contracts';
-import type { DbOrTx, Tx } from '@ccq/db';
+import { schema, type DbOrTx, type Tx } from '@ccq/db';
 import {
   getOpenRequoteDraft,
   getQuoteLinkInfo,
   getRequoteOf,
   getSetting,
+  listUsersByIds,
   loadQuoteState,
+  requoteCopySnapshot,
   type Quote,
 } from '@ccq/db/repos';
 import {
   can,
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
   linkedRequoteEligibility,
   parseLinkedRequoteAllowedFrom,
+  requoteCopyChanged,
+  requoteUnchangedEnabled,
   type Actor,
   type LinkedRequoteState,
 } from '@ccq/domain';
+import { and, desc, eq } from 'drizzle-orm';
 
 /** FB-26 (N17-30): the linked re-quote as the quote detail reads it (no service dependencies). */
 
@@ -85,7 +91,40 @@ export async function requoteLinks(
     mayHaveRequote ? await allowedFrom(db) : [],
     now,
   );
+  // FB-62 (N1210-25): on an "unchanged" re-quote, whether Engineering changed the copy (the expired
+  // quote's rows read in system context: the engineer may not see it) and the last confirmation.
+  let unchanged: QuoteRequoteLinks['unchanged'] = null;
+  if (q.requoteMode === 'unchanged' && q.requotedFromQuoteId) {
+    const fromId = q.requotedFromQuoteId;
+    const [source, current, confirmed] = await Promise.all([
+      sys((d) => requoteCopySnapshot(d, fromId)),
+      requoteCopySnapshot(db, q.id),
+      db
+        .select({ at: schema.activityEvent.at, actorId: schema.activityEvent.actorId })
+        .from(schema.activityEvent)
+        .where(
+          and(
+            eq(schema.activityEvent.quoteId, q.id),
+            eq(schema.activityEvent.type, 'requote_unchanged_confirmed'),
+          ),
+        )
+        .orderBy(desc(schema.activityEvent.at))
+        .limit(1),
+    ]);
+    const by = confirmed[0]?.actorId
+      ? (await listUsersByIds(db, [confirmed[0].actorId]))[0]
+      : undefined;
+    unchanged = {
+      changed: requoteCopyChanged(source, current),
+      confirmedAt: confirmed[0]?.at.toISOString() ?? null,
+      confirmedByName: by?.displayName ?? null,
+    };
+  }
   return {
+    unchangedAvailable:
+      mayHaveRequote &&
+      requoteUnchangedEnabled(await getSetting(db, REQUOTE_UNCHANGED_ENABLED_SETTING)),
+    unchanged,
     requoteOf,
     requotedAs,
     draft,

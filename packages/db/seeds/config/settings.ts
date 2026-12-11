@@ -1,4 +1,14 @@
 import {
+  EMAIL_DEFAULT_MODES_SETTING,
+  OFFER_SENT_PROMPT_AFTER_DAYS_SEED,
+  OFFER_SENT_PROMPT_AFTER_DAYS_SETTING,
+  OFFER_SENT_PROMPT_ENABLED_SETTING,
+  OFFER_SENT_PROMPT_MAX_SEED,
+  OFFER_SENT_PROMPT_MAX_SETTING,
+  REQUOTE_UNCHANGED_ENABLED_SEED,
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
+  REQUOTE_UNCHANGED_SKIP_G1_SEED,
+  REQUOTE_UNCHANGED_SKIP_G1_SETTING,
   ENGINEERING_COST_DEFAULTS_SEED,
   ENGINEERING_COST_LINES_SEED,
   OFFER_MOLD_CHARGE_SOURCE_SEED,
@@ -662,6 +672,59 @@ export const FB47_SETTINGS: readonly { key: string; value: unknown; description:
     key: STALLED_REMINDER_HOUR_SETTING,
     value: STALLED_REMINDER_HOUR_SEED,
     description: STALLED_REMINDER_HOUR_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-56 (N1210-17, N1210-18; Dec 10 Final Review walkthrough and Notifications call, provisional): which
+ * notices email (seeded empty: every type as built) and "have you sent the offer?" (seeded off). Existing
+ * environments get the same rows and words from the bundle E migration.
+ */
+export const EMAIL_DEFAULT_MODES_DESCRIPTION =
+  'FB-56 (N1210-17): which notice types are emailed, overriding the built-in choice for the types named here: a map from notice type to "immediate" (an email as it happens) or "none" (in the app only). Empty = every type exactly as built. A morning-digest type and the system notices (integration, delivery and write-back failures) cannot be changed. Each person can still switch email off per type on their own preferences page. Seeded empty: provisional until Bailey Schmitt approves which notices email at launch ("everything a KAM submits reaches the sales leader"; mentions too).';
+export const OFFER_SENT_PROMPT_ENABLED_DESCRIPTION =
+  'FB-56 (N1210-18): when on, the KAM sees "Offers to send" on My quotes (quotes whose offer letter was generated and not recorded as sent, with "Sent on <date>" and "Not yet"), the offer letter card shows "Sent on <date>", and a daily job reminds the KAM in-app (quote.offer_not_sent) offer_sent_prompt_after_days business days after the letter. Nothing is sent to the customer. Off = no block, no card line, no reminder. Seeded off: provisional until Bailey Schmitt agrees the cadence.';
+export const OFFER_SENT_PROMPT_AFTER_DAYS_DESCRIPTION =
+  'FB-56 (N1210-18): business days (weekdays, US Central) after an offer letter is generated before the KAM is reminded that it is not recorded as sent; also the wait between reminders and how long "Not yet" holds the prompt back. Placeholder (2); provisional, waits on Bailey Schmitt.';
+export const OFFER_SENT_PROMPT_MAX_DESCRIPTION =
+  'FB-56 (N1210-18): the most "have you sent the offer?" reminders for one offer letter. Placeholder (2); provisional, waits on Bailey Schmitt.';
+export const FB56_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  { key: EMAIL_DEFAULT_MODES_SETTING, value: {}, description: EMAIL_DEFAULT_MODES_DESCRIPTION },
+  {
+    key: OFFER_SENT_PROMPT_ENABLED_SETTING,
+    value: false,
+    description: OFFER_SENT_PROMPT_ENABLED_DESCRIPTION,
+  },
+  {
+    key: OFFER_SENT_PROMPT_AFTER_DAYS_SETTING,
+    value: OFFER_SENT_PROMPT_AFTER_DAYS_SEED,
+    description: OFFER_SENT_PROMPT_AFTER_DAYS_DESCRIPTION,
+  },
+  {
+    key: OFFER_SENT_PROMPT_MAX_SETTING,
+    value: OFFER_SENT_PROMPT_MAX_SEED,
+    description: OFFER_SENT_PROMPT_MAX_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-62 (N1210-25; Dec 10 Final Review walkthrough, provisional): the "nothing has changed" re-quote,
+ * seeded on. Existing environments get the same row and words from the bundle E migration.
+ */
+export const REQUOTE_UNCHANGED_ENABLED_DESCRIPTION =
+  'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote\'s engineering inputs, cost lines and capacity inputs (never the calculated utilization, the capacity sign-off, pricing, terms, decisions or the offer letter) for Engineering to re-confirm. G1 Qualify still runs unless requote_unchanged_skip_g1 is on; every later gate runs as usual, and the capacity is re-calculated and signed off again. Read again when the KAM submits: switched off by then, the re-quote is submitted as a full one with nothing copied. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.';
+export const REQUOTE_UNCHANGED_SKIP_G1_DESCRIPTION =
+  'FB-62 (N1210-25): when on (with requote_unchanged_enabled on), a "nothing has changed" re-quote skips G1 Qualify: the KAM\'s submit sends it straight to Engineering review, because the expired quote was qualified. Off = the sales leader qualifies it like any re-quote. Seeded off: provisional and not approved; waits on Ben Whann and Bailey Schmitt.';
+export const FB62_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: REQUOTE_UNCHANGED_ENABLED_SETTING,
+    value: REQUOTE_UNCHANGED_ENABLED_SEED,
+    description: REQUOTE_UNCHANGED_ENABLED_DESCRIPTION,
+  },
+  {
+    key: REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+    value: REQUOTE_UNCHANGED_SKIP_G1_SEED,
+    description: REQUOTE_UNCHANGED_SKIP_G1_DESCRIPTION,
   },
 ];
 
@@ -1369,6 +1432,9 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB58_SETTINGS,
   ...FB59_SETTINGS,
   ...FB63_SETTINGS,
+  // ── FB-56 (N1210-17, N1210-18): email modes (empty) and the offer-sent prompt (OFF). Bundle E migration.
+  ...FB56_SETTINGS,
+  ...FB62_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

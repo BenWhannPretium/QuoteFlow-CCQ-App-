@@ -203,6 +203,8 @@ test('closing through "Start a linked re-quote" sets the Salesforce reminder; th
   const dialog = page.getByRole('alertdialog');
   await dialog.getByTestId('requote-reason').selectOption({ label: 'Proposal validity lapsed' });
   await dialog.getByTestId('requote-note').fill('The customer came back after the validity date.');
+  // FB-62 (N1210-25): an expired quote asks whether anything changed; this is the full re-quote.
+  await dialog.getByTestId('requote-mode-full').check();
   await dialog.getByRole('button', { name: 'Start the re-quote' }).click();
   await expect(page).toHaveURL(/\/intake\/new\?draft=/);
   // N1203-16: the toast asks for the Salesforce update, as the Record outcome dialog does.

@@ -2,12 +2,19 @@ import type { DbOrTx } from '@ccq/db';
 import {
   findUserById,
   getPricingRecord,
+  getSetting,
   listActiveUserIdsWithRoles,
   listUsersByIds,
+  loadQuoteState,
 } from '@ccq/db/repos';
 import {
   HANDOFF_TYPES,
+  LEAD_REVIEW_KINDS,
   asUserId,
+  describeNextStep,
+  stalledLeadRoles,
+  stalledNextStep,
+  type LeadReviewKind,
   planMoveNotifications,
   planResume,
   resolveDeliveries,
@@ -63,6 +70,12 @@ export interface HandoffContext {
   validityUntil: string | null;
   /** FB-17 (W13-25): a hold's owner, so the KAM's message can name them. */
   holdOwnerName?: string | null;
+  /**
+   * FB-56 (N1210-16): what happens next, after the decision, as the quote page's next-step line says it
+   * for nobody in particular ("Waiting on: the pricing lead. Next: assign a pricer."). The KAM's "moved
+   * on" and "sent back" notices end with it. Null when it could not be read.
+   */
+  nextText?: string | null;
 }
 
 const stageLabel = (c: Pick<WorkflowConfig, 'stages'>, key: string) =>
@@ -180,16 +193,27 @@ export function composeHandoff(
               : `${n} was sent back to ${to}`
             : `${n}: ${ctx.outcomeLabel}`;
       const who = ctx.actorName ? `${ctx.actorName} ` : '';
-      const body =
+      const next = e.kind === 'advance' || e.kind === 'return' ? (ctx.nextText ?? null) : null;
+      const body = sentence(
         e.kind === 'advance'
           ? `${who ? `${who}advanced` : 'Advanced'} from ${from} to ${to}.`
           : e.kind === 'return'
             ? sentence(returnedSentence(ctx) ?? `Sent back from ${from} to ${to}.`, reasonAndNote)
-            : sentence(`${ctx.outcomeLabel} was recorded at ${from}.`, reasonAndNote);
+            : sentence(`${ctx.outcomeLabel} was recorded at ${from}.`, reasonAndNote),
+        next,
+      );
       return {
         title,
         body,
-        payload: { ...payload, direction, stage: to, fromStage: from, outcome: ctx.outcomeLabel },
+        payload: {
+          ...payload,
+          direction,
+          stage: to,
+          fromStage: from,
+          outcome: ctx.outcomeLabel,
+          // FB-56: the next-step sentence names a party and an action, never a figure or a note.
+          ...(next ? { next } : {}),
+        },
       };
     }
     case HANDOFF_TYPES.onHold: {
@@ -271,6 +295,47 @@ const handoffQuote = (
 });
 
 /**
+ * FB-56 (N1210-16): the quote's next step after a decision, read for nobody in particular (the same rule
+ * FB-47's reminders and the quote page's next-step line use), as one sentence. Read in the decision's
+ * transaction after the transition was written. Null when the quote cannot be read; never throws.
+ */
+export async function nextStepSentence(
+  tx: DbOrTx,
+  quoteId: string,
+  workflow: WorkflowConfig,
+): Promise<string | null> {
+  try {
+    // A savepoint, so a failed read can never abort the decision's transaction.
+    return await tx.transaction(async (sp) => nextStepSentenceIn(sp, quoteId, workflow));
+  } catch {
+    return null;
+  }
+}
+
+async function nextStepSentenceIn(
+  tx: DbOrTx,
+  quoteId: string,
+  workflow: WorkflowConfig,
+): Promise<string | null> {
+  {
+    const state = await loadQuoteState(tx, quoteId);
+    if (!state) return null;
+    const leadIds = {} as Record<LeadReviewKind, ReadonlySet<string>>;
+    for (const kind of LEAD_REVIEW_KINDS) {
+      leadIds[kind] = new Set(await listActiveUserIdsWithRoles(tx, stalledLeadRoles(kind)));
+    }
+    const { step } = stalledNextStep(workflow, state, {
+      npiAssignmentEnabled: (await getSetting(tx, 'handoff_npi_assignment_enabled')) === true,
+      leadIds,
+      backupAssigners: (await loadEngQueueSettings(tx)).backupAssignerUserIds,
+    });
+    if (step.state === 'closed') return null;
+    const gate = workflow.gates.find((g) => g.key === step.gateKey);
+    return describeNextStep(step, gate?.label ?? null);
+  }
+}
+
+/**
  * Tell the people a gate decision concerns. Called once, in the decision's transaction, after the
  * transition has been written. Returns the number of people notified.
  */
@@ -317,6 +382,12 @@ export async function deliverDecisionNotifications(
     holdOwnerName:
       plan.event.kind === 'hold' && typeof holdOwnerId === 'string'
         ? ((await findUserById(tx, holdOwnerId))?.displayName ?? null)
+        : null,
+    // FB-56 (N1210-16): only the KAM's "moved on" / "sent back" notice says what is next.
+    nextText:
+      (plan.event.kind === 'advance' || plan.event.kind === 'return') &&
+      plan.entries.some((e) => e.type === HANDOFF_TYPES.progress)
+        ? await nextStepSentence(tx, input.quote.id, workflow)
         : null,
   };
   return deliver(tx, plan.entries, input.actorId, ctx, log);

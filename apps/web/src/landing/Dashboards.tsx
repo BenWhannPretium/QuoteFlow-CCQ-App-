@@ -25,6 +25,7 @@ import { InfoTip } from '@/components/charts/InfoTip';
 import { ErrorState } from '@/components/ErrorState';
 import { HoldChip } from '@/components/HoldChip';
 import { ValidityChip } from '@/components/outcome/CustomerDecision';
+import { OfferSentControl } from '@/components/outcome/OfferSentControl';
 import { SkeletonCard } from '@/components/Skeletons';
 import { TierChip } from '@/components/TierChip';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -326,6 +327,40 @@ function Kam({ d }: { d: KamDashboard }) {
   const { data: config } = usePublicConfig();
   return (
     <>
+      {/* FB-56 (N1210-18): only while the offer-sent prompt is switched on. */}
+      {d.offersToSend && (
+        <Block title="Offers to send" info={d.offersToSend.info} testId="dash-offers-to-send">
+          {d.offersToSend.items.length === 0 ? (
+            <Empty>Every offer letter you generated is recorded as sent.</Empty>
+          ) : (
+            <ul className="divide-y">
+              {d.offersToSend.items.map((i) => (
+                <li
+                  key={i.quoteNumber}
+                  className="grid gap-2 py-2 text-sm"
+                  data-testid={`offer-to-send-${i.quoteNumber}`}
+                >
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span>
+                      {quoteLink(i.quoteNumber, 'offer_letter')}{' '}
+                      <span className="text-muted-foreground text-xs">{i.account}</span>
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      Offer generated {absoluteTime(i.letterAt)}
+                      {i.snoozedUntil ? ` · we will ask again ${absoluteTime(i.snoozedUntil)}` : ''}
+                    </span>
+                  </span>
+                  <OfferSentControl
+                    quoteNumber={i.quoteNumber}
+                    earliest={i.earliestSentOn}
+                    compact
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+      )}
       <Block title="Returned to me" info={d.returned.info} testId="dash-returned">
         {d.returned.items.length === 0 ? (
           <Empty>Nothing has been sent back to you.</Empty>

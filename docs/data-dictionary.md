@@ -433,6 +433,7 @@ Capacity evidence with stated assumptions (CR-19).
 | `analysis_date` | date | no |  |  | Date of the analysis. | Engineering (EngLead / Engineer) |
 | `analyst_id` | uuid | no |  | app_user.id | Analyst who did it. | Engineering (EngLead / Engineer) |
 | `notes` | text | yes |  |  | Assumptions and notes. | Engineering (EngLead / Engineer) |
+| `copied_from_quote_id` | uuid | yes |  | quote.id | FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote's id); null for a row entered on this quote. | CCQ (system) |
 
 **Checks:** `capacity_evidence_pct_check`, `capacity_evidence_utilization_check`
 
@@ -501,6 +502,7 @@ FB-23: engineering cost estimate lines per quote item (tooling, start-up, new-li
 | `description` | text | yes |  |  | What the cost is for, up to 120 (required for a line with needsDescription, "Other"). | Engineering (EngLead / Engineer) |
 | `quantity` | smallint | yes |  |  | Freight only: the number of lower blow molds the freight was pre-filled for (1 to 99); null = a complete mold or typed. | Engineering (EngLead / Engineer) |
 | `updated_by` | uuid | yes |  | app_user.id | Who last changed the line. | Engineering (EngLead / Engineer) |
+| `copied_from_quote_id` | uuid | yes |  | quote.id | FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote's id); null for a row entered on this quote. | CCQ (system) |
 
 **Checks:** `eng_cost_line_amount_check`, `eng_cost_line_description_check`, `eng_cost_line_quantity_check`
 
@@ -566,6 +568,7 @@ Engineering Review fields (stage 2).
 | `tooling_markup_pct` | numeric(5, 2) | yes |  |  | FB-23 (N18-14, D5): markup on customer-funded tooling noted for this item, 0 to 100 %. Blank = tooling_markup_default_pct (0: no markup unless noted). Customer tooling price = customer funded × (1 + markup / 100). Commercial tag: stripped for roles without quote.read.commercialFields (every role holds it since 2026-10-30). | Engineering (EngLead / Engineer) |
 | `color_letdown_pct` | numeric(5, 2) | yes |  |  | FB-46 (N1208-02): the color letdown ratio, 0 to 100 %, optional. Often an estimate until a color sample is run. Never required by a gate rule. | Engineering (EngLead / Engineer) |
 | `like_item_note` | text | yes |  |  | FB-46 (N1208-06, provisional): the existing item Engineering compared this one to (item number or description), optional. Its length limit is app_setting.eng_like_item_max_length (seed 300); the column allows up to 2000. Never required by a gate rule. | Engineering (EngLead / Engineer) |
+| `copied_from_quote_id` | uuid | yes |  | quote.id | FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote's id); null for a row entered on this quote. | CCQ (system) |
 
 **Checks:** `eng_review_pack_out_check`, `eng_review_cavitation_check`, `eng_review_machine_platform_check`, `eng_review_capacity_signoff_status_check`, `eng_review_cost_estimate_check`, `eng_review_pack_out_detail_check`, `eng_review_fb46_check`
 
@@ -1044,6 +1047,11 @@ The CCQ quote: the workflow record CCQ owns.
 | `cer_id` | text | yes |  |  | Capital expenditure request id (Apex). | Pricing |
 | `bpr_id` | text | yes |  |  | Deprecated (B-26): BPR is outside CCQ. Kept for history; no longer written. | Pricing |
 | `proposal_issued_at` | timestamp with time zone | yes |  |  | When the proposal went to the customer. | KAM |
+| `offer_sent_at` | timestamp with time zone | yes |  |  | FB-56 (N1210-18): the day the KAM (or a role that may edit the commercial terms) recorded the offer letter as sent to the customer (noon US Central of the date given; today or earlier, never in the future). Null = not recorded. A re-quote does not copy it. Audited. | KAM |
+| `offer_sent_note` | text | yes |  |  | FB-56 (N1210-18): an optional line on how the offer was sent (at most 300 characters). | KAM |
+| `offer_sent_by` | uuid | yes |  | app_user.id | FB-56: who recorded offer_sent_at (they may undo it the same day). | CCQ (system) |
+| `offer_sent_recorded_at` | timestamp with time zone | yes |  |  | FB-56: when offer_sent_at was recorded (the undo is allowed the same US Central day). | CCQ (system) |
+| `offer_prompt_snoozed_until` | timestamp with time zone | yes |  |  | FB-56: "Not yet" was answered; the offer-sent prompt and its reminder wait until this time (offer_sent_prompt_after_days business days later). | CCQ (system) |
 | `validity_until` | date | yes |  |  | Proposal validity date (default from validity_days_default). | KAM |
 | `review_date` | date | yes |  |  | Date to revisit a quote on customer hold. | KAM |
 | `hold_owner_id` | uuid | yes |  | app_user.id | B-26: who owns the current hold (deck slide 16: reason, owner and review date). | CCQ (system) |
@@ -1056,8 +1064,9 @@ The CCQ quote: the workflow record CCQ owns.
 | `sf_status_flag` | text | yes |  |  | closed_won \| closed_lost \| deleted when the linked SF opportunity was closed or deleted in SF; null while open. | CCQ (system) |
 | `sf_status_flagged_at` | timestamp with time zone | yes |  |  | When the SF sync set sf_status_flag. | CCQ (system) |
 | `requoted_from_quote_id` | uuid | yes |  | quote.id | FB-26 (N17-30): set on a linked re-quote: the expired quote it re-quotes (a new quote with its own record, pre-filled from the old intake, reviewed again). Set when the new quote is created (intake submit). Unique: one linked re-quote per quote. The old quote keeps what was quoted. | CCQ (system) |
+| `requote_mode` | text | yes |  |  | FB-62 (N1210-25, provisional): how a linked re-quote was started: unchanged (nothing changed for the customer: the engineering inputs and capacity rows were copied and it went straight to Engineering review) or full; null (and full) = FB-26 as before. | CCQ (system) |
 
-**Checks:** `quote_status_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_customer_contact_name_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_outcome_competitor_length_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
+**Checks:** `quote_requote_mode_check`, `quote_status_check`, `quote_offer_sent_note_length_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_customer_contact_name_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_outcome_competitor_length_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
 
 **Indexes:** `quote_requoted_from_quote_id_uidx`, `quote_stage_priority_idx`, `quote_kam_user_id_idx`, `quote_sf_opportunity_id_idx`, `quote_assigned_engineer_id_idx`, `quote_assigned_scheduler_id_idx`, `quote_region_idx`, `quote_quote_number_trgm_idx`, `quote_description_trgm_idx`, `quote_updated_at_idx`
 
@@ -1081,8 +1090,9 @@ Intake drafts (B-07). Visible to the creator and Admin only; becomes a quote on 
 | `submitted_at` | timestamp with time zone | yes |  |  | When the draft was submitted. | CCQ (system) |
 | `rework_of_quote_id` | uuid | yes |  | quote.id | Set when the draft reworks a quote returned to the KAM (G1/G2 Rework, B-08): submit updates that quote instead of creating one. | CCQ (system) |
 | `requote_of_quote_id` | uuid | yes |  | quote.id | FB-26 (N17-30): set when the draft is a linked re-quote of an expired quote: submit creates a NEW quote with requoted_from_quote_id = this id. One open re-quote draft per quote. | CCQ (system) |
+| `requote_mode` | text | yes |  |  | FB-62 (N1210-25, provisional): the re-quote's mode as chosen at the start (full or unchanged), copied to quote.requote_mode on submit; null on other drafts. | CCQ (system) |
 
-**Checks:** `quote_draft_rework_or_requote_check`, `quote_draft_step_check`, `quote_draft_submitted_consistency_check`
+**Checks:** `quote_draft_rework_or_requote_check`, `quote_draft_step_check`, `quote_draft_requote_mode_check`, `quote_draft_submitted_consistency_check`
 
 **Indexes:** `quote_draft_owner_idx`, `quote_draft_one_open_rework_uidx`, `quote_draft_one_open_requote_uidx`
 

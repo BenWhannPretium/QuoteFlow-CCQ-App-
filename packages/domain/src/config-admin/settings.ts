@@ -85,7 +85,19 @@ import {
   parseModelSummaryTemplates,
   parseModelSummaryVisible,
 } from '../model-summary';
-import { COMMENT_EMAIL_COLLAPSE_MINUTES_MAX } from '../notifications/events';
+import {
+  COMMENT_EMAIL_COLLAPSE_MINUTES_MAX,
+  EMAIL_DEFAULT_MODES_SETTING,
+  parseEmailDefaultModes,
+} from '../notifications/events';
+import {
+  OFFER_SENT_PROMPT_AFTER_DAYS_SETTING,
+  OFFER_SENT_PROMPT_ENABLED_SETTING,
+  OFFER_SENT_PROMPT_MAX_SETTING,
+  parseOfferSentPromptAfterDays,
+  parseOfferSentPromptEnabled,
+  parseOfferSentPromptMax,
+} from '../notifications/offer-sent';
 import {
   STALLED_REMINDER_AFTER_DAYS_SETTING,
   STALLED_REMINDER_HOUR_SETTING,
@@ -113,6 +125,12 @@ import {
   parseLinkedRequoteAllowedFrom,
   parseValidityNoticeRecipients,
 } from '../outcome/requote';
+import {
+  REQUOTE_UNCHANGED_ENABLED_SETTING,
+  REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+  parseRequoteUnchangedEnabled,
+  parseRequoteUnchangedSkipG1,
+} from '../outcome/requote-unchanged';
 import { parseSalesforceInstanceUrl, parseSfOutcomeStageNames } from '../outcome/sf-stage';
 import { parseValidityWarningDays } from '../outcome/validity';
 import { overridableFieldSchema, parseOverrideSettings } from '../overrides/config';
@@ -1217,6 +1235,50 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'select',
     notNull('legal_review_stage', parseLegalReviewStage),
     { options: [...LEGAL_REVIEW_STAGES] },
+  ),
+  // FB-56 (N1210-17, N1210-18; provisional): which notices email, and "have you sent the offer?".
+  spec(
+    EMAIL_DEFAULT_MODES_SETTING,
+    'notifications',
+    'Email for these notice types, overriding the built-in choice ({} = every type as built; "immediate" or "none")',
+    'json',
+    notNull(EMAIL_DEFAULT_MODES_SETTING, parseEmailDefaultModes),
+  ),
+  spec(
+    OFFER_SENT_PROMPT_ENABLED_SETTING,
+    'notifications',
+    'Ask the KAM whether a generated offer letter was sent ("Offers to send" and a reminder; off = neither)',
+    'boolean',
+    notNull(OFFER_SENT_PROMPT_ENABLED_SETTING, parseOfferSentPromptEnabled),
+  ),
+  spec(
+    OFFER_SENT_PROMPT_AFTER_DAYS_SETTING,
+    'notifications',
+    'Business days after an offer letter before the KAM is reminded it is not marked sent (also how long "Not yet" waits)',
+    'integer',
+    notNull(OFFER_SENT_PROMPT_AFTER_DAYS_SETTING, parseOfferSentPromptAfterDays),
+  ),
+  spec(
+    OFFER_SENT_PROMPT_MAX_SETTING,
+    'notifications',
+    'Most "have you sent the offer?" reminders for one letter',
+    'integer',
+    notNull(OFFER_SENT_PROMPT_MAX_SETTING, parseOfferSentPromptMax),
+  ),
+  // FB-62 (N1210-25, provisional).
+  spec(
+    REQUOTE_UNCHANGED_ENABLED_SETTING,
+    'proposal',
+    'Offer "nothing has changed" when a linked re-quote starts (copies engineering and capacity; off = the re-quote as before)',
+    'boolean',
+    notNull(REQUOTE_UNCHANGED_ENABLED_SETTING, parseRequoteUnchangedEnabled),
+  ),
+  spec(
+    REQUOTE_UNCHANGED_SKIP_G1_SETTING,
+    'proposal',
+    'Let a "nothing has changed" re-quote skip G1 Qualify and go straight to Engineering (off = the sales leader qualifies it)',
+    'boolean',
+    notNull(REQUOTE_UNCHANGED_SKIP_G1_SETTING, parseRequoteUnchangedSkipG1),
   ),
 ];
 

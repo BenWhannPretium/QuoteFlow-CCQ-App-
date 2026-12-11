@@ -545,3 +545,28 @@ describe('FB-08 (T-007): the payment-terms exception', () => {
     expect(planTermsExceptionDecided(null, quote)).toHaveLength(1);
   });
 });
+
+describe('FB-56 (N1210-16): what the KAM is told at each decision', () => {
+  // The table in the bundle E PR: one notice to the KAM per decision, never to the person who decided.
+  it.each([
+    ['G1', 'advance', undefined, 'quote.progress'],
+    ['G2', 'proceed', undefined, 'quote.progress'],
+    ['G3', 'submit', undefined, 'quote.progress'],
+    ['G4', 'approve', undefined, 'quote.approved_for_customer'],
+    ['G5', 'awarded', undefined, 'quote.progress'],
+    ['G3', 'rework', undefined, 'quote.progress'],
+    ['G4', 'return', 'ENG_REVIEW', 'quote.progress'],
+    ['G1', 'rework', undefined, 'quote.reworked'],
+    ['G1', 'hold', undefined, 'quote.on_hold'],
+    ['G1', 'stop', undefined, 'quote.closed'],
+    ['G2', 'stop', undefined, 'quote.closed'],
+    ['G4', 'decline', undefined, 'quote.declined'],
+  ] as const)('%s %s: %s', (gate, outcome, target, type) => {
+    const kam = told(gate, outcome, target ? { target } : {}).filter((d) => d.userId === KAM_ID);
+    expect(kam.map((d) => d.type)).toEqual([type]);
+  });
+
+  it('the KAM who decides is not told of their own decision', () => {
+    expect(idsOf(told('G1', 'advance', { actor: KAM_ID }))).not.toContain(KAM_ID);
+  });
+});

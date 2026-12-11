@@ -48,6 +48,7 @@ import {
   BoardResponse,
   QuoteListResponse,
   HandoffResponse,
+  RequoteConfirmResponse,
   RequoteResponse,
   RequoteSourceResponse,
   type RequoteBody,
@@ -76,6 +77,7 @@ import {
   type PricingRecordBody,
   AssignmentResponse,
   BulkReassignResponse,
+  CapacityLoadResponse,
   PricerAssignmentResponse,
   type BulkReassignBody,
   type CapacitySignoffBody,
@@ -85,6 +87,9 @@ import {
   MarkNotificationsReadResponse,
   NotificationListResponse,
   PreferencesResponse,
+  NotificationAdminResponse,
+  OfferSentResponse,
+  type RecordOfferSentBody,
   type UpdatePreferencesBody,
   StageTimesResponse,
   type CapacityEvidenceBody,
@@ -357,6 +362,12 @@ export const api = {
   /** List filters are comma-separated (`tier: 'CRITICAL,HIGH'`). */
   engQueue: (q: EngQueueParams = {}) =>
     getJson(`/api/v1/queue/engineering${queryString({ ...q })}`, EngQueueResponse),
+  /** FB-61 (N1210-24): "Capacity by line" (engQueue.read). */
+  capacityLoad: (q: CapacityLoadParams = {}) =>
+    getJson(`/api/v1/capacity/load${queryString({ ...q })}`, CapacityLoadResponse),
+  /** FB-61: the same groups as a CSV (audited as an export). */
+  capacityLoadCsv: (q: CapacityLoadParams = {}) =>
+    getCsv(`/api/v1/capacity/load.csv${queryString({ ...q })}`),
   /**
    * FB-16 (W13-15): `schedulerId` is the production scheduler, the second assignee: undefined leaves it
    * as it is, null clears it.
@@ -422,6 +433,8 @@ export const api = {
   preferences: () => getJson('/api/v1/me/preferences', PreferencesResponse),
   updatePreferences: (body: UpdatePreferencesBody) =>
     getJson('/api/v1/me/preferences', PreferencesResponse, { method: 'PUT', body }),
+  /** FB-56 (N1210-17): the Admin's read-only view of every notice type and whether email is live. */
+  notificationAdmin: () => getJson('/api/v1/admin/notifications', NotificationAdminResponse),
 
   // B-11 pricing queue and the Quoting tab
   pricingQueue: (q: PricingQueueParams = {}) =>
@@ -498,6 +511,12 @@ export const api = {
     getJson(`${quotePath(quoteNumber)}/requote`, RequoteResponse, { method: 'POST', body }),
   requoteSource: (quoteNumber: string) =>
     getJson(`${quotePath(quoteNumber)}/requote-source`, RequoteSourceResponse),
+  // FB-62 (N1210-25): "Nothing has changed: confirm" on an unchanged re-quote (all three ticked).
+  confirmRequoteUnchanged: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/requote-confirm`, RequoteConfirmResponse, {
+      method: 'POST',
+      body: { costLines: true, packOut: true, capacity: true },
+    }),
 
   // FB-20 (F-070): the customer offer letter (Word), made after Final Review approves the quote.
   offerLetter: (quoteNumber: string) =>
@@ -507,6 +526,11 @@ export const api = {
       method: 'POST',
       body,
     }),
+  /** FB-56 (N1210-18): "Sent on <date>" or "Not yet". */
+  recordOfferSent: (quoteNumber: string, body: RecordOfferSentBody) =>
+    getJson(`${quotePath(quoteNumber)}/offer-sent`, OfferSentResponse, { method: 'POST', body }),
+  undoOfferSent: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/offer-sent`, OfferSentResponse, { method: 'DELETE' }),
 
   // FB-38 (N1203-10; provisional, switched off): flag an intake answer for the KAM before a send-back.
   fieldFlags: (quoteNumber: string) =>
@@ -856,6 +880,15 @@ export async function importPricingHistory(
     );
   }
   return PricingHistoryImportResponse.parse(payload);
+}
+
+/** FB-61: the "Capacity by line" filters and page. */
+export interface CapacityLoadParams {
+  site?: string;
+  line?: string;
+  mine?: 'true';
+  page?: number;
+  pageSize?: number;
 }
 
 /** A signed-in GET of a file (CSV exports; B-23 feedback screenshots). */

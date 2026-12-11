@@ -8,6 +8,8 @@ import {
   OutcomesReport,
   QuoteNumberParams,
   RequoteBody,
+  RequoteConfirmBody,
+  RequoteConfirmResponse,
   RequoteResponse,
   RequoteSourceResponse,
 } from '@ccq/contracts';
@@ -201,6 +203,34 @@ export const outcomeRoutes: FastifyPluginAsyncZod<{
     async (req, reply) =>
       handleProblems(req, reply, () =>
         requote.start(
+          withTx(req),
+          requireActor(req),
+          req.params.quoteNumber,
+          req.body,
+          auditMeta(req),
+        ),
+      ),
+  );
+
+  // FB-62 (N1210-25): "Nothing has changed: confirm and send to Quoting" on an "unchanged" re-quote.
+  // The engineering edit permission (no new one); the existing G2 submit and decision follow.
+  app.post(
+    '/quotes/:quoteNumber/requote-confirm',
+    {
+      config: { permission: 'engReview.edit' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'On a re-quote started with nothing changed (FB-62), in Engineering review: record that the cost lines, the pack-out and the capacity were rechecked and nothing changed (timeline and audit). Decides nothing: the existing G2 submit and decision follow, and the capacity is signed off again. 409 on any other quote or stage',
+        security,
+        params: QuoteNumberParams,
+        body: RequoteConfirmBody,
+        response: { 200: RequoteConfirmResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        requote.confirmUnchanged(
           withTx(req),
           requireActor(req),
           req.params.quoteNumber,

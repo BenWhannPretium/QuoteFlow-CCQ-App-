@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   ActivityIcon,
   BarChart3Icon,
+  BellIcon,
   BookOpenCheckIcon,
   GaugeIcon,
   LinkIcon,
@@ -82,6 +83,14 @@ const CONFIG: Section[] = [
     title: 'Integrations',
     description: 'Connector health, recent runs and the Salesforce sync.',
     icon: PlugIcon,
+    permission: 'config.read',
+  },
+  // FB-56 (N1210-17): which notices email, who gets them, and whether email is live.
+  {
+    to: '/admin/notifications',
+    title: 'Notifications',
+    description: 'Every notice, who gets it, whether it is emailed, and whether email is live.',
+    icon: BellIcon,
     permission: 'config.read',
   },
   {

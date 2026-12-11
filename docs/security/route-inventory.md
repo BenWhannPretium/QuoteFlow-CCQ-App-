@@ -5,7 +5,7 @@
 > `routeMatrix.test.ts` fails if this file is stale, and `test/permissions/matrix.int.test.ts` sends
 > every route below as every role (allowed: not 401/403; denied: 403 problem+json) and anonymously (401).
 
-150 routes: 3 public, 6 for any signed-in role, 141 gated by a matrix permission.
+156 routes: 3 public, 6 for any signed-in role, 147 gated by a matrix permission.
 
 Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the
 quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.
@@ -47,6 +47,7 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | GET | `/api/v1/admin/integrations` | `config.read` | Leadership, Admin |  |  |
 | GET | `/api/v1/admin/integrations/health` | `config.read` | Leadership, Admin |  |  |
 | POST | `/api/v1/admin/model-summaries/read-again` | `config.manage` | Admin |  |  |
+| GET | `/api/v1/admin/notifications` | `config.read` | Leadership, Admin |  |  |
 | GET | `/api/v1/admin/override-log` | `overrideLog.read` | Leadership, Admin |  |  |
 | GET | `/api/v1/admin/pricing-history` | `config.manage` | Admin |  |  |
 | POST | `/api/v1/admin/pricing-history/import` | `config.manage` | Admin |  |  |
@@ -77,6 +78,8 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | DELETE | `/api/v1/attachments/:id` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/attachments/:id/download` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/auth/config` | `public` | anyone (no sign-in) | public | MSAL bootstrap (tenant, client id, auth mode): the SPA needs it before anyone can sign in |
+| GET | `/api/v1/capacity/load` | `engQueue.read` | EngLead, Engineer, ProductionScheduler, Leadership, Admin |  |  |
+| GET | `/api/v1/capacity/load.csv` | `engQueue.read` | EngLead, Engineer, ProductionScheduler, Leadership, Admin |  |  |
 | GET | `/api/v1/config/public` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) | ✔ |  |
 | GET | `/api/v1/dashboards/:role` | `quote.read` | SalesLeader, EngLead, Pricing, PricingLead, Approver, Leadership, Admin |  | also requires `analytics.read` |
 | POST | `/api/v1/feedback` | `feedback.submit` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin |  |  |
@@ -131,6 +134,8 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | GET | `/api/v1/quotes/:quoteNumber/model-summaries` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/quotes/:quoteNumber/offer-letter` | `offer.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/offer-letter` | `offer.generate` | KAM (own), SalesLeader, Pricing, PricingLead, Admin |  |  |
+| DELETE | `/api/v1/quotes/:quoteNumber/offer-sent` | `terms.edit` | KAM (own), SalesLeader, Pricing, PricingLead |  |  |
+| POST | `/api/v1/quotes/:quoteNumber/offer-sent` | `terms.edit` | KAM (own), SalesLeader, Pricing, PricingLead |  |  |
 | GET | `/api/v1/quotes/:quoteNumber/overrides` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/overrides` | `override.request` | KAM, SalesLeader, EngLead, Pricing, PricingLead |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/pricing-assignment` | `pricingQueue.assign` | PricingLead, Admin |  |  |
@@ -141,6 +146,7 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | POST | `/api/v1/quotes/:quoteNumber/quoting/send-back` | `gate.G3.submit` | PricingLead |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/quoting/submit` | `quoting.edit` | Pricing, PricingLead |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/requote` | `quote.requote` | KAM (own), SalesLeader |  |  |
+| POST | `/api/v1/quotes/:quoteNumber/requote-confirm` | `engReview.edit` | EngLead, Engineer (assigned) |  |  |
 | GET | `/api/v1/quotes/:quoteNumber/requote-source` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/quotes/:quoteNumber/review-summary` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/rework` | `quote.create` | KAM, SalesLeader, Admin |  |  |

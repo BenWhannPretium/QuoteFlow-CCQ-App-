@@ -131,8 +131,56 @@ export const OfferLetterResponse = z.object({
     })
     .default({ attention: null, partNumbers: [] }),
   letters: z.array(OfferLetterSummary),
+  /**
+   * FB-56 (N1210-18): whether the offer was recorded as sent. Absent while `offer_sent_prompt_enabled` is
+   * off (the card is exactly as before).
+   */
+  offerSent: z
+    .object({
+      /** `YYYY-MM-DD` (US Central) the offer was sent; null = not recorded. */
+      sentOn: z.string().nullable(),
+      note: z.string().nullable(),
+      recordedByName: z.string().nullable(),
+      /** The caller recorded it today and may undo it. */
+      canUndo: z.boolean(),
+      /** The caller may record it (`terms.edit` on this quote) and a letter exists. */
+      mayRecord: z.boolean(),
+    })
+    .optional(),
 });
 export type OfferLetterResponse = z.infer<typeof OfferLetterResponse>;
+
+/** FB-56 (N1210-18): POST /quotes/:qn/offer-sent. "Sent on <date>" or "Not yet" (snoozes the prompt). */
+export const RecordOfferSentBody = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('sent'),
+      /** `YYYY-MM-DD`: today or earlier (US Central), never in the future. */
+      sentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      note: z.string().trim().max(300).nullable().default(null),
+    })
+    .strict(),
+  z.object({ action: z.literal('not_yet') }).strict(),
+]);
+export type RecordOfferSentBody = z.infer<typeof RecordOfferSentBody>;
+
+export const OfferSentResponse = z.object({
+  quoteNumber: z.string(),
+  sentOn: z.string().nullable(),
+  note: z.string().nullable(),
+  /** "Not yet": the prompt waits until this time. */
+  snoozedUntil: z.string().nullable(),
+});
+export type OfferSentResponse = z.infer<typeof OfferSentResponse>;
+
+export const OFFER_SENT_PROBLEM_CODES = {
+  notFound: 'not_found',
+  off: 'offer_sent_prompt_off',
+  noLetter: 'no_offer_letter',
+  badDate: 'bad_sent_date',
+  notRecorded: 'offer_sent_not_recorded',
+  undoNotAllowed: 'offer_sent_undo_not_allowed',
+} as const;
 
 export const GenerateOfferLetterBody = z.object({
   attention: z.string().trim().max(120).nullable().default(null),

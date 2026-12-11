@@ -5,7 +5,7 @@ import {
   type QuoteDetail,
   type ReviewSummary,
 } from '@ccq/contracts';
-import { describeNextStep } from '@ccq/domain';
+import { capacityRunsOnText, describeNextStep } from '@ccq/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
+import { RequoteExpiryNote } from '@/components/outcome/RequoteUnchanged';
 import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { QuoteItemsList } from '@/components/QuoteItems';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -208,6 +209,8 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
 
       <Header s={s} now={summary.dataUpdatedAt} />
       {decided && <AfterDecision text={decided} />}
+      {/* FB-62 (N1210-25): a re-quote after expiry says so. */}
+      <RequoteExpiryNote quoteNumber={q.quoteNumber} />
       {q.status === 'on_hold' && <OnHoldBanner reviewDate={q.reviewDate} />}
       {!s.inFinalReview && <NotInFinalReview s={s} />}
       <FlagKey scope={pageRef} />
@@ -882,9 +885,15 @@ function EngineeringSection({ s }: { s: ReviewSummary }) {
             <ul className="grid gap-2" data-testid="review-capacity-rows">
               {e.capacityEvidence.map((row) => (
                 <li key={row.id} className="grid gap-2 rounded-md border p-3">
-                  <p className="text-sm font-medium">
-                    {label('plant', row.site) ?? row.site}
-                    {row.lineAsset ? ` · ${row.lineAsset}` : ''}
+                  {/* FB-61 (N1210-09): which line it runs on, or "No line entered". */}
+                  <p className="text-sm font-medium" data-testid="review-capacity-runs-on">
+                    {capacityRunsOnText({
+                      siteLabel: label('plant', row.site) ?? row.site,
+                      lineAsset: row.lineAsset,
+                      machineType: label('machine_type', r.machineType),
+                      utilizationBeforePct: row.utilizationBeforePct ?? null,
+                      utilizationAfterPct: row.utilizationAfterPct ?? null,
+                    })}
                   </p>
                   <KeyValueGrid
                     columns={3}

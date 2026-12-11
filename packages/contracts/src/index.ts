@@ -6,6 +6,7 @@ export * from './admin-config';
 export * from './analytics';
 export * from './analytics-engineering';
 export * from './attachments';
+export * from './capacity-load';
 export * from './audit';
 export * from './auth';
 export * from './commercial';

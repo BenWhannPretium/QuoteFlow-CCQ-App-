@@ -5,6 +5,7 @@ import { InfoIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { ErrorState, PageHeader, SkeletonRows } from '@/components';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   preferencesQueryKey,
@@ -51,6 +52,29 @@ function PreferencesPage() {
         return rest;
       }),
   });
+
+  // FB-56 (N1210-17): every switch at once, so nobody has to open every row.
+  const saveAll = useMutation({
+    mutationFn: (enabled: boolean) =>
+      api.updatePreferences({
+        email: Object.fromEntries((prefs.data?.email ?? []).map((p) => [p.type, enabled])),
+      }),
+    onSuccess: (next) => {
+      queryClient.setQueryData<PreferencesResponse>(preferencesQueryKey, next);
+      setPending({});
+      const on = next.email.filter((p) => p.enabled).length;
+      toast.success({
+        title: on === 0 ? 'Email is off for every notice' : 'Email is on for every notice',
+        key: 'preferences-save',
+      });
+    },
+    onError: (err) => {
+      const { title, message } = describeError(err);
+      toast.error({ title, description: message, key: 'preferences-save' });
+    },
+  });
+  const total = prefs.data?.email.length ?? 0;
+  const onCount = (prefs.data?.email ?? []).filter((p) => pending[p.type] ?? p.enabled).length;
 
   return (
     <div className="grid max-w-3xl gap-4" data-testid="preferences-page">
@@ -114,6 +138,33 @@ function PreferencesPage() {
               choices below are saved for when email is back.
             </p>
           )}
+          <Card className="flex flex-wrap items-center gap-3 p-3" data-testid="email-summary">
+            <p className="grow text-sm font-medium" data-testid="email-summary-text">
+              Email is on for {onCount} of {total} notices
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saveAll.isPending || onCount === total}
+                onClick={() => saveAll.mutate(true)}
+                data-testid="email-all-on"
+              >
+                Turn all on
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saveAll.isPending || onCount === 0}
+                onClick={() => saveAll.mutate(false)}
+                data-testid="email-all-off"
+              >
+                Turn all off
+              </Button>
+            </div>
+          </Card>
           <Card className="gap-0 p-2">
             <ul className="divide-y">
               {prefs.data.email.map((p) => {

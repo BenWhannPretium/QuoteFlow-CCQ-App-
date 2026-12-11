@@ -898,4 +898,35 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
   // FB-44 (N1204-26): the KAM's "Commit & Hand Off" list. Floor: handoff.edit (KAM own, SalesLeader,
   // Admin); each row is checked again through the policy (fb44-find-your-work.int.test.ts).
   { method: 'GET', route: '/api/v1/quotes/mine/handoffs', permission: 'handoff.edit' },
+  // FB-56 (N1210-17, N1210-18): record or undo "Sent on <date>" for an offer letter (terms.edit: KAM own,
+  // SalesLeader, Pricing, PricingLead; the service checks the quote through the policy and refuses while
+  // offer_sent_prompt_enabled is off, fb56-notices.int.test.ts). Allowed roles get 404 on the sample quote.
+  // The Admin's read-only Notifications page (config.read).
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/offer-sent',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/offer-sent`,
+    permission: 'terms.edit',
+    sampleBody: { action: 'not_yet' },
+  },
+  {
+    method: 'DELETE',
+    route: '/api/v1/quotes/:quoteNumber/offer-sent',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/offer-sent`,
+    permission: 'terms.edit',
+  },
+  { method: 'GET', route: '/api/v1/admin/notifications', permission: 'config.read' },
+  // FB-61 (N1210-24): "Capacity by line", read-only, the Engineering queue's floor (engQueue.read:
+  // EngLead, Engineer, ProductionScheduler, Leadership, Admin). The CSV is audited as an export.
+  { method: 'GET', route: '/api/v1/capacity/load', permission: 'engQueue.read' },
+  { method: 'GET', route: '/api/v1/capacity/load.csv', permission: 'engQueue.read' },
+  // FB-62 (N1210-25): "Nothing has changed: confirm" on an unchanged re-quote: the engineering edit
+  // permission (no new one). Allowed roles get 404 on the sample quote.
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/requote-confirm',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/requote-confirm`,
+    permission: 'engReview.edit',
+    sampleBody: { costLines: true, packOut: true, capacity: true },
+  },
 ];

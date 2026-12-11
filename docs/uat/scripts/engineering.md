@@ -352,6 +352,30 @@ Added for the Dec 10 QuoteFlow sessions (N1210-20; Matthew Graden, Bailey Schmit
 | 180 | Engineer | Set **Pack method: Other** (or **Pallet: Other**) and leave **Special packaging** empty; save. | Refused: "Say what the other pack method is in 'Special packaging'" (or "…other pallet…"). With a few words in **Special packaging** it saves. | | |
 | 181 | KAM | Generate the offer letter for a quote with **Customer accepts several**. | The Packaging row reads the wording in the setting **Offer letter Packaging row when the customer accepts several pack-outs** (seeded "To be confirmed with Engineering"), never the KAM's list. | | |
 
+## FB-61: capacity by line (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-09, N1210-24; read-only, nothing to switch on). Bailey prepares two open quotes with a capacity row on the same site and line (one typed "Line 4", the other "line  4").
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 182 | Lead, Scheduler | **Engineering queue** → scroll to **Capacity by line** → **Show capacity by line** (it is closed until opened). | Groups by site and line, each with the number of quotes and the total allocated volume a year; the note "Lines are matched by the name typed … two spellings are two lines"; rows with no line under **No line entered**. Closed quotes are not listed. | | |
+| 183 | Lead | Type `line 4` in **Line contains**. | The two quotes are in one group ("Line 4"); each row shows the stage, the KAM, the utilization before and after as saved, the allocated volume and the sign-off. | | |
+| 184 | Scheduler | Tick **My sign-offs only**. | Only the quotes you are the production scheduler on. | | |
+| 185 | Lead | Click a quote number, then go back and click **Export CSV**. | The quote opens on its **Capacity** tab. The CSV has one line per capacity row with the group totals; **Admin** → **Audit log** shows the export. | | |
+| 186 | Approver | Open a quote in Final Review and read **Capacity evidence**. | Each row reads "Runs on <site> · <line> · <machine type> · utilization a% to b%", or "No line entered" when no line was typed. | | |
+| 187 | Finance, KAM | Try `/queue/engineering`. | No access (as before); nothing new is shown. | | |
+
+## FB-62: re-confirming a re-quote when nothing has changed (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional). A KAM has re-quoted an expired quote with "No, same item and spec" (KAM script rows 219 to 221).
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 188 | Lead | Open the new quote on the **Engineering** tab. | The banner: "Re-quote of <old>, expired on <date>. Everything below is copied from it. Confirm it is still right, then send it to Quoting." The solution, cost lines, pack-out and the capacity rows are filled in, but the **utilization after is empty** and the **capacity is not signed off**; the equipment BOM file is not there. | | |
+| 189 | Lead | Click **Nothing has changed: confirm and send to Quoting**, tick the three boxes and confirm. | The usual G2 decision opens. **Advance** is refused until the capacity rows are saved again (which calculates the utilization after) and the production scheduler signs capacity off again (and the BOM is uploaded when capital is needed). An engineer who is not assigned to the quote cannot confirm it. The timeline shows "Re-quote confirmed unchanged". | | |
+| 190 | Engineer | On another such re-quote, change one value (for example the cavitation) and reload. | The banner says "changed since the earlier quote". The confirm, as engineer, submits your part to the lead as usual. | | |
+| 191 | Lead | **Questions for Notes:** which engineering fields are safe to copy, and which must always be re-entered? | Write the answer in Notes. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

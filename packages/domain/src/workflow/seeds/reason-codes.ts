@@ -88,14 +88,23 @@ const NOTE_REQUIRED = new Set(['lost:other', 'requote:other', 'not_authorized:ot
 /** Codes no longer offered, as `context:code` (inactive rows keep old decisions' labels). */
 const RETIRED = new Set(['requote:price_change', 'requote:validity_lapsed']);
 
-export const SEED_REASON_CODES: ReasonCodeDefinition[] = Object.entries(CODES).flatMap(
-  ([context, codes]) =>
-    codes.map(([code, label]) => ({
-      context,
-      code,
-      label,
-      active: !RETIRED.has(`${context}:${code}`),
-      requiresNote: NOTE_REQUIRED.has(`${context}:${code}`),
-      provisional: true,
-    })),
-);
+/**
+ * Codes added after the first seed, appended so the earlier codes keep their order and sort values:
+ * FB-62 (N1210-25, provisional, waits on Bailey Schmitt): "Expired" on the send-back list, for a re-quote
+ * of an expired offer. Nothing depends on it.
+ */
+const LATER: [context: string, code: string, label: string][] = [['rework', 'expired', 'Expired']];
+
+export const SEED_REASON_CODES: ReasonCodeDefinition[] = [
+  ...Object.entries(CODES).flatMap(([context, codes]) =>
+    codes.map(([code, label]) => [context, code, label] as const),
+  ),
+  ...LATER,
+].map(([context, code, label]) => ({
+  context,
+  code,
+  label,
+  active: !RETIRED.has(`${context}:${code}`),
+  requiresNote: NOTE_REQUIRED.has(`${context}:${code}`),
+  provisional: true,
+}));

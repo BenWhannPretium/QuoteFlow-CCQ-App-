@@ -19,6 +19,8 @@ export const ADVISORY_LOCKS = {
   sfWriteback: 2_901_001n,
   /** FB-47: the daily stalled-item reminders (off unless switched on). */
   stalledReminders: 4_701_001n,
+  /** FB-56: the daily "have you sent the offer?" reminder (off unless switched on). */
+  offerSentPrompts: 5_601_001n,
 } as const;
 
 /**

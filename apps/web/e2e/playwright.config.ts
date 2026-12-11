@@ -125,6 +125,10 @@ export default defineConfig({
         'ux-command-center.spec.ts',
         'ux-decisions.spec.ts',
         'ux-a11y.spec.ts',
+        // FB-61: read-only, no settings changed.
+        'fb61.spec.ts',
+        // FB-62: no settings changed (the switch is read as seeded, on).
+        'fb62.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
@@ -199,6 +203,24 @@ export default defineConfig({
         'fb42-settings',
         'fb47-reminders',
         'fb52-55',
+      ],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
+      // FB-56 (N1210-18): the offer-sent prompt switched on and a synthetic costing map. Global app
+      // settings, so it runs after every other project and puts each back.
+      name: 'fb56-settings',
+      testMatch: ['fb56.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+        'fb52-55',
+        'fb58-63-settings',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },

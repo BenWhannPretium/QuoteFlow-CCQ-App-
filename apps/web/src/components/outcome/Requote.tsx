@@ -102,12 +102,16 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
     quote.availableActions.find((a) => a.gateKey === 'G5' && a.outcomeKey === EXPIRED_OUTCOME)
       ?.reasonCodes ?? [];
   const [reasonCode, setReasonCode] = useState('');
+  // FB-62 (N1210-25): "Has anything changed for the customer?" (only while the setting offers it).
+  const offerUnchanged = Boolean(r?.unchangedAvailable);
+  const [mode, setMode] = useState<'full' | 'unchanged' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const start = useMutation({
     mutationFn: () =>
       api.startRequote(quote.quoteNumber, {
         note: note.trim(),
         ...(closeFirst && reasonCode ? { reasonCode } : {}),
+        mode: offerUnchanged && mode === 'unchanged' ? 'unchanged' : 'full',
       }),
     onSuccess: async (res) => {
       setOpen(false);
@@ -119,9 +123,11 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
         title: res.recordedExpired
           ? `${quote.quoteNumber} closed as expired; re-quote draft started`
           : 'Re-quote draft started',
-        description: `Check every value, then submit it.${
-          res.recordedExpired ? sfOutcomeSentence(quote.customerDecision, EXPIRED_OUTCOME) : ''
-        }`,
+        description: `${
+          res.mode === 'unchanged'
+            ? 'Enter the needed-by date and submit it: Engineering then re-confirms what was copied.'
+            : 'Check every value, then submit it.'
+        }${res.recordedExpired ? sfOutcomeSentence(quote.customerDecision, EXPIRED_OUTCOME) : ''}`,
       });
       await Promise.all([
         qc.invalidateQueries({ queryKey: quoteQueryKey(quote.quoteNumber) }),
@@ -133,7 +139,10 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
       setError((isApiError(err) && err.problem.detail) || 'The re-quote could not be started.'),
   });
   if (!r?.canStart) return null;
-  const valid = note.trim().length > 0 && (!closeFirst || reasonCode !== '');
+  const valid =
+    note.trim().length > 0 &&
+    (!closeFirst || reasonCode !== '') &&
+    (!offerUnchanged || mode !== null);
   return (
     <div className="grid gap-2" data-testid="start-requote">
       <p className="text-muted-foreground text-sm">
@@ -146,6 +155,7 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
           variant="outline"
           onClick={() => {
             setError(null);
+            setMode(null);
             setOpen(true);
           }}
         >
@@ -167,9 +177,11 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
         onConfirm={() => {
           if (!valid) {
             setError(
-              closeFirst && !reasonCode
-                ? 'Pick why the offer expired, and say why it is re-quoted.'
-                : 'Say why it is re-quoted.',
+              offerUnchanged && mode === null
+                ? 'Say whether anything has changed for the customer.'
+                : closeFirst && !reasonCode
+                  ? 'Pick why the offer expired, and say why it is re-quoted.'
+                  : 'Say why it is re-quoted.',
             );
             return;
           }
@@ -177,6 +189,42 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
         }}
       >
         <div className="grid gap-3">
+          {offerUnchanged && (
+            <fieldset className="grid gap-1" data-testid="requote-mode">
+              <legend className="mb-1 text-sm font-medium">
+                Has anything changed for the customer?
+              </legend>
+              {(
+                [
+                  [
+                    'full',
+                    'Yes, something changed',
+                    'A new intake, reviewed again from the start.',
+                  ],
+                  [
+                    'unchanged',
+                    'No, same item and spec',
+                    'Only the price and capacity need re-checking: the engineering inputs and capacity rows are copied for Engineering to re-confirm, and capacity is re-checked. Every gate runs as usual.',
+                  ],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label key={value} className="flex min-h-11 items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="requote-mode"
+                    className="mt-1 size-4 accent-[var(--primary)]"
+                    checked={mode === value}
+                    onChange={() => setMode(value)}
+                    data-testid={`requote-mode-${value}`}
+                  />
+                  <span>
+                    <span className="font-medium">{label}</span>
+                    <span className="text-muted-foreground block text-xs">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {closeFirst && (
             <Field label="Why did the offer expire?">
               {(id) => (

@@ -12,3 +12,4 @@ export * from './budgetary-capital';
 export * from './intake-fields';
 export * from './copy-from-item';
 export * from './capacity-evidence-rule';
+export * from './capacity-load';

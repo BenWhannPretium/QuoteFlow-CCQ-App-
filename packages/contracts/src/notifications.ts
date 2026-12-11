@@ -98,6 +98,47 @@ export const UpdatePreferencesBody = z
   .strict();
 export type UpdatePreferencesBody = z.infer<typeof UpdatePreferencesBody>;
 
+/**
+ * FB-56 (N1210-17): GET /api/v1/admin/notifications, read-only. Every notice type, how it is emailed
+ * (built in, and after `email_default_modes`), who receives it, and whether email is live. Counts only:
+ * never an address or a body.
+ */
+export const EmailMode = z.enum(['immediate', 'daily_digest', 'none']);
+export const NotificationTypeAdminView = z.object({
+  type: z.string(),
+  label: z.string(),
+  /** Who receives it (the catalogue's description). */
+  recipients: z.string(),
+  builtIn: EmailMode,
+  /** After `email_default_modes`. */
+  effective: EmailMode,
+  /** `email_default_modes` names the type. */
+  overridden: z.boolean(),
+  /** A system notice that stays in-app whatever the setting says. */
+  locked: z.boolean(),
+});
+export type NotificationTypeAdminView = z.infer<typeof NotificationTypeAdminView>;
+export const NotificationAdminResponse = z.object({
+  mail: z.object({
+    /** `MAIL_MODE`: fake (nothing leaves the server), smtp, or graph (the shared mailbox). */
+    mode: z.enum(['fake', 'smtp', 'graph']),
+    /** A sender mailbox is configured (`MAIL_FROM`); the address itself is not shown. */
+    senderSet: z.boolean(),
+    /** `email_notifications_enabled`. */
+    emailEnabled: z.boolean(),
+    lastSentAt: z.string().nullable(),
+    sentLast30Days: z.number().int(),
+    failedLast30Days: z.number().int(),
+    waiting: z.number().int(),
+  }),
+  /** `email_default_modes` could be read (false: it is malformed and treated as empty). */
+  overridesValid: z.boolean(),
+  types: z.array(NotificationTypeAdminView),
+  /** In-app-only types that "email everything" would turn on (for the business to approve). */
+  everythingCandidates: z.array(z.string()),
+});
+export type NotificationAdminResponse = z.infer<typeof NotificationAdminResponse>;
+
 export const NOTIFICATION_PROBLEM_CODES = {
   notFound: 'not_found',
   badCursor: 'bad_cursor',

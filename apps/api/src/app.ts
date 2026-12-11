@@ -57,6 +57,7 @@ import {
   createNotificationDispatchScheduler,
   type NotificationDispatchScheduler,
 } from './jobs/notificationDispatch';
+import { runOfferSentPrompts } from './jobs/offerSentPrompts';
 import { createSfSyncScheduler, type SfSyncScheduler } from './jobs/sfSync';
 import { createSfWritebackScheduler, type SfWritebackScheduler } from './jobs/sfWriteback';
 import {
@@ -502,7 +503,14 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
   // B-18 notifications: the bell and preferences (reads), and the email dispatcher. Email rows are
   // written with the change that causes them; the dispatcher (every minute, advisory lock) sends them
   // from the shared mailbox and builds the 7:00 AM Central to-qualify digest.
-  const notificationService = new NotificationService(deps.now ? { now: deps.now } : {});
+  const notificationService = new NotificationService({
+    ...(deps.now ? { now: deps.now } : {}),
+    // FB-56 (N1210-17): the Admin view says whether email is live (no address is shown).
+    mail: { mode: config.MAIL_MODE, senderSet: Boolean(config.MAIL_FROM) },
+    ...(deps.db.db
+      ? { systemTx: (fn) => withSystemContext(deps.db.systemDb ?? deps.db.db!, fn) }
+      : {}),
+  });
   const mailLog = app.log.child({ component: 'notification-dispatch' });
   const mailLogger = {
     info: (obj: Record<string, unknown>, msg: string) => mailLog.info(obj, msg),
@@ -679,7 +687,25 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
             ...(deps.now ? { now: deps.now } : {}),
           },
           config.STALLED_REMINDER_CHECK_SECONDS,
-          { everyCheck: config.STALLED_REMINDER_EVERY_CHECK },
+          {
+            everyCheck: config.STALLED_REMINDER_EVERY_CHECK,
+            // FB-56 (N1210-18): "have you sent the offer?" rides the same daily schedule (off by default).
+            daily: [
+              {
+                name: 'offer-sent-prompts',
+                run: () =>
+                  runOfferSentPrompts({
+                    database: deps.db.db!,
+                    sql: deps.db.sql!,
+                    logger: {
+                      info: (obj, msg) => stalledLog.info(obj, msg),
+                      error: (obj, msg) => stalledLog.error(obj, msg),
+                    },
+                    ...(deps.now ? { now: deps.now } : {}),
+                  }),
+              },
+            ],
+          },
         )
       : null;
   app.decorate('stalledReminders', stalledReminders);

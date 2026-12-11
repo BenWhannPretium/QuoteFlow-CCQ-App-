@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { QuoteItemSummary } from './quotes';
+import { RequoteMode } from './requote-links';
 
 export * from './requote-links';
 
@@ -17,6 +18,8 @@ export const REQUOTE_NOTE_MAX = 1000;
 export const RequoteBody = z.object({
   note: z.string().trim().min(1, 'Say why the quote is re-quoted').max(REQUOTE_NOTE_MAX),
   reasonCode: z.string().min(1).max(64).optional(),
+  /** FB-62 (N1210-25): "Has anything changed for the customer?" (default `full`: FB-26 as before). */
+  mode: RequoteMode.default('full'),
 });
 export type RequoteBody = z.infer<typeof RequoteBody>;
 
@@ -25,8 +28,25 @@ export const RequoteResponse = z.object({
   draftId: z.string(),
   /** True when the action first recorded G5 "No response / Expired" on the old quote. */
   recordedExpired: z.boolean(),
+  mode: RequoteMode.default('full'),
 });
 export type RequoteResponse = z.infer<typeof RequoteResponse>;
+
+/**
+ * FB-62 (N1210-25): "Nothing has changed: confirm and send to Quoting" on an "unchanged" re-quote: the
+ * engineer or the lead ticks that each part was rechecked. Recorded (timeline, audit); the existing G2
+ * submit and decision follow, and the capacity is signed off again.
+ */
+export const RequoteConfirmBody = z
+  .object({
+    costLines: z.literal(true),
+    packOut: z.literal(true),
+    capacity: z.literal(true),
+  })
+  .strict();
+export type RequoteConfirmBody = z.infer<typeof RequoteConfirmBody>;
+export const RequoteConfirmResponse = z.object({ confirmedAt: z.string() });
+export type RequoteConfirmResponse = z.infer<typeof RequoteConfirmResponse>;
 
 /** One item of the expired quote as Engineering left it (read only). */
 export const RequoteSourceItem = QuoteItemSummary.extend({
@@ -63,4 +83,7 @@ export const REQUOTE_PROBLEM_CODES = {
   alreadyRequoted: 'already_requoted',
   draftOpen: 'requote_draft_open',
   notRequote: 'not_a_requote',
+  // FB-62 (N1210-25)
+  modeOff: 'requote_mode_off',
+  notUnchanged: 'not_an_unchanged_requote',
 } as const;

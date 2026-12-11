@@ -24,6 +24,7 @@ import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminDecisionLogRouteImport } from './routes/admin/decision-log'
 import { Route as AdminFeedbackRouteImport } from './routes/admin/feedback'
 import { Route as AdminIntegrationsRouteImport } from './routes/admin/integrations'
+import { Route as AdminNotificationsRouteImport } from './routes/admin/notifications'
 import { Route as AdminOverrideLogRouteImport } from './routes/admin/override-log'
 import { Route as AdminReasonCodesRouteImport } from './routes/admin/reason-codes'
 import { Route as AdminScoringRouteImport } from './routes/admin/scoring'
@@ -117,6 +118,11 @@ const AdminFeedbackRoute = AdminFeedbackRouteImport.update({
 const AdminIntegrationsRoute = AdminIntegrationsRouteImport.update({
   id: '/integrations',
   path: '/integrations',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminOverrideLogRoute = AdminOverrideLogRouteImport.update({
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/admin/decision-log': typeof AdminDecisionLogRoute
   '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/override-log': typeof AdminOverrideLogRoute
   '/admin/reason-codes': typeof AdminReasonCodesRoute
   '/admin/scoring': typeof AdminScoringRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByTo {
   '/admin/decision-log': typeof AdminDecisionLogRoute
   '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/override-log': typeof AdminOverrideLogRoute
   '/admin/reason-codes': typeof AdminReasonCodesRoute
   '/admin/scoring': typeof AdminScoringRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/admin/decision-log': typeof AdminDecisionLogRoute
   '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/override-log': typeof AdminOverrideLogRoute
   '/admin/reason-codes': typeof AdminReasonCodesRoute
   '/admin/scoring': typeof AdminScoringRoute
@@ -340,6 +349,7 @@ export interface FileRouteTypes {
     | '/admin/decision-log'
     | '/admin/feedback'
     | '/admin/integrations'
+    | '/admin/notifications'
     | '/admin/override-log'
     | '/admin/reason-codes'
     | '/admin/scoring'
@@ -375,6 +385,7 @@ export interface FileRouteTypes {
     | '/admin/decision-log'
     | '/admin/feedback'
     | '/admin/integrations'
+    | '/admin/notifications'
     | '/admin/override-log'
     | '/admin/reason-codes'
     | '/admin/scoring'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/admin/decision-log'
     | '/admin/feedback'
     | '/admin/integrations'
+    | '/admin/notifications'
     | '/admin/override-log'
     | '/admin/reason-codes'
     | '/admin/scoring'
@@ -560,6 +572,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIntegrationsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/override-log': {
       id: '/admin/override-log'
       path: '/override-log'
@@ -702,6 +721,7 @@ interface AdminRouteRouteChildren {
   AdminDecisionLogRoute: typeof AdminDecisionLogRoute
   AdminFeedbackRoute: typeof AdminFeedbackRoute
   AdminIntegrationsRoute: typeof AdminIntegrationsRoute
+  AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminOverrideLogRoute: typeof AdminOverrideLogRoute
   AdminReasonCodesRoute: typeof AdminReasonCodesRoute
   AdminScoringRoute: typeof AdminScoringRoute
@@ -722,6 +742,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminDecisionLogRoute: AdminDecisionLogRoute,
   AdminFeedbackRoute: AdminFeedbackRoute,
   AdminIntegrationsRoute: AdminIntegrationsRoute,
+  AdminNotificationsRoute: AdminNotificationsRoute,
   AdminOverrideLogRoute: AdminOverrideLogRoute,
   AdminReasonCodesRoute: AdminReasonCodesRoute,
   AdminScoringRoute: AdminScoringRoute,

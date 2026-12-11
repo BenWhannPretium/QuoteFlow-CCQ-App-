@@ -1,7 +1,7 @@
 import type { OfferLetterResponse, OfferLetterSummary, QuoteDetail } from '@ccq/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangleIcon, DownloadIcon, FileTextIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon, DownloadIcon, FileTextIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
@@ -24,6 +24,7 @@ import {
   volumeText,
   type OfferLetterForm,
 } from './offer-letter';
+import { OfferSentControl, useUndoOfferSent } from './OfferSentControl';
 import { timelineQueryKey } from '../Overrides';
 
 /**
@@ -98,9 +99,59 @@ export function OfferLetterCard({ quote }: { quote: QuoteDetail }) {
             </p>
           )}
           {data.letters.length > 0 && <LetterList letters={data.letters} />}
+          {/* FB-56 (N1210-18): only while the offer-sent prompt is switched on (absent otherwise). */}
+          {data.offerSent && data.letters.length > 0 && (
+            <OfferSentLine quoteNumber={quote.quoteNumber} data={data} />
+          )}
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+/** FB-56: "Sent on <date>" once recorded (with the recorder's same-day undo), else the two buttons. */
+function OfferSentLine({ quoteNumber, data }: { quoteNumber: string; data: OfferLetterResponse }) {
+  const sent = data.offerSent!;
+  const undo = useUndoOfferSent(quoteNumber);
+  const earliest = data.letters.length
+    ? data.letters.map((l) => l.letterDate).reduce((a, b) => (a < b ? a : b))
+    : null;
+  if (sent.sentOn) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="offer-sent-line">
+        <CheckCircle2Icon className="text-success size-4" aria-hidden="true" />
+        <span>
+          Sent on {calendarDate(sent.sentOn)}
+          {sent.recordedByName ? ` (recorded by ${sent.recordedByName})` : ''}
+          {sent.note ? `: ${sent.note}` : ''}
+        </span>
+        {sent.canUndo && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={undo.isPending}
+            onClick={() => undo.mutate()}
+            data-testid="offer-sent-undo"
+          >
+            Undo
+          </Button>
+        )}
+      </p>
+    );
+  }
+  if (!sent.mayRecord) {
+    return (
+      <p className="text-foreground-2 text-sm" data-testid="offer-sent-line">
+        Not yet recorded as sent to the customer.
+      </p>
+    );
+  }
+  return (
+    <div className="grid gap-1" data-testid="offer-sent-line">
+      <p className="text-sm font-medium">Have you sent the offer to the customer?</p>
+      <OfferSentControl quoteNumber={quoteNumber} earliest={earliest} />
+    </div>
   );
 }
 
