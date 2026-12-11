@@ -30,6 +30,7 @@ import {
   pendingOverrides,
   getSetting,
   hasDecidedG1,
+  listOffersToSend,
   proposalsEndingBy,
   proposalsEndingByQualifier,
   returnedToKam,
@@ -44,11 +45,13 @@ import {
   AGING_BUCKETS,
   ON_HOLD_STATUS,
   businessDaysBetween,
+  OFFER_SENT_PROMPT_ENABLED_SETTING,
   holdReasonLabel,
   holdsPermission,
   onHoldFirst,
   parseValidityWarningDays,
   parseWorkflowConfig,
+  proposalCalendarDate,
   VALIDITY_WARNING_DAYS_SEED,
   type Actor,
   type EngQueueSettings,
@@ -344,6 +347,32 @@ export class DashboardService {
         ),
         rates: outcomeRates(cohort[0]),
       },
+      // FB-56 (N1210-18): only while the prompt is switched on; off, the page is exactly as before.
+      ...((await getSetting(tx, OFFER_SENT_PROMPT_ENABLED_SETTING)) === true
+        ? { offersToSend: await this.offersToSend(tx, actor) }
+        : {}),
+    };
+  }
+
+  /** FB-56: the KAM's quotes whose offer letter was generated and is not recorded as sent. */
+  private async offersToSend(
+    tx: Tx,
+    actor: Actor,
+  ): Promise<NonNullable<KamDashboard['offersToSend']>> {
+    const rows = await listOffersToSend(tx, actor.userId);
+    return {
+      info: info(
+        'Quotes whose offer letter was generated and not yet recorded as sent to the customer. Record the day you sent it, or "Not yet" to be asked again later. Nothing here sends anything outside QuoteFlow.',
+        'Right now',
+      ),
+      items: rows.map((r) => ({
+        quoteNumber: r.quoteNumber,
+        account: r.account,
+        letterAt: r.letterAt.toISOString(),
+        earliestSentOn: proposalCalendarDate(r.firstLetterAt),
+        validityUntil: r.validityUntil,
+        snoozedUntil: r.snoozedUntil ? r.snoozedUntil.toISOString() : null,
+      })),
     };
   }
 

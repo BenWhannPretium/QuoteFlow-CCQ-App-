@@ -296,6 +296,18 @@ export interface StalledRemindersScheduleOptions {
    * its own. The dedupe keys and the repeat interval still keep a quote to one reminder per round.
    */
   everyCheck?: boolean;
+  /**
+   * FB-56, FB-57: other daily nudges that ride this schedule (the same hour, the same check), each run once
+   * per US Central day; each reads its own switch and does nothing while it is off. A failure of one never
+   * stops the stalled-item run or another task.
+   */
+  daily?: readonly DailyNudgeTask[];
+}
+
+/** A daily nudge run by the stalled-item schedule (FB-56's offer-sent prompt, FB-57's time budgets). */
+export interface DailyNudgeTask {
+  name: string;
+  run(): Promise<{ outcome: string }>;
 }
 
 /**
@@ -311,6 +323,8 @@ export function createStalledRemindersScheduler(
   let inFlight: Promise<StalledRemindersResult> | null = null;
   /** The Central day this process last completed a run for (a restart may run it again: harmless). */
   let ranDay: string | null = null;
+  /** The same, per daily nudge task. */
+  const taskDays = new Map<string, string>();
   const runNow = () => {
     inFlight ??= runStalledReminders(deps).finally(() => {
       inFlight = null;
@@ -324,7 +338,14 @@ export function createStalledRemindersScheduler(
         getSetting(tx, STALLED_REMINDER_HOUR_SETTING),
       );
       const day = stalledRunDay(at, stalledReminderSettings({ hourCentral: hour }).hourCentral);
-      if (!day || (ranDay === day && !options.everyCheck)) return null;
+      if (!day) return null;
+      for (const task of options.daily ?? []) {
+        if (taskDays.get(task.name) === day && !options.everyCheck) continue;
+        const r = await task.run().catch(() => ({ outcome: 'failed' }));
+        // Off or failed: the day stays open for this task, as for the reminders below.
+        if (r.outcome === 'succeeded') taskDays.set(task.name, day);
+      }
+      if (ranDay === day && !options.everyCheck) return null;
       const result = await runNow();
       // Off or failed: the day stays open, so switching it on later the same day still runs today.
       if (result.outcome === 'succeeded') ranDay = day;

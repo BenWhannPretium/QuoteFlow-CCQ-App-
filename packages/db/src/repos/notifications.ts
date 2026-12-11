@@ -294,3 +294,32 @@ export async function markEmailSkipped(db: DbOrTx, id: string, at: Date, reason:
     .set({ error: `skipped: ${reason}`, nextAttemptAt: null, updatedAt: at })
     .where(eq(notification.id, id));
 }
+
+/**
+ * FB-56 (N1210-17): the email outbox in counts, for the Admin's "is email live?" view. Never an address or
+ * a body. System context (every recipient's rows).
+ */
+export async function emailOutboxStats(
+  db: DbOrTx,
+  since: Date,
+): Promise<{ lastSentAt: Date | null; sent: number; failed: number; waiting: number }> {
+  const rows = await db.execute<{
+    last_sent_at: Date | string | null;
+    sent: number | string;
+    failed: number | string;
+    waiting: number | string;
+  }>(sql`
+    select max(sent_at) as last_sent_at,
+      count(*) filter (where sent_at >= ${since.toISOString()}::timestamptz) as sent,
+      count(*) filter (where failed_at >= ${since.toISOString()}::timestamptz) as failed,
+      count(*) filter (where sent_at is null and failed_at is null) as waiting
+    from notification where channel = 'email'`);
+  const r = [...rows][0];
+  const last = r?.last_sent_at ?? null;
+  return {
+    lastSentAt: last === null ? null : last instanceof Date ? last : new Date(String(last)),
+    sent: Number(r?.sent ?? 0),
+    failed: Number(r?.failed ?? 0),
+    waiting: Number(r?.waiting ?? 0),
+  };
+}

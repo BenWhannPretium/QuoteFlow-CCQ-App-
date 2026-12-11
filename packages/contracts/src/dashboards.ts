@@ -136,6 +136,28 @@ export const KamDashboard = z.object({
     items: z.array(ExpiringProposal),
   }),
   capture: z.object({ info: MetricInfo, rates: OutcomeRates }),
+  /**
+   * FB-56 (N1210-18): quotes whose offer letter was generated and is not recorded as sent, oldest letter
+   * first. Absent while `offer_sent_prompt_enabled` is off (the page is exactly as before).
+   */
+  offersToSend: z
+    .object({
+      info: MetricInfo,
+      items: z.array(
+        z.object({
+          quoteNumber: z.string(),
+          account: z.string(),
+          /** When the latest offer letter was generated. */
+          letterAt: z.string(),
+          /** The earliest date a send may be recorded for (`YYYY-MM-DD`, US Central). */
+          earliestSentOn: z.string(),
+          validityUntil: z.string().nullable(),
+          /** "Not yet" was answered and the prompt waits until then. */
+          snoozedUntil: z.string().nullable(),
+        }),
+      ),
+    })
+    .optional(),
 });
 export type KamDashboard = z.infer<typeof KamDashboard>;
 

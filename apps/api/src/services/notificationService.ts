@@ -1,5 +1,6 @@
 import { NOTIFICATION_PROBLEM_CODES } from '@ccq/contracts';
 import type {
+  NotificationAdminResponse,
   MarkNotificationReadResponse,
   MarkNotificationsReadResponse,
   NotificationListQuery,
@@ -10,6 +11,7 @@ import type {
 import type { DbOrTx, Tx } from '@ccq/db';
 import {
   countUnreadInApp,
+  emailOutboxStats,
   getSetting,
   insertNotificationRows,
   insertNotificationRowsCounted,
@@ -24,6 +26,12 @@ import {
   type NewNotification,
 } from '@ccq/db/repos';
 import {
+  EMAIL_DEFAULT_MODES_SETTING,
+  EMAIL_EVERYTHING_CANDIDATES,
+  EMAIL_LOCKED_TYPES,
+  NOTIFICATION_EVENTS,
+  parseEmailDefaultModes,
+  emailDefaultModes,
   emailDeliveryFor,
   emailPreferenceEvents,
   emailPreferenceKey,
@@ -32,6 +40,7 @@ import {
   SHOW_FIELD_DEFINITIONS_PREFERENCE,
   showFieldDefinitions,
   type Actor,
+  type EmailDefaultModes,
   type PlannedNotification,
   type Role,
 } from '@ccq/domain';
@@ -82,6 +91,14 @@ export const EMAIL_ENABLED_SETTING = 'email_notifications_enabled';
 /** The app-wide email switch (a config row, so Admin can turn email off without a deploy). */
 export async function emailNotificationsEnabled(db: DbOrTx): Promise<boolean> {
   return ((await getSetting<boolean>(db, EMAIL_ENABLED_SETTING)) ?? true) !== false;
+}
+
+/**
+ * FB-56 (N1210-17): `email_default_modes`, the per-type email mode an Admin may set (empty = every type as
+ * the catalogue says; a malformed value is treated as empty).
+ */
+export async function loadEmailDefaultModes(db: DbOrTx): Promise<EmailDefaultModes> {
+  return emailDefaultModes(await getSetting(db, EMAIL_DEFAULT_MODES_SETTING));
 }
 
 /**
@@ -141,12 +158,15 @@ export async function createNotifications(
   opts: { counted?: boolean } = {},
 ): Promise<number> {
   if (drafts.length === 0) return 0;
-  const immediate = drafts.filter((d) => emailDeliveryFor(d.type) === 'immediate');
+  // FB-56: the Admin's per-type mode, where the setting names the type (empty = as the catalogue says).
+  const modes = await loadEmailDefaultModes(db);
+  const emailNow = (d: NotificationDraft) => emailDeliveryFor(d.type, modes) === 'immediate';
+  const immediate = drafts.filter(emailNow);
   const mayEmail = await emailEligibility(db, immediate);
   const rows: NewNotification[] = [];
   for (const d of drafts) {
     rows.push(rowFor(d, 'in_app'));
-    if (emailDeliveryFor(d.type) === 'immediate' && mayEmail(d)) rows.push(rowFor(d, 'email'));
+    if (emailNow(d) && mayEmail(d)) rows.push(rowFor(d, 'email'));
   }
   const emails = rows.filter((r) => r.channel === 'email').length;
   let inApp = drafts.length;
@@ -252,14 +272,64 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export interface NotificationServiceOptions {
   now?: () => Date;
+  /** FB-56: what the Admin view says about email (`MAIL_MODE`, whether `MAIL_FROM` is set). */
+  mail?: { mode: 'fake' | 'smtp' | 'graph'; senderSet: boolean };
+  /** FB-56: reads the outbox counts across every recipient (the Admin view). */
+  systemTx?: NotificationWithTx;
 }
 
 /** The caller's in-app feed, read state and email preferences. Everything is the caller's own. */
 export class NotificationService {
   private readonly now: () => Date;
 
-  constructor(opts: NotificationServiceOptions = {}) {
+  constructor(private readonly opts: NotificationServiceOptions = {}) {
     this.now = opts.now ?? (() => new Date());
+  }
+
+  /**
+   * FB-56 (N1210-17): GET /admin/notifications. Every notice type with its email mode as built and as
+   * `email_default_modes` sets it, who receives it, and whether email is live: the mail mode, whether a
+   * sender is set, and the outbox in counts. Read-only; never an address or a body.
+   */
+  async adminView(withTx: NotificationWithTx): Promise<NotificationAdminResponse> {
+    const now = this.now();
+    const since = new Date(now.getTime() - 30 * 86_400_000);
+    const [{ raw, emailEnabled }, stats] = await Promise.all([
+      withTx(async (tx) => ({
+        raw: await getSetting(tx, EMAIL_DEFAULT_MODES_SETTING),
+        emailEnabled: await emailNotificationsEnabled(tx),
+      })),
+      (this.opts.systemTx ?? withTx)((tx) => emailOutboxStats(tx, since)),
+    ]);
+    let overridesValid = true;
+    try {
+      if (raw !== null && raw !== undefined) parseEmailDefaultModes(raw);
+    } catch {
+      overridesValid = false;
+    }
+    const modes = emailDefaultModes(raw);
+    return {
+      mail: {
+        mode: this.opts.mail?.mode ?? 'fake',
+        senderSet: this.opts.mail?.senderSet ?? false,
+        emailEnabled,
+        lastSentAt: iso(stats.lastSentAt),
+        sentLast30Days: stats.sent,
+        failedLast30Days: stats.failed,
+        waiting: stats.waiting,
+      },
+      overridesValid,
+      types: NOTIFICATION_EVENTS.map((e) => ({
+        type: e.type,
+        label: e.label,
+        recipients: e.description,
+        builtIn: e.email,
+        effective: emailDeliveryFor(e.type, modes),
+        overridden: modes[e.type] !== undefined && emailDeliveryFor(e.type, modes) !== e.email,
+        locked: EMAIL_LOCKED_TYPES.has(e.type),
+      })),
+      everythingCandidates: [...EMAIL_EVERYTHING_CANDIDATES],
+    };
   }
 
   async list(
@@ -329,13 +399,14 @@ export class NotificationService {
     const stored = new Map(
       (await listUserPreferences(tx, actor.userId)).map((p) => [p.key, p.value]),
     );
+    const modes = await loadEmailDefaultModes(tx);
     return {
       emailAvailable: await emailNotificationsEnabled(tx),
       // FB-63: a missing row means on (today's screens).
       ui: {
         showFieldDefinitions: showFieldDefinitions(stored.get(SHOW_FIELD_DEFINITIONS_PREFERENCE)),
       },
-      email: emailPreferenceEvents().map((e) => ({
+      email: emailPreferenceEvents(modes).map((e) => ({
         type: e.type,
         label: e.label,
         description: e.description,
@@ -356,7 +427,8 @@ export class NotificationService {
     meta: AuditMeta,
   ): Promise<PreferencesResponse> {
     const email = body.email ?? {};
-    const unknown = Object.keys(email).filter((t) => !isEmailPreferenceType(t));
+    const modes = await withTx((tx) => loadEmailDefaultModes(tx));
+    const unknown = Object.keys(email).filter((t) => !isEmailPreferenceType(t, modes));
     if (unknown.length > 0) {
       throw new NotificationError(
         422,

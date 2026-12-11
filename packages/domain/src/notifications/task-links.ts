@@ -159,6 +159,8 @@ export const NOTIFICATION_TASK_TARGETS: Readonly<Record<string, TargetRule>> = {
   'sf_writeback.failed': BARE,
   // FB-47: a reminder that the quote has waited too long: the quote, on the reader's own tab.
   'quote.stalled_reminder': BARE,
+  // FB-56 (N1210-18): "have you sent the offer?": the offer letter card, where "Sent on" shows.
+  'quote.offer_not_sent': at('offer-letter'),
 };
 
 /**
@@ -214,6 +216,8 @@ export const TASK_TARGETS = {
   payback: at('payback'),
   /** An award to hand off: the hand-off card. */
   handoff: at('handoff'),
+  /** FB-56 (N1210-18): an offer to record as sent: the offer letter card. */
+  offer_letter: at('offer-letter'),
 } as const satisfies Record<string, TaskTarget>;
 export type TaskKey = keyof typeof TASK_TARGETS;
 

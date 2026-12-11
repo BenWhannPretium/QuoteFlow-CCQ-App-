@@ -36,3 +36,5 @@ export * from './requote';
 export * from './intake-field-sources';
 // FB-47 (N1208-07): what the stalled-item reminder job reads.
 export * from './stalled-reminders';
+// FB-56 (N1210-18): offers generated and not yet recorded as sent.
+export * from './offer-sent';

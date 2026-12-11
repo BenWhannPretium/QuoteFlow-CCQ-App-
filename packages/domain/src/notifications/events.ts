@@ -7,6 +7,8 @@
  * - `daily_digest`: no email per item; one email at 7:00 US Central listing everything still waiting.
  * - `none`: in-app only.
  */
+import { DomainError } from '../errors';
+
 export type EmailDelivery = 'immediate' | 'daily_digest' | 'none';
 
 export interface NotificationEventDef {
@@ -310,6 +312,15 @@ export const NOTIFICATION_EVENTS: readonly NotificationEventDef[] = [
     description: 'Admins: QuoteFlow could not update a Salesforce opportunity after every retry.',
     email: 'none',
   },
+  {
+    // FB-56 (N1210-18; provisional, `offer_sent_prompt_enabled` seeded off): in-app unless
+    // `email_default_modes` names it.
+    type: 'quote.offer_not_sent',
+    label: 'An offer letter you generated is not marked as sent',
+    description:
+      'KAMs: an offer letter was generated for your quote some business days ago and nobody has recorded that it went to the customer. Record "Sent" or "Not yet" from My quotes.',
+    email: 'none',
+  },
 ];
 
 const BY_TYPE = new Map(NOTIFICATION_EVENTS.map((e) => [e.type, e]));
@@ -317,15 +328,112 @@ const BY_TYPE = new Map(NOTIFICATION_EVENTS.map((e) => [e.type, e]));
 export const notificationEvent = (type: string): NotificationEventDef | undefined =>
   BY_TYPE.get(type);
 
-/** How a type reaches people by email. Unknown types are in-app only. */
-export const emailDeliveryFor = (type: string): EmailDelivery => BY_TYPE.get(type)?.email ?? 'none';
+// ── FB-56 (N1210-17): which types email, as config ──────────────────────────────────────────────────
+
+/** `app_setting.email_default_modes`: type → mode, overriding the catalogue's mode for the types it names. */
+export const EMAIL_DEFAULT_MODES_SETTING = 'email_default_modes';
+
+/** A type's email mode can be set to these by the setting (a digest needs its own job: only the catalogue's). */
+export const EMAIL_OVERRIDE_MODES = ['immediate', 'none'] as const;
+export type EmailOverrideMode = (typeof EMAIL_OVERRIDE_MODES)[number];
+export type EmailDefaultModes = Readonly<Record<string, EmailOverrideMode>>;
+
+/**
+ * System notices that stay in-app whatever the setting says: they go to Admins about the system itself,
+ * and an email about a failing mail or integration path is the wrong channel (FB-56: "never email a type
+ * marked in-app only for a safety reason").
+ */
+export const EMAIL_LOCKED_TYPES: ReadonlySet<string> = new Set([
+  'integration.failed',
+  'notification.delivery_failed',
+  'sf_writeback.failed',
+]);
+
+/**
+ * Validates `email_default_modes` for the Admin console: an object of known, unlocked types to
+ * `immediate` or `none`; a digest type cannot be changed (its email is the morning digest).
+ */
+export function parseEmailDefaultModes(value: unknown): Record<string, EmailOverrideMode> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new DomainError(
+      'INVALID_CONFIG',
+      `${EMAIL_DEFAULT_MODES_SETTING} must map notification types to "immediate" or "none"`,
+    );
+  }
+  const out: Record<string, EmailOverrideMode> = {};
+  for (const [type, mode] of Object.entries(value as Record<string, unknown>)) {
+    const def = BY_TYPE.get(type);
+    if (!def) {
+      throw new DomainError(
+        'INVALID_CONFIG',
+        `${EMAIL_DEFAULT_MODES_SETTING}: "${type}" is not a notification type`,
+      );
+    }
+    if (EMAIL_LOCKED_TYPES.has(type)) {
+      throw new DomainError(
+        'INVALID_CONFIG',
+        `${EMAIL_DEFAULT_MODES_SETTING}: "${type}" is a system notice and stays in-app only`,
+      );
+    }
+    if (def.email === 'daily_digest') {
+      throw new DomainError(
+        'INVALID_CONFIG',
+        `${EMAIL_DEFAULT_MODES_SETTING}: "${type}" is sent as a morning digest and cannot be changed here`,
+      );
+    }
+    if (!(EMAIL_OVERRIDE_MODES as readonly unknown[]).includes(mode)) {
+      throw new DomainError(
+        'INVALID_CONFIG',
+        `${EMAIL_DEFAULT_MODES_SETTING}: "${type}" must be "immediate" or "none"`,
+      );
+    }
+    out[type] = mode as EmailOverrideMode;
+  }
+  return out;
+}
+
+/** The setting as the app runs on it: a missing or malformed value is empty (every type as the catalogue says). */
+export function emailDefaultModes(value: unknown): EmailDefaultModes {
+  if (value === null || value === undefined) return {};
+  try {
+    return parseEmailDefaultModes(value);
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * How a type reaches people by email: the catalogue's mode, unless `overrides` (the setting) names the
+ * type. Unknown types and the locked system types are in-app only whatever the setting says.
+ */
+export const emailDeliveryFor = (
+  type: string,
+  overrides: EmailDefaultModes = {},
+): EmailDelivery => {
+  const def = BY_TYPE.get(type);
+  if (!def) return 'none';
+  if (EMAIL_LOCKED_TYPES.has(type) || def.email === 'daily_digest') return def.email;
+  return overrides[type] ?? def.email;
+};
 
 /** The types a user can opt out of email for (everything that has an email at all). */
-export const emailPreferenceEvents = (): NotificationEventDef[] =>
-  NOTIFICATION_EVENTS.filter((e) => e.email !== 'none');
+export const emailPreferenceEvents = (overrides: EmailDefaultModes = {}): NotificationEventDef[] =>
+  NOTIFICATION_EVENTS.filter((e) => emailDeliveryFor(e.type, overrides) !== 'none').map((e) => ({
+    ...e,
+    email: emailDeliveryFor(e.type, overrides),
+  }));
 
-export const isEmailPreferenceType = (type: string): boolean =>
-  (BY_TYPE.get(type)?.email ?? 'none') !== 'none';
+export const isEmailPreferenceType = (type: string, overrides: EmailDefaultModes = {}): boolean =>
+  emailDeliveryFor(type, overrides) !== 'none';
+
+/**
+ * FB-56 (N1210-17): the types "everything" would turn on at launch (Bailey Schmitt: everything a KAM
+ * submits reaches the sales leader by email; mentions too) that do **not** email today. Listed for her
+ * approval; the setting is seeded empty, so nothing changes until she does.
+ */
+export const EMAIL_EVERYTHING_CANDIDATES: readonly string[] = NOTIFICATION_EVENTS.filter(
+  (e) => e.email === 'none' && !EMAIL_LOCKED_TYPES.has(e.type),
+).map((e) => e.type);
 
 /** `user_preference.key` holding whether a user wants email for a type; a missing row means yes. */
 export const emailPreferenceKey = (type: string): string => `email.${type}`;

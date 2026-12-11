@@ -898,4 +898,22 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
   // FB-44 (N1204-26): the KAM's "Commit & Hand Off" list. Floor: handoff.edit (KAM own, SalesLeader,
   // Admin); each row is checked again through the policy (fb44-find-your-work.int.test.ts).
   { method: 'GET', route: '/api/v1/quotes/mine/handoffs', permission: 'handoff.edit' },
+  // FB-56 (N1210-17, N1210-18): record or undo "Sent on <date>" for an offer letter (terms.edit: KAM own,
+  // SalesLeader, Pricing, PricingLead; the service checks the quote through the policy and refuses while
+  // offer_sent_prompt_enabled is off, fb56-notices.int.test.ts). Allowed roles get 404 on the sample quote.
+  // The Admin's read-only Notifications page (config.read).
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/offer-sent',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/offer-sent`,
+    permission: 'terms.edit',
+    sampleBody: { action: 'not_yet' },
+  },
+  {
+    method: 'DELETE',
+    route: '/api/v1/quotes/:quoteNumber/offer-sent',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/offer-sent`,
+    permission: 'terms.edit',
+  },
+  { method: 'GET', route: '/api/v1/admin/notifications', permission: 'config.read' },
 ];

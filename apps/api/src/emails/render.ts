@@ -243,12 +243,15 @@ const COPY: Record<string, Copy> = {
         ? sentence(
             p.actor ? `${p.actor} advanced it` : 'It was advanced',
             p.fromStage && p.stage ? `from ${p.fromStage} to ${p.stage}.` : '.',
+            // FB-56 (N1210-16): what happens next (a party and an action, never a figure).
+            p.next,
           )
         : p.direction === 'returned'
           ? sentence(
               p.returnedFrom ? RETURNED[p.returnedFrom] : undefined,
               p.reason ? `Reason: ${p.reason}.` : undefined,
               p.stage ? `It is back in ${p.stage}.` : undefined,
+              p.next,
             )
           : sentence(
               p.outcome ? `${p.outcome} was recorded` : 'A decision was recorded',

@@ -85,6 +85,9 @@ import {
   MarkNotificationsReadResponse,
   NotificationListResponse,
   PreferencesResponse,
+  NotificationAdminResponse,
+  OfferSentResponse,
+  type RecordOfferSentBody,
   type UpdatePreferencesBody,
   StageTimesResponse,
   type CapacityEvidenceBody,
@@ -422,6 +425,8 @@ export const api = {
   preferences: () => getJson('/api/v1/me/preferences', PreferencesResponse),
   updatePreferences: (body: UpdatePreferencesBody) =>
     getJson('/api/v1/me/preferences', PreferencesResponse, { method: 'PUT', body }),
+  /** FB-56 (N1210-17): the Admin's read-only view of every notice type and whether email is live. */
+  notificationAdmin: () => getJson('/api/v1/admin/notifications', NotificationAdminResponse),
 
   // B-11 pricing queue and the Quoting tab
   pricingQueue: (q: PricingQueueParams = {}) =>
@@ -507,6 +512,11 @@ export const api = {
       method: 'POST',
       body,
     }),
+  /** FB-56 (N1210-18): "Sent on <date>" or "Not yet". */
+  recordOfferSent: (quoteNumber: string, body: RecordOfferSentBody) =>
+    getJson(`${quotePath(quoteNumber)}/offer-sent`, OfferSentResponse, { method: 'POST', body }),
+  undoOfferSent: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/offer-sent`, OfferSentResponse, { method: 'DELETE' }),
 
   // FB-38 (N1203-10; provisional, switched off): flag an intake answer for the KAM before a send-back.
   fieldFlags: (quoteNumber: string) =>

@@ -2,7 +2,9 @@ import {
   GenerateOfferLetterBody,
   GenerateOfferLetterResponse,
   OfferLetterResponse,
+  OfferSentResponse,
   QuoteNumberParams,
+  RecordOfferSentBody,
 } from '@ccq/contracts';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -74,5 +76,53 @@ export const offerLetterRoutes: FastifyPluginAsyncZod<{ service: OfferLetterServ
         void reply.code(201);
         return out;
       }),
+  );
+
+  // FB-56 (N1210-18; provisional, switched off by default): "Have you sent the offer?". The floor is the
+  // commercial terms' own permission (`terms.edit`: the quote's KAM, a sales leader, Pricing): no new
+  // permission. The service checks it again on the quote, and answers 409 while the prompt is off.
+  app.post(
+    '/quotes/:quoteNumber/offer-sent',
+    {
+      config: { permission: 'terms.edit' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'Record that the offer letter was sent to the customer ("sent" with the date: today or earlier, never in the future, not before the first letter) or "not yet" (holds the reminder back offer_sent_prompt_after_days business days). Audited. Sends nothing outside QuoteFlow. 409 while offer_sent_prompt_enabled is off or before any letter',
+        security,
+        params: QuoteNumberParams,
+        body: RecordOfferSentBody,
+        response: { 200: OfferSentResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.recordSent(
+          withTx(req),
+          requireActor(req),
+          req.params.quoteNumber,
+          req.body,
+          auditMeta(req),
+        ),
+      ),
+  );
+
+  app.delete(
+    '/quotes/:quoteNumber/offer-sent',
+    {
+      config: { permission: 'terms.edit' },
+      schema: {
+        tags: ['outcome'],
+        summary:
+          'Undo "sent": only the person who recorded it, on the same day (US Central). Audited. 409 otherwise',
+        security,
+        params: QuoteNumberParams,
+        response: { 200: OfferSentResponse },
+      },
+    },
+    async (req, reply) =>
+      handleProblems(req, reply, () =>
+        service.undoSent(withTx(req), requireActor(req), req.params.quoteNumber, auditMeta(req)),
+      ),
   );
 };

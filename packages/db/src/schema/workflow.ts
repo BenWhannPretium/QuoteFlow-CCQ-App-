@@ -911,6 +911,32 @@ export const quote = documented(
         'When the proposal went to the customer.',
         KAM,
       ),
+      // FB-56 (N1210-18): "Have you sent the offer?" (provisional; the prompt is switched off by default).
+      offerSentAt: c(
+        timestamptz('offer_sent_at'),
+        'FB-56 (N1210-18): the day the KAM (or a role that may edit the commercial terms) recorded the offer letter as sent to the customer (noon US Central of the date given; today or earlier, never in the future). Null = not recorded. A re-quote does not copy it. Audited.',
+        KAM,
+      ),
+      offerSentNote: c(
+        text('offer_sent_note'),
+        'FB-56 (N1210-18): an optional line on how the offer was sent (at most 300 characters).',
+        KAM,
+      ),
+      offerSentBy: c(
+        userRef('offer_sent_by'),
+        'FB-56: who recorded offer_sent_at (they may undo it the same day).',
+        SYSTEM,
+      ),
+      offerSentRecordedAt: c(
+        timestamptz('offer_sent_recorded_at'),
+        'FB-56: when offer_sent_at was recorded (the undo is allowed the same US Central day).',
+        SYSTEM,
+      ),
+      offerPromptSnoozedUntil: c(
+        timestamptz('offer_prompt_snoozed_until'),
+        'FB-56: "Not yet" was answered; the offer-sent prompt and its reminder wait until this time (offer_sent_prompt_after_days business days later).',
+        SYSTEM,
+      ),
       validityUntil: c(
         date('validity_until', { mode: 'string' }),
         'Proposal validity date (default from validity_days_default).',
@@ -977,6 +1003,11 @@ export const quote = documented(
       // FB-26 (N17-30): one linked re-quote per quote.
       uniqueIndex('quote_requoted_from_quote_id_uidx').on(t.requotedFromQuoteId),
       check('quote_status_check', inList(t.status, QUOTE_STATUSES)),
+      // FB-56 (N1210-18): the note is one short line.
+      check(
+        'quote_offer_sent_note_length_check',
+        sql`${t.offerSentNote} is null or char_length(${t.offerSentNote}) <= 300`,
+      ),
       check('quote_quote_number_format_check', sql`${t.quoteNumber} ~ '^CCQ-[0-9]{4}-[0-9]{5}$'`),
       check('quote_version_check', sql`${t.version} >= 1`),
       check('quote_priority_score_check', sql`${t.priorityScore} between 0 and 100`),
