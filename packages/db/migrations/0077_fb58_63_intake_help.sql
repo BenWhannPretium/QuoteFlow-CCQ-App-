@@ -28,3 +28,38 @@ FROM (VALUES
 ) AS s(key, value, description)
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;
+--> statement-breakpoint
+--
+-- ── FB-59 (N1210-20, N1210-22; Matthew Graden, Bailey Schmitt; provisional): pack-out "Customer accepts
+-- several", words for Engineering's "Other", and the customer-specified resin wording. No schema change:
+-- Engineering's "Other" note is the existing special_packaging_note (300 characters), so no column is added.
+-- FB-59: data.
+-- 1. The intake pack-out entry, after the list's last entry (the screens sort A to Z with Other last).
+--    Inserted only where the list exists and the code is absent; no other entry is touched.
+INSERT INTO "value_list" ("id", "list_key", "code", "label", "sort", "active", "meta", "provisional")
+SELECT
+  encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
+  'packaging_type', 'FLEXIBLE', 'Customer accepts several',
+  (SELECT max("sort") + 10 FROM "value_list" WHERE "list_key" = 'packaging_type'),
+  true, '{"freeText":true,"flexible":true}'::jsonb, true
+WHERE EXISTS (SELECT 1 FROM "value_list" WHERE "list_key" = 'packaging_type')
+ON CONFLICT ("list_key", "code") DO NOTHING;--> statement-breakpoint
+--
+-- 2. Engineering's Other pack method and pallet type ask for words (meta freeText). Only while the entry is
+--    as seeded: no meta, never approved, never edited (version 1).
+UPDATE "value_list"
+  SET "meta" = '{"freeText":true}'::jsonb, "updated_at" = now()
+  WHERE "list_key" IN ('pack_method', 'pallet_type') AND "code" = 'OTHER'
+    AND "meta" = '{}'::jsonb AND "approved_at" IS NULL AND "version" = 1;--> statement-breakpoint
+--
+-- 3. The help: reworded only while it holds the seeded words.
+UPDATE "app_setting"
+  SET "value" = jsonb_set("value", '{resin_customer_specified}', to_jsonb('Tick this only when the customer names the resin itself, so Pricing costs that exact material, not just "polypropylene". A stock resin with a colour mixed in is not customer specified: answer the colour questions instead.'::text)),
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND "value" ->> 'resin_customer_specified' = 'Pricing needs the exact material when the customer dictates it, not just "polypropylene".';--> statement-breakpoint
+UPDATE "app_setting"
+  SET "value" = jsonb_set("value", '{packaging_type}', to_jsonb('How it ships (bulk, bagged, trayed) changes pack-out, labour and freight. Pick Customer accepts several when the customer will take it more than one way, and list the ways.'::text)),
+      "version" = "version" + 1, "updated_at" = now()
+  WHERE "key" = 'intake_field_help' AND "approved_at" IS NULL AND jsonb_typeof("value") = 'object'
+    AND "value" ->> 'packaging_type' = 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.';

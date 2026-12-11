@@ -148,3 +148,134 @@ describe('FB-58 migration (answers that raise a flag)', () => {
     });
   });
 });
+
+describe('FB-59 migration (customer accepts several, Other asks for words, resin wording)', () => {
+  const statements = section('FB-59');
+  const runMigration = run(statements);
+  type ListRow = { list_key: string; code: string; label: string; meta: unknown; sort: number };
+  const entries = (tx: Tx) =>
+    raw<ListRow>(
+      tx,
+      sql`select list_key, code, label, meta - 'approvedByName' as meta, sort from value_list
+          where (list_key = 'packaging_type' and code = 'FLEXIBLE')
+             or (list_key in ('pack_method', 'pallet_type') and code = 'OTHER')
+          order by list_key, code`,
+    );
+  const help = async (tx: Tx) =>
+    (
+      await raw<{ value: Record<string, string> }>(
+        tx,
+        sql`select value from app_setting where key = 'intake_field_help'`,
+      )
+    )[0]!.value;
+  const OLD_RESIN =
+    'Pricing needs the exact material when the customer dictates it, not just "polypropylene".';
+  const OLD_PACKAGING = 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.';
+  /** The state of an environment before this migration. */
+  const before = async (tx: Tx) => {
+    await tx.execute(
+      sql`delete from value_list where list_key = 'packaging_type' and code = 'FLEXIBLE'`,
+    );
+    await tx.execute(
+      sql`update value_list set meta = '{}'::jsonb
+          where list_key in ('pack_method', 'pallet_type') and code = 'OTHER'`,
+    );
+    await tx.execute(
+      sql`update app_setting set value = value
+            || jsonb_build_object('resin_customer_specified', ${OLD_RESIN}::text,
+                                  'packaging_type', ${OLD_PACKAGING}::text)
+          where key = 'intake_field_help'`,
+    );
+  };
+
+  it('has an insert and three updates, and touches no quote', () => {
+    expect(statements).toHaveLength(4);
+    expect(statements.join('\n').replace(/--.*$/gm, '')).not.toMatch(/"quote"|quote_item/);
+  });
+
+  it('brings an existing environment to the seed; a re-run changes nothing', async () => {
+    await rolledBack(async (tx) => {
+      const seeded = await entries(tx);
+      const seededHelp = await help(tx);
+      expect(seeded).toEqual([
+        {
+          list_key: 'pack_method',
+          code: 'OTHER',
+          label: 'Other',
+          meta: { freeText: true },
+          sort: 50,
+        },
+        {
+          list_key: 'packaging_type',
+          code: 'FLEXIBLE',
+          label: 'Customer accepts several',
+          meta: { freeText: true, flexible: true },
+          sort: 70,
+        },
+        {
+          list_key: 'pallet_type',
+          code: 'OTHER',
+          label: 'Other',
+          meta: { freeText: true },
+          sort: 30,
+        },
+      ]);
+      await before(tx);
+      await runMigration(tx);
+      expect(await entries(tx)).toEqual(seeded);
+      expect((await help(tx)).resin_customer_specified).toBe(seededHelp.resin_customer_specified);
+      expect((await help(tx)).packaging_type).toBe(seededHelp.packaging_type);
+      await runMigration(tx);
+      expect(await entries(tx)).toEqual(seeded);
+      expect(await help(tx)).toEqual(seededHelp);
+    });
+  });
+
+  it('leaves an approved or Admin-edited entry and edited help alone', async () => {
+    await rolledBack(async (tx) => {
+      await before(tx);
+      await tx.execute(
+        sql`update value_list set approved_at = now()
+            where list_key = 'pack_method' and code = 'OTHER'`,
+      );
+      await tx.execute(
+        sql`update value_list set version = version + 1
+            where list_key = 'pallet_type' and code = 'OTHER'`,
+      );
+      await tx.execute(
+        sql`update app_setting set value = jsonb_set(value, '{packaging_type}', '"Our words"')
+            where key = 'intake_field_help'`,
+      );
+      await runMigration(tx);
+      const rows = await entries(tx);
+      expect(rows.find((r) => r.list_key === 'pack_method')?.meta).toEqual({});
+      expect(rows.find((r) => r.list_key === 'pallet_type')?.meta).toEqual({});
+      expect(rows.find((r) => r.code === 'FLEXIBLE')).toBeDefined();
+      expect((await help(tx)).packaging_type).toBe('Our words');
+      // The help row was not approved, so the other wording still changed.
+      expect((await help(tx)).resin_customer_specified).not.toBe(OLD_RESIN);
+    });
+  });
+
+  it('leaves approved help alone', async () => {
+    await rolledBack(async (tx) => {
+      await before(tx);
+      await tx.execute(
+        sql`update app_setting set approved_at = now() where key = 'intake_field_help'`,
+      );
+      await runMigration(tx);
+      expect((await help(tx)).resin_customer_specified).toBe(OLD_RESIN);
+      expect((await help(tx)).packaging_type).toBe(OLD_PACKAGING);
+    });
+  });
+
+  it('a database with no config yet is untouched', async () => {
+    await rolledBack(async (tx) => {
+      await tx.execute(sql`delete from value_list`);
+      await tx.execute(sql`delete from app_setting`);
+      await runMigration(tx);
+      expect(await raw(tx, sql`select 1 from value_list`)).toEqual([]);
+      expect(await raw(tx, sql`select 1 from app_setting`)).toEqual([]);
+    });
+  });
+});

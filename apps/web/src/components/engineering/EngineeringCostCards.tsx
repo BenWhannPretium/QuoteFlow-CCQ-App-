@@ -20,6 +20,9 @@ import {
   SPECIAL_PACKAGING_NOTE_MAX_LENGTH,
   costLinesForItem,
   costTotals,
+  FLEXIBLE_PACK_OUT_FACT_KEY,
+  freeTextCodes,
+  packOutOtherNoteErrors,
   freightPrefill,
   laborTotalPerLine,
   packMethodCountField,
@@ -39,6 +42,7 @@ import {
   type PackOutUnitField,
 } from '@ccq/domain';
 import { useMutation } from '@tanstack/react-query';
+import { AlertTriangleIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -942,9 +946,22 @@ export function PackOutCard({
           packOutRule,
         )
       : [];
+  // FB-59 (N1210-20): an Other pack method or pallet asks for words in "Special packaging".
+  const otherNote = packOutOtherNoteErrors(
+    {
+      packMethod: form.packMethod || null,
+      palletType: form.palletType || null,
+      specialPackagingNote: form.specialPackagingNote,
+    },
+    { packMethods: freeTextCodes(methods), palletTypes: freeTextCodes(pallets) },
+  );
   const err = (k: PackKey) =>
-    typedError(k) ?? together.find((e) => e.field === k)?.message ?? errorFor(errors, k);
-  const invalid = PACK_KEYS.some((k) => typedError(k)) || together.length > 0;
+    typedError(k) ??
+    together.find((e) => e.field === k)?.message ??
+    otherNote.find((e) => e.field === k)?.message ??
+    errorFor(errors, k);
+  const invalid =
+    PACK_KEYS.some((k) => typedError(k)) || together.length > 0 || otherNote.length > 0;
   const figures = packOutFigures({
     countField,
     unitsPerBag: num(form.unitsPerBag),
@@ -962,9 +979,13 @@ export function PackOutCard({
   const changed = PACK_KEYS.some((k) => form[k] !== initial[k]);
   useReportUnsaved(quote.quoteNumber, `pack-out:${itemId ?? ''}`, eng.canEdit && changed);
 
+  // FB-59 (N1210-20): the KAM said the customer accepts several pack-outs.
+  const flexible = eng.productFacts.find((f) => f.key === FLEXIBLE_PACK_OUT_FACT_KEY) ?? null;
+
   if (!eng.canEdit) {
     return (
       <CardShell title="Pack-out" testId="pack-out-card">
+        <FlexiblePackOutNote fact={flexible} chosen={!!review.packMethod} />
         <PackOutGrid review={review} />
       </CardShell>
     );
@@ -1047,8 +1068,10 @@ export function PackOutCard({
       >
         <p className="text-muted-foreground text-sm">
           Pricing reads these when it costs the quote. All optional
-          {packOutRule.requireOneOf ? ', except one count per pack' : ''}.
+          {packOutRule.requireOneOf ? ', except one count per pack' : ''}
+          {flexible ? ', except the pack method' : ''}.
         </p>
+        <FlexiblePackOutNote fact={flexible} chosen={!!initial.packMethod} />
         <div className="field-row grid gap-4 sm:grid-cols-3">
           {select('packMethod', 'Pack method', methods)}
           {/* FB-43 (N1204-21): say what it is (Engineering to confirm it is the packaging's own item
@@ -1255,6 +1278,36 @@ export function PackOutCard({
 }
 
 /** The pack-out, read-only (the Engineering tab when locked, and Quoting). Empty values are left out. */
+/**
+ * FB-59 (N1210-20): "Customer accepts several" at intake. Says what the KAM listed and that Engineering
+ * chooses the pack method it quotes (the submission and G2 Advance need one). Nothing while the KAM named
+ * a pack-out.
+ */
+function FlexiblePackOutNote({
+  fact,
+  chosen,
+}: {
+  fact: { value: string } | null;
+  chosen: boolean;
+}) {
+  if (!fact) return null;
+  const listed = fact.value.replace(/^[^:]*:\s*/, '');
+  return (
+    <p
+      className="bg-warning text-warning-foreground flex items-start gap-2 rounded-md px-3 py-2 text-sm"
+      data-tone={chosen ? undefined : 'warning'}
+      data-testid="pack-out-flexible"
+      role="note"
+    >
+      <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>
+        The KAM said the customer accepts several: {listed}.{' '}
+        {chosen ? 'You chose the one you will quote below.' : 'Choose the one you will quote.'}
+      </span>
+    </p>
+  );
+}
+
 export function PackOutGrid({ review }: { review: Review }) {
   const { data: config } = usePublicConfig();
   const label = (list: string, code: string | null) =>

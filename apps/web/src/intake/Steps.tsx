@@ -59,6 +59,7 @@ import {
   formatDate,
   formatUsd,
   isCustom,
+  isFlexible,
   issueLabel,
   issueStep,
   issueTextIn,
@@ -690,7 +691,8 @@ function ResinFields({
             )
           }
         />
-        Customer-specified resin
+        {/* FB-59 (N1210-22, Bailey Schmitt): the resin, not a stock resin with a colour in it. */}
+        Customer-specified resin (the material, not its colour)
       </label>
       {cfg.help.resin_customer_specified && (
         <p
@@ -2133,7 +2135,10 @@ function ItemFields({
             required and the KAM is asked to attach the customer's document. The cap applies to new edits;
             an older, longer note stays readable with a warning. */}
         {(() => {
-          const other = isCustom(cfg, 'packaging_type', data.packagingType);
+          // FB-59 (N1210-20): "Customer accepts several" also needs the note (meta freeText), but asks
+          // for the ways the customer will take it rather than a customer-specified packaging.
+          const flexible = isFlexible(cfg, 'packaging_type', data.packagingType);
+          const other = !flexible && isCustom(cfg, 'packaging_type', data.packagingType);
           const cap = cfg.intake.freeTextMaxLength;
           const length = (data.packagingNotes ?? '').length;
           const issue = evaluation.blocking.find((b) => b.field === 'packaging_notes');
@@ -2141,13 +2146,18 @@ function ItemFields({
             <Field
               {...meta(cfg, 'packaging_notes')}
               {...(other ? { label: 'Customer-specified packaging (describe)' } : {})}
-              {...(other ? { required: true } : {})}
+              {...(flexible ? { label: 'Ways the customer will take it' } : {})}
+              {...(other || flexible ? { required: true } : {})}
             >
               <Textarea
                 id={fid('packaging_notes')}
                 aria-describedby={`${fid('packaging_notes')}-help`}
                 aria-invalid={issue ? true : undefined}
-                placeholder="Pallet pattern, case count, labelling, max height…"
+                placeholder={
+                  flexible
+                    ? 'Bagged or trayed, either is fine'
+                    : 'Pallet pattern, case count, labelling, max height…'
+                }
                 maxLength={cap}
                 value={data.packagingNotes ?? ''}
                 onChange={(e) => update({ packagingNotes: nullIfBlank(e.target.value) })}
@@ -2177,6 +2187,15 @@ function ItemFields({
           );
         })()}
       </Section>
+              {flexible && (
+                <p
+                  className="text-muted-foreground mt-1 text-xs"
+                  data-testid="packaging-flexible-hint"
+                >
+                  List the ways the customer will take it, for example bags or trays. Engineering will
+                  choose.
+                </p>
+              )}
 
       <Section title="Volume and need-by">
         <div className="grid gap-4 sm:grid-cols-2">

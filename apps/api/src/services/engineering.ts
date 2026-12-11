@@ -80,6 +80,8 @@ import {
   normalizeSolutionExtras,
   validateSolutionExtras,
   packOutRuleErrors,
+  packOutOtherNoteErrors,
+  freeTextCodes,
   DomainError,
   PACK_OUT_MAX,
   normalizeCostEstimate,
@@ -1146,6 +1148,21 @@ export class EngineeringService {
         ...validateCostEstimate(next),
         ...packOutRuleErrors(next, await loadPackOutRule(tx)),
       ];
+      // FB-59 (N1210-20): an "Other" pack method or pallet type (list meta freeText) needs the special
+      // packaging note. Checked when the pack-out is sent, so an older row does not block another save.
+      if (
+        body.packMethod !== undefined ||
+        body.palletType !== undefined ||
+        body.specialPackagingNote !== undefined
+      ) {
+        const palletTypes = await listValueList(tx, 'pallet_type', { activeOnly: false });
+        extrasErrors.push(
+          ...packOutOtherNoteErrors(next, {
+            packMethods: freeTextCodes(packMethods),
+            palletTypes: freeTextCodes(palletTypes),
+          }),
+        );
+      }
       if (figures.piecesPerPalletCalculated && (figures.piecesPerPallet ?? 0) > PACK_OUT_MAX) {
         extrasErrors.push(
           new DomainError(

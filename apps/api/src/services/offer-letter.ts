@@ -63,6 +63,7 @@ import {
   type OfferSettings,
   type OfferSpecFact,
   type QuoteState,
+  offerPackagingText,
 } from '@ccq/domain';
 import type { FileStore, StoredFile } from '@ccq/integrations';
 import type { FastifyBaseLogger } from 'fastify';
@@ -314,7 +315,12 @@ export class OfferLetterService {
         gramWeight: src.gramWeightG ? `${src.gramWeightG} g` : null,
         neckFinish: neck || null,
         decoration: decorationText(src),
-        packaging: labelOf('packaging_type', src.packagingType),
+        // FB-59 (N1210-20): "Customer accepts several" is not a pack-out to promise the customer.
+        packaging: offerPackagingText(
+          src.packagingType,
+          valueLists.get('packaging_type') ?? [],
+          (c) => labelOf('packaging_type', c),
+        ),
       };
       // FB-23: Engineering's figures for the item (a quote with no item rows reads item 1's review).
       const review = s.id ? reviews.find((x) => x.quoteItemId === s.id) : reviews[0];

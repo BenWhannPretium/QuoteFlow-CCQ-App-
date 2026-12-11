@@ -338,7 +338,8 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   neck_finish_type: 'The finish (thread or closure style). Pick Custom and describe it if needed.',
   neck_special_feature: 'Optional: continuous thread, multi lead, tamper evident, vented.',
   resin_customer_specified:
-    'Pricing needs the exact material when the customer dictates it, not just "polypropylene".',
+    'Tick this only when the customer names the resin itself, so Pricing costs that exact material, not just "polypropylene". A stock resin with a colour mixed in is not customer specified: answer the colour questions instead.',
+  // FB-59 (N1210-22, Bailey Schmitt): the resin only; a stock resin with a colour in it is not this.
   pcr_level:
     'Post-consumer recycled content, from the standard levels. Pick Other for a level that is not listed.',
   // FB-09 (Danielle Leu, 2026-11-09): the detail fields for an "Other" resin, PCR level or additive.
@@ -366,7 +367,9 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   // FB-49 (N1209-05, provisional): migration 0076 adds it where the key is absent.
   customer_is_distributor:
     'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
-  packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
+  // FB-59 (N1210-20): "Customer accepts several" when the customer will take it more than one way.
+  packaging_type:
+    'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight. Pick Customer accepts several when the customer will take it more than one way, and list the ways.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
     "Volume sizes the machine, cavitation and capacity. Please use the customer's real number.",

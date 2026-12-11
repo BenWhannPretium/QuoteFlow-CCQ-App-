@@ -494,6 +494,13 @@ export const isCustom = (cfg: WizardConfig, listKey: string, code: string | null
   listEntry(cfg, listKey, code)?.meta.freeText === true;
 
 /**
+ * FB-59 (N1210-20): the list's "Customer accepts several" entry (meta `flexible`): not a pack-out; the KAM
+ * lists the acceptable ways and Engineering chooses.
+ */
+export const isFlexible = (cfg: WizardConfig, listKey: string, code: string | null | undefined) =>
+  listEntry(cfg, listKey, code)?.meta.flexible === true;
+
+/**
  * F-013: each component follow-up's draft key and its cleared value. The decoration types are a list
  * since FB-24 (N17-02), so they clear to `[]`. Clearing them to `null` crashed the wizard on any
  * component click ("decorationTypes is not iterable", shown as "Can't reach QuoteFlow") and made

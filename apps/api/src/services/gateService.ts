@@ -48,6 +48,7 @@ import {
   exceptionNoteErrors,
   isForwardOutcome,
   packOutRequirementErrors,
+  flexiblePackOutErrors,
   parseWorkflowConfig,
   planProposalRelease,
   quotingWarnings,
@@ -422,6 +423,8 @@ export class GateService {
         isForwardOutcome(workflow, gateKey, body.outcomeKey)
       ) {
         extraErrors.push(...packOutRequirementErrors(ctx.packOutRule, state.fields));
+        // FB-59 (N1210-20): "Customer accepts several" at intake: Engineering chooses the pack method.
+        extraErrors.push(...flexiblePackOutErrors(state.fields, ctx.flexiblePackOutCodes));
       }
 
       // The rules are judged without the stored facts a decision must supply itself (see
