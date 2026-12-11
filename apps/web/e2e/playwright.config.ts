@@ -32,7 +32,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: smokeURL },
     },
     {
+      // FB-52 (N1210-02): the specs written before FB-52 run with the Legal review at Final Review.
+      name: 'legal-stage-setup',
+      testMatch: 'legal-stage.setup.ts',
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'shell',
+      dependencies: ['legal-stage-setup'],
       testMatch: [
         'shell.spec.ts',
         'a11y.spec.ts',
@@ -162,10 +169,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
-      // FB-58 and FB-63 (Dec 10 feedback): a global switch and the KAM persona's own preference, so after
-      // every other project; each spec puts its setting back when it ends.
-      name: 'fb58-63-settings',
-      testMatch: ['fb58.spec.ts', 'fb63.spec.ts'],
+      // FB-52, FB-53 and FB-55 (bundle D; FB-54 is cut): the Legal review at Commit & Hand Off (the seed),
+      // the tooling markup and the offer letter. Global app settings, so it runs after every other
+      // project and puts each back when it ends.
+      name: 'fb52-55',
+      testMatch: ['fb52-55.spec.ts'],
       dependencies: [
         'shell',
         'mobile',
@@ -178,7 +186,25 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-58 and FB-63 (Dec 10 feedback): a global switch and the KAM persona's own preference, so after
+      // every other project; each spec puts its setting back when it ends.
+      name: 'fb58-63-settings',
+      testMatch: ['fb58.spec.ts', 'fb63.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+        'fb52-55',
+      ],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
+      dependencies: ['legal-stage-setup'],
       testMatch: [
         'mobile.spec.ts',
         'final-review.spec.ts',

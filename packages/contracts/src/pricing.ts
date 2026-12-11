@@ -32,6 +32,11 @@ export const PricingRecordBody = z
     erfRefs: z.array(ref).max(20),
     /** CR-25 costing-before-pricing checkpoint: an attestation only (costing stays in Excel). */
     costingCompleted: z.boolean(),
+    /**
+     * FB-53 (N1210-06): Pricing's markup on customer-funded tooling, 0 to 100 % (two decimals; the domain
+     * checks the decimals). null clears it (Engineering's note, else the default applies).
+     */
+    toolingMarkupPct: z.number().min(0).max(100).nullable(),
   })
   .partial()
   .strict();
@@ -88,6 +93,8 @@ export const PricingRecordView = z.object({
   cerReference: z.string().nullable(),
   capitalNotes: z.string().nullable(),
   capitalPendingJustification: z.string().nullable(),
+  /** FB-53: Pricing's tooling markup (null = not set). Commercial: under `pricing_record`. */
+  toolingMarkupPct: z.number().nullable(),
   /** What the G3 decider and Final Review are warned about. */
   warnings: z.array(QuotingWarning),
   updatedAt: z.string().nullable(),

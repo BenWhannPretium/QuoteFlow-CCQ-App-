@@ -110,6 +110,8 @@ describe('derived decision fields', () => {
     ).toEqual({
       legal_review_required: true,
       legal_review_reasons: ['nonstandard_terms'],
+      // FB-52 (N1210-02): legal_review_stage omitted = FINAL_REVIEW, so nothing at hand-off.
+      handoff_legal_review_required: false,
       pass_through_eligible: true,
       g4_terms_check_required: true,
       g4_legal_review_check_required: true,

@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { attachmentKindsByPlaceSchema } from '../attachments/places';
 import { parseAttachmentSettings } from '../attachments/rules';
 import {
+  LEGAL_REVIEW_STAGES,
   LEGAL_TOOLING_COMMITMENT_ANSWERS,
   parseCapitalNotice,
   parseCapitalTermsRequired,
   parseEscalationRoutes,
   parseG4RequiredChecks,
   parseLegalReviewTriggers,
+  parseLegalReviewStage,
   parseLegalToolingCommitmentAnswer,
   parseMarketDevNotice,
   parsePassThrough,
@@ -102,6 +104,7 @@ import {
   parseOfferLetterBlockIfCostingChanged,
   parseOfferLetterTemplate,
   parseOfferLetterWordingApproved,
+  parseOfferTermsUrl,
 } from '../offer-letter';
 import { parseReceivingRoles } from '../outcome/handoff';
 import { parseCsrTeams, parseNpiAssigneeRoles } from '../outcome/handoff-assignment';
@@ -885,6 +888,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'boolean',
     notNull('offer_letter_block_if_costing_changed', parseOfferLetterBlockIfCostingChanged),
   ),
+  // FB-55 (N1210-14): the terms and conditions link on the offer letter.
+  spec(
+    'offer_terms_url',
+    'pricing',
+    "Offer letter: link to Pretium's online terms and conditions, printed after the terms sentence (an https address; blank = no link)",
+    'text',
+    (v) => parseOfferTermsUrl(v) ?? '',
+  ),
   // Capital and Market Development notices (B-26, D-27)
   spec(
     'capital_management_notice',
@@ -927,7 +938,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
   spec(
     'g4_required_checks',
     'final_review',
-    'Checks that block G4 Advance: terms_checked, legal_review, terms_exception, terms_finalized (the rest are warnings, D-003)',
+    'Checks that block G4 Advance: terms_checked, legal_review, terms_exception, terms_finalized (the rest are warnings, D-003). legal_review is ignored while legal_review_stage is COMMIT_HANDOFF',
     'json',
     notNull('g4_required_checks', parseG4RequiredChecks),
   ),
@@ -1197,6 +1208,15 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Hour of the day (US Central, 0 to 23) the daily reminder run starts',
     'integer',
     notNull(STALLED_REMINDER_HOUR_SETTING, parseStalledReminderHour),
+  ),
+  // FB-52 (N1210-02; provisional, seeded COMMIT_HANDOFF): where the Legal review is recorded.
+  spec(
+    'legal_review_stage',
+    'final_review',
+    'Where the Legal review is recorded: COMMIT_HANDOFF (on the hand-off card; needed to close Won when a trigger applies) or FINAL_REVIEW (as before: a Final Review warning, or a blocker when g4_required_checks lists legal_review)',
+    'select',
+    notNull('legal_review_stage', parseLegalReviewStage),
+    { options: [...LEGAL_REVIEW_STAGES] },
   ),
 ];
 

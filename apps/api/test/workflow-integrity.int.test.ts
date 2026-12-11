@@ -761,8 +761,20 @@ describe('F-069: the approver is not blocked by fields other roles own (T-026)',
     db.db.execute(
       sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'final_review_hidden_warnings'`,
     );
-  beforeAll(() => setHidden([]));
-  afterAll(() => setHidden(['TERMS_NOT_CHECKED', 'G2_CAPITAL_REQUIRED', 'CAPITAL_PENDING']));
+  // FB-52 (N1210-02): these tests read the Legal review at Final Review, where `legal_review_stage` puts it
+  // only when set to FINAL_REVIEW (seeded COMMIT_HANDOFF).
+  const setLegalStage = (value: string) =>
+    db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'legal_review_stage'`,
+    );
+  beforeAll(async () => {
+    await setHidden([]);
+    await setLegalStage('FINAL_REVIEW');
+  });
+  afterAll(async () => {
+    await setHidden(['TERMS_NOT_CHECKED', 'G2_CAPITAL_REQUIRED', 'CAPITAL_PENDING']);
+    await setLegalStage('COMMIT_HANDOFF');
+  });
 
   /** In Final Review with the terms unchecked and a Legal trigger (tooling commitment) fired. */
   async function uncheckedWithLegal() {

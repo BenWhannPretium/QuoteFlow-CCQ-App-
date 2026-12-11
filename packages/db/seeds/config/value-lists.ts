@@ -216,7 +216,7 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     // lead): the customer will take it several ways. Not a pack-out (meta flexible): the KAM lists the ways
     // in the packaging note (freeText, required) and Engineering chooses the pack method it quotes. Stored
     // after Other so no stored sort moves; shown after the pack-outs, before Other (`isFlexibleEntry`).
-    // Migration 0077.
+    // Migration 0078.
     ['FLEXIBLE', 'Customer accepts several', { freeText: true, flexible: true }],
   ],
   // FB-13 (F-057): the 22 locations exactly as Jim Zweifel sent them (2026-11-10), approved. `meta.machineTypes`

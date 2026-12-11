@@ -166,3 +166,55 @@ describe('renderOfferLetterDocx', () => {
     }
   });
 });
+
+describe('FB-55 (N1210-10, N1210-12, N1210-14): the up-front box, the terms link, no empty Attention', () => {
+  it('boxes the up-front payment near the top, before the items', async () => {
+    const m = {
+      ...syntheticOfferLetter(),
+      upfrontNotice: 'Up-front payment required: $15,000.00 for tooling, due with the order.',
+    };
+    const { body } = await render(m);
+    const text = textOf(body);
+    const at = text.indexOf('Up-front payment required: $15,000.00');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(text.indexOf(m.itemsHeading));
+    // A bordered cell: the box is a table of its own.
+    const box = body.slice(0, body.indexOf('Up-front payment required'));
+    expect(box.lastIndexOf('<w:tbl>')).toBeGreaterThan(box.lastIndexOf('</w:tbl>'));
+    const none = textOf((await render({ ...m, upfrontNotice: null })).body);
+    expect(none).not.toContain('Up-front payment required');
+  });
+
+  it('prints the terms link as a link after the terms sentence', async () => {
+    const base = syntheticOfferLetter();
+    const m = {
+      ...base,
+      assumptions: {
+        ...base.assumptions,
+        items: base.assumptions.items.map((a) =>
+          a.text === 'Pretium standard terms & conditions apply.'
+            ? { ...a, link: 'https://example.com/terms' }
+            : a,
+        ),
+      },
+    };
+    const { body, files } = await render(m);
+    expect(textOf(body)).toContain(
+      'Pretium standard terms &amp; conditions apply.| |https://example.com/terms'.replace(
+        '&amp;',
+        '&',
+      ),
+    );
+    expect(body).toContain('<w:hyperlink');
+    expect(xmlOf(files, 'word/_rels/document.xml.rels')).toContain('https://example.com/terms');
+    // No link set: no hyperlink at all.
+    expect((await render(base)).body).not.toContain('<w:hyperlink');
+  });
+
+  it('a blank Attention prints no Attention line', async () => {
+    const m = syntheticOfferLetter();
+    expect(textOf((await render(m)).body)).toContain('Attention');
+    const blank = { ...m, header: { ...m.header, attention: null } };
+    expect(textOf((await render(blank)).body)).not.toContain('Attention');
+  });
+});

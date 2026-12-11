@@ -438,21 +438,37 @@ Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by B
 | 191 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
 | 192 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
 
+## FB-55: the offer letter's contact, payment wording, up-front box and terms link (2026-12-11)
+
+Added for the Dec 10 Final Review walkthrough (N1210-10 to N1210-14; the sales leaders and Bailey Schmitt; provisional). The sentences are in the offer letter template (Admin → Settings → `offer_letter_template`) and stay unapproved until Legal and Sales approve them; every letter still says **DRAFT**. `offer_terms_url` is empty until Legal sends the link. Use synthetic names only.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 193 | On step 2 of a new intake, under the customer, type a **Customer contact** (for example "Alex Buyer, Procurement") and submit. | The field says "Who the offer is addressed to. You can change it when you generate the letter." The **Overview** shows **Customer contact: Alex Buyer, Procurement**. | | |
+| 194 | On the **Commercial** tab change **Customer contact** and save. | It saves; **Terms checked** stays as it was. The **Timeline** records the change. After Final Review the field is locked with the other terms. | | |
+| 195 | Once the quote is approved, open the **Offer letter** card. | **Attention (printed on the letter)** already holds the customer contact. The **Part # (printed on the letter)** boxes are empty on the first letter. | | |
+| 196 | Generate a letter with a Part # for each item, then open the card again. | The **Attention** and every **Part #** start from the last letter; you can still change them. | | |
+| 197 | On a quote whose tooling is customer funded with **Tooling payment: 50% with order, 50% at qualification** (or 100% up front), read the preview and the Word file. | The tooling sentence follows the payment terms, and a box near the top reads "Up-front payment required: $… for tooling, due with the order." The amount is the share of the **Molds** total the terms call for. | | |
+| 198 | On a quote where Pretium funds the tooling, read the letter. | One sentence: "Tooling: Pretium funds the tooling; there is no tooling charge to the customer." No up-front box, no customer split. | | |
+| 199 | On a quote whose tooling payment option has no sentence in the template (an Admin can add one to the value list to try this), open the card. | No tooling payment sentence is printed, and a warning to tick says the template has no sentence for that option. | | |
+| 200 | As Admin, set `offer_terms_url` to an https address, then open the card. | After "Pretium standard terms & conditions apply." the preview and the Word file show the link. Clear the setting: no link. An address that is not https is refused. | | |
+| 201 | Leave **Attention** empty and generate. | The letter has no **Attention** line at all. | | |
+
 ## FB-58, FB-59 and FB-63: flags, "Customer accepts several" and field definitions (2026-12-11)
 
 Added for the Dec 10 QuoteFlow sessions (N1210-20 to N1210-22, N1210-26; provisional). FB-58's flags are **off** until an Admin turns on `flagged_answers_enabled` (Bailey Schmitt agrees the list first). The glossary wording is a draft until Bailey Schmitt approves it.
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| 193 | (Admin turns `flagged_answers_enabled` on first.) Submit an intake with **Delivered or FOB: Delivered**, then open the quote's **Quoting** tab. | FB-58: an amber banner with a flag icon: "Delivered pricing requested: check the freight before quoting", and "Delivered or FOB: Delivered · The customer wants a delivered price…". The same banner shows at Final Review and on the offer letter card. A quote with **FOB Pretium plant** shows none. With the setting off, no quote shows a banner. | | |
-| 194 | On step 3, set **Packaging** to **Customer accepts several**. | FB-59: the note below becomes **Ways the customer will take it** (required), with "List the ways the customer will take it, for example bags or trays. Engineering will choose." Submitting without it is refused and names the field. | | |
-| 195 | Read the **Customer-specified resin** check box and its help. | FB-59: it reads "Customer-specified resin (the material, not its colour)"; the help says a stock resin with a colour mixed in is not customer specified. | | |
-| 196 | Open your user menu (your initials, top right). | FB-63: under **Help**: **Show field definitions** (ticked) and **Glossary**. | | |
-| 197 | On step 3, untick **Show field definitions**. | The grey help under each field goes; an **i** sits beside each label that had help. Required stars, missing-answer marks and amber notes stay. | | |
-| 198 | Tab to the **i** beside **Additive** and press Enter; then press Escape. | A box opens with the help and **More in the glossary**; Escape closes it and the **i** keeps the focus. | | |
-| 199 | Open it again and click **More in the glossary**. | The glossary opens in a new tab at **Additive**. The page says "Definitions are being reviewed; ask Bailey Schmitt if one is wrong." Typing in **Filter terms** narrows the list. | | |
-| 200 | Reload the page, then sign in on another device or browser. | The help stays hidden: the setting is saved for you, not for the browser. Tick it again in the menu or on **Email preferences**: the help is back. | | |
-| 201 | On **My quotes**, open the **i** on **My outcome capture rate**. | FB-63: the definition ends with **More in the glossary**, which opens **Outcome capture rate** (the share of proposals with an outcome recorded; the target is close to 100%). | | |
+| 202 | (Admin turns `flagged_answers_enabled` on first.) Submit an intake with **Delivered or FOB: Delivered**, then open the quote's **Quoting** tab. | FB-58: an amber banner with a flag icon: "Delivered pricing requested: check the freight before quoting", and "Delivered or FOB: Delivered · The customer wants a delivered price…". The same banner shows at Final Review and on the offer letter card. A quote with **FOB Pretium plant** shows none. With the setting off, no quote shows a banner. | | |
+| 203 | On step 3, set **Packaging** to **Customer accepts several**. | FB-59: the note below becomes **Ways the customer will take it** (required), with "List the ways the customer will take it, for example bags or trays. Engineering will choose." Submitting without it is refused and names the field. | | |
+| 204 | Read the **Customer-specified resin** check box and its help. | FB-59: it reads "Customer-specified resin (the material, not its colour)"; the help says a stock resin with a colour mixed in is not customer specified. | | |
+| 205 | Open your user menu (your initials, top right). | FB-63: under **Help**: **Show field definitions** (ticked) and **Glossary**. | | |
+| 206 | On step 3, untick **Show field definitions**. | The grey help under each field goes; an **i** sits beside each label that had help. Required stars, missing-answer marks and amber notes stay. | | |
+| 207 | Tab to the **i** beside **Additive** and press Enter; then press Escape. | A box opens with the help and **More in the glossary**; Escape closes it and the **i** keeps the focus. | | |
+| 208 | Open it again and click **More in the glossary**. | The glossary opens in a new tab at **Additive**. The page says "Definitions are being reviewed; ask Bailey Schmitt if one is wrong." Typing in **Filter terms** narrows the list. | | |
+| 209 | Reload the page, then sign in on another device or browser. | The help stays hidden: the setting is saved for you, not for the browser. Tick it again in the menu or on **Email preferences**: the help is back. | | |
+| 210 | On **My quotes**, open the **i** on **My outcome capture rate**. | FB-63: the definition ends with **More in the glossary**, which opens **Outcome capture rate** (the share of proposals with an outcome recorded; the target is close to 100%). | | |
 
 ## Sign-off
 

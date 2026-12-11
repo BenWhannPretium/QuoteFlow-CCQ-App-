@@ -561,6 +561,11 @@ export const quote = documented(
         "FB-24 (N17-03): the KAM's assumptions for a concept / innovation request (a class in intake_min_spec_exempt_classes; ≤ 1,000, required then). Shown to Engineering, Pricing and Final Review, and in the offer letter ({{conceptAssumptions}}). Null for any other class.",
         KAM,
       ),
+      customerContactName: c(
+        text('customer_contact_name'),
+        "FB-55 (N1210-10): who the offer is addressed to at the customer (≤ 120), entered by the KAM at intake and on the Commercial terms tab until Final Review advances; prefills the offer letter's Attention line. Never read from Salesforce. Copied by a re-quote.",
+        KAM,
+      ),
       // FB-24 (Ben's decision D4, provisional placement): the customer asks Pretium to hold stock for it.
       stockHoldRequested: c(
         boolean('stock_hold_requested'),
@@ -980,6 +985,10 @@ export const quote = documented(
         sql`(${t.heightMm} is null or ${t.heightMm} > 0) and (${t.widthOrDiameterMm} is null or ${t.widthOrDiameterMm} > 0) and (${t.depthMm} is null or ${t.depthMm} > 0) and (${t.gramWeightG} is null or ${t.gramWeightG} > 0)`,
       ),
       check('quote_rfp_link_https_check', sql`${t.rfpLink} is null or ${t.rfpLink} ~* '^https://'`),
+      check(
+        'quote_customer_contact_name_check',
+        sql`${t.customerContactName} is null or char_length(${t.customerContactName}) between 1 and 120`,
+      ),
       check(
         'quote_terms_exception_status_check',
         sql`${t.termsExceptionStatus} is null or ${inList(t.termsExceptionStatus, QUOTE_TERMS_EXCEPTION_STATUSES)}`,
@@ -1907,6 +1916,11 @@ export const pricingRecord = documented(
         text('payback_request_withdraw_reason'),
         'FB-21: why the request was withdrawn (200 characters at most).',
       ),
+      toolingMarkupPct: c(
+        numeric('tooling_markup_pct', { precision: 5, scale: 2, mode: 'number' }),
+        "FB-53 (N1210-06): Pricing's markup on customer-funded tooling for this version, 0 to 100 %. Blank = Engineering's noted markup (eng_review.tooling_markup_pct), else tooling_markup_default_pct (15). A percentage that drives the derived customer tooling price, not a price. Carried to the next version on a send-back." +
+          COMMERCIAL,
+      ),
     },
     (t) => [
       uniqueIndex('pricing_record_quote_version_uniq').on(t.quoteId, t.quoteVersion),
@@ -1917,6 +1931,10 @@ export const pricingRecord = documented(
           and (${t.paybackRequestWithdrawnAt} is null or ${t.paybackRequestedAt} is not null)
           and (${t.paybackRequestNote} is null or char_length(${t.paybackRequestNote}) <= 500)
           and (${t.paybackRequestWithdrawReason} is null or char_length(${t.paybackRequestWithdrawReason}) <= 200)`,
+      ),
+      check(
+        'pricing_record_tooling_markup_check',
+        sql`${t.toolingMarkupPct} is null or ${t.toolingMarkupPct} between 0 and 100`,
       ),
       check(
         'pricing_record_capital_readiness_check',

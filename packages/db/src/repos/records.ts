@@ -247,6 +247,8 @@ const PRICING_FIELDS = [
   'cerReference',
   'capitalNotes',
   'capitalPendingJustification',
+  // FB-53 (N1210-06): Pricing's tooling markup.
+  'toolingMarkupPct',
 ] as const;
 
 /** Insert or update the record of one quote version. Other versions are never touched. */

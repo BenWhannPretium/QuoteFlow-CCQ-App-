@@ -264,6 +264,8 @@ export const QuoteIntakeFacts = z.object({
   /** FB-34 (N1201-02, provisional): the end user and the distributor or filler (optional free text). */
   endUserName: z.string().nullable(),
   distributorOrFillerName: z.string().nullable(),
+  /** FB-55 (N1210-10): who the offer is addressed to (optional; prefills the letter's Attention). */
+  customerContactName: z.string().nullable().default(null),
   /** FB-49 (N1209-05): the customer is a distributor (the KAM's box, or a listed account). */
   customerIsDistributor: z.boolean().default(false),
   /**

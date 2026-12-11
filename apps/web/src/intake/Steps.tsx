@@ -382,6 +382,23 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             );
           })}
         </div>
+        {/* FB-55 (N1210-10): who the offer is addressed to; optional, never read from Salesforce. */}
+        <Field
+          id={fid('customer_contact_name')}
+          label="Customer contact"
+          help="Who the offer is addressed to. You can change it when you generate the letter."
+          className="sm:max-w-md"
+        >
+          <Input
+            id={fid('customer_contact_name')}
+            data-testid="intake-customer-contact-name"
+            aria-describedby={`${fid('customer_contact_name')}-help`}
+            maxLength={120}
+            autoComplete="off"
+            value={data.customerContactName ?? ''}
+            onChange={(e) => update({ customerContactName: nullIfBlank(e.target.value) })}
+          />
+        </Field>
       </Section>
 
       {/* FB-02 (F-017, D-012): Engineering picks the plant with this as input. */}
@@ -2969,6 +2986,7 @@ export function ReviewStep({
           : []),
         // FB-34 (N1201-02).
         ['End user', data.endUserName],
+        ['Customer contact', data.customerContactName],
         ['Distributor or filler', data.distributorOrFillerName],
         ['Ship / fill destination', formatAddress(data.shipTo)],
         ...(data.shipToOverrideReason

@@ -277,8 +277,11 @@ export function AdditionalApprovals({
   return (
     <section
       aria-label="Additional Final Review approvals"
-      className="grid gap-2 text-sm"
+      className="grid scroll-mt-32 gap-2 text-sm"
       data-testid="additional-approvals"
+      // FB-52 (N1210-03): Final Review's blocker and checklist link here.
+      id="additional-approvals"
+      tabIndex={-1}
     >
       <p className="font-medium">{items[0]!.ruleLabel}</p>
       <ol className="grid gap-1">
@@ -292,8 +295,15 @@ export function AdditionalApprovals({
               <span>
                 signed by {item.signedByName ?? 'someone'}, {absoluteTime(item.signedAt)}
               </span>
+            ) : item.canSign ? (
+              <span data-testid="signoff-yours">you can sign it off now</span>
             ) : (
-              <span className="text-muted-foreground">waiting</span>
+              // FB-52 (N1210-03): who is waited for, from the rule's config.
+              <span className="text-muted-foreground" data-testid="signoff-waiting">
+                {item.ready
+                  ? `waiting for ${item.signerRoles.join(' or ') || 'the named approver'} to sign off`
+                  : `${item.signerRoles.join(' or ') || 'the named approver'} signs off after the sign-off before it`}
+              </span>
             )}
             {item.canSign && (
               <Button

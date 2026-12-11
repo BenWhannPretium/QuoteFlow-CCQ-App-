@@ -144,7 +144,8 @@ test('T-026: the approver releases the offer with open terms and Legal checks (p
   await dialog.getByRole('radio', { name: 'Advance (release the offer)', exact: true }).check();
   await expect(dialog.getByText('Say why this decision was made.')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Record decision' }).click();
-  await expect(page).toHaveURL(/\/approvals/);
+  // FB-52 (N1210-04): the approver stays on the quote and reads what happens next.
+  await expect(page.getByTestId('after-decision')).toBeVisible();
 
   const quote = (await (
     await request.get(`/api/v1/quotes/${qn}`, { headers: as('approver') })

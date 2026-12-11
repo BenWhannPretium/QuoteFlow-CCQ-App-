@@ -64,3 +64,17 @@ export function closedText(
 export function lockedAfterText(stageLabel: string | null | undefined): string {
   return stageLabel ? `Locked after the ${stageLabel} decision` : 'Locked after a gate decision';
 }
+
+/**
+ * FB-52 (N1210-04, Dec 10): the locked Commercial terms tab says why and what to do, not
+ * only that it is read-only: "Locked because Final Review advanced on <date>; send it back to change it."
+ * No reopen control is offered: the send-back is the way, as before.
+ */
+export function lockedBecauseText(
+  stageLabel: string | null | undefined,
+  decidedOn: string | null | undefined,
+): string {
+  const what = stageLabel ?? 'a gate decision';
+  const when = decidedOn ? ` on ${decidedOn}` : '';
+  return `Locked because ${what} advanced${when}; send it back to change it.`;
+}

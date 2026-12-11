@@ -23,6 +23,7 @@ import {
   FLEXIBLE_PACK_OUT_FACT_KEY,
   freeTextCodes,
   packOutOtherNoteErrors,
+  markupText,
   freightPrefill,
   laborTotalPerLine,
   packMethodCountField,
@@ -166,7 +167,10 @@ function useCardSave(
 
 // ── Totals ───────────────────────────────────────────────────────────────────────────────────────
 
-/** The three totals and the customer tooling price ("+ n % markup" when one is noted). */
+/**
+ * The three totals and the customer tooling price. FB-53 (N1210-06): an item's price always says what
+ * markup was applied and where it came from ("+15 % markup (default)"); the quote's sum carries none.
+ */
 export function CostTotalsGrid({
   totals,
   testId,
@@ -189,8 +193,8 @@ export function CostTotalsGrid({
             id: 'tooling-price',
             label: 'Customer tooling price',
             value:
-              totals.markupNoted && (totals.markupPct ?? 0) > 0
-                ? `${usd(totals.customerToolingPriceUsd)} (+ ${totals.markupPct} % markup)`
+              'markupSource' in totals && totals.markupSource && totals.markupPct !== undefined
+                ? `${usd(totals.customerToolingPriceUsd)} · ${markupText(totals.markupPct, totals.markupSource)}`
                 : usd(totals.customerToolingPriceUsd),
           },
         ]}
@@ -446,9 +450,12 @@ export function CostLinesCard({
         : [],
     );
   const markupTyped = num(form.toolingMarkupPct ?? '');
+  const saved = review.costTotals;
   const live = costTotals(liveLines, defs, {
     notedPct: markupTyped !== null && Number.isFinite(markupTyped) ? markupTyped : null,
     defaultPct: defaultMarkupPct,
+    // FB-53: Pricing's markup wins; the server says when it applies.
+    pricingPct: saved?.markupSource === 'pricing' ? (saved.markupPct ?? null) : null,
   });
   const groupLines = review.costLines.filter((l) => l.group === group);
 
@@ -530,12 +537,8 @@ export function CostLinesCard({
             )}
           </Field>
           <Field
-            label="Markup on customer-funded tooling (%) — leave blank for none"
-            hint={
-              defaultMarkupPct > 0
-                ? `Blank uses the standard ${defaultMarkupPct} %.`
-                : 'Only when a markup is noted for this quote.'
-            }
+            label="Suggested markup (Pricing sets the final one) (%)"
+            hint={`Pricing sets the markup on the Quoting tab; theirs is used when set. Blank uses the default ${defaultMarkupPct} %.`}
             error={markupError}
           >
             {(id) => (

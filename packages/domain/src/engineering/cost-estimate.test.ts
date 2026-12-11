@@ -124,8 +124,8 @@ describe('FB-23 defaults and markup settings', () => {
     ).toThrow();
     expect(() => parseEngineeringCostDefaults([])).toThrow();
   });
-  it('markup default: 0 by D5, 0 to 100', () => {
-    expect(parseToolingMarkupDefaultPct(null)).toBe(0);
+  it('markup default: 15 (FB-53; was 0 by D5), 0 to 100', () => {
+    expect(parseToolingMarkupDefaultPct(null)).toBe(15);
     expect(parseToolingMarkupDefaultPct(15)).toBe(15);
     expect(() => parseToolingMarkupDefaultPct(-1)).toThrow(/tooling_markup_default_pct/);
     expect(() => parseToolingMarkupDefaultPct(100.01)).toThrow();
@@ -193,6 +193,7 @@ describe('FB-23 cost totals (exact cents, D5 markup)', () => {
       netCostUsd: 1_018_000.3,
       markupPct: 0,
       markupNoted: false,
+      markupSource: 'default',
       customerToolingPriceUsd: 259_000,
     });
   });

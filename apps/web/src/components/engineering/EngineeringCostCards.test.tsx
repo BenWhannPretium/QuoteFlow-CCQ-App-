@@ -15,6 +15,7 @@ const totals = {
   customerToolingPriceUsd: 297_850,
   markupPct: 15,
   markupNoted: true,
+  markupSource: 'pricing' as const,
 };
 const review = (over: Partial<EngineeringDetail['review']>) =>
   ({ moldLeadTime: null, costTotals: null, ...over }) as EngineeringDetail['review'];
@@ -42,7 +43,8 @@ describe('CostEstimateSummary (Final Review)', () => {
     expect(html).toContain('$259,000.00');
     expect(html).toContain('$12,000.00');
     expect(html).toContain('$271,000.00');
-    expect(html).toContain('$297,850.00 (+ 15 % markup)');
+    // FB-53 (N1210-06): the markup and where it came from.
+    expect(html).toContain('$297,850.00 · +15 % markup (set by Pricing)');
     expect(html).toContain('12 weeks');
   });
 
@@ -56,10 +58,22 @@ describe('CostEstimateSummary (Final Review)', () => {
 });
 
 describe('CostTotalsGrid', () => {
-  it('no markup noted: the price is customer funded, with no markup words (D5)', () => {
+  it('FB-53: the default markup is named as the default', () => {
+    const html = renderToStaticMarkup(
+      <CostTotalsGrid totals={{ ...totals, markupNoted: false, markupSource: 'default' }} />,
+    );
+    expect(html).toContain('$297,850.00 · +15 % markup (default)');
+  });
+
+  it('a quote-level sum (no markup fields): the price, with no markup words', () => {
     const html = renderToStaticMarkup(
       <CostTotalsGrid
-        totals={{ ...totals, markupPct: 0, markupNoted: false, customerToolingPriceUsd: 259_000 }}
+        totals={{
+          projectTotalUsd: 271_000,
+          customerFundedUsd: 259_000,
+          netCostUsd: 12_000,
+          customerToolingPriceUsd: 259_000,
+        }}
       />,
     );
     expect(html).not.toContain('markup');

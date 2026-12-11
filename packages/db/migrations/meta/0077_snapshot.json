@@ -1,5 +1,5 @@
 {
-  "id": "1871a92a-7ac2-4338-b978-ce195a107809",
+  "id": "d6974d70-86b9-47e8-a337-2095f88f2ac5",
   "prevId": "c55f2af8-fd5e-40f7-8826-4bfba9894dc7",
   "version": "7",
   "dialect": "postgresql",
@@ -5764,6 +5764,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tooling_markup_pct": {
+          "name": "tooling_markup_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5876,6 +5882,10 @@
         "pricing_record_payback_request_check": {
           "name": "pricing_record_payback_request_check",
           "value": "(\"pricing_record\".\"payback_requested_at\" is null) = (\"pricing_record\".\"payback_requested_by\" is null)\n          and (\"pricing_record\".\"payback_request_withdrawn_at\" is null) = (\"pricing_record\".\"payback_request_withdrawn_by\" is null)\n          and (\"pricing_record\".\"payback_request_withdrawn_at\" is null or \"pricing_record\".\"payback_requested_at\" is not null)\n          and (\"pricing_record\".\"payback_request_note\" is null or char_length(\"pricing_record\".\"payback_request_note\") <= 500)\n          and (\"pricing_record\".\"payback_request_withdraw_reason\" is null or char_length(\"pricing_record\".\"payback_request_withdraw_reason\") <= 200)"
+        },
+        "pricing_record_tooling_markup_check": {
+          "name": "pricing_record_tooling_markup_check",
+          "value": "\"pricing_record\".\"tooling_markup_pct\" is null or \"pricing_record\".\"tooling_markup_pct\" between 0 and 100"
         },
         "pricing_record_capital_readiness_check": {
           "name": "pricing_record_capital_readiness_check",
@@ -6369,6 +6379,12 @@
         },
         "concept_assumptions": {
           "name": "concept_assumptions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_contact_name": {
+          "name": "customer_contact_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -7347,6 +7363,10 @@
         "quote_rfp_link_https_check": {
           "name": "quote_rfp_link_https_check",
           "value": "\"quote\".\"rfp_link\" is null or \"quote\".\"rfp_link\" ~* '^https://'"
+        },
+        "quote_customer_contact_name_check": {
+          "name": "quote_customer_contact_name_check",
+          "value": "\"quote\".\"customer_contact_name\" is null or char_length(\"quote\".\"customer_contact_name\") between 1 and 120"
         },
         "quote_terms_exception_status_check": {
           "name": "quote_terms_exception_status_check",

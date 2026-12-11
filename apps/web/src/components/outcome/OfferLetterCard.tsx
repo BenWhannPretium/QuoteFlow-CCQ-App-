@@ -19,6 +19,7 @@ import {
   blockerFixText,
   blockerTab,
   formWarnings,
+  prefilledForm,
   problemLists,
   volumeText,
   type OfferLetterForm,
@@ -154,7 +155,8 @@ function Blockers({
 function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferLetterResponse }) {
   const qc = useQueryClient();
   const preview = data.preview!;
-  const [form, setForm] = useState<OfferLetterForm>({ attention: '', partNumbers: {} });
+  // FB-55 (N1210-10): starts from the quote's customer contact and the last letter's Part #s.
+  const [form, setForm] = useState<OfferLetterForm>(() => prefilledForm(data));
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [problem, setProblem] = useState<{
     message: string;
@@ -177,7 +179,7 @@ function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferL
       }),
     onSuccess: async (out) => {
       setProblem(null);
-      setForm({ attention: '', partNumbers: {} });
+      // The next letter starts from this one (the server's prefill says the same).
       setTicked(new Set());
       void qc.invalidateQueries({ queryKey: offerLetterQueryKey(quoteNumber) });
       void qc.invalidateQueries({ queryKey: timelineQueryKey(quoteNumber) });
@@ -244,7 +246,7 @@ function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferL
 
       <div className="grid content-start gap-1.5 sm:max-w-md">
         <label htmlFor="offer-attention" className="text-sm font-medium">
-          Attention
+          Attention (printed on the letter)
         </label>
         <Input
           id="offer-attention"
@@ -256,9 +258,20 @@ function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferL
         />
         <span id="offer-attention-hint" className="text-muted-foreground text-xs">
           The customer contact the letter is addressed to, e.g. &ldquo;Alex Buyer,
-          Procurement&rdquo;.
+          Procurement&rdquo;. Filled from the quote&rsquo;s customer contact when there is one. Left
+          blank, the letter has no Attention line.
         </span>
       </div>
+
+      {preview.upfrontNotice && (
+        <p
+          className="border-primary rounded-md border-2 px-3 py-2 text-sm font-semibold"
+          data-testid="offer-letter-upfront"
+        >
+          <span className="sr-only">Boxed near the top of the letter: </span>
+          {preview.upfrontNotice}
+        </p>
+      )}
 
       <div className="grid gap-2">
         <h3 className="text-sm font-medium">What the letter will print</h3>
@@ -274,7 +287,7 @@ function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferL
                   Item
                 </th>
                 <th scope="col" className="px-3 py-2 font-semibold">
-                  Part #
+                  Part # (printed on the letter)
                 </th>
                 <th scope="col" className="px-3 py-2 font-semibold">
                   Place of manufacture
@@ -356,6 +369,19 @@ function GenerateForm({ quoteNumber, data }: { quoteNumber: string; data: OfferL
             {preview.assumptions.map((a, i) => (
               <li key={i}>
                 {a.text}
+                {a.link && (
+                  <>
+                    {' '}
+                    <a
+                      href={a.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline underline-offset-2"
+                    >
+                      {a.link}
+                    </a>
+                  </>
+                )}
                 {a.points.length > 0 && (
                   <ul className="mt-1 list-[circle] pl-5">
                     {a.points.map((p, j) => (

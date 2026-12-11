@@ -58,6 +58,7 @@ export function intakeFactsDto(
     quoteVariantsNote: q.quoteVariantsNote,
     endUserName: q.endUserName,
     distributorOrFillerName: q.distributorOrFillerName,
+    customerContactName: q.customerContactName,
     customerIsDistributor: q.customerIsDistributor,
     channelConflictChecks,
     linerSpec: q.linerSpec,

@@ -9,6 +9,7 @@ import type {
 import type { DbOrTx } from '@ccq/db';
 import {
   getEngReview,
+  getPricingRecord,
   getSetting,
   listEngCostLines,
   listEngReviews,
@@ -216,17 +217,35 @@ export async function loadLikeItemMaxLength(db: DbOrTx): Promise<number> {
 export interface CostEstimateContext {
   defs: readonly CostLineDef[];
   defaultMarkupPct: number;
+  /**
+   * FB-53 (N1210-06): Pricing's tooling markup on the quote's current pricing record (null = not set, or no
+   * quote: Engineering's note, else the default). `effectiveToolingMarkup` picks between them.
+   */
+  pricingMarkupPct: number | null;
   /** pack_method code → its meta (countField), every entry, retired included. */
   packMethodMeta: ReadonlyMap<string, unknown>;
 }
 
-export async function loadCostEstimateContext(db: DbOrTx): Promise<CostEstimateContext> {
-  const [defs, defaultMarkupPct, methods] = await Promise.all([
+/**
+ * `quoteId`: the quote whose current pricing record holds Pricing's markup (FB-53). Without one (the
+ * pipeline export, which shows no customer tooling price) only Engineering's note and the default apply.
+ */
+export async function loadCostEstimateContext(
+  db: DbOrTx,
+  quoteId?: string,
+): Promise<CostEstimateContext> {
+  const [defs, defaultMarkupPct, methods, pricing] = await Promise.all([
     loadEngineeringCostLines(db),
     loadToolingMarkupDefaultPct(db),
     listValueList(db, 'pack_method', { activeOnly: false }),
+    quoteId ? getPricingRecord(db, quoteId) : Promise.resolve(undefined),
   ]);
-  return { defs, defaultMarkupPct, packMethodMeta: new Map(methods.map((m) => [m.code, m.meta])) };
+  return {
+    defs,
+    defaultMarkupPct,
+    pricingMarkupPct: pricing?.toolingMarkupPct ?? null,
+    packMethodMeta: new Map(methods.map((m) => [m.code, m.meta])),
+  };
 }
 
 type CostLineRow = Awaited<ReturnType<typeof listEngCostLines>>[number];
@@ -261,7 +280,11 @@ export function costEstimateView(
   const totals = costTotals(
     rows.map((r) => ({ lineKey: r.lineKey, amountUsd: r.amountUsd })),
     ctx.defs,
-    { notedPct: eng?.toolingMarkupPct ?? null, defaultPct: ctx.defaultMarkupPct },
+    {
+      notedPct: eng?.toolingMarkupPct ?? null,
+      defaultPct: ctx.defaultMarkupPct,
+      pricingPct: ctx.pricingMarkupPct,
+    },
   );
   const countField = eng?.packMethod
     ? packMethodCountField(ctx.packMethodMeta.get(eng.packMethod) ?? null)
@@ -709,7 +732,7 @@ export async function engineeringView(
     loadMachineTypeProcessMap(db),
     loadCapitalNeededAboveUsd(db),
     listEngCostLines(db, q.id),
-    loadCostEstimateContext(db),
+    loadCostEstimateContext(db, q.id),
     loadCapacitySignoffMinEvidence(db),
   ]);
   const people = await listUsersByIds(

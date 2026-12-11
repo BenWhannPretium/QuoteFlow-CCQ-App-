@@ -880,8 +880,9 @@ Price approval and capital readiness record (CR-25/26), one row per quote versio
 | `payback_request_withdrawn_at` | timestamp with time zone | yes |  |  | FB-21: when the open request was withdrawn (Finance is told to stop). | Pricing |
 | `payback_request_withdrawn_by` | uuid | yes |  | app_user.id | FB-21: who withdrew the request. | Pricing |
 | `payback_request_withdraw_reason` | text | yes |  |  | FB-21: why the request was withdrawn (200 characters at most). | Pricing |
+| `tooling_markup_pct` | numeric(5, 2) | yes |  |  | FB-53 (N1210-06): Pricing's markup on customer-funded tooling for this version, 0 to 100 %. Blank = Engineering's noted markup (eng_review.tooling_markup_pct), else tooling_markup_default_pct (15). A percentage that drives the derived customer tooling price, not a price. Carried to the next version on a send-back. Commercial tag: stripped for roles without quote.read.commercialFields (every role holds it since 2026-10-30). | Pricing |
 
-**Checks:** `pricing_record_payback_request_check`, `pricing_record_capital_readiness_check`, `pricing_record_cost_model_requirement_check`
+**Checks:** `pricing_record_payback_request_check`, `pricing_record_tooling_markup_check`, `pricing_record_capital_readiness_check`, `pricing_record_cost_model_requirement_check`
 
 **Indexes:** `pricing_record_quote_version_uniq`
 
@@ -971,6 +972,7 @@ The CCQ quote: the workflow record CCQ owns.
 | `packaging_notes` | text | yes |  |  | Packaging requirements. FB-19: mirrors item 1 (quote_item), written by the server at submit; new code reads quote_item. | KAM |
 | `request_class` | text | yes |  |  | value_list request_class code. | KAM |
 | `concept_assumptions` | text | yes |  |  | FB-24 (N17-03): the KAM's assumptions for a concept / innovation request (a class in intake_min_spec_exempt_classes; ≤ 1,000, required then). Shown to Engineering, Pricing and Final Review, and in the offer letter ({{conceptAssumptions}}). Null for any other class. | KAM |
+| `customer_contact_name` | text | yes |  |  | FB-55 (N1210-10): who the offer is addressed to at the customer (≤ 120), entered by the KAM at intake and on the Commercial terms tab until Final Review advances; prefills the offer letter's Attention line. Never read from Salesforce. Copied by a re-quote. | KAM |
 | `stock_hold_requested` | boolean | yes |  |  | FB-24 (D4, Faron Ipox): the customer wants Pretium to hold stock for it (an extra cost Pricing needs to know). true = yes, false = no, null = not known yet. Optional. | KAM |
 | `stock_hold_weeks` | integer | yes |  |  | FB-24 (D4): for how long (weeks, whole number 1-520) the customer wants stock held; only when stock_hold_requested is true. | KAM |
 | `stock_hold_note` | text | yes |  |  | FB-24 (D4): a note on the stocking agreement (≤ 300). | KAM |
@@ -1055,7 +1057,7 @@ The CCQ quote: the workflow record CCQ owns.
 | `sf_status_flagged_at` | timestamp with time zone | yes |  |  | When the SF sync set sf_status_flag. | CCQ (system) |
 | `requoted_from_quote_id` | uuid | yes |  | quote.id | FB-26 (N17-30): set on a linked re-quote: the expired quote it re-quotes (a new quote with its own record, pre-filled from the old intake, reviewed again). Set when the new quote is created (intake submit). Unique: one linked re-quote per quote. The old quote keeps what was quoted. | CCQ (system) |
 
-**Checks:** `quote_status_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_outcome_competitor_length_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
+**Checks:** `quote_status_check`, `quote_quote_number_format_check`, `quote_version_check`, `quote_priority_score_check`, `quote_dimensions_positive_check`, `quote_rfp_link_https_check`, `quote_customer_contact_name_check`, `quote_terms_exception_status_check`, `quote_terms_months_check`, `quote_terms_finalized_consistency_check`, `quote_decoration_print_colors_check`, `quote_stock_hold_weeks_check`, `quote_need_by_order_check`, `quote_closed_consistency_check`, `quote_closure_complete_check`, `quote_outcome_competitor_length_check`, `quote_sf_status_flag_check`, `quote_rework_resume_at_check`
 
 **Indexes:** `quote_requoted_from_quote_id_uidx`, `quote_stage_priority_idx`, `quote_kam_user_id_idx`, `quote_sf_opportunity_id_idx`, `quote_assigned_engineer_id_idx`, `quote_assigned_scheduler_id_idx`, `quote_region_idx`, `quote_quote_number_trgm_idx`, `quote_description_trgm_idx`, `quote_updated_at_idx`
 
