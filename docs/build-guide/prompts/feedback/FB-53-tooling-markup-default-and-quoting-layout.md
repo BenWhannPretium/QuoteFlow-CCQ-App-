@@ -1,0 +1,46 @@
+# FB-53 · Tooling markup: a default of 15 % that Pricing owns, shown on the Quoting tab; a stacked Quoting page
+
+> **Bundled (2026-12-10): this step is built in bundle D · Final Review and offer letter (FB-52, FB-53, FB-54, FB-55, in that order), in ONE draft PR on branch `claude/fb-52-55-final-review-offer`, ports 5501 · 3450 · 3451 · 4311, with ONE migration for the whole bundle.** Read `FB-52-to-63-bundles.md` after the ground rules. Where the lines below say "one draft PR", name a different branch or ports, or say "starts after another step has merged", the bundle file wins.
+
+**Run with:** Claude Code · **Opus 5.5** · **high** effort · **second of four in bundle D** · branch `claude/fb-52-55-final-review-offer`
+**Ports:** Postgres `5501` · `E2E_PORT=3450` `E2E_DEV_API_PORT=3451` `E2E_WEB_PORT=4311` · **Migration:** the bundle's one migration (your statements go after FB-52's).
+**Feedback items:** N1210-06, N1210-08 (`docs/build-guide/feedback/inputs/feedback-2026-12-10.md`) · **Tracker rows it follows:** FB-45 (budgetary capital from the cost lines), FB-21 and N1117-14 (the customer tooling price)
+
+---
+
+## Stop check
+1. Follow `docs/build-guide/prompts/feedback/FB-52-to-63-ground-rules.md` in full.
+2. **The ask** (Dec 10 Final Review walkthrough; paraphrased): the customer tooling price is the cost plus a markup that the old form took as about 15 %. Today an engineer types the markup, some quotes have none, and two six-month-old quotes missed it. Sales leaders want 15 % as the **default**. Bailey: the markup belongs in the **Quoting** section, under pricing, not typed by Engineering, and she will confirm 15 with the pricing lead's team. She also told the group the Quoting page layout is changing so the costing, payback and price-approval blocks **stack**.
+3. **Scope.** The default value, a Pricing-owned markup on the Quoting tab, a clear "default applied" note wherever the customer tooling price is shown, and the stacked layout. **Not** any change to how the cost lines are entered or to the budgetary capital estimate (FB-45), a new permission, a figure entered in QuoteFlow that Pricing's workbook owns (rule 5: no editing of pricing figures in CCQ; the markup is a percentage that drives a derived tooling figure the app already computes, which is why it is allowed here, and it is not a price), or the margins (waits on Pricing).
+4. **You own:** `packages/domain/src/engineering/cost-estimate.ts` (and its tests), the settings seeds (`tooling_markup_default_pct`), `packages/contracts/src/pricing.ts` and `eng-review.ts` (a field each), `apps/api/src/services/pricing.ts` and its route, `apps/web/src/components/pricing/QuotingTab.tsx` and `QuotingSteps.tsx`, `apps/web/src/components/engineering/EngineeringCostCards.tsx` and `EngineeringExtras.tsx` (the read-only cost view and the markup field's label), the bundle migration (your statements), the UAT script and quick-start lines, and the tests.
+
+## What the code does today (read 2026-12-10 at `ea0a6bd9`; verify before relying on it)
+- `eng_review.tooling_markup_pct` (numeric(5,2), 0 to 100, nullable; contract `toolingMarkupPct`) is typed on the Engineering tab's tooling and start-up card, "Markup on customer-funded tooling (%)", by the engineering lead or the assigned engineer. The customer tooling price is customer-funded tooling × (1 + markup / 100). **A blank markup falls back to the setting `tooling_markup_default_pct`, which is seeded 0** (`cost-estimate.ts` ~218, 347 to 355). The field is on the commercial-sensitivity list (`sensitivity.ts`).
+- The Quoting tab shows the cost lines read-only under "From engineering" (`CostEstimateReadOnly`, `CostTotalsGrid`). The customer tooling price carries "(+ n % markup)" only when a markup above 0 is **noted**, so a default of 0 prints nothing and a default of 15 would print nothing unless the suffix also covers the default.
+- The pricing record (one row per quote version) holds who approved the price and when, two notes and ERF references; it has no markup. Pricing edits with `quoting.edit` (Pricing, PricingLead). The pricing section locks when G3 advances.
+- Layout: the Quoting tab is one column of cards (`grid gap-6`). The card "Costing, payback and price approval" lays its three steps out three across from the `lg` breakpoint and stacked below it (`QuotingSteps.tsx`).
+
+## Build
+1. **The default.** Seed `tooling_markup_default_pct` at **15**, provisional, waiting on Bailey Schmitt (confirming with the pricing lead's team); description says the old form used about 15 % and that this is the figure applied when nobody enters one. Add a **guarded data migration** that changes an existing environment's row from 0 to 15 only where `approved_at` is null **and** the value is still the old seed 0 **and** no Admin edit is recorded (follow `0044_fb15_intake_fixes.sql`); an approved or edited row is left alone. **Say in the PR that this changes every unmarked quote's customer tooling price by 15 %**, which is Bailey's intent; list how many open quotes on the test site it would change (a count from a query, no names) so Ben can see it before the migration runs.
+2. **Pricing owns the markup.** Add a nullable `tooling_markup_pct` on the pricing record (Fabric-safe: `numeric(5,2)`), editable on the Quoting tab by `quoting.edit` while the pricing section is unlocked, audited, copied by a send-back's `carryForwardPricingRecord` (a new quote version keeps Pricing's figure unless the user clears it). **Effective markup = the pricing record's value, else the engineering value already stored, else the setting.** The Engineering field stays (existing quotes keep working, and Engineering may still note one) but its label says "Suggested markup (Pricing sets the final one)" and its help says what the Quoting tab does. Reading the effective value goes through one function in `cost-estimate.ts`, with a test for each of the three sources; nothing else computes it.
+3. **Show it.** On the Quoting tab and on Final Review, the customer tooling price always says what markup was applied and where it came from: "+15 % markup (default)", "+12 % markup (set by Pricing)", "+10 % markup (Engineering's note)". The Engineering tab's own total shows the same, so the two screens agree. **Finance sees no more than before**: the markup field and the new column go through the sensitivity registry and the read shapes, with the Finance role in the permission-matrix tests (ground rules).
+4. **Stack the Quoting page.** Make the three steps of "Costing, payback and price approval" stack at every width (one column, in order), and keep the cards below it as they are. Check 1366 × 768, 390 px and 320 px (no sideways scroll), light and dark, axe. Do not move content between cards in this step.
+5. **Old documents and letters.** The offer letter reads the piece price from the workbook and the customer tooling price from the cost lines: confirm in a test that a quote with a markup of 15 prints the marked-up tooling price in the letter and one with 0 does not.
+
+## Out of scope
+Gross and material margins (waits on Pricing), the floor and target price (FB-54), changing how the cost lines are entered, FB-45's budgetary capital, a price shown in QuoteFlow that the workbook does not hold.
+
+## Tests
+Unit (`cost-estimate.ts`): the effective markup from each of the three sources, a blank everywhere, 0 explicitly entered by Pricing (a real 0 beats the default), the maximum 100, rounding. Integration: the pricing route saves, audits and refuses a user without `quoting.edit` and a locked section; a send-back carries the value; the offer letter. Permission matrix: allowed and denied for every role in `ROLES`; Finance sees neither the markup nor the marked-up price anywhere it did not before. Migration (in the bundle test): the setting changed from the old seed only, an approved row and an Admin-edited row left alone, an empty database, a re-run; the new column on a populated pricing table. Playwright: Pricing sets a markup on the Quoting tab and Final Review shows the source label; the stacked layout at 390 px; light and dark; axe.
+
+## Questions to put to Bailey (draft them; send nothing)
+1. Is 15 % right for every customer and every tooling type, or should it vary (by customer, by amount)?
+2. Should Engineering still be able to suggest a markup, or should that field go?
+3. The sales leaders asked for gross, contribution and material margin together: which does the pricing lead want shown, and from which cells of the costing workbook?
+
+## Done when
+- [ ] `tooling_markup_default_pct` seeded 15, provisional; the migration moves only an unapproved, unedited 0 (a test); the PR says how many open quotes it affects
+- [ ] Pricing sets the markup on the Quoting tab; effective markup is pricing, then engineering, then the setting; the source is shown wherever the customer tooling price is
+- [ ] Finance and the other roles see what they saw before (matrix tests); the offer letter follows the effective markup (a test)
+- [ ] the Quoting steps stack at every width; axe clean at 1366 × 768, 390 px and 320 px
+- [ ] the bundle migration passes `pnpm release:upgrade-check` and its test; `pnpm db:dictionary` run; close-out file written (ground rules)
