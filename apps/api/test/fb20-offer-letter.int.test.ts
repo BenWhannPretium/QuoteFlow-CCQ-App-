@@ -10,7 +10,13 @@ import {
   type IntakeItemData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import { OFFER_LETTER_TEMPLATE_SEED, type Role } from '@ccq/domain';
+import {
+  HANDOFF_ROLES,
+  OFFER_LETTER_TEMPLATE_SEED,
+  ROLES,
+  holdsPermission,
+  type Role,
+} from '@ccq/domain';
 import {
   buildJunkWorkbook,
   buildOfferCostingWorkbook,
@@ -140,9 +146,13 @@ async function setSetting(key: string, value: unknown) {
 }
 
 /** Submitted, G1 advanced and every item engineered (plants per item), G2 decided: in Quoting. */
-async function inQuoting(n = 3, plants = ['AURORA', 'AURORA', 'BETHLEHEM']) {
+async function inQuoting(
+  n = 3,
+  plants = ['AURORA', 'AURORA', 'BETHLEHEM'],
+  extra: Partial<IntakeDraftData> = {},
+) {
   const draft = await as('KAM').post('/api/v1/quotes/drafts', {
-    data: { ...(await request(nextFree())), items: ITEMS(n) },
+    data: { ...(await request(nextFree())), ...extra, items: ITEMS(n) },
   });
   ok(draft, 201);
   const sub = await as('KAM').post(
@@ -772,6 +782,23 @@ describe('FB-23 (N18-03, N18-14, D5): the Molds row from Engineering, and the le
       .where(eq(schema.offerLetterItem.quoteId, quoteId));
     expect(line).toMatchObject({ moldCharge: '297850.0000', moldChargeSource: 'engineering' });
 
+    // FB-53 (N1210-06): Pricing's markup wins over Engineering's note; a 0 from Pricing prints the
+    // customer-funded total with no markup, and with neither the default (15 %) applies.
+    await db.db
+      .update(schema.pricingRecord)
+      .set({ toolingMarkupPct: 0 })
+      .where(eq(schema.pricingRecord.quoteId, quoteId));
+    expect((await view(qn)).preview!.items[0]!.moldCharge).toBe('$259,000.00');
+    await db.db
+      .update(schema.pricingRecord)
+      .set({ toolingMarkupPct: null })
+      .where(eq(schema.pricingRecord.quoteId, quoteId));
+    await db.db
+      .update(schema.engReview)
+      .set({ toolingMarkupPct: null })
+      .where(eq(schema.engReview.quoteItemId, items[0]!));
+    expect((await view(qn)).preview!.items[0]!.moldCharge).toBe('$297,850.00');
+
     // workbook_only (FB-20's rule): the same quote is refused again.
     await setSetting('offer_mold_charge_source', 'workbook_only');
     try {
@@ -782,4 +809,179 @@ describe('FB-23 (N18-03, N18-14, D5): the Molds row from Engineering, and the le
       await setSetting('offer_mold_charge_source', 'workbook_then_engineering');
     }
   }, 120_000);
+});
+
+describe('FB-55 (N1210-10 to N1210-14): contact, payment wording, up-front box, terms link', () => {
+  const termsSentence = 'Pretium standard terms & conditions apply.';
+  const setQuote = (quoteId: string, values: Partial<typeof schema.quote.$inferInsert>) =>
+    db.db.update(schema.quote).set(values).where(eq(schema.quote.id, quoteId));
+
+  it('the contact is entered at intake, edited on Commercial terms (audited), and locked after Final Review', async () => {
+    const { qn, quoteId } = await inQuoting(1, ['AURORA'], { customerContactName: ' Alex Buyer ' });
+    const stored = async () =>
+      (await db.db.select().from(schema.quote).where(eq(schema.quote.id, quoteId)))[0]!
+        .customerContactName;
+    expect(await stored()).toBe('Alex Buyer');
+    const detail = await as('KAM').get(`/api/v1/quotes/${qn}`);
+    expect(
+      detail.json<{ intakeFacts: { customerContactName: string } }>().intakeFacts
+        .customerContactName,
+    ).toBe('Alex Buyer');
+    // Commercial terms (terms.edit): saved and audited; "Terms checked" is not touched.
+    ok(
+      await as('KAM').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'Sam Purchasing' }),
+    );
+    expect(await stored()).toBe('Sam Purchasing');
+    const [audit] = await db.db
+      .select()
+      .from(schema.auditEvent)
+      .where(
+        and(
+          eq(schema.auditEvent.entity, 'quote'),
+          eq(schema.auditEvent.action, 'update'),
+          eq(schema.auditEvent.quoteId, quoteId),
+        ),
+      )
+      .orderBy(sql`${schema.auditEvent.at} desc`)
+      .limit(1);
+    expect(audit).toMatchObject({
+      action: 'update',
+      before: { customerContactName: 'Alex Buyer' },
+      after: { customerContactName: 'Sam Purchasing' },
+    });
+    // Every role in ROLES: allowed with terms.edit, denied otherwise (the hand-off roles cannot read a quote
+    // before the award: 403 or 404). Too long is refused.
+    for (const role of ROLES) {
+      const res = await as(role).put(`/api/v1/quotes/${qn}/terms`, {
+        customerContactName: `Contact for ${role}`,
+      });
+      if (holdsPermission({ roles: [role] }, 'terms.edit')) {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(200);
+        expect(await stored()).toBe(`Contact for ${role}`);
+      } else if (HANDOFF_ROLES.includes(role)) {
+        expect([403, 404], `${role}: ${res.body}`).toContain(res.statusCode);
+      } else {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(403);
+      }
+    }
+    ok(
+      await as('KAM').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'Sam Purchasing' }),
+    );
+    expect(
+      (await as('KAM').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'x'.repeat(121) }))
+        .statusCode,
+    ).toBe(400);
+    // After G4 the terms are locked, the contact with them.
+    await priced(qn, await buildOfferCostingWorkbook([{ piece: 0.1, mold: 30_000 }]));
+    await released(qn);
+    const locked = await as('KAM').put(`/api/v1/quotes/${qn}/terms`, {
+      customerContactName: 'Late',
+    });
+    expect(locked.statusCode, locked.body).toBeGreaterThanOrEqual(400);
+    expect(await stored()).toBe('Sam Purchasing');
+
+    // The generate form starts from the contact; with none, from the last letter; Part # from the last letter.
+    expect((await view(qn)).prefill).toEqual({ attention: 'Sam Purchasing', partNumbers: [] });
+    const [itemId] = await itemIds(quoteId);
+    ok(
+      await generate(qn, {
+        attention: 'Pat Receiving',
+        items: [{ itemId, partNumber: 'SB-55' }],
+        acknowledgedWarnings: ['wording_not_approved'],
+      }),
+      201,
+    );
+    await setQuote(quoteId, { customerContactName: null });
+    expect((await view(qn)).prefill).toEqual({
+      attention: 'Pat Receiving',
+      partNumbers: [{ itemId, itemNo: 1, partNumber: 'SB-55' }],
+    });
+  }, 180_000);
+
+  it('the tooling payment wording follows the terms; unset prints the old split; unknown prints nothing and warns', async () => {
+    const { qn, quoteId } = await inCustomerDecision({
+      n: 1,
+      prices: [{ piece: 0.1, mold: 30_000 }],
+    });
+    const tooling = async () =>
+      (await view(qn)).preview!.assumptions.filter(
+        (a) =>
+          a.text.startsWith('Tooling payment') ||
+          a.text.startsWith('Tooling:') ||
+          a.text.startsWith('The capital'),
+      );
+    // Pretium funds the tooling (the capital terms confirmed so): no customer split, one plain sentence.
+    expect((await tooling()).map((a) => a.text)).toEqual([
+      'Tooling: Pretium funds the tooling; there is no tooling charge to the customer.',
+    ]);
+    // Customer funded with no payment option recorded (an old quote): the split prints as before.
+    await setQuote(quoteId, { toolingFundingModel: 'CUSTOMER_FUNDED' });
+    expect(await tooling()).toEqual([
+      expect.objectContaining({
+        text: 'Tooling payment terms:',
+        points: expect.arrayContaining([expect.stringContaining('$25,000')]) as unknown,
+      }),
+    ]);
+    expect((await view(qn)).preview!.upfrontNotice).toBeNull();
+
+    // Customer funded, 50/50, amortized over 24 months (written directly: the terms are locked after G4).
+    await setQuote(quoteId, {
+      toolingFundingModel: 'CUSTOMER_FUNDED',
+      termsToolingPayment: 'SPLIT_50_50',
+      termsAmortized: true,
+      termsAmortizationMonths: 24,
+    });
+    const v = await view(qn);
+    expect((await tooling()).map((a) => a.text)).toEqual([
+      'Tooling payment terms: 50% of the tooling charge is due with the order and 50% at qualification.',
+      'The capital is amortized over 24 months.',
+    ]);
+    expect(v.preview!.upfrontNotice).toBe(
+      'Up-front payment required: $15,000.00 for tooling, due with the order.',
+    );
+    expect(v.warnings.map((w) => w.code)).not.toContain('tooling_terms_unmapped');
+
+    // A payment option the template has no sentence for: nothing printed, a warning to tick.
+    await setQuote(quoteId, { termsToolingPayment: 'QUARTERLY' });
+    const u = await view(qn);
+    // Nothing of the tooling payment is printed (the amortization sentence belongs to it).
+    expect(await tooling()).toEqual([]);
+    expect(u.warnings.map((w) => w.code)).toContain('tooling_terms_unmapped');
+    expect(u.canGenerate).toBe(true);
+    const unticked = await generate(qn, {
+      acknowledgedWarnings: ['wording_not_approved', 'no_part_number'],
+    });
+    expect(unticked.statusCode, unticked.body).toBe(409);
+    ok(
+      await generate(qn, {
+        acknowledgedWarnings: ['wording_not_approved', 'no_part_number', 'tooling_terms_unmapped'],
+      }),
+      201,
+    );
+  }, 180_000);
+
+  it('offer_terms_url: a link after the terms sentence when set, none when empty; Finance cannot read the letter', async () => {
+    const { qn } = await inCustomerDecision({ n: 1, prices: [{ piece: 0.1 }] });
+    const terms = async () =>
+      (await view(qn)).preview!.assumptions.find((a) => a.text === termsSentence);
+    expect(await terms()).toMatchObject({ link: null });
+    await setSetting('offer_terms_url', 'https://example.com/terms');
+    try {
+      expect(await terms()).toMatchObject({ link: 'https://example.com/terms' });
+      expect((await view(qn)).warnings.map((w) => w.code)).not.toContain('terms_link_unplaced');
+      // A template an Admin edited before FB-55 has no marked terms sentence: no link, and a warning.
+      await setSetting('offer_letter_template', {
+        ...OFFER_LETTER_TEMPLATE_SEED,
+        assumptions: OFFER_LETTER_TEMPLATE_SEED.assumptions.map(({ kind: _kind, ...a }) => a),
+      });
+      expect(await terms()).toMatchObject({ link: null });
+      expect((await view(qn)).warnings.map((w) => w.code)).toContain('terms_link_unplaced');
+    } finally {
+      await setSetting('offer_letter_template', OFFER_LETTER_TEMPLATE_SEED);
+      await setSetting('offer_terms_url', '');
+    }
+    expect(
+      (await as('Finance').get(`/api/v1/quotes/${qn}/offer-letter`)).statusCode,
+    ).toBeGreaterThanOrEqual(403);
+  }, 180_000);
 });

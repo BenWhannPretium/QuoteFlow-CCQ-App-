@@ -19,6 +19,8 @@ export interface LegalLineInput {
   nonstandardBox: boolean;
   /** `standard_payment_terms`. */
   standard: readonly string[];
+  /** FB-52 (N1210-02): `legal_review_stage`. Omitted = `FINAL_REVIEW`. */
+  stage?: CommercialDetail['legal']['stage'];
 }
 
 export interface LegalLine {
@@ -53,8 +55,13 @@ export function legalLine(input: LegalLineInput): LegalLine {
     answer,
   );
   if (reasons.length === 0) return { required: false, text: NO_LEGAL_TEXT };
-  return {
-    required: true,
-    text: `A Legal review applies: ${reasons.map((r) => legalTriggerReason(r, answer)).join('; ')}`,
-  };
+  const why = reasons.map((r) => legalTriggerReason(r, answer)).join('; ');
+  // FB-52 (N1210-02): Legal looks once the customer wants to proceed, so it is recorded at hand-off.
+  if (input.stage === 'COMMIT_HANDOFF') {
+    return {
+      required: true,
+      text: `A Legal review applies at Commit & Hand Off, once the customer wants to proceed: ${why}. It is recorded on the hand-off card`,
+    };
+  }
+  return { required: true, text: `A Legal review applies: ${why}` };
 }

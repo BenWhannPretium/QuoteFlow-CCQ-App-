@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PRICING_QUEUE_STAGE_KEY } from './queue';
+import { isMarkupPct } from '../engineering/cost-estimate';
 import { DomainError } from '../errors';
 import { lockedFor } from '../lead-review';
 import { sectionLock, type LockConfig } from '../locks';
@@ -190,6 +191,12 @@ export interface PricingRecordValues {
    * and show "no model on file". Every new version's record starts `required`.
    */
   costModelRequirement: CostModelRequirement;
+  /**
+   * FB-53 (N1210-06): Pricing's markup on customer-funded tooling, 0 to 100 % (null = not set: Engineering's
+   * note, else `tooling_markup_default_pct`). A percentage that drives the derived customer tooling price,
+   * not a price (CLAUDE.md rule 5).
+   */
+  toolingMarkupPct: number | null;
 }
 
 export const COST_MODEL_REQUIREMENTS = ['required', 'grandfathered'] as const;
@@ -209,17 +216,20 @@ export const EMPTY_PRICING_RECORD: PricingRecordValues = {
   capitalNotes: null,
   capitalPendingJustification: null,
   costModelRequirement: 'required',
+  toolingMarkupPct: null,
 };
 
 /**
- * What a new version's record starts from: the legacy ERF numbers and the CER reference (the same
- * deal in Apex). The approval, notes and capital status are recorded afresh.
+ * What a new version's record starts from: the legacy ERF numbers, the CER reference (the same
+ * deal in Apex) and (FB-53) Pricing's tooling markup, which Pricing may clear. The approval, notes and
+ * capital status are recorded afresh.
  */
 export function carryForwardPricingRecord(prior: PricingRecordValues | null): PricingRecordValues {
   return {
     ...EMPTY_PRICING_RECORD,
     erfRefs: [...(prior?.erfRefs ?? [])],
     cerReference: prior?.cerReference ?? null,
+    toolingMarkupPct: prior?.toolingMarkupPct ?? null,
   };
 }
 
@@ -284,6 +294,8 @@ export interface PricingRecordInput {
   approvedRangeNote?: string | null | undefined;
   erfRefs?: readonly string[] | undefined;
   costingCompleted?: boolean | undefined;
+  /** FB-53: Pricing's tooling markup, 0 to 100 % (two decimals); null clears it. */
+  toolingMarkupPct?: number | null | undefined;
 }
 
 export interface PricingRecordContext {
@@ -410,6 +422,19 @@ export function planPricingRecord(
     next.approvedRangeNote = clean(input.approvedRangeNote);
   if (input.erfRefs !== undefined)
     next.erfRefs = normalizeRefs('erf', input.erfRefs, ctx.formats, errors);
+
+  if (input.toolingMarkupPct !== undefined) {
+    if (input.toolingMarkupPct !== null && !isMarkupPct(input.toolingMarkupPct)) {
+      errors.push(
+        new DomainError(
+          'INVALID_VALUE',
+          'Enter the markup from 0 to 100 % (two decimals), or leave it blank for the default',
+          'toolingMarkupPct',
+        ),
+      );
+    }
+    next.toolingMarkupPct = input.toolingMarkupPct;
+  }
 
   if (input.costingCompleted !== undefined && input.costingCompleted !== current.costingCompleted) {
     // FB-07 (F-032, D-001): costing is the costing model. Attesting it needs a current one on file,

@@ -38,6 +38,7 @@ import { timelineQueryKey } from '../Overrides';
 import { SalesforceLink } from '../SalesforceLink';
 import { CsrAssignment, NpiAcceptance, npiAssignmentOn } from './HandoffAssignments';
 import { HandoffCer } from './HandoffCer';
+import { HandoffLegal } from './HandoffLegal';
 import { PromiseDate } from './PromiseDate';
 import { StartRequote } from './Requote';
 
@@ -422,6 +423,8 @@ function HandoffEditor({ quote, autoFocus }: { quote: QuoteDetail; autoFocus: bo
         <PromiseDate quote={quote} />
         {/* FB-26 (N17-32): the CER tool and template links, and the CER proof. */}
         <HandoffCer quote={quote} />
+        {/* FB-52 (N1210-02): the Legal review, when it is recorded at Commit & Hand Off. */}
+        {quote.stageKey === 'COMMIT_HANDOFF' && <HandoffLegal quote={quote} />}
         {!editable ? (
           <KeyValueGrid
             items={[

@@ -260,7 +260,10 @@ describe('FB-23: cost lines, labor and pack-out per item on a three-item quote',
       customerFundedUsd: 43_000,
       netCostUsd: 900.25,
       markupNoted: false,
-      customerToolingPriceUsd: 43_000, // no markup noted: equals customer funded (D5)
+      // FB-53 (N1210-06): no markup entered, so the default applies (15 %, was 0: D5).
+      markupPct: 15,
+      markupSource: 'default',
+      customerToolingPriceUsd: 49_450,
     });
     expect(r2.costLines.find((l) => l.lineKey === 'freight')?.quantity).toBe(4);
     expect(eng.items[2]!.review.costTotals).toBeNull();
@@ -270,7 +273,8 @@ describe('FB-23: cost lines, labor and pack-out per item on a three-item quote',
       projectTotalUsd: 1_314_900.25,
       customerFundedUsd: 302_000,
       netCostUsd: 1_012_900.25,
-      customerToolingPriceUsd: 340_850,
+      // FB-53: 297,850 (item 1, 15 % noted) + 49,450 (item 2, the 15 % default).
+      customerToolingPriceUsd: 347_300,
     });
     expect(eng.returnableDunnage).toBe(true);
     // FB-45 (N1208-01): the cost lines now make the budgetary capital estimate (the project total, seed).

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { capitalComparable, capitalForm, recordComparable, splitRefs } from './quoting-forms';
+import {
+  capitalComparable,
+  capitalForm,
+  markupBody,
+  markupComparable,
+  markupError,
+  recordComparable,
+  splitRefs,
+} from './quoting-forms';
 
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -39,6 +47,21 @@ describe('capitalComparable', () => {
   });
 });
 
+describe('FB-53: the tooling markup field', () => {
+  it('"12.50" and "12.5" are the same; blank clears; the range and decimals are checked', () => {
+    expect(markupComparable(' 12.50 ')).toBe('12.5');
+    expect(markupComparable('')).toBe('');
+    expect(markupBody('')).toBeNull();
+    expect(markupBody('0')).toBe(0);
+    expect(markupError('15')).toBeNull();
+    expect(markupError('100')).toBeNull();
+    expect(markupError('100.5')).toMatch(/0 to 100/);
+    expect(markupError('-1')).toMatch(/0 to 100/);
+    expect(markupError('1.234')).toMatch(/two decimals/);
+    expect(markupError('abc')).toMatch(/0 to 100/);
+  });
+});
+
 describe('recordComparable', () => {
   const stored = {
     approvedBy: 'user-1',
@@ -47,6 +70,7 @@ describe('recordComparable', () => {
     approvedRangeNote: '',
     erfRefs: 'ERF-1, ERF-2',
     costingCompleted: true,
+    toolingMarkupPct: '12.5',
   };
 
   it('spaces and the way references are separated are not a change', () => {

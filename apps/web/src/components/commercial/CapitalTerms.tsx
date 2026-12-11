@@ -72,6 +72,15 @@ function formFrom(v: CapitalTermsView): Form {
  * FB-25: the DOM id of a capital term's field (release blockers link to it). FB-41 (N1204-07): the same ids
  * on the Commercial terms tab, where the one Commercial-terms blocker line lands.
  */
+/**
+ * FB-52 (N1210-01, Dec 10): at Final Review nothing has gone to the customer,
+ * so no agreement can be "in place". The stored column keeps its name (`terms_agreement_in_place`); the
+ * question is now the agreement Pretium intends to propose. Screen text, not config (the app holds no
+ * label config for the capital terms).
+ */
+export const PROPOSED_AGREEMENT_HINT =
+  'Nothing has been shown to the customer yet; record the agreement you intend to propose.';
+
 export const capitalTermFieldId = (term: string) => `capital-term-${term}`;
 
 /** FB-41 (N1204-07): the "Confirm capital terms" button, where the blocker line lands once every term is in. */
@@ -124,7 +133,8 @@ export function useCapitalTermItems(
     },
     {
       id: 'cap-agreement',
-      label: named('agreement', 'Agreement in place'),
+      // FB-52 (N1210-01): nothing has been shown to the customer yet, so the agreement is proposed.
+      label: named('agreement', 'Proposed agreement'),
       value: v.agreementInPlace
         ? `Yes, ${months(v.agreementMonths) ?? 'duration not given'}`
         : yesNo(v.agreementInPlace),
@@ -433,9 +443,10 @@ function CapitalTermsForm({
           data-field-anchor=""
         >
           <Field
-            label="Agreement in place"
+            label="Proposed agreement"
             required={req('agreement')}
             error={errorFor(errors, 'termsAgreementInPlace')}
+            hint={PROPOSED_AGREEMENT_HINT}
           >
             {(id) => (
               <NativeSelect
@@ -454,7 +465,7 @@ function CapitalTermsForm({
         </div>
         {form.termsAgreementInPlace === 'yes' && (
           <Field
-            label="Agreement duration (months)"
+            label="Proposed agreement duration (months)"
             error={errorFor(errors, 'termsAgreementMonths')}
           >
             {(id) => (

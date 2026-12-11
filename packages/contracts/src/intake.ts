@@ -288,6 +288,11 @@ const draftDataOf = (kinds: FieldKinds) =>
      * written to Salesforce.
      */
     endUserName: text(2000),
+    /**
+     * FB-55 (N1210-10): who the offer is addressed to at the customer (optional, ≤ 120). Prefills the offer
+     * letter's Attention line. Never read from Salesforce.
+     */
+    customerContactName: text(120),
     distributorOrFillerName: text(2000),
     /**
      * FB-49 (N1209-05, provisional): "The customer is a distributor". While true the end user is

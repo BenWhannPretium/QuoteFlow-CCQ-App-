@@ -3,6 +3,7 @@ import { passThroughEligible, type PassThroughSetting } from './pass-through';
 import {
   legalReviewReasons,
   termsExceptionOpen,
+  type LegalReviewStage,
   type LegalReviewTriggers,
   type LegalToolingCommitmentAnswer,
 } from './terms';
@@ -26,6 +27,11 @@ export interface DerivedFieldSettings {
    * that triggers the Legal review. Omitted = the seed (`yes`, as before FB-41).
    */
   legalToolingCommitmentAnswer?: LegalToolingCommitmentAnswer;
+  /**
+   * FB-52 (N1210-02): `app_setting.legal_review_stage`, where the Legal review is recorded. Omitted =
+   * `FINAL_REVIEW`, the rule before FB-52.
+   */
+  legalReviewStage?: LegalReviewStage;
   passThrough: PassThroughSetting;
   /** FB-01 (F-069): `app_setting.g4_required_checks`, the checks that block G4 Advance. */
   g4RequiredChecks: readonly G4Check[];
@@ -58,6 +64,7 @@ export function derivedDecisionFields(
 ): {
   legal_review_required: boolean;
   legal_review_reasons: string[];
+  handoff_legal_review_required: boolean;
   pass_through_eligible: boolean;
   g4_terms_check_required: boolean;
   g4_legal_review_check_required: boolean;
@@ -82,14 +89,22 @@ export function derivedDecisionFields(
     },
     settings.legalToolingCommitmentAnswer,
   );
+  // FB-52 (N1210-02): with the Legal review at Commit & Hand Off, G4 never checks it (a stored
+  // `g4_required_checks` that lists `legal_review` is ignored) and G6 Advance needs it when a trigger applies
+  // to the terms as they stand (the final terms, at hand-off).
+  const atHandoff = settings.legalReviewStage === 'COMMIT_HANDOFF';
+  const g4Checks = atHandoff
+    ? settings.g4RequiredChecks.filter((c) => c !== 'legal_review')
+    : settings.g4RequiredChecks;
   return {
     legal_review_required: reasons.length > 0,
     legal_review_reasons: reasons,
+    handoff_legal_review_required: atHandoff && reasons.length > 0,
     pass_through_eligible: passThroughEligible(
       settings.passThrough,
       fields.est_annual_revenue as number | null | undefined,
     ),
-    ...g4CheckFields(settings.g4RequiredChecks),
+    ...g4CheckFields(g4Checks),
     // FB-08 (T-007): a pending or rejected payment-terms exception keeps G4 Advance closed.
     terms_exception_open: termsExceptionOpen(
       fields.terms_exception_status as string | null | undefined,

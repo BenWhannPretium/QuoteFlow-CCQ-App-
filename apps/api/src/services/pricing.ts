@@ -154,6 +154,7 @@ const TIMELINE_FIELDS: Record<keyof PricingRecordValues, string | null> = {
   capitalNotes: 'capital notes',
   capitalPendingJustification: 'pending-capital justification',
   costModelRequirement: null,
+  toolingMarkupPct: 'tooling markup',
 };
 
 /**
@@ -636,6 +637,7 @@ export class PricingService {
           approvedRangeNote: body.approvedRangeNote,
           erfRefs: body.erfRefs,
           costingCompleted: body.costingCompleted,
+          toolingMarkupPct: body.toolingMarkupPct,
         },
         {
           formats,

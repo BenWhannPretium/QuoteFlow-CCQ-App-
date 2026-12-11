@@ -42,7 +42,8 @@ test.describe('N1203-01: the Legal review (Legal a warning, the seed)', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: 'Advance (release the offer)', exact: true }).check();
     await dialog.getByRole('button', { name: 'Record decision' }).click();
-    await expect(page).toHaveURL(/\/approvals/);
+    // FB-52 (N1210-04): the approver stays on the quote and reads what happens next.
+    await expect(page.getByTestId('after-decision')).toBeVisible();
     const quote = (await (
       await request.get(`/api/v1/quotes/${qn}`, { headers: as('approver') })
     ).json()) as { stageKey: string };

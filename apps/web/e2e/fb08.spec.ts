@@ -139,7 +139,7 @@ test('FB-08: non-standard terms are approved by the pricing lead; the approver c
   await capital
     .getByRole('combobox', { name: 'Amortized (required)', exact: true })
     .selectOption('no');
-  await capital.getByLabel('Agreement in place').selectOption('yes');
+  await capital.getByLabel('Proposed agreement').selectOption('yes');
   await capital.getByLabel('Agreement duration (months)').fill('60');
   await capital
     .getByLabel('Minimum supply / shortfall terms')
@@ -159,7 +159,8 @@ test('FB-08: non-standard terms are approved by the pricing lead; the approver c
     .getByRole('radio', { name: 'Advance (release the offer)', exact: true })
     .check();
   await page.getByRole('dialog').getByRole('button', { name: 'Record decision' }).click();
-  await expect(page).toHaveURL(/\/approvals/);
+  // FB-52 (N1210-04): the approver stays on the quote and reads what happens next.
+  await expect(page.getByTestId('after-decision')).toBeVisible();
   await approverContext.close();
 
   // 4. Locked after G4 Approve.

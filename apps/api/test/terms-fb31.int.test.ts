@@ -658,6 +658,72 @@ describe('N19-08: funding', () => {
     ok(await decide(qn, 'G4', { outcomeKey: 'approve' }, 'Approver'), 201);
   });
 
+  it('FB-52 (N1210-03): reproduces the Finance-review wait: the AMORTIZED code, a Leadership sign-off, gone once signed', async () => {
+    const qn = await inFinalReview();
+    // Customer funded with amortized terms does not trigger it: the trigger is the AMORTIZED code.
+    ok(
+      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, {
+        toolingFundingModel: 'CUSTOMER_FUNDED',
+      }),
+    );
+    ok(
+      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+        termsMoldOwnership: 'CUSTOMER',
+        termsAmortized: true,
+        termsAmortizationMonths: 36,
+        termsMinSupply: 'None',
+        termsAgreementInPlace: false,
+        finalized: true,
+      }),
+    );
+    expect(
+      detail(await as('Leadership').get(`/api/v1/quotes/${qn}`)).commercial.additionalApprovals,
+    ).toEqual([]);
+    ok(
+      await as('EngLead').put(`/api/v1/quotes/${qn}/terms/engineering`, {
+        toolingFundingModel: 'AMORTIZED',
+      }),
+    );
+    // The capital terms confirmed: confirming does not give the sign-off.
+    ok(
+      await as('Approver').put(`/api/v1/quotes/${qn}/terms/capital`, {
+        termsMoldOwnership: 'PRETIUM',
+        termsAmortized: true,
+        termsAmortizationMonths: 36,
+        termsMinSupply: 'None',
+        termsAgreementInPlace: false,
+        finalized: true,
+      }),
+    );
+    await answerToolingCommitment(app, qn);
+    // Opened by the sales leader, Leadership and the approver: the same wait, named; only Leadership signs.
+    for (const [role, canSign] of [
+      ['SalesLeader', false],
+      ['Leadership', true],
+      ['Approver', false],
+    ] as [Role, boolean][]) {
+      const extra = detail(await as(role).get(`/api/v1/quotes/${qn}`)).commercial
+        .additionalApprovals;
+      expect(
+        extra.map((a) => [a.ruleKey, a.signedAt, a.canSign, a.signerRoles, a.ready]),
+        role,
+      ).toEqual([['amortized_finance_review', null, canSign, ['Leadership'], true]]);
+    }
+    ok(
+      await as('Leadership').post(`/api/v1/quotes/${qn}/final-review/signoffs`, {
+        ruleKey: 'amortized_finance_review',
+        signoffKey: 'finance_review',
+      }),
+    );
+    // Signed: the line reads as signed for everyone, and G4 no longer waits on it.
+    for (const role of ['SalesLeader', 'Approver'] as Role[]) {
+      const [a] = detail(await as(role).get(`/api/v1/quotes/${qn}`)).commercial.additionalApprovals;
+      expect(a!.signedAt, role).not.toBeNull();
+      expect(a!.canSign, role).toBe(false);
+    }
+    ok(await decide(qn, 'G4', { outcomeKey: 'approve' }, 'Approver'), 201);
+  });
+
   it('lump sum and Pretium funded need no extra sign-off', async () => {
     const qn = await inFinalReview();
     for (const code of ['CUSTOMER_FUNDED', 'COMPANY_FUNDED']) {

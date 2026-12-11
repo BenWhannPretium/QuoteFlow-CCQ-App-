@@ -918,7 +918,8 @@ describe('G3 Submit to Final Review', () => {
 
   it('Rework goes back to Engineering, bumps the version and keeps the prior record as history', async () => {
     const qn = await inQuoting();
-    await approve(qn);
+    // FB-53 (N1210-06): Pricing's tooling markup is carried to the next version.
+    await approve(qn, { toolingMarkupPct: 12.5 });
     await putCapital(qn, { capitalReadiness: 'not_required', cerReference: 'CER-5' });
     const [v1] = await records(qn);
     expect((await decide(qn, 'G3', { outcomeKey: 'rework' }, 'PricingLead')).statusCode).toBe(422);
@@ -958,6 +959,7 @@ describe('G3 Submit to Final Review', () => {
       capitalReadiness: 'not_required',
       cerReference: 'CER-5',
       pricingRefs: { erf: [SECRETS.erf] },
+      toolingMarkupPct: 12.5,
     });
 
     const quoting = (await detail(qn)).dto.quoting;

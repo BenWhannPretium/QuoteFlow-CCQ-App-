@@ -21,6 +21,7 @@ import {
   listAttachments,
   listCostingChoices,
   listGateDecisions,
+  listOfferLetterItems,
   listOfferLetters,
   listQuoteItems,
   listUsersByIds,
@@ -47,6 +48,7 @@ import {
   parseOfferLetterTemplate,
   parseOfferLetterWordingApproved,
   parseOfferMoldChargeSource,
+  parseOfferTermsUrl,
   proposalCalendarDate,
   readKeepsOfferLetter,
   renderFolderTemplate,
@@ -210,6 +212,7 @@ export class OfferLetterService {
       rawApproved,
       rawBlock,
       rawMoldSource,
+      rawTermsUrl,
       reviews,
       costRows,
       costCtx,
@@ -241,9 +244,11 @@ export class OfferLetterService {
       getSetting(tx, 'offer_letter_block_if_costing_changed'),
       // FB-23 (N18-03, N18-14, D5): the lead time and the customer tooling price, per item.
       getSetting(tx, 'offer_mold_charge_source'),
+      // FB-55 (N1210-14): the terms and conditions link.
+      getSetting(tx, 'offer_terms_url'),
       listEngReviews(tx, q.id),
       listEngCostLines(tx, q.id),
-      loadCostEstimateContext(tx),
+      loadCostEstimateContext(tx, q.id),
     ]);
     const valueLists = new Map<string, { code: string; label: string; meta: unknown }[]>(lists);
     const labelOf = (list: string, code: string | null | undefined) =>
@@ -295,6 +300,7 @@ export class OfferLetterService {
         () => parseOfferMoldChargeSource(rawMoldSource),
         OFFER_MOLD_CHARGE_SOURCE_SEED,
       ),
+      termsUrl: safe(() => parseOfferTermsUrl(rawTermsUrl), null),
     };
 
     // Items, with the facts the Specifications table shows (the item row; else the quote's mirror).
@@ -410,6 +416,11 @@ export class OfferLetterService {
       customerName: row.customerName,
       kamName: row.kamName,
       toolingFundingModel: q.toolingFundingModel,
+      // FB-55 (N1210-11): the tooling payment terms Final Review recorded (codes; the wording is config).
+      toolingPayment: q.termsToolingPayment,
+      amortized: q.termsAmortized,
+      amortizationMonths: q.termsAmortizationMonths,
+      milestoneNote: q.termsMilestoneNote,
       termLabels: {
         paymentTerms:
           q.termsPaymentTermsCode === 'OTHER' || q.requestedPaymentTerms === 'OTHER'
@@ -448,6 +459,31 @@ export class OfferLetterService {
       r.canGenerate = false;
     }
     return r;
+  }
+
+  /**
+   * FB-55 (N1210-10): the generate form's starting values. Attention: the quote's customer contact, else the
+   * last letter's. Part #: each item's from the last letter (by the quote item, else by item number).
+   */
+  private static async prefill(
+    tx: Tx,
+    quoteId: string,
+    contact: string | null,
+    facts: OfferFacts,
+  ): Promise<OfferLetterResponse['prefill']> {
+    const [last] = await listOfferLetters(tx, quoteId);
+    const lines = last ? await listOfferLetterItems(tx, last.id) : [];
+    const partNumbers = facts.items.flatMap((item) => {
+      const line =
+        (item.id ? lines.find((l) => l.quoteItemId === item.id) : undefined) ??
+        (item.id ? undefined : lines.find((l) => l.itemNo === item.itemNo));
+      const partNumber = line?.partNumber?.trim();
+      return partNumber ? [{ itemId: item.id, itemNo: item.itemNo, partNumber }] : [];
+    });
+    return {
+      attention: contact?.trim() || last?.attention?.trim() || null,
+      partNumbers,
+    };
   }
 
   private static async letters(tx: Tx, quoteId: string, quoteVersion: number) {
@@ -497,6 +533,8 @@ export class OfferLetterService {
           validUntil: m.header.validUntilText,
           labels: m.pricing.labels,
           assumptions: m.assumptions.items,
+          // The amount is a commercial figure: shown only when the summary may be (FB-14 setting).
+          upfrontNotice: facts.summaryVisible ? m.upfrontNotice : null,
           items: facts.items.map((i, idx) => {
             const p = prices.find((x) => x.itemNo === i.itemNo)!;
             return {
@@ -536,6 +574,12 @@ export class OfferLetterService {
             }
           : null,
         preview,
+        prefill: await OfferLetterService.prefill(
+          tx,
+          row.quote.id,
+          row.quote.customerContactName,
+          facts,
+        ),
         letters: await OfferLetterService.letters(tx, row.quote.id, row.quote.version),
       };
     });

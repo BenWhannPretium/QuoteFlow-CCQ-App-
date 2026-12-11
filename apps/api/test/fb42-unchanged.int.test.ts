@@ -41,7 +41,16 @@ const ADDED_BY_FB42 = new Set([
   'pcrLabel',
   // FB-51 (N1209-06): the resin blend rows in the intake facts.
   'resinBlend',
+  // FB-52 (N1210-02): where the Legal review is recorded, and whether the viewer may record it at hand-off.
+  'stage',
+  'canRecordAtHandoff',
+  // FB-53 (N1210-06): where the tooling markup came from (Pricing's markup: PRICING_RECORD_ADDED below).
+  'markupSource',
+  // FB-55 (N1210-10): the customer contact in the intake facts.
+  'customerContactName',
 ]);
+/** FB-53 (N1210-06): Pricing's tooling markup, new on the pricing record only (Engineering's is not new). */
+const PRICING_RECORD_ADDED = new Set(['toolingMarkupPct']);
 /** FB-48 (N1209-01, N1209-03): two product facts added to the Engineering tab, set aside likewise. */
 const FACTS_ADDED_BY_FB48 = new Set(['color_added', 'like_item']);
 const ROLES_READ: Role[] = ['PricingLead', 'KAM'];
@@ -88,7 +97,20 @@ function normalize(body: unknown): unknown {
         ? Object.fromEntries(
             Object.entries(v)
               .filter(([k]) => !ADDED_BY_FB42.has(k))
-              .map(([k, c]) => [k, k === 'storedName' ? '<stored>' : drop(c)]),
+              .map(([k, c]) => [
+                k,
+                k === 'storedName'
+                  ? '<stored>'
+                  : k === 'pricingRecord' && c && typeof c === 'object'
+                    ? drop(
+                        Object.fromEntries(
+                          Object.entries(c as Record<string, unknown>).filter(
+                            ([p]) => !PRICING_RECORD_ADDED.has(p),
+                          ),
+                        ),
+                      )
+                    : drop(c),
+              ]),
           )
         : v;
   return drop(masked);
@@ -219,6 +241,11 @@ beforeAll(async () => {
   await app.ready();
   await db.db.execute(
     sql`update value_list set active = true where list_key = 'color_type' and code = 'NATURAL'`,
+  );
+  // FB-53 (N1210-06): the tooling markup default moved from 0 to 15 on purpose; this file compares the
+  // bodies with the default the baseline was written with.
+  await db.db.execute(
+    sql`update app_setting set value = '0'::jsonb where key = 'tooling_markup_default_pct'`,
   );
   const rows = await db.db.execute<{ id: string }>(sql`
     select s.sf_opportunity_id as id from sf_opportunity_snapshot s

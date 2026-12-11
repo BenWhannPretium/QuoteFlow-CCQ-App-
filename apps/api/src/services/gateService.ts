@@ -931,6 +931,7 @@ function pricingEvidence(state: QuoteState): PricingRecordValues | null {
     capitalPendingJustification: text('capital_pending_justification'),
     costModelRequirement:
       r.cost_model_requirement === 'grandfathered' ? 'grandfathered' : 'required',
+    toolingMarkupPct: typeof r.tooling_markup_pct === 'number' ? r.tooling_markup_pct : null,
   };
 }
 

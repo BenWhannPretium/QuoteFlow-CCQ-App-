@@ -64,6 +64,14 @@ const { handoff: _h, ...FB24_PLACES } = ATTACHMENT_KINDS_BY_PLACE;
 const seed = buildHybridConfig();
 const seedOutcome = (gate: string, key: string) =>
   seed.outcomes.find((o) => o.gateKey === gate && o.key === key)!;
+/**
+ * G6 Advance as FB-26 left it: today's seed without the Legal review entry FB-52 adds afterwards
+ * (migration 0077, checked in fb52-55-migration.int.test.ts).
+ */
+const fb26G6Advance = () =>
+  seedOutcome('G6', 'advance').requiredFields.filter(
+    (r) => !JSON.stringify(r).includes('handoff_legal_review_required'),
+  );
 
 /** Before FB-26: no new settings or grants, 0051's file lists, the old G6 rule and G5 help. */
 async function preFb26(tx: Tx) {
@@ -127,7 +135,7 @@ describe('FB-26 config in a configured environment', () => {
       ).toBe(NEW_SETTINGS.length);
       expect(await setting(tx, 'attachment_kinds_by_place')).toEqual(ATTACHMENT_KINDS_BY_PLACE);
       const g6 = await outcome(tx, 'G6', 'advance');
-      expect(g6.required_fields).toEqual(seedOutcome('G6', 'advance').requiredFields);
+      expect(g6.required_fields).toEqual(fb26G6Advance());
       const g5 = await outcome(tx, 'G5', 'requote');
       expect(g5.help_text).toBe(seedOutcome('G5', 'requote').helpText);
       expect(g5.help_text).toMatch(/After it has expired, start a linked re-quote/);
@@ -172,9 +180,7 @@ describe('FB-26 config in a configured environment', () => {
           )
         )[0]!.n,
       ).toBe(2);
-      expect((await outcome(tx, 'G6', 'advance')).required_fields).toEqual(
-        seedOutcome('G6', 'advance').requiredFields,
-      );
+      expect((await outcome(tx, 'G6', 'advance')).required_fields).toEqual(fb26G6Advance());
     });
   });
 

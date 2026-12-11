@@ -77,6 +77,7 @@ export function recordValues(row: PricingRow | null | undefined): PricingRecordV
     capitalPendingJustification: row.capitalPendingJustification,
     costModelRequirement:
       row.costModelRequirement === 'grandfathered' ? 'grandfathered' : 'required',
+    toolingMarkupPct: row.toolingMarkupPct,
   };
 }
 
@@ -97,6 +98,7 @@ export function recordColumns(v: PricingRecordValues) {
     capitalNotes: v.capitalNotes,
     capitalPendingJustification: v.capitalPendingJustification,
     costModelRequirement: v.costModelRequirement,
+    toolingMarkupPct: v.toolingMarkupPct,
   };
 }
 
@@ -121,6 +123,7 @@ function recordView(
     cerReference: v.cerReference,
     capitalNotes: v.capitalNotes,
     capitalPendingJustification: v.capitalPendingJustification,
+    toolingMarkupPct: v.toolingMarkupPct,
     warnings: quotingWarnings(v, costModelOnFile),
     updatedAt: iso(row.updatedAt),
   };

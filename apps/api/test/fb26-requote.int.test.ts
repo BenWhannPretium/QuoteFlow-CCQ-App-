@@ -114,6 +114,8 @@ async function request(sfOpportunityId: string): Promise<IntakeDraftData> {
     // FB-49: the distributor flag and the end user are copied by a re-quote.
     customerIsDistributor: true,
     endUserName: 'Synthetic Retail Brand',
+    // FB-55 (N1210-10): the customer contact is copied too.
+    customerContactName: 'Alex Buyer, Procurement',
   };
 }
 
@@ -364,6 +366,7 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       commentsForEngineering: 'Same tooling as the last quote',
       customerIsDistributor: true,
       endUserName: 'Synthetic Retail Brand',
+      customerContactName: 'Alex Buyer, Procurement',
     });
     expect(draft.data.quoteNeededBy).toBeUndefined();
     expect(draft.data.items).toHaveLength(1);
@@ -416,6 +419,7 @@ describe('a linked re-quote from a quote still open at Customer Decision (N17-30
       version: 1,
       description: 'Late yes: same three bottles',
       sfOpportunityId: old.sfOpportunityId,
+      customerContactName: 'Alex Buyer, Procurement',
     });
 
     // Both links, both timelines, the audit.

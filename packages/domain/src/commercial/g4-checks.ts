@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { termsExceptionOpen } from './terms';
+import { termsExceptionOpen, type LegalReviewStage } from './terms';
 import { DomainError } from '../errors';
 
 /**
@@ -91,6 +91,11 @@ export interface G4CheckInput {
   termsCheckedAt: Date | string | null;
   legalReviewRequired: boolean;
   legalReviewedOn: string | null;
+  /**
+   * FB-52 (N1210-02): `legal_review_stage`. With `COMMIT_HANDOFF` the Legal review is not a Final Review
+   * matter: no warning (and `checks` naming `legal_review` is ignored). Omitted = `FINAL_REVIEW`.
+   */
+  legalReviewStage?: LegalReviewStage;
   /** FB-08: `quote.terms_exception_status`. */
   termsExceptionStatus?: string | null;
   /** FB-31: who decides the current request ("Leadership"), from its tier. */
@@ -118,6 +123,7 @@ export function g4CheckWarnings(input: G4CheckInput): G4CheckWarning[] {
     });
   }
   if (
+    input.legalReviewStage !== 'COMMIT_HANDOFF' &&
     input.legalReviewRequired &&
     !input.legalReviewedOn &&
     !input.checks.includes('legal_review')

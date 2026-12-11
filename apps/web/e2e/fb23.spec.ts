@@ -94,12 +94,12 @@ test('an engineer enters tooling, labor and pack-out per item; the pricer sees t
   await tooling.getByTestId('start-up-tick').check();
   await expect(tooling.getByTestId('cost-amount-start_up')).toHaveValue('5500');
   await tooling.getByTestId('cost-amount-head_tooling').fill('12000');
-  // No markup noted: the customer tooling price equals customer funded (D5).
+  // FB-53 (N1210-06): no markup noted, so the default (15 %, seeded) applies and says so.
   const totals = tooling.getByTestId('cost-totals');
   await expect(totals).toContainText('$259,000.00');
-  await expect(totals).not.toContainText('markup');
+  await expect(totals).toContainText('$297,850.00 · +15 % markup (default)');
   await tooling.getByTestId('tooling-markup').fill('15');
-  await expect(totals).toContainText('$297,850.00 (+ 15 % markup)');
+  await expect(totals).toContainText("$297,850.00 · +15 % markup (Engineering's note)");
   await expect(totals).toContainText('$271,000.00'); // project total
   await expect(totals).toContainText('$12,000.00'); // net cost to Pretium
   await tooling.getByRole('button', { name: 'Save tooling and start-up' }).click();
@@ -181,7 +181,7 @@ test('an engineer enters tooling, labor and pack-out per item; the pricer sees t
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText('16-18 weeks');
   await expect(items.nth(0)).toContainText('Head tooling');
-  await expect(items.nth(0)).toContainText('$297,850.00 (+ 15 % markup)');
+  await expect(items.nth(0)).toContainText("$297,850.00 · +15 % markup (Engineering's note)");
   await expect(items.nth(0)).toContainText('103,488');
   await expect(items.nth(0)).toContainText('Plastic totes');
   await expect(items.nth(0)).toContainText('1.68');

@@ -3,6 +3,7 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ExternalHyperlink,
   Footer,
   Header,
   ImageRun,
@@ -457,7 +458,27 @@ function assumptionsList(m: OfferLetterModel): Paragraph[] {
         keepNext: i < 2,
         keepLines: true,
         spacing: { before: 0, after: 70, line: 276 },
-        children: [run(a.text, { size: S.table + 1 })],
+        children: [
+          run(a.text, { size: S.table + 1 }),
+          // FB-55 (N1210-14): the terms and conditions link, written as a link (the address is its text).
+          ...(a.link
+            ? [
+                run(' ', { size: S.table + 1 }),
+                new ExternalHyperlink({
+                  link: a.link,
+                  children: [
+                    new TextRun({
+                      text: a.link,
+                      color: C.green,
+                      underline: {},
+                      size: S.table + 1,
+                      font: BRAND.font.body,
+                    }),
+                  ],
+                }),
+              ]
+            : []),
+        ],
       }),
     );
     for (const p of a.points) {
@@ -507,10 +528,43 @@ function signOff(m: OfferLetterModel): Paragraph[] {
 
 const spacer = (after = 0) => new Paragraph({ spacing: { before: 0, after }, children: [] });
 
+/**
+ * FB-55 (N1210-12): the up-front payment, boxed near the top so it is not lost among the assumptions: one
+ * bordered cell, the text in bold.
+ */
+function upfrontBox(text: string): Table {
+  const edge = hairline(C.copper, 12);
+  return new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [CONTENT_WIDTH],
+    layout: TableLayoutType.FIXED,
+    borders: NO_TABLE_BORDERS,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+            margins: { top: 160, bottom: 160, left: 220, right: 220 },
+            borders: { top: edge, bottom: edge, left: edge, right: edge },
+            children: [
+              new Paragraph({
+                spacing: { before: 0, after: 0 },
+                children: [run(text, { bold: true, size: S.body })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
 /** Render the letter. */
 export async function renderOfferLetterDocx(m: OfferLetterModel): Promise<Buffer> {
   const children: (Paragraph | Table)[] = [...titleBlock(m), detailsPanel(m)];
   if (m.introduction) children.push(spacer(220), body(m.introduction, 0));
+  if (m.upfrontNotice) children.push(spacer(220), upfrontBox(m.upfrontNotice));
   children.push(heading(m.itemsHeading), itemsTable(m));
   children.push(heading(m.pricing.heading), pricingTable(m));
   const specs = specificationsTable(m);

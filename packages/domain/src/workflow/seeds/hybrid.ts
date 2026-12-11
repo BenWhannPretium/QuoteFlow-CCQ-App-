@@ -230,6 +230,15 @@ const COMMITTED: RequiredRule[] = [
   present('handoff_record.completed_at'),
   // FB-26 (N17-32): a CER proof file when the CER is Approved, only while handoff_cer_proof_required is on.
   { field: 'cer_proof_ok', op: 'equals', value: true },
+  // FB-52 (N1210-02): with `legal_review_stage` = COMMIT_HANDOFF, the Legal review is recorded before the
+  // quote closes Won whenever a trigger applies (server-derived `handoff_legal_review_required`; always false
+  // with FINAL_REVIEW). Migration 0077 extends the stored rule in existing environments.
+  {
+    anyOf: [
+      { field: 'handoff_legal_review_required', op: 'equals', value: false },
+      present('legal_reviewed_on'),
+    ],
+  },
 ];
 
 /** B-26 (deck slide 16): every hold names a reason, an owner and a review date. */

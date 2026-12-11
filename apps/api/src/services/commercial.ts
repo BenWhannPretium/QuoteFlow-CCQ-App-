@@ -77,12 +77,16 @@ import {
   legalTriggerReason,
   parseFinalReviewHiddenWarnings,
   parseLegalToolingCommitmentAnswer,
+  parseLegalReviewStage,
+  legalReviewOpenAtHandoff,
   withoutHiddenWarnings,
+  type LegalReviewStage,
   type LegalToolingCommitmentAnswer,
   MARKET_DEV_NOTICE_SEED,
   PASS_THROUGH_SEED,
   PROCESS_OWNER_SEED,
   can,
+  roleLabel,
   capitalTermsSegregation,
   capitalTermsSegregationMessage,
   derivedDecisionFields,
@@ -203,6 +207,18 @@ function legalToolingCommitmentAnswer(input: unknown): LegalToolingCommitmentAns
 }
 
 /**
+ * FB-52 (N1210-02): `legal_review_stage`; malformed (a hand edit) falls back to `FINAL_REVIEW`, the rule
+ * before FB-52, so the Legal review is never silently dropped from both places.
+ */
+function legalReviewStage(input: unknown): LegalReviewStage {
+  try {
+    return parseLegalReviewStage(input);
+  } catch {
+    return 'FINAL_REVIEW';
+  }
+}
+
+/**
  * FB-31: `terms_exception_routes`. The Admin console validates it, so a malformed value only comes from a
  * hand edit: it falls back to the seed rather than leaving a request without an approver.
  */
@@ -280,6 +296,7 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     exceptionRoutes,
     hiddenWarnings,
     legalToolingAnswer,
+    legalStage,
   ] = await Promise.all([
     getSetting(db, 'legal_review_triggers'),
     getSetting(db, 'pricing_pass_through'),
@@ -297,6 +314,7 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     getSetting(db, 'terms_exception_routes'),
     getSetting(db, 'final_review_hidden_warnings'),
     getSetting(db, 'legal_review_tooling_commitment_answer'),
+    getSetting(db, 'legal_review_stage'),
   ]);
   let additionalApprovals: AdditionalApprovals | null = null;
   let additionalApprovalsError: string | null = null;
@@ -309,6 +327,7 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     derived: {
       legalReviewTriggers: parseLegalReviewTriggers(legal ?? LEGAL_REVIEW_TRIGGERS_SEED),
       legalToolingCommitmentAnswer: legalToolingCommitmentAnswer(legalToolingAnswer),
+      legalReviewStage: legalReviewStage(legalStage),
       passThrough: parsePassThrough(passThrough ?? PASS_THROUGH_SEED),
       g4RequiredChecks: g4RequiredChecks(g4Checks),
       roiRequiredWhen: roiRequiredWhen(roiWhen),
@@ -329,6 +348,17 @@ export async function loadCommercialSettings(db: DbOrTx): Promise<CommercialSett
     termsExceptionRoutes: termsExceptionRoutes(exceptionRoutes),
     finalReviewHiddenWarnings: finalReviewHiddenWarnings(hiddenWarnings),
   };
+}
+
+/**
+ * FB-52 (N1210-02): the checks Final Review applies: `g4_required_checks`, less `legal_review` while the
+ * Legal review sits at Commit & Hand Off (the stored list is left as it is; the Admin editor says so).
+ */
+function g4ChecksShown(settings: CommercialSettings): G4Check[] {
+  const checks = settings.derived.g4RequiredChecks;
+  return settings.derived.legalReviewStage === 'COMMIT_HANDOFF'
+    ? checks.filter((c) => c !== 'legal_review')
+    : [...checks];
 }
 
 /** FB-41 (N1204-06): the Legal triggers that apply, with the reason in words for the tab and Final Review. */
@@ -541,6 +571,9 @@ async function additionalApprovalsView(
       signedAt: row ? row.signedAt.toISOString() : null,
       note: row?.note ?? null,
       canSign: open && canSign(setting, st, actor),
+      // FB-52 (N1210-03): who signs, in the rule's own config (roles; named users are not listed).
+      signerRoles: st.roles.map((r) => roleLabel(r)),
+      ready: st.ready,
     };
   });
 }
@@ -569,7 +602,8 @@ export async function finalReviewChecks(
   actor: Actor,
 ): Promise<{ termsAndLegal: ReviewSummary['termsAndLegal']; warnings: ReviewWarning[] }> {
   const derived = derivedDecisionFields(state.fields, settings.derived);
-  const checks = settings.derived.g4RequiredChecks;
+  const stage = settings.derived.legalReviewStage ?? 'FINAL_REVIEW';
+  const checks = g4ChecksShown(settings);
   const workflow = await lockConfig(db);
   const locked = sectionLock('commercialTerms', workflow, state).locked;
   const [name, fundingLabel, paymentLabel, toolingLabel, exception, additionalApprovals] =
@@ -587,6 +621,7 @@ export async function finalReviewChecks(
     termsCheckedAt: q.termsCheckedAt,
     legalReviewRequired: derived.legal_review_required,
     legalReviewedOn: q.legalReviewedOn,
+    legalReviewStage: stage,
     termsExceptionStatus: q.termsExceptionStatus,
     termsFinalizedAt: q.termsFinalizedAt,
     termsToolingCommitment: q.termsToolingCommitment,
@@ -619,6 +654,7 @@ export async function finalReviewChecks(
         reviewedOn: q.legalReviewedOn,
         reviewerName: q.legalReviewerName,
         note: q.legalReviewNote,
+        stage,
       },
       requiredChecks: [...checks],
     },
@@ -704,7 +740,7 @@ export async function commercialView(
       exception,
       lock: await lockView(db, workflow, termsLock),
       // FB-37 (N1203-02): what Final Review needs, for the tab's required markers.
-      requiredChecks: [...settings.derived.g4RequiredChecks],
+      requiredChecks: g4ChecksShown(settings),
     },
     legal: {
       required: derived.legal_review_required,
@@ -718,6 +754,17 @@ export async function commercialView(
       reviewerName: q.legalReviewerName,
       note: q.legalReviewNote,
       recordedByName: name(q.legalRecordedBy),
+      // FB-52 (N1210-02): where the review is recorded, and whether the viewer may record it on the
+      // hand-off card now (the terms are locked there; only the Legal fields reopen).
+      stage: settings.derived.legalReviewStage ?? 'FINAL_REVIEW',
+      canRecordAtHandoff:
+        legalReviewOpenAtHandoff({
+          stage: settings.derived.legalReviewStage ?? 'FINAL_REVIEW',
+          stageKey: q.stageKey,
+          closed: q.status === 'closed',
+          required: derived.legal_review_required,
+          recorded: q.legalReviewedOn !== null,
+        }) && can(actor, 'terms.edit', state),
     },
     additionalApprovals,
     passThroughEligible: derived.pass_through_eligible,
@@ -908,8 +955,27 @@ export class CommercialService {
     const now = this.now();
     return withTx(async (tx) => {
       const { q, state } = await this.load(tx, quoteNumber);
+      // FB-52 (N1210-02): with the Legal review at Commit & Hand Off, a save of the Legal fields alone is
+      // taken there although the terms locked at G4. Everything else (and every other stage) is as before.
+      const legalOnly =
+        scope === 'sales' &&
+        Object.keys(body).length > 0 &&
+        Object.keys(body).every((k) => k === 'legal');
+      let legalAtHandoff = false;
+      if (legalOnly) {
+        const derivedSettings = (await loadCommercialSettings(tx)).derived;
+        legalAtHandoff = legalReviewOpenAtHandoff({
+          stage: derivedSettings.legalReviewStage ?? 'FINAL_REVIEW',
+          stageKey: q.stageKey,
+          closed: q.status === 'closed',
+          required: derivedDecisionFields(state.fields, derivedSettings).legal_review_required,
+          recorded: q.legalReviewedOn !== null,
+        });
+      }
       // FB-01 (F-001): first, so every role gets the same answer once G4 is decided.
-      await assertSectionUnlocked(tx, 'commercialTerms', state, await lockConfig(tx));
+      if (!legalAtHandoff) {
+        await assertSectionUnlocked(tx, 'commercialTerms', state, await lockConfig(tx));
+      }
       const permission = TERMS_SCOPE_PERMISSION[scope];
       if (!can(actor, permission, state)) {
         fail([{ code: 'NOT_PERMITTED', message: `Requires ${permission}` } as DomainError]);
@@ -925,7 +991,35 @@ export class CommercialService {
       const current = termsValues(q);
       const settings = await loadCommercialSettings(tx);
       const lists = await termsLists(tx, settings);
-      const { legal, ...terms } = body as TermsBody & EngineeringTermsBody & CapitalTermsBody;
+      const {
+        legal,
+        customerContactName: contactEdit,
+        ...terms
+      } = body as TermsBody & EngineeringTermsBody & CapitalTermsBody;
+      // FB-55 (N1210-10): who the offer is addressed to. Not a term: it never clears "Terms checked".
+      const contactBefore = q.customerContactName;
+      const contactAfter =
+        contactEdit === undefined ? contactBefore : contactEdit?.trim() ? contactEdit.trim() : null;
+      if (contactAfter !== contactBefore) {
+        await updateQuote(tx, q.id, { customerContactName: contactAfter });
+        await insertActivityEvent(tx, {
+          quoteId: q.id,
+          type: 'terms_updated',
+          actorId: actor.userId,
+          at: now,
+          payload: { fields: ['customerContactName'], checkCleared: false },
+          createdBy: actor.userId,
+        });
+        await recordAudit(tx, actor, meta, {
+          action: 'update',
+          entity: 'quote',
+          entityId: q.id,
+          quoteId: q.id,
+          before: { customerContactName: contactBefore },
+          after: { customerContactName: contactAfter },
+          at: now,
+        });
+      }
       const plan = planTerms({
         current,
         edit: {
