@@ -85,16 +85,17 @@ function PreferencesPage() {
             <span className="text-sm font-medium">Show field definitions</span>
             <span className="text-muted-foreground text-xs">
               Shows the help under each field. Switch it off once you know the forms: each
-              definition is then one click away behind an "i".{' '}
-              <Link
-                to="/help/glossary"
-                className="text-emphasis underline underline-offset-4"
-              >
-                Open the glossary
-              </Link>
+              definition is then one click away behind an "i".
             </span>
           </span>
         </label>
+        {/* Outside the label (a link inside it would also toggle the box), with a 44 px target on a phone. */}
+        <Link
+          to="/help/glossary"
+          className="text-emphasis inline-flex min-h-11 items-center self-start px-2 pl-10 text-sm underline underline-offset-4 sm:min-h-0 sm:py-1"
+        >
+          Open the glossary
+        </Link>
       </Card>
       {prefs.isPending ? (
         <SkeletonRows rows={6} />
