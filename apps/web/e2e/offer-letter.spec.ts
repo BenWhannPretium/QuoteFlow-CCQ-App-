@@ -231,7 +231,7 @@ test('a KAM generates the offer letter for an approved three-item quote', async 
     );
 
     await card
-      .getByRole('textbox', { name: 'Attention', exact: true })
+      .getByRole('textbox', { name: 'Attention (printed on the letter)' })
       .fill('Alex Buyer, Procurement');
     await card.getByRole('textbox', { name: 'Part # for Item 1' }).fill('SYN-001');
     await card.getByRole('textbox', { name: 'Part # for Item 2' }).fill('SYN-002');
