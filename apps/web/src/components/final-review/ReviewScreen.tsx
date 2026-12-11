@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
-import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { RequoteExpiryNote } from '@/components/outcome/RequoteUnchanged';
+import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { QuoteItemsList } from '@/components/QuoteItems';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BLOCKING_BOX, FlagKey, WARNING_BOX } from '@/components/ui/flag-key';

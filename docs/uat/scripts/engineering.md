@@ -367,14 +367,14 @@ Added for the Dec 10 QuoteFlow sessions (N1210-09, N1210-24; read-only, nothing 
 
 ## FB-62: re-confirming a re-quote when nothing has changed (2026-12-11)
 
-Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional). A KAM has re-quoted an expired quote with "No, same item and spec" (KAM script rows 201 to 203).
+Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional). A KAM has re-quoted an expired quote with "No, same item and spec" (KAM script rows 219 to 221).
 
 | # | Who | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|---|
-| 183 | Lead | Open the new quote on the **Engineering** tab. | The banner: "Re-quote of <old>, expired on <date>. Everything below is copied from it. Confirm it is still right, then send it to Quoting." The solution, cost lines, pack-out and the capacity rows are filled in, but the **utilization after is empty** and the **capacity is not signed off**; the equipment BOM file is not there. | | |
-| 184 | Lead | Click **Nothing has changed: confirm and send to Quoting**, tick the three boxes and confirm. | The usual G2 decision opens. **Advance** is refused until the capacity rows are saved again (which calculates the utilization after) and the production scheduler signs capacity off again (and the BOM is uploaded when capital is needed). An engineer who is not assigned to the quote cannot confirm it. The timeline shows "Re-quote confirmed unchanged". | | |
-| 185 | Engineer | On another such re-quote, change one value (for example the cavitation) and reload. | The banner says "changed since the earlier quote". The confirm, as engineer, submits your part to the lead as usual. | | |
-| 186 | Lead | **Questions for Notes:** which engineering fields are safe to copy, and which must always be re-entered? | Write the answer in Notes. | | |
+| 188 | Lead | Open the new quote on the **Engineering** tab. | The banner: "Re-quote of <old>, expired on <date>. Everything below is copied from it. Confirm it is still right, then send it to Quoting." The solution, cost lines, pack-out and the capacity rows are filled in, but the **utilization after is empty** and the **capacity is not signed off**; the equipment BOM file is not there. | | |
+| 189 | Lead | Click **Nothing has changed: confirm and send to Quoting**, tick the three boxes and confirm. | The usual G2 decision opens. **Advance** is refused until the capacity rows are saved again (which calculates the utilization after) and the production scheduler signs capacity off again (and the BOM is uploaded when capital is needed). An engineer who is not assigned to the quote cannot confirm it. The timeline shows "Re-quote confirmed unchanged". | | |
+| 190 | Engineer | On another such re-quote, change one value (for example the cavitation) and reload. | The banner says "changed since the earlier quote". The confirm, as engineer, submits your part to the lead as usual. | | |
+| 191 | Lead | **Questions for Notes:** which engineering fields are safe to copy, and which must always be re-entered? | Write the answer in Notes. | | |
 
 ## Sign-off
 
