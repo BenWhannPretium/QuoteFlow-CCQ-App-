@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { BUDGETARY_CAPITAL_BASES, budgetaryCapitalUsd } from './budgetary-capital';
 import {
   ENGINEERING_COST_LINES_SEED,
   MARKUP_SOURCE_LABELS,
@@ -130,4 +131,40 @@ describe('FB-53: Pricing sets the markup on the pricing record', () => {
     ).toMatchObject({ toolingMarkupPct: 12 });
     expect(carryForwardPricingRecord(null).toolingMarkupPct).toBeNull();
   });
+});
+
+/**
+ * Bundles file, cross-bundle condition: FB-53 changes the customer tooling price that FB-45's budgetary
+ * capital sits beside. The budgetary figure reads the project total or the net cost, never the marked-up
+ * price, so it equals what it was whatever the markup and its source.
+ */
+describe('FB-53 and FB-45: the budgetary capital does not move with the markup', () => {
+  const defs = ENGINEERING_COST_LINES_SEED;
+  const lines = [
+    { lineKey: 'molds', amountUsd: 40_000 },
+    { lineKey: 'freight', amountUsd: 1_500.5 },
+    { lineKey: 'unit_mold', amountUsd: 12_000 },
+    { lineKey: 'blow_molders', amountUsd: 300_000.25 },
+  ];
+  // FB-45's figures (budgetary-capital.test.ts), from before FB-53: no markup at all.
+  const BEFORE = { project_total: 353_500.75, net_cost: 312_000.25 } as const;
+
+  for (const basis of BUDGETARY_CAPITAL_BASES) {
+    it(`${basis}: Pricing's markup, Engineering's note or the default leave it at ${BEFORE[basis]}`, () => {
+      for (const markup of [
+        { notedPct: null, defaultPct: 0 },
+        { notedPct: null, defaultPct: 15 },
+        { notedPct: 20, defaultPct: 15 },
+        { notedPct: 20, defaultPct: 15, pricingPct: 12 },
+        { notedPct: null, defaultPct: 15, pricingPct: 0 },
+      ]) {
+        const totals = costTotals(lines, defs, markup);
+        expect(budgetaryCapitalUsd(totals, basis), JSON.stringify(markup)).toBe(BEFORE[basis]);
+      }
+      // ... while the customer tooling price does follow Pricing's markup.
+      const priced = costTotals(lines, defs, { notedPct: 20, defaultPct: 15, pricingPct: 12 });
+      expect(priced?.markupSource).toBe('pricing');
+      expect(priced?.markupPct).toBe(12);
+    });
+  }
 });
