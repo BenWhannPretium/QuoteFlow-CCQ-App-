@@ -3,7 +3,7 @@
 > **Bundled (2026-12-10): this step is built in bundle D · Final Review and offer letter (FB-52, FB-53, FB-54, FB-55, in that order), in ONE draft PR on branch `claude/fb-52-55-final-review-offer`, ports 5501 · 3450 · 3451 · 4311, with ONE migration for the whole bundle.** Read `FB-52-to-63-bundles.md` after the ground rules. Where the lines below say "one draft PR", name a different branch or ports, or say "starts after another step has merged", the bundle file wins.
 
 **Run with:** Claude Code · **Opus 5.5** · **high** effort · **first of four in bundle D** · branch `claude/fb-52-55-final-review-offer`
-**Ports:** Postgres `5501` · `E2E_PORT=3450` `E2E_DEV_API_PORT=3451` `E2E_WEB_PORT=4311` · **Migration:** the bundle's one migration, the next free number after `origin/main`'s last journal entry (0075 if bundles B and C have not merged); journal `when` = the largest ever merged to `origin/main` plus 1 (starting point 1795150000026; recompute per the ground rules).
+**Ports:** Postgres `5501` · `E2E_PORT=3450` `E2E_DEV_API_PORT=3451` `E2E_WEB_PORT=4311` · **Migration:** the bundle's one migration, the next free number after `origin/main`'s last journal entry (0077 on 2026-12-10, after `0076_fb48_51_intake_pricing`); journal `when` = the largest ever merged to `origin/main` plus 1 (starting point 1795150000028; the floor on 2026-12-10 is 1795150000027; recompute per the ground rules).
 **Feedback items:** N1210-01, N1210-02, N1210-03, N1210-04 (`docs/build-guide/feedback/inputs/feedback-2026-12-10.md`) · **Tracker rows it follows:** FB-37 and FB-41 (Final Review terms and warnings), FB-17 (gate decisions)
 
 ---

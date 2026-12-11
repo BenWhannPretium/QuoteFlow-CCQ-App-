@@ -18,7 +18,7 @@
 - `quote.quote_needed_by` (date) is the KAM's date. Its only calculated use is the scoring timing attribute (`scoring/inputs.ts` ~127). The Salesforce close date is `sf_opportunity_snapshot.close_date`.
 - Time in stage is in `stage_history` (`entered_at`, `exited_at`, `on_hold_ms`; `packages/domain/src/workflow/time-in-stage.ts`); the analytics view `analytics_stage_stay` (with its Fabric twin) already gives stay by stage.
 - `businessDaysBetween` (`packages/domain/src/engineering/queue.ts` ~82) counts Monday to Friday in America/Chicago, **no holiday calendar**; the Engineering queue's aging buckets use it.
-- **Nothing turns the needed-by date into per-stage budgets.** FB-47's `stalled_reminders_enabled` and its job **do not exist in code yet** (bundle C, may merge before or after you).
+- **Nothing turns the needed-by date into per-stage budgets.** FB-47 (stalled-item reminders, switched off) **has merged** (`0075_fb47_stalled_reminders`, the setting `stalled_reminders_enabled`): read its pure rule, job and settings before you start and reuse them; this step adds the needed-by-date budget and must not duplicate its stalled rule.
 - The next-step party and sentence (`packages/domain/src/next-step/`, `describeNextStep`) say whose move it is.
 - A quote's stages in order: Intake, Engineering review, Quoting, Final Review; the "average" must come from real history, and the history on the test and production databases is thin until launch (launch is the week of Jan 4).
 

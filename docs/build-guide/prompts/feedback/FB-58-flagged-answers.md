@@ -3,7 +3,7 @@
 > **Bundled (2026-12-10): this step is built in bundle F · Intake and help (FB-58, FB-59, FB-60, FB-63, in that order), in ONE draft PR on branch `claude/fb-58-63-intake-help`, ports 5521 · 3470 · 3471 · 4331, with ONE migration for the whole bundle.** Read `FB-52-to-63-bundles.md` after the ground rules. Where the lines below say "one draft PR", name a different branch or ports, or say "starts after another step has merged", the bundle file wins.
 
 **Run with:** Claude Code · **Opus 5.5** · **medium** effort · **first of four in bundle F** · branch `claude/fb-58-63-intake-help`
-**Ports:** Postgres `5521` · `E2E_PORT=3470` `E2E_DEV_API_PORT=3471` `E2E_WEB_PORT=4331` · **Migration:** the bundle's one migration, the next free number after `origin/main`'s last journal entry (0077 if bundles D and E have taken 0075 and 0076; recompute); journal `when` = the largest ever merged plus 1 (starting point 1795150000028).
+**Ports:** Postgres `5521` · `E2E_PORT=3470` `E2E_DEV_API_PORT=3471` `E2E_WEB_PORT=4331` · **Migration:** the bundle's one migration, the next free number after `origin/main`'s last journal entry (0079 if bundles D and E have taken 0077 and 0078; recompute); journal `when` = the largest ever merged plus 1 (starting point 1795150000030).
 **Feedback items:** N1210-21 (also N1209-13) (`docs/build-guide/feedback/inputs/feedback-2026-12-10.md`) · **Tracker rows it follows:** FB-34 (outcome and intake fields), FB-15 (intake)
 
 ---
@@ -16,7 +16,7 @@
 
 ## What the code does today (read 2026-12-10 at `ea0a6bd9`; verify before relying on it)
 - The intake item form holds the fields people discussed: a price basis on the quote (`price basis` is read by the offer letter), returnable dunnage (`returnableDunnageDescription` on the Engineering tab), terms (payment terms, "Net 15"?), safety stock. **Which of them is an answer a KAM chooses and which is free text is unverified**: read `packages/contracts/src/intake.ts`, `eng-review.ts` and the value lists (`packages/db/seeds/config/value-lists.ts`) and say in the PR what each candidate is (a value-list code, a boolean, free text).
-- Final Review shows **warnings** (`packages/domain/src/final-review/warnings.ts`) and blockers; the quote page has a header with the next-step line. There is **no flag mechanism** for an answer. FB-48's like-item and colour block and FB-49's distributor flag are in bundle B, which may not have merged.
+- Final Review shows **warnings** (`packages/domain/src/final-review/warnings.ts`) and blockers; the quote page has a header with the next-step line. There is **no flag mechanism** for an answer. FB-48's like-item and colour block and FB-49's distributor flag merged on 2026-12-10 (bundle B); the distributor flag is a rule at submit, a different thing from this one.
 - **Delivered pricing / FOB:** the quote carries a price basis (a value-list code read by the offer letter). Whether "FOB" and "Delivered" are its values is **unverified**; read the value list.
 - Settings are `app_setting` rows with a Zod-validated shape in `settings.ts` and an Admin editor; a workflow rule is config.
 

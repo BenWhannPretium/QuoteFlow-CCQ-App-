@@ -3349,7 +3349,7 @@ Also used: Bailey's hand-off role notes in the "QuoteFlow Sync up" meeting chat 
 
 **Capacity:** Ben said on Dec 10 that the earlier feedback is built and the pricing and sales-leader feedback was next, with "end of day tomorrow" as the target, which matches the Dec 9 code-freeze proposal. **Before launch (week of Jan 4), the steps that remove a gap the sales leaders hit are FB-52, FB-53 and FB-55 (bundle D) and FB-56 (E).** FB-54, FB-57, FB-60 and FB-62 can follow in the freeze exception or after launch. That is Ben's and Bailey's call.
 
-**Migrations:** one per bundle (D, E, F), starting points 0075, 0076 and 0077, `when` 1795150000026 to 1795150000028, assuming bundles B and C of FB-45 to FB-51 have not merged (they take 0075 and 0076 in their own plan); each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
+**Migrations:** one per bundle (D, E, F), starting points 0077, 0078 and 0079, `when` 1795150000028 to 1795150000030 (FB-45 to FB-51 have all merged; the last migration on `main` is `0076_fb48_51_intake_pricing`, `when` 1795150000027); each takes the next free number when it is built, and each `when` is the largest ever merged to `origin/main` plus 1 (rule 12; `pnpm release:upgrade-check`). No step may write to a real Salesforce org.
 
 **Not built (waiting on a decision, an example, or not code):**
 - gross margin and material margin on the Quoting page (N1210-07; the pricing lead says which figures and the costing workbook cells);
