@@ -9,7 +9,8 @@ import { FB56_SETTINGS, FB62_SETTINGS } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
- * Bundle E (FB-56, FB-57, FB-61, FB-62) in existing environments: one migration.
+ * Bundle E (FB-56, FB-61, FB-62; FB-57 cut, FB-61 has no schema) in existing environments: one
+ * migration.
  *
  * FB-56: five nullable columns on quote (the offer-sent record and the "Not yet" snooze), every one null on
  * an existing row; four settings (email_default_modes empty, offer_sent_prompt_enabled off, the two

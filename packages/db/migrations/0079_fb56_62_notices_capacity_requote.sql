@@ -1,4 +1,5 @@
 -- ── Bundle E: FB-56, FB-57, FB-61, FB-62 (Dec 10 feedback) ───────────────────────────────────────────
+-- FB-57 (time budgets) was cut from this bundle: no statement here. FB-61 needs no schema change.
 -- FB-56 (N1210-17, N1210-18): which notices email (email_default_modes, seeded empty = every type as built)
 -- and "have you sent the offer?" (seeded OFF). Schema: five nullable columns on quote for the sent record
 -- (offer_sent_at, offer_sent_note up to 300 characters, offer_sent_by, offer_sent_recorded_at) and the
