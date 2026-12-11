@@ -32,3 +32,4 @@ An Admin switches each part on once IT has created the roles and people hold the
 
 - **Bailey Schmitt**, product owner: rules and definitions. **Tre Curry**, coordination: access. **Ben Whann**, builder: anything broken.
 - Found a problem? Tell Ben or Bailey (the **Report an issue** button is not part of these roles yet).
+- **Not sure what a term means?** Click the **i** beside a field, or open **Glossary** in your user menu. Once you know the forms, untick **Show field definitions** in the same menu (or on the **Email preferences** page): the help under each field then sits behind its **i**. The setting follows you to any device.

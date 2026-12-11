@@ -44,6 +44,7 @@ import {
   PricingGlance,
   TermsGlance,
 } from '@/components/quote/AtAGlance';
+import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { QuoteNextStepLine } from '@/components/QuoteNextStepLine';
 import { SalesforceLink } from '@/components/SalesforceLink';
 import { SectionsToggle } from '@/components/SectionToggle';
@@ -434,6 +435,8 @@ function QuotePage() {
       <QualificationWarnings warnings={q.warnings} />
       {/* DR-kam-sales-leader-09 (decided 2026-11-11): the platform-minimum warning on the quote too. */}
       <GuardrailNote text={q.intakeFacts.guardrailWarning} />
+      {/* FB-58 (N1210-21): answers that raise a flag (none while switched off). */}
+      <FlaggedAnswers flags={q.flaggedAnswers} place="quote_header" />
       <StageTimeBar quoteNumber={q.quoteNumber} />
 
       <Tabs.Root
@@ -539,6 +542,7 @@ function QuotePage() {
           <Tabs.Content value="engineering" {...kept('engineering')}>
             {/* FB-26 (N17-30): on a linked re-quote, the expired quote's solution (read only). */}
             <RequoteSourcePanel quote={q} className="mb-4" />
+            <FlaggedAnswers flags={q.flaggedAnswers} place="engineering" className="mb-4" />
             <EngineeringTab
               quote={q}
               onDecide={(outcome, scope) =>
@@ -599,6 +603,7 @@ function QuotePage() {
         </Tabs.Content>
         <Tabs.Content value="quoting" {...kept('quoting')}>
           <RequoteSourcePanel quote={q} className="mb-4" />
+          <FlaggedAnswers flags={q.flaggedAnswers} place="quoting" className="mb-4" />
           <QuotingTab
             quote={q}
             onDecide={(outcome, scope) =>

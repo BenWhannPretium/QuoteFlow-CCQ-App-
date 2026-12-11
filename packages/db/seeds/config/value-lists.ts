@@ -212,6 +212,12 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['SOLDIER_PACK', 'Soldier pack'],
     // FB-09 (F-012, D-016 default): reserved for customer-dictated packaging; the note is then required.
     ['OTHER', 'Other', { freeText: true }],
+    // FB-59 (N1210-20; provisional, waits on Bailey Schmitt and the engineering
+    // lead): the customer will take it several ways. Not a pack-out (meta flexible): the KAM lists the ways
+    // in the packaging note (freeText, required) and Engineering chooses the pack method it quotes. Stored
+    // after Other so no stored sort moves; shown after the pack-outs, before Other (`isFlexibleEntry`).
+    // Migration 0078.
+    ['FLEXIBLE', 'Customer accepts several', { freeText: true, flexible: true }],
   ],
   // FB-13 (F-057): the 22 locations exactly as Jim Zweifel sent them (2026-11-10), approved. `meta.machineTypes`
   // is the machine-type codes at that location (data, not code). The three placeholders are kept inactive so
@@ -439,13 +445,15 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['CARTON', 'Carton', { countField: 'unitsPerCase', container: 'carton' }],
     ['TRAY', 'Tray', { countField: 'unitsPerTray', container: 'tray' }],
     ['BULK', 'Bulk'],
-    ['OTHER', 'Other'],
+    // FB-59 (N1210-20, provisional): Other asks what it is, in the special-packaging note.
+    ['OTHER', 'Other', { freeText: true }],
   ],
   // FB-23 (N18-10, D4; provisional): floor loaded means no pallet cost.
   pallet_type: [
     ['PALLET_40X48', '40×48 pallet'],
     ['FLOOR_LOADED', 'Floor loaded (no pallet)', { noPallet: true }],
-    ['OTHER', 'Other'],
+    // FB-59 (N1210-20, provisional): Other asks what it is, in the special-packaging note.
+    ['OTHER', 'Other', { freeText: true }],
   ],
   // MCP-04 (P0-4; provisional until Ben approves): where an assistant took an intake answer from. The codes
   // are the build prompt's; migration 0072 inserts the same rows in existing environments.

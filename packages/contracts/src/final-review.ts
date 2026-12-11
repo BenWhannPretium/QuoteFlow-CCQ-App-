@@ -7,6 +7,7 @@ import {
   TermsExceptionView,
 } from './commercial';
 import { EngineeringDetail } from './eng-review';
+import { FlaggedAnswerView } from './flagged-answers';
 import { IntakeAddress } from './intake';
 import { CapitalReadiness, QuotingDetail } from './pricing';
 import {
@@ -123,6 +124,8 @@ export type ReviewAttachment = z.infer<typeof ReviewAttachment>;
 export const ReviewSummary = z.object({
   /** Header, customer, product and volume, priority (score + "why") and the qualification screens. */
   quote: QuoteSummary,
+  /** FB-58 (N1210-21): the answers that raise a flag; empty while switched off. */
+  flaggedAnswers: z.array(FlaggedAnswerView).default([]),
   intake: z.object({
     description: z.string().nullable(),
     standardDescription: z.string().nullable(),

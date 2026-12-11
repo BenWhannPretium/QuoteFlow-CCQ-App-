@@ -61,6 +61,9 @@ import {
   availableActions,
   customerIsDistributor,
   decideActiveQuotes,
+  defaultPriceBasis,
+  INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+  parseIntakePriceBasisDefault,
   evaluateIntake,
   intakeListValueIssues,
   parseOpportunityActiveQuoteMessage,
@@ -371,7 +374,7 @@ export class IntakeService {
     this.assertNoPersonOnlyConfirmation(actor, body.data);
     return withTx(async (tx) => {
       // FB-19: stored with the product fields in `items` (an older client's top-level ones are item 1).
-      const data = normalizeDraftData(body.data, uuidv7);
+      const data = await this.withPriceBasisDefault(tx, normalizeDraftData(body.data, uuidv7));
       await this.assertItems(tx, data);
       await this.assertListValues(tx, null, data, undefined, draftItems(data).length);
       const row = await insertQuoteDraft(tx, {
@@ -397,6 +400,21 @@ export class IntakeService {
       });
       return this.toDto(tx, row);
     });
+  }
+
+  /**
+   * FB-58 (N1210-21): a new draft starts on `intake_price_basis_default` when the KAM has not chosen a price
+   * basis and the code is an active list entry. Seeded null (no default), so a draft starts blank as before.
+   */
+  private async withPriceBasisDefault(tx: DbOrTx, data: IntakeDraftData): Promise<IntakeDraftData> {
+    if (typeof data.priceBasis === 'string' && data.priceBasis !== '') return data;
+    const code = parseIntakePriceBasisDefault(
+      await getSetting(tx, INTAKE_PRICE_BASIS_DEFAULT_SETTING),
+    );
+    if (code === null) return data;
+    const active = (await listValueList(tx, 'price_basis')).map((v) => v.code);
+    const priceBasis = defaultPriceBasis(data.priceBasis, code, active);
+    return priceBasis === null ? data : { ...data, priceBasis };
   }
 
   /** MCP-06: 422 `person_only_confirmation` when an assistant's request ticks one (`personOnlyProblem`). */

@@ -88,6 +88,11 @@ export const MeResponse = z.object({
   scope: ScopeDto,
   /** Boolean app settings the UI may branch on (e.g. g1Enabled). Never the control. */
   featureFlags: z.record(z.string(), z.boolean()),
+  /**
+   * FB-63 (N1210-26): the user's screen preferences, with the session so the first paint is right.
+   * Absent (an app built without a database): the defaults.
+   */
+  uiPreferences: z.object({ showFieldDefinitions: z.boolean() }).optional(),
   authMode: AuthMode,
   /** The persona key when authMode is dev. */
   devPersona: z.string().optional(),

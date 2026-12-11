@@ -187,6 +187,23 @@ export async function submitQuoteOn(
   persona = 'kam',
 ): Promise<string | null> {
   const asSubmitter = { [DEV_USER_HEADER]: persona };
+  const draftId = await createDraftOn(request, id, over, persona);
+  const submit = await request.post(`/api/v1/quotes/drafts/${draftId}/submit`, {
+    headers: asSubmitter,
+  });
+  if (submit.status() === 409) return null; // someone else took this opportunity
+  expect(submit.status(), await submit.text()).toBe(201);
+  return ((await submit.json()) as { quoteNumber: string }).quoteNumber;
+}
+
+/** A complete intake draft on this opportunity, not submitted (FB-58: a spec finishes it in the wizard). */
+export async function createDraftOn(
+  request: APIRequestContext,
+  id: string,
+  over: Record<string, unknown> = {},
+  persona = 'kam',
+): Promise<string> {
+  const asSubmitter = { [DEV_USER_HEADER]: persona };
   const detail = await request.get(`/api/v1/salesforce/opportunities/${id}`, { headers: asKam });
   const sf = (await detail.json()) as {
     opportunity: {
@@ -245,13 +262,7 @@ export async function submitQuoteOn(
     },
   });
   expect(draft.status(), await draft.text()).toBe(201);
-  const { id: draftId } = (await draft.json()) as { id: string };
-  const submit = await request.post(`/api/v1/quotes/drafts/${draftId}/submit`, {
-    headers: asSubmitter,
-  });
-  if (submit.status() === 409) return null; // someone else took this opportunity
-  expect(submit.status(), await submit.text()).toBe(201);
-  return ((await submit.json()) as { quoteNumber: string }).quoteNumber;
+  return ((await draft.json()) as { id: string }).id;
 }
 
 /**

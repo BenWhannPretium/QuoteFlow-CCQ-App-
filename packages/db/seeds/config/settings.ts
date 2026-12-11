@@ -97,6 +97,16 @@ import {
   INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
   INTAKE_DISTRIBUTOR_ACCOUNT_IDS_SETTING,
   COLOR_MATCH_FORM_URL_SETTING,
+  FLAGGED_ANSWERS_ENABLED_SEED,
+  FLAGGED_ANSWERS_ENABLED_SETTING,
+  FLAGGED_ANSWERS_SEED,
+  GLOSSARY_TERMS_SEED,
+  GLOSSARY_TERMS_SETTING,
+  FLAGGED_ANSWERS_SETTING,
+  INTAKE_PRICE_BASIS_DEFAULT_SEED,
+  INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -336,8 +346,9 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
     'Neck diameter in mm. Pick Custom and describe it if it is not on the list. Engineering most often has to chase the neck.',
   neck_finish_type: 'The finish (thread or closure style). Pick Custom and describe it if needed.',
   neck_special_feature: 'Optional: continuous thread, multi lead, tamper evident, vented.',
+  // FB-59 (N1210-22, Bailey Schmitt): the resin only; a stock resin with a colour in it is not this.
   resin_customer_specified:
-    'Pricing needs the exact material when the customer dictates it, not just "polypropylene".',
+    'Tick this only when the customer names the resin itself, so Pricing costs that exact material, not just "polypropylene". A stock resin with a colour mixed in is not customer specified: answer the colour questions instead.',
   pcr_level:
     'Post-consumer recycled content, from the standard levels. Pick Other for a level that is not listed.',
   // FB-09 (Danielle Leu, 2026-11-09): the detail fields for an "Other" resin, PCR level or additive.
@@ -365,7 +376,9 @@ export const INTAKE_FIELD_HELP: Record<string, string> = {
   // FB-49 (N1209-05, provisional): migration 0076 adds it where the key is absent.
   customer_is_distributor:
     'Tick this when the customer resells to someone else (a distributor). The end user is then required, so we do not quote our own direct business through a distributor.',
-  packaging_type: 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.',
+  // FB-59 (N1210-20): "Customer accepts several" when the customer will take it more than one way.
+  packaging_type:
+    'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight. Pick Customer accepts several when the customer will take it more than one way, and list the ways.',
   packaging_notes: 'Pallet, case and labelling rules are a common reason quotes come back.',
   est_annual_volume:
     "Volume sizes the machine, cavitation and capacity. Please use the customer's real number.",
@@ -712,6 +725,62 @@ export const FB51_SETTINGS: readonly { key: string; value: unknown; description:
     key: INTAKE_RESIN_BLEND_MAX_ROWS_SETTING,
     value: INTAKE_RESIN_BLEND_MAX_ROWS_SEED,
     description: INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION,
+  },
+];
+
+/** FB-58 (N1210-21, also N1209-13): answers that raise a flag. Existing environments get them from the bundle F migration. */
+export const FLAGGED_ANSWERS_ENABLED_DESCRIPTION =
+  "FB-58 (N1210-21): when on, a quote that holds one of the answers in flagged_answers shows that entry's banner (an icon, the label and the answer) on the screens the entry names. A flag never blocks anything and sends nothing. Off = no flag is shown anywhere. Seeded off: provisional until Bailey Schmitt agrees the list of answers that flag with the stakeholders.";
+export const FLAGGED_ANSWERS_DESCRIPTION =
+  'FB-58 (N1210-21): the answers that raise a flag. Each entry: id (a-z, 0-9, _), field (one of price_basis, freight_type, requested_payment_terms, tooling_funding_model, returnable_dunnage, stock_hold_requested, packaging_type, color_type; any other field is refused), answers (the list codes that flag, or "true" / "false" for a yes/no), label, help, severity (notice or warning) and showOn (quote_header, engineering, quoting, final_review, offer_letter). Finance never sees a flag on a commercial field (price_basis is one). Seed: one entry, delivered pricing (often missed, per the Dec 9 and 10 sessions). PROVISIONAL: Bailey Schmitt agrees the list (returnable dunnage, safety stock, Net terms and a shortfall clause are candidates she named; none is seeded).';
+export const INTAKE_PRICE_BASIS_DEFAULT_DESCRIPTION =
+  'FB-58 (N1210-21): the price basis a new intake starts on when the KAM has not chosen one (a price_basis code such as FOB_PLANT; used only while that entry is active). null = no default: the field starts blank and a blank is a warning at submit, as before. Seeded null (provisional): whether the intake defaults to FOB waits on Ben Whann, because a default also silences the "Delivered or FOB is blank" warning.';
+export const FB58_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: FLAGGED_ANSWERS_ENABLED_SETTING,
+    value: FLAGGED_ANSWERS_ENABLED_SEED,
+    description: FLAGGED_ANSWERS_ENABLED_DESCRIPTION,
+  },
+  {
+    key: FLAGGED_ANSWERS_SETTING,
+    value: FLAGGED_ANSWERS_SEED.map((r) => ({
+      ...r,
+      answers: [...r.answers],
+      showOn: [...r.showOn],
+    })),
+    description: FLAGGED_ANSWERS_DESCRIPTION,
+  },
+  {
+    key: INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+    value: INTAKE_PRICE_BASIS_DEFAULT_SEED,
+    description: INTAKE_PRICE_BASIS_DEFAULT_DESCRIPTION,
+  },
+];
+
+/** FB-59 (N1210-20): the offer letter's Packaging row for "Customer accepts several". */
+export const OFFER_FLEXIBLE_PACKAGING_TEXT_DESCRIPTION =
+  "FB-59 (N1210-20): what the offer letter's Packaging row prints when the KAM picked \"Customer accepts several\" (the KAM's list of ways is internal and is not printed; Engineering chooses the pack method). Up to 120 characters. Provisional: the wording waits on Bailey Schmitt and the engineering lead, and Legal reviews the letter's wording as a whole (offer_letter_wording_approved).";
+
+export const FB59_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+    value: OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+    description: OFFER_FLEXIBLE_PACKAGING_TEXT_DESCRIPTION,
+  },
+];
+
+/**
+ * FB-63 (N1210-26; provisional, waits on Bailey Schmitt): the glossary at /help/glossary. Every definition
+ * is a draft written from the build guide; "Definition to come." where it does not support one.
+ */
+export const GLOSSARY_TERMS_DESCRIPTION =
+  'FB-63 (N1210-26): the glossary at /help/glossary, opened from an "i" on a term or from the help menu. Each term has a key (the link anchor), a plain definition, when to use it, an optional example and related keys. DRAFT wording written from the build guide, waiting on Bailey Schmitt to approve it; "Definition to come." where the guide does not support one. Provisional.';
+
+export const FB63_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: GLOSSARY_TERMS_SETTING,
+    value: GLOSSARY_TERMS_SEED.map((t) => ({ ...t, relatedKeys: [...t.relatedKeys] })),
+    description: GLOSSARY_TERMS_DESCRIPTION,
   },
 ];
 
@@ -1296,6 +1365,10 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB51_SETTINGS,
   // ── FB-52, FB-53, FB-55 (Dec 10; FB-54 cut): Legal review stage, markup, offer letter. Provisional; 0077.
   ...FB52_55_SETTINGS,
+  // ── FB-58 (N1210-21): answers that raise a flag, and the intake price-basis default. Provisional, OFF.
+  ...FB58_SETTINGS,
+  ...FB59_SETTINGS,
+  ...FB63_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

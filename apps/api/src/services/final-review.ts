@@ -50,6 +50,7 @@ import {
 import { loadAttachmentReadSettings } from './attachment-access';
 import { finalReviewChecks } from './commercial';
 import { engineeringView } from './engineering-view';
+import { flaggedAnswersView } from './flagged-answers';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { quotingView, recordValues } from './pricing-view';
 import { ServiceProblem } from './problem';
@@ -333,6 +334,8 @@ export class FinalReviewService {
       const structured = (q.structuredDescription ?? {}) as { standard?: string | null };
       const result: ReviewSummary = {
         quote: summary,
+        // FB-58 (N1210-21): the answers that raise a flag; [] while switched off.
+        flaggedAnswers: await flaggedAnswersView(tx, actor, q),
         // FB-19 (W13-32): every item, with its key facts, plant and machine, volume and need-by.
         items: await quoteItemSummaries(tx, actor, q),
         intake: {

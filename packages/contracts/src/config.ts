@@ -173,4 +173,6 @@ export const PUBLIC_SETTING_KEYS = [
   'intake_distributor_account_ids',
   // FB-51 (N1209-06): the most resins in a blend (the wizard's row editor).
   'intake_resin_blend_max_rows',
+  // FB-63 (N1210-26; provisional): the glossary, readable by every signed-in role at /help/glossary.
+  'glossary_terms',
 ] as const;

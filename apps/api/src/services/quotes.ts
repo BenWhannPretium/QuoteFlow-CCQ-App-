@@ -28,6 +28,7 @@ import {
   isSupersededDecision,
   isValidityLapsed,
   packOutRequirementErrors,
+  flexiblePackOutErrors,
   qualificationWarnings,
   redactScore,
   salesforceOpportunityUrl,
@@ -49,9 +50,15 @@ import {
 } from '@ccq/domain';
 
 import { commercialView, loadCommercialSettings, type CommercialSettings } from './commercial';
-import { engineeringView, loadEngQueueSettings, loadPackOutRule } from './engineering-view';
+import {
+  engineeringView,
+  loadEngQueueSettings,
+  loadFlexiblePackOutCodes,
+  loadPackOutRule,
+} from './engineering-view';
 import { reworkFlagsFor } from './field-flags';
 import { loadReleaseSettings, type ReleaseSettings } from './final-review-view';
+import { flaggedAnswersView } from './flagged-answers';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
 import { engineeringSubmissionExtras } from './lead-review';
 import { customerDecisionView, loadOutcomeSettings, type OutcomeSettings } from './outcome-view';
@@ -80,6 +87,8 @@ export interface QuoteViewContext {
   commercial: CommercialSettings;
   /** FB-16 (W13-14): `pack_out_rule` (provisional); `requireOneOf` adds a G2 requirement when on. */
   packOutRule: PackOutRule;
+  /** FB-59 (N1210-20): the intake pack-out codes meaning "Customer accepts several" (list meta). */
+  flexiblePackOutCodes: string[];
   /** The request's clock (validity countdowns are relative to it). */
   now: Date;
 }
@@ -237,7 +246,7 @@ function withSubmitMissing<T extends { leadReview: LeadReviewView }>(
     // FB-19: a rule that reads an item's engineering facts is checked for every item.
     ...evaluateQuoteRules(rules, all),
     // FB-16 (W13-14): one pack-out count, while `pack_out_rule.requireOneOf` is on (off in the seed).
-    ...engineeringSubmissionExtras(kind, workflow, all, ctx.packOutRule),
+    ...engineeringSubmissionExtras(kind, workflow, all, ctx.packOutRule, ctx.flexiblePackOutCodes),
   ]);
   return {
     ...view,
@@ -281,7 +290,11 @@ export function gateActionsFor(
       // FB-16 (W13-14): one pack-out count on a forward G2 outcome, while the rule is on (seeded off).
       ...(derived.stageKey === ENG_QUEUE_STAGE_KEY &&
       isForwardOutcome(workflow, a.gateKey, a.outcomeKey)
-        ? packOutRequirementErrors(ctx.packOutRule, derived.fields)
+        ? [
+            ...packOutRequirementErrors(ctx.packOutRule, derived.fields),
+            // FB-59 (N1210-20): "Customer accepts several": Engineering chooses the pack method.
+            ...flexiblePackOutErrors(derived.fields, ctx.flexiblePackOutCodes),
+          ]
         : []),
     ].map((e) => ({ field: e.field ?? '', message: e.message }));
     return {
@@ -419,6 +432,7 @@ export class QuoteReadService {
       outcome,
       commercial,
       packOutRule,
+      flexiblePackOutCodes,
     ] = await Promise.all([
       this.scoring.model(db, now),
       this.scoring.qualificationSettings(db),
@@ -429,6 +443,7 @@ export class QuoteReadService {
       loadOutcomeSettings(db),
       loadCommercialSettings(db),
       loadPackOutRule(db),
+      loadFlexiblePackOutCodes(db),
     ]);
     return {
       actor,
@@ -441,6 +456,7 @@ export class QuoteReadService {
       outcome,
       commercial,
       packOutRule,
+      flexiblePackOutCodes,
       now,
     };
   }
@@ -523,6 +539,8 @@ export class QuoteReadService {
         sfWriterLive: this.sfWriterLive(),
       }),
       commercial: await commercialView(db, ctx.actor, ctx.commercial, q, state!, workflow),
+      // FB-58 (N1210-21): the answers that raise a flag; [] while switched off.
+      flaggedAnswers: await flaggedAnswersView(db, ctx.actor, q),
     };
     // UX-002: whose move it is, read from the detail itself so it agrees with everything above.
     return {

@@ -1032,7 +1032,7 @@ function EngineeringTerms({ quote, required }: { quote: QuoteDetail; required: b
           </p>
         )}
         {canEditMoq ? (
-          <Field label="MOQ" error={errorFor(errors, 'termsMoq')}>
+          <Field label="MOQ" term="moq" error={errorFor(errors, 'termsMoq')}>
             {(id) => (
               <Input id={id} maxLength={200} value={moq} onChange={(e) => setMoq(e.target.value)} />
             )}

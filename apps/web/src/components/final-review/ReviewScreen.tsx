@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
+import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { QuoteItemsList } from '@/components/QuoteItems';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BLOCKING_BOX, FlagKey, WARNING_BOX } from '@/components/ui/flag-key';
@@ -218,6 +219,8 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
         onDecide={() => setDeciding(true)}
       />
       <Warnings s={s} quoteNumber={quoteNumber} fundingNotAnswered={fundingNotAnswered} />
+      {/* FB-58 (N1210-21): answers that raise a flag (none while switched off). */}
+      <FlaggedAnswers flags={s.flaggedAnswers} place="final_review" />
       <RequestSection s={s} />
       <PrioritySection s={s} />
       <EngineeringSection s={s} />

@@ -6,12 +6,18 @@ import {
   hasAuditSince,
   insertAuditEvent,
   listSettings,
+  listUserPreferences,
   lockKey,
   setUserScope,
   syncUserRoles,
   upsertUser,
 } from '@ccq/db/repos';
-import type { Role, Scope } from '@ccq/domain';
+import {
+  SHOW_FIELD_DEFINITIONS_PREFERENCE,
+  showFieldDefinitions,
+  type Role,
+  type Scope,
+} from '@ccq/domain';
 
 import { AuthError, type Identity } from './identity';
 
@@ -50,6 +56,8 @@ export interface UserDirectory {
   recordSignIn(user: ProvisionedUser, since: Date, meta: SignInMeta): Promise<boolean>;
   /** Boolean app settings, camelCased (`g1_enabled` → `g1Enabled`). */
   featureFlags(): Promise<Record<string, boolean>>;
+  /** FB-63 (N1210-26): the user's screen preferences (a missing row means the default). */
+  uiPreferences?(userId: string): Promise<{ showFieldDefinitions: boolean }>;
 }
 
 const camel = (key: string) => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -125,6 +133,14 @@ export function createPgDirectory(db: Database, now: () => Date = () => new Date
         }
         return flags;
       }),
+
+    uiPreferences: (userId) =>
+      withAppRole(db, async (tx) => {
+        const stored = (await listUserPreferences(tx, userId)).find(
+          (p) => p.key === SHOW_FIELD_DEFINITIONS_PREFERENCE,
+        );
+        return { showFieldDefinitions: showFieldDefinitions(stored?.value) };
+      }),
   };
 }
 
@@ -190,6 +206,9 @@ export function createIdentityService(
       return user;
     },
     featureFlags: () => directory.featureFlags(),
+    /** FB-63: the defaults when the directory cannot read preferences (a fake in unit tests). */
+    uiPreferences: (userId: string) =>
+      directory.uiPreferences?.(userId) ?? Promise.resolve({ showFieldDefinitions: true }),
     /**
      * Forget cached users (B-19: after an admin edits a data scope, so this instance applies it on the
      * next request; other instances pick it up when their 5-minute cache entry expires).

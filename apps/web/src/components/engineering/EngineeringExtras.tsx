@@ -487,6 +487,7 @@ export function PricingInputsCard({
             <div className="field-row grid gap-4 sm:grid-cols-2" data-testid="two-step-details">
               <Field
                 label="Preform plant"
+                term="preform"
                 hint={
                   twoStepPlants.preform.length > 0
                     ? `Plants that run ${namesOf(twoStepPlants.preform, machineTypes)}`

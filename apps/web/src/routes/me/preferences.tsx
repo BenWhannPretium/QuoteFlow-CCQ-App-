@@ -6,14 +6,17 @@ import { useState } from 'react';
 
 import { ErrorState, PageHeader, SkeletonRows } from '@/components';
 import { Card } from '@/components/ui/card';
+import {
+  preferencesQueryKey,
+  useSetShowFieldDefinitions,
+  useShowFieldDefinitions,
+} from '@/help/field-definitions';
 import { api } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { toast } from '@/lib/toast';
 import { useDocumentTitle } from '@/shell/useDocumentTitle';
 
 export const Route = createFileRoute('/me/preferences')({ component: PreferencesPage });
-
-const preferencesQueryKey = ['preferences'] as const;
 
 const DELIVERY: Record<EmailPreference['delivery'], string> = {
   immediate: 'Sent as it happens',
@@ -31,6 +34,8 @@ function PreferencesPage() {
   // A switch moves the moment it is clicked (local state, applied in the same render as the click),
   // then the server's answer replaces it. A failure drops it, showing the saved value again.
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const showDefinitions = useShowFieldDefinitions();
+  const setShowDefinitions = useSetShowFieldDefinitions();
   const save = useMutation({
     mutationFn: (change: { type: string; enabled: boolean }) =>
       api.updatePreferences({ email: { [change.type]: change.enabled } }),
@@ -62,6 +67,36 @@ function PreferencesPage() {
           </Link>
         }
       />
+      {/* FB-63 (N1210-26): saved per user, so it follows you to another device. */}
+      <Card className="gap-0 p-2" data-testid="screen-preferences">
+        <label
+          htmlFor="pref-show-field-definitions"
+          className="flex min-h-11 cursor-pointer items-start gap-3 px-2 py-2"
+        >
+          <input
+            id="pref-show-field-definitions"
+            type="checkbox"
+            className="accent-primary mt-1 size-5 shrink-0"
+            checked={showDefinitions}
+            onChange={(e) => setShowDefinitions.mutate(e.target.checked)}
+            data-testid="pref-show-field-definitions"
+          />
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">Show field definitions</span>
+            <span className="text-muted-foreground text-xs">
+              Shows the help under each field. Switch it off once you know the forms: each
+              definition is then one click away behind an "i".
+            </span>
+          </span>
+        </label>
+        {/* Outside the label (a link inside it would also toggle the box), with a 44 px target on a phone. */}
+        <Link
+          to="/help/glossary"
+          className="text-emphasis inline-flex min-h-11 items-center self-start px-2 pl-10 text-sm underline underline-offset-4 sm:min-h-0 sm:py-1"
+        >
+          Open the glossary
+        </Link>
+      </Card>
       {prefs.isPending ? (
         <SkeletonRows rows={6} />
       ) : prefs.isError ? (

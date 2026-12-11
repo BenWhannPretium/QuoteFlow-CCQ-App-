@@ -454,6 +454,22 @@ Added for the Dec 10 Final Review walkthrough (N1210-10 to N1210-14; the sales l
 | 200 | As Admin, set `offer_terms_url` to an https address, then open the card. | After "Pretium standard terms & conditions apply." the preview and the Word file show the link. Clear the setting: no link. An address that is not https is refused. | | |
 | 201 | Leave **Attention** empty and generate. | The letter has no **Attention** line at all. | | |
 
+## FB-58, FB-59 and FB-63: flags, "Customer accepts several" and field definitions (2026-12-11)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-20 to N1210-22, N1210-26; provisional). FB-58's flags are **off** until an Admin turns on `flagged_answers_enabled` (Bailey Schmitt agrees the list first). The glossary wording is a draft until Bailey Schmitt approves it.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 202 | (Admin turns `flagged_answers_enabled` on first.) Submit an intake with **Delivered or FOB: Delivered**, then open the quote's **Quoting** tab. | FB-58: an amber banner with a flag icon: "Delivered pricing requested: check the freight before quoting", and "Delivered or FOB: Delivered · The customer wants a delivered price…". The same banner shows at Final Review and on the offer letter card. A quote with **FOB Pretium plant** shows none. With the setting off, no quote shows a banner. | | |
+| 203 | On step 3, set **Packaging** to **Customer accepts several**. | FB-59: the note below becomes **Ways the customer will take it** (required), with "List the ways the customer will take it, for example bags or trays. Engineering will choose." Submitting without it is refused and names the field. | | |
+| 204 | Read the **Customer-specified resin** check box and its help. | FB-59: it reads "Customer-specified resin (the material, not its colour)"; the help says a stock resin with a colour mixed in is not customer specified. | | |
+| 205 | Open your user menu (your initials, top right). | FB-63: under **Help**: **Show field definitions** (ticked) and **Glossary**. | | |
+| 206 | On step 3, untick **Show field definitions**. | The grey help under each field goes; an **i** sits beside each label that had help. Required stars, missing-answer marks and amber notes stay. | | |
+| 207 | Tab to the **i** beside **Additive** and press Enter; then press Escape. | A box opens with the help and **More in the glossary**; Escape closes it and the **i** keeps the focus. | | |
+| 208 | Open it again and click **More in the glossary**. | The glossary opens in a new tab at **Additive**. The page says "Definitions are being reviewed; ask Bailey Schmitt if one is wrong." Typing in **Filter terms** narrows the list. | | |
+| 209 | Reload the page, then sign in on another device or browser. | The help stays hidden: the setting is saved for you, not for the browser. Tick it again in the menu or on **Email preferences**: the help is back. | | |
+| 210 | On **My quotes**, open the **i** on **My outcome capture rate**. | FB-63: the definition ends with **More in the glossary**, which opens **Outcome capture rate** (the share of proposals with an outcome recorded; the target is close to 100%). | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

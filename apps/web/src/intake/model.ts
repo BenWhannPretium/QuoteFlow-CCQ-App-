@@ -163,11 +163,24 @@ export const FIELD_META: Record<string, { label: string; step: StepNumber }> = {
   scope_changed: { label: 'Did the scope change?', step: 4 },
 };
 
+/** FB-59 (N1210-20): the packaging note's name while the packaging is "Customer accepts several". */
+export const FLEXIBLE_PACKAGING_NOTES_LABEL = 'Ways the customer will take it';
+
+/** What an issue's packaging note is called: the field's own label, which follows the packaging chosen. */
+export interface IssueLabelContext {
+  cfg: WizardConfig;
+  packagingType: string | null | undefined;
+}
+
 /** Label for an issue's field ("a,b" = alternatives). */
-export const issueLabel = (issue: IntakeIssue) =>
+export const issueLabel = (issue: IntakeIssue, ctx?: IssueLabelContext) =>
   issue.field
     .split(',')
-    .map((f) => FIELD_META[f]?.label ?? f)
+    .map((f) =>
+      f === 'packaging_notes' && ctx && isFlexible(ctx.cfg, 'packaging_type', ctx.packagingType)
+        ? FLEXIBLE_PACKAGING_NOTES_LABEL
+        : (FIELD_META[f]?.label ?? f),
+    )
     .filter((v, i, all) => all.indexOf(v) === i)
     .join(' or ');
 
@@ -373,13 +386,17 @@ export const issueText = (issue: IntakeIssue): string => issueTextIn(undefined)(
 
 /** `issueText` naming each item by its label ("Item 2 (16 oz bottle)"), from the draft's items. */
 export const issueTextIn =
-  (data: IntakeDraftData | undefined) =>
+  (data: IntakeDraftData | undefined, cfg?: WizardConfig) =>
   (issue: IntakeIssue): string => {
     // FB-38: the scope question says its own words.
     if (issue.code !== 'MISSING_FIELD' || issue.field === 'scope_changed') return issue.message;
-    const text = `${issueLabel(issue)} is required`;
+    const items = data ? draftItems(data) : [];
+    const item = items[(issue.item ?? 1) - 1];
+    const ctx = cfg
+      ? { cfg, packagingType: item?.packagingType ?? data?.packagingType }
+      : undefined;
+    const text = `${issueLabel(issue, ctx)} is required`;
     if (issue.item === undefined) return text;
-    const item = data ? draftItems(data)[issue.item - 1] : undefined;
     return `${itemName(issue.item, item?.label)}: ${text}`;
   };
 
@@ -492,6 +509,13 @@ export const listEntry = (cfg: WizardConfig, listKey: string, code: string | nul
 /** True when `code` is the list's "Custom" value (meta `freeText`): its description is required. */
 export const isCustom = (cfg: WizardConfig, listKey: string, code: string | null | undefined) =>
   listEntry(cfg, listKey, code)?.meta.freeText === true;
+
+/**
+ * FB-59 (N1210-20): the list's "Customer accepts several" entry (meta `flexible`): not a pack-out; the KAM
+ * lists the acceptable ways and Engineering chooses.
+ */
+export const isFlexible = (cfg: WizardConfig, listKey: string, code: string | null | undefined) =>
+  listEntry(cfg, listKey, code)?.meta.flexible === true;
 
 /**
  * F-013: each component follow-up's draft key and its cleared value. The decoration types are a list

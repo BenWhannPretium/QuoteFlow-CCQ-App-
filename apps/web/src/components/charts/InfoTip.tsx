@@ -1,6 +1,7 @@
 import type { MetricInfo } from '@ccq/contracts';
 import { InfoIcon } from 'lucide-react';
 
+import { GlossaryLink } from '@/components/FieldHelp';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 /**
@@ -54,7 +55,16 @@ function Definition({ text }: { text: string }) {
   );
 }
 
-export function InfoTip({ label, info }: { label: string; info: MetricInfo }) {
+export function InfoTip({
+  label,
+  info,
+  term,
+}: {
+  label: string;
+  info: MetricInfo;
+  /** FB-63: a glossary key; the popover then ends with "More in the glossary". */
+  term?: string | undefined;
+}) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -82,6 +92,7 @@ export function InfoTip({ label, info }: { label: string; info: MetricInfo }) {
           </p>
           <p>{info.window}</p>
         </div>
+        {term && <GlossaryLink term={term} />}
       </PopoverContent>
     </Popover>
   );

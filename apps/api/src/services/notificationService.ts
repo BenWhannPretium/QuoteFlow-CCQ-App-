@@ -29,6 +29,8 @@ import {
   emailPreferenceKey,
   isEmailPreferenceType,
   notificationTaskTarget,
+  SHOW_FIELD_DEFINITIONS_PREFERENCE,
+  showFieldDefinitions,
   type Actor,
   type PlannedNotification,
   type Role,
@@ -329,6 +331,10 @@ export class NotificationService {
     );
     return {
       emailAvailable: await emailNotificationsEnabled(tx),
+      // FB-63: a missing row means on (today's screens).
+      ui: {
+        showFieldDefinitions: showFieldDefinitions(stored.get(SHOW_FIELD_DEFINITIONS_PREFERENCE)),
+      },
       email: emailPreferenceEvents().map((e) => ({
         type: e.type,
         label: e.label,
@@ -349,7 +355,8 @@ export class NotificationService {
     body: UpdatePreferencesBody,
     meta: AuditMeta,
   ): Promise<PreferencesResponse> {
-    const unknown = Object.keys(body.email).filter((t) => !isEmailPreferenceType(t));
+    const email = body.email ?? {};
+    const unknown = Object.keys(email).filter((t) => !isEmailPreferenceType(t));
     if (unknown.length > 0) {
       throw new NotificationError(
         422,
@@ -362,18 +369,36 @@ export class NotificationService {
     return withTx(async (tx) => {
       const before = await this.preferenceView(tx, actor);
       const was = new Map(before.email.map((e) => [e.type, e.enabled]));
-      const changed = Object.entries(body.email).filter(([type, on]) => was.get(type) !== on);
+      const changed = Object.entries(email).filter(([type, on]) => was.get(type) !== on);
       for (const [type, on] of changed) {
         await setUserPreference(tx, actor.userId, emailPreferenceKey(type), on, at, actor.userId);
       }
-      if (changed.length > 0) {
+      const before_: Record<string, unknown> = Object.fromEntries(
+        changed.map(([t]) => [t, was.get(t)]),
+      );
+      const after: Record<string, unknown> = Object.fromEntries(changed);
+      // FB-63 (N1210-26): the field-definitions switch, audited with the email switches.
+      const show = body.ui?.showFieldDefinitions;
+      if (show !== undefined && show !== before.ui.showFieldDefinitions) {
+        await setUserPreference(
+          tx,
+          actor.userId,
+          SHOW_FIELD_DEFINITIONS_PREFERENCE,
+          show,
+          at,
+          actor.userId,
+        );
+        before_[SHOW_FIELD_DEFINITIONS_PREFERENCE] = before.ui.showFieldDefinitions;
+        after[SHOW_FIELD_DEFINITIONS_PREFERENCE] = show;
+      }
+      if (Object.keys(after).length > 0) {
         await recordAudit(tx, actor, meta, {
           at,
           action: 'update',
           entity: 'user_preference',
           entityId: actor.userId,
-          before: Object.fromEntries(changed.map(([t]) => [t, was.get(t)])),
-          after: Object.fromEntries(changed),
+          before: before_,
+          after,
         });
       }
       return this.preferenceView(tx, actor);

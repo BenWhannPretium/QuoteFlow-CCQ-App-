@@ -28,3 +28,4 @@
 - **Gemma Cebolla**, Sr Director Pricing: the costing model and the price.
 - **Bailey Schmitt**, product owner. **Ben Whann**, builder.
 - Found a problem? Tell Ben or Bailey (the **Report an issue** button is not part of the Finance role).
+- **Not sure what a term means?** Click the **i** beside a field, or open **Glossary** in your user menu. Once you know the forms, untick **Show field definitions** in the same menu (or on the **Email preferences** page): the help under each field then sits behind its **i**. The setting follows you to any device.

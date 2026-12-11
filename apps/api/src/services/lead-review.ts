@@ -31,6 +31,7 @@ import {
   leadReviewStatus,
   leadReviewStatusInStage,
   packOutRequirementErrors,
+  flexiblePackOutErrors,
   submitBlockedReason,
   parseWorkflowConfig,
   planLeadReturned,
@@ -198,11 +199,16 @@ export function engineeringSubmissionExtras(
   workflow: WorkflowConfig,
   fields: QuoteState['fields'],
   packOutRule: Parameters<typeof packOutRequirementErrors>[0],
+  flexiblePackOutCodes: readonly string[] = [],
 ): DomainError[] {
   const spec = LEAD_REVIEW[kind];
   if (kind !== 'engineering') return [];
   if (!isForwardOutcome(workflow, spec.gateKey, spec.advanceOutcomeKey)) return [];
-  return packOutRequirementErrors(packOutRule, fields);
+  return [
+    ...packOutRequirementErrors(packOutRule, fields),
+    // FB-59 (N1210-20): "Customer accepts several" at intake: Engineering chooses the pack method.
+    ...flexiblePackOutErrors(fields, flexiblePackOutCodes),
+  ];
 }
 
 async function load(tx: Tx, deps: LeadReviewDeps, quoteNumber: string) {
@@ -237,7 +243,13 @@ export async function submitToLead(
   const plan = planSubmitToLead(kind, actor, state, review, workflow, fields);
   if (!plan.ok) deps.fail(plan.errors);
   // FB-16 (W13-14): one pack-out count, while the rule is switched on (off in the seed).
-  const extras = engineeringSubmissionExtras(kind, workflow, fields, ctx.packOutRule);
+  const extras = engineeringSubmissionExtras(
+    kind,
+    workflow,
+    fields,
+    ctx.packOutRule,
+    ctx.flexiblePackOutCodes,
+  );
   if (extras.length > 0) deps.fail(extras);
 
   const after: Partial<LeadReviewRow> = { submittedAt: now, submittedBy: actor.userId };

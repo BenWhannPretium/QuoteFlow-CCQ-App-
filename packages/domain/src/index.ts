@@ -14,6 +14,8 @@ export * from './engineering';
 export * from './errors';
 export * from './feedback';
 export * from './field-flags';
+export * from './flags';
+export * from './help';
 export * from './final-review';
 export * from './intake';
 export * from './lead-review';

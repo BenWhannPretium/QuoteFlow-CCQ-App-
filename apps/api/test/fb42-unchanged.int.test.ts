@@ -48,6 +48,8 @@ const ADDED_BY_FB42 = new Set([
   'markupSource',
   // FB-55 (N1210-10): the customer contact in the intake facts.
   'customerContactName',
+  // FB-58 (N1210-21): the answers that raise a flag ([] while switched off).
+  'flaggedAnswers',
 ]);
 /** FB-53 (N1210-06): Pricing's tooling markup, new on the pricing record only (Engineering's is not new). */
 const PRICING_RECORD_ADDED = new Set(['toolingMarkupPct']);

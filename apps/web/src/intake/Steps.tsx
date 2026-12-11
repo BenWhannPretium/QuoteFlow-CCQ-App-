@@ -47,6 +47,7 @@ import {
 import { ConceptBadge } from '@/components/intake/ConceptBadge';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { useShowFieldDefinitions } from '@/help/context';
 import { revealCollapsed } from '@/lib/collapse';
 import { RETIRED_SUFFIX } from '@/lib/value-label';
 
@@ -59,9 +60,11 @@ import {
   formatDate,
   formatUsd,
   isCustom,
+  isFlexible,
   issueLabel,
   issueStep,
   issueTextIn,
+  FLEXIBLE_PACKAGING_NOTES_LABEL,
   listEntry,
   marketLabel,
   neckLabel,
@@ -71,7 +74,16 @@ import {
   type WizardConfig,
 } from './model';
 import { ShipToSourceNote } from './ShipToSource';
-import { Field, Notice, ReadOnlyValue, Reveal, Section, SfTag } from './ui';
+import {
+  Field,
+  HelpText,
+  Notice,
+  ReadOnlyValue,
+  Reveal,
+  Section,
+  SfTag,
+  useDescribedBy,
+} from './ui';
 
 export interface StepProps {
   data: IntakeDraftData;
@@ -113,12 +125,27 @@ export function focusIntakeField(field: string, tries = 20) {
 }
 
 /** Field props from config: label, "why we ask" help and the required marker. */
+/**
+ * FB-63 (N1210-26): the intake fields people asked about link to their glossary term (the "i" ends with
+ * "More in the glossary"). Only these: no other help is edited.
+ */
+const FIELD_TERMS: Readonly<Record<string, string>> = {
+  additive: 'additive',
+  pcr_level: 'pcr',
+  resin: 'mdpe',
+  resin_blend: 'resin_blend',
+  neck_finish: 'neck_finish',
+  neck_finish_type: 'neck_finish',
+  color_added: 'let_down_ratio',
+};
+
 function meta(cfg: WizardConfig, field: string) {
   return {
     id: fid(field),
     label: FIELD_META[field]?.label ?? field,
     help: cfg.help[field],
     required: cfg.requiredFields.has(field),
+    term: FIELD_TERMS[field],
   };
 }
 
@@ -163,6 +190,7 @@ function Select({
   filter?: (e: WizardConfig['lists'][string][number]) => boolean;
   disabled?: boolean;
 }) {
+  const describedBy = useDescribedBy();
   const options = (cfg.lists[listKey] ?? []).filter((e) => !filter || filter(e));
   // A code that has been taken off the list (a rework of a quote on a retired market) stays selectable
   // as it is, marked "(no longer offered)"; the KAM can pick a current one instead.
@@ -181,7 +209,7 @@ function Select({
   return (
     <NativeSelect
       id={id}
-      aria-describedby={`${id}-help`}
+      aria-describedby={describedBy(`${id}-help`)}
       aria-invalid={invalid || undefined}
       disabled={disabled}
       value={value ?? ''}
@@ -214,6 +242,7 @@ const ADDRESS_PARTS: { key: keyof IntakeAddress; label: string; autoComplete: st
 ];
 
 export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const customer = data.customer ?? { status: 'existing' as const };
   const notYetCustomer = customer.status === 'not_yet_established';
   // FB-49 (N1209-05): a listed account is a distributor whatever the box says (ticked and locked).
@@ -273,7 +302,7 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             type="checkbox"
             className="size-5"
             data-testid="not-yet-customer"
-            aria-describedby={`${fid('customer')}-help`}
+            aria-describedby={describedBy(`${fid('customer')}-help`)}
             checked={notYetCustomer}
             onChange={(e) =>
               update({
@@ -286,25 +315,22 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
           />
           Not yet a Pretium customer (no ERP account)
         </label>
-        {cfg.help.customer && (
-          <p id={`${fid('customer')}-help`} className="text-muted-foreground pl-8 text-xs">
-            {cfg.help.customer}
-          </p>
-        )}
+        <HelpText
+          id={`${fid('customer')}-help`}
+          label="Not yet a Pretium customer"
+          text={cfg.help.customer}
+          className="pl-8"
+        />
         {/* FB-49 (N1209-05, provisional): a distributor needs the end user. A listed account is one. */}
         <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
           <input
             id={fid('customer_is_distributor')}
             type="checkbox"
             className="size-5"
-            aria-describedby={
-              [
-                cfg.help.customer_is_distributor ? `${fid('customer_is_distributor')}-help` : '',
-                distributorListed ? `${fid('customer_is_distributor')}-listed` : '',
-              ]
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
+            aria-describedby={describedBy(
+              cfg.help.customer_is_distributor && `${fid('customer_is_distributor')}-help`,
+              distributorListed && `${fid('customer_is_distributor')}-listed`,
+            )}
             checked={distributor}
             disabled={distributorListed}
             onChange={(e) => update({ customerIsDistributor: e.target.checked })}
@@ -320,14 +346,12 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
             Pretium treats this customer as a distributor.
           </p>
         )}
-        {cfg.help.customer_is_distributor && (
-          <p
-            id={`${fid('customer_is_distributor')}-help`}
-            className="text-muted-foreground -mt-3 pl-8 text-xs"
-          >
-            {cfg.help.customer_is_distributor}
-          </p>
-        )}
+        <HelpText
+          id={`${fid('customer_is_distributor')}-help`}
+          label="The customer is a distributor"
+          text={cfg.help.customer_is_distributor}
+          className="-mt-3 pl-8"
+        />
         {/* FB-34 (N1201-02, provisional): optional free text; not read from or written to Salesforce. */}
         <div className="grid gap-4 sm:grid-cols-2">
           {(
@@ -347,7 +371,7 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
                   id={fid(field)}
                   data-testid={`intake-${field.replaceAll('_', '-')}`}
                   aria-required={required || undefined}
-                  aria-describedby={cfg.help[field] ? `${fid(field)}-help` : undefined}
+                  aria-describedby={describedBy(cfg.help[field] && `${fid(field)}-help`)}
                   aria-invalid={Boolean(invalid) || undefined}
                   maxLength={cfg.intake.endUserDistributorMaxLength}
                   value={data[key] ?? ''}
@@ -388,7 +412,7 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
           ) : undefined
         }
       >
-        {cfg.help.ship_to && <p className="text-muted-foreground text-xs">{cfg.help.ship_to}</p>}
+        <HelpText label="Ship / fill destination" text={cfg.help.ship_to} />
         {/* FB-24 (N17-01): where the address came from, and the opportunity's own free-text ship-to. */}
         <ShipToSourceNote
           source={data.shipToSource ?? (hasDefault ? 'account' : null)}
@@ -449,7 +473,7 @@ export function CustomerStep({ data, update, cfg, evaluation }: StepProps) {
                 <Field {...meta(cfg, 'ship_to_override_reason')} required>
                   <Textarea
                     id={fid('ship_to_override_reason')}
-                    aria-describedby={`${fid('ship_to_override_reason')}-help`}
+                    aria-describedby={describedBy(`${fid('ship_to_override_reason')}-help`)}
                     aria-invalid={reasonBlocking || undefined}
                     value={data.shipToOverrideReason ?? ''}
                     onChange={(e) => update({ shipToOverrideReason: nullIfBlank(e.target.value) })}
@@ -491,6 +515,7 @@ function NumberInput({
   /** UX-017: the server refused the value (its message is shown under the field). */
   invalid?: boolean;
 }) {
+  const describedBy = useDescribedBy();
   // While focused, show exactly what was typed; otherwise the value (so outside changes show).
   const [editing, setEditing] = useState<string | null>(null);
   // Not focused, a figure reads with separators and at most two decimals (Salesforce sends 29465.408).
@@ -499,7 +524,7 @@ function NumberInput({
   return (
     <Input
       id={id}
-      aria-describedby={`${id}-help`}
+      aria-describedby={describedBy(`${id}-help`)}
       aria-invalid={invalid || undefined}
       inputMode="numeric"
       value={text}
@@ -537,13 +562,14 @@ function ConditionalText({
   label?: string;
   placeholder?: string;
 }) {
+  const describedBy = useDescribedBy();
   const issue = evaluation.blocking.find((b) => b.field === field);
   return (
     <Reveal when={when}>
       <Field {...meta(cfg, field)} {...(label ? { label } : {})} required>
         <Input
           id={fid(field)}
-          aria-describedby={`${fid(field)}-help`}
+          aria-describedby={describedBy(`${fid(field)}-help`)}
           aria-invalid={issue ? true : undefined}
           aria-required
           maxLength={max}
@@ -623,6 +649,7 @@ function ResinFields({
   evaluation,
   onNote,
 }: StepProps & { onNote: (note: string | null) => void }) {
+  const describedBy = useDescribedBy();
   const sf = data.sfPrefill ?? {};
   const sfSpec = data.sfProductSpecs?.[0];
   return (
@@ -694,7 +721,7 @@ function ResinFields({
           id={fid('resin_customer_specified')}
           type="checkbox"
           className="size-5"
-          aria-describedby={`${fid('resin_customer_specified')}-help`}
+          aria-describedby={describedBy(`${fid('resin_customer_specified')}-help`)}
           checked={data.resinCustomerSpecified === true}
           onChange={(e) =>
             update(
@@ -707,16 +734,15 @@ function ResinFields({
             )
           }
         />
-        Customer-specified resin
+        {/* FB-59 (N1210-22, Bailey Schmitt): the resin, not a stock resin with a colour in it. */}
+        Customer-specified resin (the material, not its colour)
       </label>
-      {cfg.help.resin_customer_specified && (
-        <p
-          id={`${fid('resin_customer_specified')}-help`}
-          className="text-muted-foreground -mt-3 pl-8 text-xs"
-        >
-          {cfg.help.resin_customer_specified}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('resin_customer_specified')}-help`}
+        label="Customer-specified resin"
+        text={cfg.help.resin_customer_specified}
+        className="-mt-3 pl-8"
+      />
       <ConditionalText
         when={data.resinCustomerSpecified === true || isCustom(cfg, 'resin', data.resin)}
         field="resin_grade"
@@ -762,6 +788,7 @@ const pctFrom = (text: string): number | null => {
  * The running total says what is missing. PCR stays its own list.
  */
 function ResinBlendRows({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const rows = data.resinBlend ?? [];
   const max = cfg.intake.resinBlendMaxRows;
   const total = resinBlendTotal(rows);
@@ -778,17 +805,18 @@ function ResinBlendRows({ data, update, cfg, evaluation }: StepProps) {
       className="grid gap-3 rounded-md border p-3 sm:col-span-2"
       data-field={id}
       data-testid="resin-blend"
-      aria-describedby={cfg.help.resin_blend ? `${id}-help` : undefined}
+      aria-describedby={describedBy(cfg.help.resin_blend && `${id}-help`)}
     >
       <legend className="px-1 text-sm font-medium">
         <RequiredLabel required>{FIELD_META.resin_blend?.label ?? 'Blend of resins'}</RequiredLabel>
       </legend>
       <FieldMarks id={id} />
-      {cfg.help.resin_blend && (
-        <p id={`${id}-help`} className="text-muted-foreground text-xs">
-          {cfg.help.resin_blend}
-        </p>
-      )}
+      <HelpText
+        id={`${id}-help`}
+        label={FIELD_META.resin_blend?.label ?? 'Blend of resins'}
+        text={cfg.help.resin_blend}
+        term={FIELD_TERMS.resin_blend}
+      />
       <ol className="grid gap-2">
         {rows.map((row, i) => (
           <li
@@ -956,6 +984,7 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
  * number, if available").
  */
 function ColorFields({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const sf = data.sfPrefill ?? {};
   // FB-32 (N19-04): "Salesforce says X, Use this", only with the setting on and only for an exact list
   // entry this resin offers. It fills nothing by itself. Once taken it is an ordinary "from Salesforce" value.
@@ -981,7 +1010,7 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
           id={fid('color_added')}
           type="checkbox"
           className="size-5"
-          aria-describedby={cfg.help.color_added ? `${fid('color_added')}-help` : undefined}
+          aria-describedby={describedBy(cfg.help.color_added && `${fid('color_added')}-help`)}
           checked={added}
           onChange={(e) =>
             update(
@@ -994,11 +1023,13 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
         />
         {FIELD_META.color_added!.label}
       </label>
-      {cfg.help.color_added && (
-        <p id={`${fid('color_added')}-help`} className="text-muted-foreground -mt-3 pl-8 text-xs">
-          {cfg.help.color_added}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('color_added')}-help`}
+        label={FIELD_META.color_added!.label}
+        text={cfg.help.color_added}
+        term={FIELD_TERMS.color_added}
+        className="-mt-3 pl-8"
+      />
       {held && (
         <p className="text-muted-foreground text-sm" data-testid="color-held">
           Colour on this item: {valueLabel(cfg, 'color_type', data.colorType)}
@@ -1091,7 +1122,7 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
         <Field {...meta(cfg, 'like_item_ref')} required={likeItemRequired}>
           <Input
             id={fid('like_item_ref')}
-            aria-describedby={`${fid('like_item_ref')}-help`}
+            aria-describedby={describedBy(`${fid('like_item_ref')}-help`)}
             aria-invalid={likeIssue ? true : undefined}
             aria-required={likeItemRequired || undefined}
             maxLength={60}
@@ -1128,7 +1159,7 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
         <Field {...meta(cfg, 'additives')}>
           <Input
             id={fid('additives')}
-            aria-describedby={`${fid('additives')}-help`}
+            aria-describedby={describedBy(`${fid('additives')}-help`)}
             maxLength={200}
             placeholder="e.g. UV inhibitor"
             value={data.additives ?? ''}
@@ -1145,6 +1176,7 @@ const decorationTypesOf = (data: IntakeDraftData): string[] => itemDecorationTyp
 
 /** F-013: the picked components' follow-ups, required while shown. */
 function ComponentFollowUps({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const active = activeFollowUps(data.components, cfg.intake.componentFollowUps);
   const on = (f: ComponentFollowUpField) => active.includes(f);
   const issue = (f: string) => evaluation.blocking.find((b) => b.field === f);
@@ -1186,7 +1218,7 @@ function ComponentFollowUps({ data, update, cfg, evaluation }: StepProps) {
             <Field {...meta(cfg, 'decoration_print_colors')} required>
               <Input
                 id={fid('decoration_print_colors')}
-                aria-describedby={`${fid('decoration_print_colors')}-help`}
+                aria-describedby={describedBy(`${fid('decoration_print_colors')}-help`)}
                 aria-invalid={issue('decoration_print_colors') ? true : undefined}
                 type="number"
                 inputMode="numeric"
@@ -1235,6 +1267,7 @@ function DecorationTypesField({
   cfg,
   invalid,
 }: Pick<StepProps, 'data' | 'update' | 'cfg'> & { invalid: boolean }) {
+  const describedBy = useDescribedBy();
   const picked = decorationTypesOf(data);
   const toggle = (code: string, on: boolean) => {
     const set = new Set(picked);
@@ -1254,7 +1287,7 @@ function DecorationTypesField({
     <fieldset
       className="grid gap-1.5"
       data-field={fid('decoration_types')}
-      aria-describedby={cfg.help.decoration_types ? `${fid('decoration_types')}-help` : undefined}
+      aria-describedby={describedBy(cfg.help.decoration_types && `${fid('decoration_types')}-help`)}
       aria-invalid={invalid || undefined}
     >
       <legend className="mb-1.5 text-sm font-medium">
@@ -1281,11 +1314,11 @@ function DecorationTypesField({
           </label>
         ))}
       </div>
-      {cfg.help.decoration_types && (
-        <p id={`${fid('decoration_types')}-help`} className="text-muted-foreground text-xs">
-          {cfg.help.decoration_types}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('decoration_types')}-help`}
+        label={FIELD_META.decoration_types?.label ?? 'Decoration types'}
+        text={cfg.help.decoration_types}
+      />
     </fieldset>
   );
 }
@@ -1307,6 +1340,7 @@ function AnswerRadios({
   onChange: (v: boolean | null) => void;
   help?: string | undefined;
 }) {
+  const describedBy = useDescribedBy();
   const name = useId();
   const choices: [boolean | null, string][] = [
     [true, 'Yes'],
@@ -1318,7 +1352,7 @@ function AnswerRadios({
       className="grid gap-1.5"
       data-field={fid(field)}
       data-testid={`answer-${field}`}
-      aria-describedby={help ? `${fid(field)}-help` : undefined}
+      aria-describedby={describedBy(help && `${fid(field)}-help`)}
     >
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       <FieldMarks id={fid(field)} />
@@ -1336,11 +1370,7 @@ function AnswerRadios({
           </label>
         ))}
       </div>
-      {help && (
-        <p id={`${fid(field)}-help`} className="text-muted-foreground text-xs">
-          {help}
-        </p>
-      )}
+      <HelpText id={`${fid(field)}-help`} label={legend} text={help} />
     </fieldset>
   );
 }
@@ -1406,12 +1436,13 @@ function StockHoldFields({ data, update, cfg, evaluation }: StepProps) {
 
 /** F-085: an optional bid / program reference. A plain reference: it links nothing. */
 function BidReferenceField({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const issue = evaluation.blocking.find((b) => b.field === 'bid_reference');
   return (
     <Field {...meta(cfg, 'bid_reference')}>
       <Input
         id={fid('bid_reference')}
-        aria-describedby={`${fid('bid_reference')}-help`}
+        aria-describedby={describedBy(`${fid('bid_reference')}-help`)}
         aria-invalid={issue ? true : undefined}
         maxLength={INTAKE_TEXT_LIMITS.bid_reference}
         placeholder="e.g. RFP-2026-114"
@@ -1425,6 +1456,7 @@ function BidReferenceField({ data, update, cfg, evaluation }: StepProps) {
 
 /** F-063 (dunnage only): returnable (multi-trip) dunnage; unticked means single-trip. */
 function DunnageField({ data, update, cfg }: StepProps) {
+  const describedBy = useDescribedBy();
   return (
     <div className="grid content-start gap-1.5">
       <label className="flex min-h-11 w-fit items-center gap-3 text-sm">
@@ -1433,20 +1465,18 @@ function DunnageField({ data, update, cfg }: StepProps) {
           type="checkbox"
           className="size-5"
           data-testid="returnable-dunnage"
-          aria-describedby={`${fid('returnable_dunnage')}-help`}
+          aria-describedby={describedBy(`${fid('returnable_dunnage')}-help`)}
           checked={data.returnableDunnage === true}
           onChange={(e) => update({ returnableDunnage: e.target.checked })}
         />
         Customer wants returnable (multi-trip) dunnage
       </label>
-      {cfg.help.returnable_dunnage && (
-        <p
-          id={`${fid('returnable_dunnage')}-help`}
-          className="text-muted-foreground -mt-1 pl-8 text-xs"
-        >
-          {cfg.help.returnable_dunnage}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('returnable_dunnage')}-help`}
+        label="Returnable dunnage"
+        text={cfg.help.returnable_dunnage}
+        className="-mt-1 pl-8"
+      />
     </div>
   );
 }
@@ -1457,6 +1487,8 @@ function DunnageField({ data, update, cfg }: StepProps) {
  * a blank is an amber warning on the review. Payment terms and tooling funding are two separate things.
  */
 function CommercialInputsFields({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
+  const showDefinitions = useShowFieldDefinitions();
   const entries = cfg.lists.tooling_funding_model ?? [];
   const fundingDefault = entries.find((e) => e.meta.defaultAtIntake === true)?.code ?? null;
   const funding = data.toolingFundingModel ?? fundingDefault;
@@ -1563,11 +1595,16 @@ function CommercialInputsFields({ data, update, cfg, evaluation }: StepProps) {
           )}
         </Notice>
       )}
-      {fundingEntry?.meta.taxHint === true && cfg.help.tooling_funding_tax_hint && (
-        <Notice tone="info" testId="funding-tax-hint">
-          {cfg.help.tooling_funding_tax_hint}
-        </Notice>
-      )}
+      {fundingEntry?.meta.taxHint === true &&
+        cfg.help.tooling_funding_tax_hint &&
+        (showDefinitions ? (
+          <Notice tone="info" testId="funding-tax-hint">
+            {cfg.help.tooling_funding_tax_hint}
+          </Notice>
+        ) : (
+          // FB-63: help, not a warning, so it moves behind an "i" with the other definitions.
+          <HelpText label="Tax on tooling funding" text={cfg.help.tooling_funding_tax_hint} />
+        ))}
       {/* FB-24 (N18-02): the KAM's answer is written to the field the Commercial terms panel edits, so
           Final Review sees it. Optional here; FB-25 makes it required at Final Review. */}
       <AnswerRadios
@@ -1620,7 +1657,7 @@ function CommercialInputsFields({ data, update, cfg, evaluation }: StepProps) {
         >
           <Input
             id={fid('freight_special_arrangements')}
-            aria-describedby={`${fid('freight_special_arrangements')}-help`}
+            aria-describedby={describedBy(`${fid('freight_special_arrangements')}-help`)}
             aria-invalid={freightIssue ? true : undefined}
             aria-required={freightOther || undefined}
             maxLength={INTAKE_TEXT_LIMITS.freight_special_arrangements}
@@ -1637,6 +1674,7 @@ function CommercialInputsFields({ data, update, cfg, evaluation }: StepProps) {
 
 /** F-015: modify an existing mold; reveals the mold / part number and what changes. */
 function MoldFields({ data, update, cfg, evaluation }: StepProps) {
+  const describedBy = useDescribedBy();
   const on = data.modifyExistingMold === true;
   const issue = (f: string) => evaluation.blocking.find((b) => b.field === f);
   return (
@@ -1647,7 +1685,7 @@ function MoldFields({ data, update, cfg, evaluation }: StepProps) {
           type="checkbox"
           className="size-5"
           data-testid="modify-existing-mold"
-          aria-describedby={`${fid('modify_existing_mold')}-help`}
+          aria-describedby={describedBy(`${fid('modify_existing_mold')}-help`)}
           checked={on}
           onChange={(e) =>
             update(
@@ -1659,14 +1697,12 @@ function MoldFields({ data, update, cfg, evaluation }: StepProps) {
         />
         Modify an existing mold
       </label>
-      {cfg.help.modify_existing_mold && (
-        <p
-          id={`${fid('modify_existing_mold')}-help`}
-          className="text-muted-foreground -mt-3 pl-8 text-xs"
-        >
-          {cfg.help.modify_existing_mold}
-        </p>
-      )}
+      <HelpText
+        id={`${fid('modify_existing_mold')}-help`}
+        label="Modify an existing mold"
+        text={cfg.help.modify_existing_mold}
+        className="-mt-3 pl-8"
+      />
       <ConditionalText
         when={on}
         field="existing_mold_ref"
@@ -1681,7 +1717,7 @@ function MoldFields({ data, update, cfg, evaluation }: StepProps) {
         <Field {...meta(cfg, 'mold_change_description')} required>
           <Textarea
             id={fid('mold_change_description')}
-            aria-describedby={`${fid('mold_change_description')}-help`}
+            aria-describedby={describedBy(`${fid('mold_change_description')}-help`)}
             aria-invalid={issue('mold_change_description') ? true : undefined}
             aria-required
             maxLength={500}
@@ -1738,9 +1774,7 @@ function DimensionFields({ data, update, cfg, evaluation }: StepProps) {
           );
         })}
       </div>
-      {cfg.help.dimensions && (
-        <p className="text-muted-foreground text-xs">{cfg.help.dimensions}</p>
-      )}
+      <HelpText id={`${fid('dimensions')}-help`} label="Dimensions" text={cfg.help.dimensions} />
     </fieldset>
   );
 }
@@ -1757,12 +1791,13 @@ function DecimalInput({
   onChange: (v: number | null) => void;
   invalid?: boolean;
 }) {
+  const describedBy = useDescribedBy();
   const [editing, setEditing] = useState<string | null>(null);
   const text = editing ?? (value == null ? '' : String(value));
   return (
     <Input
       id={id}
-      aria-describedby={`${id}-help`}
+      aria-describedby={describedBy(`${id}-help`)}
       aria-invalid={invalid || undefined}
       inputMode="decimal"
       className="pr-9"
@@ -1958,6 +1993,7 @@ function ItemFields({
   itemNo,
   itemCount,
 }: StepProps & { itemNo: number; itemCount: number }) {
+  const describedBy = useDescribedBy();
   // FB-19: the item's own name (the view is the request with the item's fields on top).
   const label = (data as { label?: string | null }).label ?? null;
   const invalidIssue = (field: string) =>
@@ -2014,7 +2050,7 @@ function ItemFields({
         >
           <Input
             id={fid('label')}
-            aria-describedby={`${fid('label')}-help`}
+            aria-describedby={describedBy(`${fid('label')}-help`)}
             maxLength={ITEM_LABEL_MAX}
             placeholder="e.g. 16 oz bottle"
             value={label ?? ''}
@@ -2055,7 +2091,7 @@ function ItemFields({
           <Field {...meta(cfg, 'container_size')}>
             <Input
               id={fid('container_size')}
-              aria-describedby={`${fid('container_size')}-help`}
+              aria-describedby={describedBy(`${fid('container_size')}-help`)}
               placeholder="e.g. 16 oz"
               value={data.containerSize ?? ''}
               onChange={(e) => update({ containerSize: nullIfBlank(e.target.value) })}
@@ -2092,9 +2128,11 @@ function ItemFields({
               );
             })}
           </div>
-          {cfg.help.components && (
-            <p className="text-muted-foreground text-xs">{cfg.help.components}</p>
-          )}
+          <HelpText
+            id={`${fid('components')}-help`}
+            label={FIELD_META.components!.label}
+            text={cfg.help.components}
+          />
         </fieldset>
         <ConditionalText
           when={isCustom(cfg, 'product_family', data.productFamily)}
@@ -2150,7 +2188,10 @@ function ItemFields({
             required and the KAM is asked to attach the customer's document. The cap applies to new edits;
             an older, longer note stays readable with a warning. */}
         {(() => {
-          const other = isCustom(cfg, 'packaging_type', data.packagingType);
+          // FB-59 (N1210-20): "Customer accepts several" also needs the note (meta freeText), but asks
+          // for the ways the customer will take it rather than a customer-specified packaging.
+          const flexible = isFlexible(cfg, 'packaging_type', data.packagingType);
+          const other = !flexible && isCustom(cfg, 'packaging_type', data.packagingType);
           const cap = cfg.intake.freeTextMaxLength;
           const length = (data.packagingNotes ?? '').length;
           const issue = evaluation.blocking.find((b) => b.field === 'packaging_notes');
@@ -2158,13 +2199,18 @@ function ItemFields({
             <Field
               {...meta(cfg, 'packaging_notes')}
               {...(other ? { label: 'Customer-specified packaging (describe)' } : {})}
-              {...(other ? { required: true } : {})}
+              {...(flexible ? { label: FLEXIBLE_PACKAGING_NOTES_LABEL } : {})}
+              {...(other || flexible ? { required: true } : {})}
             >
               <Textarea
                 id={fid('packaging_notes')}
-                aria-describedby={`${fid('packaging_notes')}-help`}
+                aria-describedby={describedBy(`${fid('packaging_notes')}-help`)}
                 aria-invalid={issue ? true : undefined}
-                placeholder="Pallet pattern, case count, labelling, max height…"
+                placeholder={
+                  flexible
+                    ? 'Bagged or trayed, either is fine'
+                    : 'Pallet pattern, case count, labelling, max height…'
+                }
                 maxLength={cap}
                 value={data.packagingNotes ?? ''}
                 onChange={(e) => update({ packagingNotes: nullIfBlank(e.target.value) })}
@@ -2177,6 +2223,15 @@ function ItemFields({
                 >
                   Other is for packaging the customer dictates. Attach the customer&apos;s packaging
                   document under "Drawing and other files" on the next step.
+                </p>
+              )}
+              {flexible && (
+                <p
+                  className="text-muted-foreground mt-1 text-xs"
+                  data-testid="packaging-flexible-hint"
+                >
+                  List the ways the customer will take it, for example bags or trays. Engineering
+                  will choose.
                 </p>
               )}
               {length > cap && (
@@ -2250,7 +2305,7 @@ function ItemFields({
           >
             <Input
               id={fid('product_needed_by')}
-              aria-describedby={`${fid('product_needed_by')}-help`}
+              aria-describedby={describedBy(`${fid('product_needed_by')}-help`)}
               aria-invalid={invalid('product_needed_by') || undefined}
               type="date"
               min={data.quoteNeededBy ?? tomorrow}
@@ -2271,24 +2326,21 @@ function ItemFields({
               type="checkbox"
               className="size-5 shrink-0"
               data-testid="no-channel-conflict"
-              aria-describedby={
-                cfg.help.no_channel_conflict_confirmed
-                  ? `${fid('no_channel_conflict_confirmed')}-help`
-                  : undefined
-              }
+              aria-describedby={describedBy(
+                cfg.help.no_channel_conflict_confirmed &&
+                  `${fid('no_channel_conflict_confirmed')}-help`,
+              )}
               checked={data.noChannelConflictConfirmed === true}
               onChange={(e) => update({ noChannelConflictConfirmed: e.target.checked })}
             />
             {FIELD_META.no_channel_conflict_confirmed!.label}
           </label>
-          {cfg.help.no_channel_conflict_confirmed && (
-            <p
-              id={`${fid('no_channel_conflict_confirmed')}-help`}
-              className="text-muted-foreground -mt-3 pl-8 text-xs"
-            >
-              {cfg.help.no_channel_conflict_confirmed}
-            </p>
-          )}
+          <HelpText
+            id={`${fid('no_channel_conflict_confirmed')}-help`}
+            label={FIELD_META.no_channel_conflict_confirmed!.label}
+            text={cfg.help.no_channel_conflict_confirmed}
+            className="-mt-3 pl-8"
+          />
         </Section>
       )}
 
@@ -2296,7 +2348,10 @@ function ItemFields({
         <Field {...meta(cfg, 'standard_description')}>
           <Input
             id={fid('standard_description')}
-            aria-describedby={`${fid('standard_description')}-help ${fid('standard_description')}-count`}
+            aria-describedby={describedBy(
+              `${fid('standard_description')}-help`,
+              `${fid('standard_description')}-count`,
+            )}
             maxLength={STANDARD_DESCRIPTION_MAX}
             value={data.standardDescription ?? ''}
             onChange={(e) => update({ standardDescription: nullIfBlank(e.target.value) })}
@@ -2332,6 +2387,7 @@ export function ProductStep({
   sfCloseDate,
   items,
 }: StepProps & { items: ItemsProps }) {
+  const describedBy = useDescribedBy();
   const invalidIssue = (field: string) =>
     evaluation.blocking.find((b) => b.code === 'INVALID_VALUE' && b.field === field);
   const invalid = (field: string) => Boolean(invalidIssue(field));
@@ -2417,7 +2473,10 @@ export function ProductStep({
             <Field {...meta(cfg, 'concept_assumptions')} required>
               <Textarea
                 id={fid('concept_assumptions')}
-                aria-describedby={`${fid('concept_assumptions')}-help ${fid('concept_assumptions')}-count`}
+                aria-describedby={describedBy(
+                  `${fid('concept_assumptions')}-help`,
+                  `${fid('concept_assumptions')}-count`,
+                )}
                 aria-invalid={conceptIssue ? true : undefined}
                 maxLength={INTAKE_TEXT_LIMITS.concept_assumptions}
                 placeholder="e.g. 16 oz round, about 30 g, HDPE natural, one-colour silk screen; pack-out and cycle estimated"
@@ -2519,7 +2578,7 @@ export function ProductStep({
           <Field {...meta(cfg, 'quote_needed_by')}>
             <Input
               id={fid('quote_needed_by')}
-              aria-describedby={`${fid('quote_needed_by')}-help`}
+              aria-describedby={describedBy(`${fid('quote_needed_by')}-help`)}
               aria-invalid={invalid('quote_needed_by') || undefined}
               type="date"
               min={tomorrow}
@@ -2538,7 +2597,10 @@ export function ProductStep({
         >
           <Textarea
             id={fid('quote_variants_note')}
-            aria-describedby={`${fid('quote_variants_note')}-help ${fid('quote_variants_note')}-count`}
+            aria-describedby={describedBy(
+              `${fid('quote_variants_note')}-help`,
+              `${fid('quote_variants_note')}-count`,
+            )}
             maxLength={variantsMax}
             placeholder="e.g. price at 0, 25 and 50% PCR"
             value={data.quoteVariantsNote ?? ''}
@@ -2552,7 +2614,7 @@ export function ProductStep({
         <Field {...meta(cfg, 'description')} label="Anything else (free text)">
           <Textarea
             id={fid('description')}
-            aria-describedby={`${fid('description')}-help`}
+            aria-describedby={describedBy(`${fid('description')}-help`)}
             value={data.description ?? ''}
             onChange={(e) => update({ description: nullIfBlank(e.target.value) })}
           />
@@ -2820,7 +2882,13 @@ function itemReviewRows(data: IntakeDraftData, cfg: WizardConfig, drawing: strin
         : 'No',
     ],
     ['Packaging', label('packaging_type', data.packagingType)],
-    ['Packaging requirements', data.packagingNotes],
+    // FB-59: named as the field is ("Ways the customer will take it" for "Customer accepts several").
+    [
+      isFlexible(cfg, 'packaging_type', data.packagingType)
+        ? FLEXIBLE_PACKAGING_NOTES_LABEL
+        : 'Packaging requirements',
+      data.packagingNotes,
+    ],
     [
       'Annual volume',
       data.estAnnualVolume != null ? `${data.estAnnualVolume.toLocaleString()} units` : null,
@@ -2853,6 +2921,7 @@ export function ReviewStep({
   draftId: string;
   items: ReviewItemsProps;
 }) {
+  const describedBy = useDescribedBy();
   const many = items.items.length > 1;
   // FB-43 (N1204-17): drawings are the quote's, so one drawing area for every item. A drawing on file
   // counts for every item; without one, each item needs its minimum spec (the first item still missing
@@ -2870,7 +2939,7 @@ export function ReviewStep({
   );
   const other = evaluation.warnings.filter((w) => w.code !== 'ENRICH');
   const enrich = evaluation.warnings.filter((w) => w.code === 'ENRICH');
-  const text = issueTextIn(data);
+  const text = issueTextIn(data, cfg);
   const label = (list: string, code: string | null | undefined) =>
     valueLabel(cfg, list, code) || '—';
   // FB-31 (N19-07): who must approve a non-standard request (terms_exception_routes).
@@ -3051,7 +3120,7 @@ export function ReviewStep({
             id={fid('rfp_link')}
             type="url"
             inputMode="url"
-            aria-describedby={`${fid('rfp_link')}-help`}
+            aria-describedby={describedBy(`${fid('rfp_link')}-help`)}
             aria-invalid={rfpIssue ? true : undefined}
             maxLength={500}
             placeholder="https://"
@@ -3063,7 +3132,7 @@ export function ReviewStep({
         <Field {...meta(cfg, 'comments_for_engineering')}>
           <Textarea
             id={fid('comments_for_engineering')}
-            aria-describedby={`${fid('comments_for_engineering')}-help`}
+            aria-describedby={describedBy(`${fid('comments_for_engineering')}-help`)}
             value={data.commentsForEngineering ?? ''}
             onChange={(e) => update({ commentsForEngineering: nullIfBlank(e.target.value) })}
           />

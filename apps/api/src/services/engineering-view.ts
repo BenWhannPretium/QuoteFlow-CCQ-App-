@@ -85,6 +85,8 @@ import {
   type PackOutRule,
   type QuoteState,
   type TwoStepPlantMachineTypes,
+  flexiblePackagingCodes,
+  FLEXIBLE_PACK_OUT_FACT_KEY,
 } from '@ccq/domain';
 
 import { intakeFactsDto, quoteWithItem } from './intake-facts';
@@ -309,6 +311,14 @@ export function costEstimateView(
 }
 
 /** FB-16 (W13-14): `app_setting.pack_out_rule` (provisional), or the seed. */
+/**
+ * FB-59 (N1210-20): the intake pack-out codes marked "Customer accepts several" (`packaging_type` meta
+ * `flexible`), inactive ones included so an old quote keeps its rule.
+ */
+export async function loadFlexiblePackOutCodes(db: DbOrTx): Promise<string[]> {
+  return flexiblePackagingCodes(await listValueList(db, 'packaging_type', { activeOnly: false }));
+}
+
 export async function loadPackOutRule(db: DbOrTx): Promise<PackOutRule> {
   try {
     return parsePackOutRule(await getSetting(db, 'pack_out_rule'));
@@ -475,6 +485,20 @@ async function productFacts(db: DbOrTx, q: Quote): Promise<ProductFact[]> {
   if (color) facts.push({ key: 'color', label: 'Color', value: color });
   // FB-48 (N1209-03): the KAM's like item, read-only (Engineering may record a closer one).
   facts.push({ key: 'like_item', label: 'Like item (from the KAM)', value: f.likeItemRef ?? '–' });
+  // FB-59 (N1210-20): "Customer accepts several" is not a pack-out: say what the KAM listed, so the
+  // pack-out card can ask Engineering to choose the one it will quote. Only for that choice.
+  if (q.packagingType) {
+    const packaging = (await listValueList(db, 'packaging_type', { activeOnly: false })).find(
+      (v) => v.code === q.packagingType,
+    );
+    if (flexiblePackagingCodes(packaging ? [packaging] : []).length > 0) {
+      facts.push({
+        key: FLEXIBLE_PACK_OUT_FACT_KEY,
+        label: 'Pack-out (from the KAM)',
+        value: `${packaging!.label}: ${q.packagingNotes?.trim() || 'no ways listed'}`,
+      });
+    }
+  }
   // FB-09: the additive pick, with the customer-specified additive (the note) for "Other".
   const additive = [
     ...new Set([await label('additive', f.additive, f.additives), f.additives].filter(Boolean)),

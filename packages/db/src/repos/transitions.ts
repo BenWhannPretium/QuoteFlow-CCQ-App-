@@ -266,7 +266,7 @@ const ITEM_REVIEW_FIELDS = Object.keys(getTableColumns(engReview)).filter(
  * reads any of these once per item.
  */
 export function itemEngineeringFacts(
-  item: { id: string; itemNo: number; label: string | null },
+  item: { id: string; itemNo: number; label: string | null; packagingType?: string | null },
   review: Record<string, unknown> | undefined,
   capacity: { utilizationAfterPct: number | null }[],
 ): Record<string, unknown> & { item_no: number; label: string | null } {
@@ -276,6 +276,9 @@ export function itemEngineeringFacts(
     item_no: item.itemNo,
     label: item.label,
     quote_item_id: item.id,
+    // FB-59 (N1210-20): the item's intake pack-out, so "Customer accepts several" asks Engineering for
+    // the pack method per item. Named apart from any review column; no seeded gate rule reads it.
+    ...('packagingType' in item ? { intake_packaging_type: item.packagingType ?? null } : {}),
     ...facts,
     capacity_evidence: capacity.map((c) => snake(c as Record<string, unknown>)),
     capacity_utilization_missing: capacity.some((c) => c.utilizationAfterPct === null),

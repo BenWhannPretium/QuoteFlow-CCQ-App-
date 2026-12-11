@@ -65,6 +65,9 @@ import {
   type OfferSettings,
   type OfferSpecFact,
   type QuoteState,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+  offerPackagingText,
+  parseOfferFlexiblePackagingText,
 } from '@ccq/domain';
 import type { FileStore, StoredFile } from '@ccq/integrations';
 import type { FastifyBaseLogger } from 'fastify';
@@ -212,6 +215,7 @@ export class OfferLetterService {
       rawApproved,
       rawBlock,
       rawMoldSource,
+      rawFlexibleText,
       rawTermsUrl,
       reviews,
       costRows,
@@ -244,6 +248,8 @@ export class OfferLetterService {
       getSetting(tx, 'offer_letter_block_if_costing_changed'),
       // FB-23 (N18-03, N18-14, D5): the lead time and the customer tooling price, per item.
       getSetting(tx, 'offer_mold_charge_source'),
+      // FB-59 (N1210-20): the Packaging row's wording for "Customer accepts several".
+      getSetting(tx, OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING),
       // FB-55 (N1210-14): the terms and conditions link.
       getSetting(tx, 'offer_terms_url'),
       listEngReviews(tx, q.id),
@@ -251,6 +257,7 @@ export class OfferLetterService {
       loadCostEstimateContext(tx, q.id),
     ]);
     const valueLists = new Map<string, { code: string; label: string; meta: unknown }[]>(lists);
+    const flexibleText = parseOfferFlexiblePackagingText(rawFlexibleText);
     const labelOf = (list: string, code: string | null | undefined) =>
       code ? (valueLists.get(list)?.find((v) => v.code === code)?.label ?? code) : null;
     /**
@@ -320,7 +327,13 @@ export class OfferLetterService {
         gramWeight: src.gramWeightG ? `${src.gramWeightG} g` : null,
         neckFinish: neck || null,
         decoration: decorationText(src),
-        packaging: labelOf('packaging_type', src.packagingType),
+        // FB-59 (N1210-20): "Customer accepts several" is not a pack-out to promise the customer.
+        packaging: offerPackagingText(
+          src.packagingType,
+          valueLists.get('packaging_type') ?? [],
+          (c) => labelOf('packaging_type', c),
+          flexibleText,
+        ),
       };
       // FB-23: Engineering's figures for the item (a quote with no item rows reads item 1's review).
       const review = s.id ? reviews.find((x) => x.quoteItemId === s.id) : reviews[0];

@@ -120,6 +120,8 @@ test('a KAM fills item 1, duplicates it below and edits item 2; lists A to Z; to
     'Palletized-custom',
     'Soldier pack',
     'Trayed',
+    // FB-59 (N1210-20): listed after Trayed, before Other.
+    'Customer accepts several',
     'Other',
   ]);
 

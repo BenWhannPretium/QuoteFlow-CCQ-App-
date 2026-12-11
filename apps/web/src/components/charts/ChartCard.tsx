@@ -171,11 +171,14 @@ export function Stat({
   info,
   tone = 'default',
   testId,
+  term,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   info?: MetricInfo;
+  /** FB-63: a glossary key for the info popover. */
+  term?: string;
   tone?: 'default' | 'alert';
   testId?: string;
 }) {
@@ -186,7 +189,7 @@ export function Stat({
     >
       <div className="flex items-start justify-between gap-1">
         <span className="text-muted-foreground text-xs font-medium">{label}</span>
-        {info && <InfoTip label={label} info={info} />}
+        {info && <InfoTip label={label} info={info} term={term} />}
       </div>
       <span
         className={cn(

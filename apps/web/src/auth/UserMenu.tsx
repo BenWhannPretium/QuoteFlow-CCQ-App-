@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import {
   BellIcon,
+  BookOpenIcon,
   LogOutIcon,
   MessageSquareWarningIcon,
   MonitorIcon,
@@ -11,6 +12,7 @@ import {
 import { openReportIssue } from '@/components/feedback/ReportIssue';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -19,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useSetShowFieldDefinitions, useShowFieldDefinitions } from '@/help/field-definitions';
 import { roleLabel } from '@/landing/landings';
 import { isThemePreference } from '@/theme/theme';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -40,6 +43,8 @@ export function UserMenu() {
   const { session } = useAuth();
   const { preference, setPreference } = useTheme();
   const canReport = useCan('feedback.submit');
+  const showDefinitions = useShowFieldDefinitions();
+  const setShowDefinitions = useSetShowFieldDefinitions();
   return (
     // Non-modal: the page behind stays in the accessibility tree (no aria-hidden over focusables).
     <DropdownMenu modal={false}>
@@ -90,6 +95,21 @@ export function UserMenu() {
             <MessageSquareWarningIcon aria-hidden="true" /> Report an issue
           </DropdownMenuItem>
         )}
+        <DropdownMenuSeparator />
+        {/* FB-63 (N1210-26): the help under fields, and the glossary. */}
+        <DropdownMenuLabel>Help</DropdownMenuLabel>
+        <DropdownMenuCheckboxItem
+          checked={showDefinitions}
+          onCheckedChange={(on) => setShowDefinitions.mutate(on)}
+          data-testid="show-field-definitions-menu"
+        >
+          Show field definitions
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuItem asChild>
+          <Link to="/help/glossary" data-testid="glossary-menu-link">
+            <BookOpenIcon aria-hidden="true" /> Glossary
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
         <DropdownMenuRadioGroup

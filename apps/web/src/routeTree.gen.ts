@@ -32,6 +32,7 @@ import { Route as AdminUiKitRouteImport } from './routes/admin/ui-kit'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminValueListsRouteImport } from './routes/admin/value-lists'
 import { Route as AdminWorkflowRouteImport } from './routes/admin/workflow'
+import { Route as HelpGlossaryRouteImport } from './routes/help/glossary'
 import { Route as IntakeNewRouteImport } from './routes/intake/new'
 import { Route as MePreferencesRouteImport } from './routes/me/preferences'
 import { Route as QueueEngineeringRouteImport } from './routes/queue/engineering'
@@ -158,6 +159,11 @@ const AdminWorkflowRoute = AdminWorkflowRouteImport.update({
   path: '/workflow',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const HelpGlossaryRoute = HelpGlossaryRouteImport.update({
+  id: '/help/glossary',
+  path: '/help/glossary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IntakeNewRoute = IntakeNewRouteImport.update({
   id: '/intake/new',
   path: '/intake/new',
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/value-lists': typeof AdminValueListsRoute
   '/admin/workflow': typeof AdminWorkflowRoute
+  '/help/glossary': typeof HelpGlossaryRoute
   '/intake/new': typeof IntakeNewRoute
   '/me/preferences': typeof MePreferencesRoute
   '/queue/engineering': typeof QueueEngineeringRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/value-lists': typeof AdminValueListsRoute
   '/admin/workflow': typeof AdminWorkflowRoute
+  '/help/glossary': typeof HelpGlossaryRoute
   '/intake/new': typeof IntakeNewRoute
   '/me/preferences': typeof MePreferencesRoute
   '/queue/engineering': typeof QueueEngineeringRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/admin/value-lists': typeof AdminValueListsRoute
   '/admin/workflow': typeof AdminWorkflowRoute
+  '/help/glossary': typeof HelpGlossaryRoute
   '/intake/new': typeof IntakeNewRoute
   '/me/preferences': typeof MePreferencesRoute
   '/queue/engineering': typeof QueueEngineeringRoute
@@ -339,6 +348,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/value-lists'
     | '/admin/workflow'
+    | '/help/glossary'
     | '/intake/new'
     | '/me/preferences'
     | '/queue/engineering'
@@ -373,6 +383,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/value-lists'
     | '/admin/workflow'
+    | '/help/glossary'
     | '/intake/new'
     | '/me/preferences'
     | '/queue/engineering'
@@ -408,6 +419,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/value-lists'
     | '/admin/workflow'
+    | '/help/glossary'
     | '/intake/new'
     | '/me/preferences'
     | '/queue/engineering'
@@ -431,6 +443,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   PricingHistoryRoute: typeof PricingHistoryRoute
   ProposalsRoute: typeof ProposalsRoute
+  HelpGlossaryRoute: typeof HelpGlossaryRoute
   IntakeNewRoute: typeof IntakeNewRoute
   MePreferencesRoute: typeof MePreferencesRoute
   QueueEngineeringRoute: typeof QueueEngineeringRoute
@@ -603,6 +616,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWorkflowRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/help/glossary': {
+      id: '/help/glossary'
+      path: '/help/glossary'
+      fullPath: '/help/glossary'
+      preLoaderRoute: typeof HelpGlossaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/intake/new': {
       id: '/intake/new'
       path: '/intake/new'
@@ -730,6 +750,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   PricingHistoryRoute: PricingHistoryRoute,
   ProposalsRoute: ProposalsRoute,
+  HelpGlossaryRoute: HelpGlossaryRoute,
   IntakeNewRoute: IntakeNewRoute,
   MePreferencesRoute: MePreferencesRoute,
   QueueEngineeringRoute: QueueEngineeringRoute,

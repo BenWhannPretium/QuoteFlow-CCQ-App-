@@ -31,9 +31,10 @@ describe('FB-24 (N17-08): value lists are read A to Z, Other last, unless the li
       'Other',
     ]);
     const packaging = labels(await listValueList(db, 'packaging_type'));
-    expect(packaging.at(-1)).toBe('Other');
-    expect(packaging.slice(0, -1)).toEqual(
-      [...packaging.slice(0, -1)].sort((a, b) => a.localeCompare(b)),
+    // FB-59 (N1210-20): "Customer accepts several" is not itself a pack-out: after the others, before Other.
+    expect(packaging.slice(-2)).toEqual(['Customer accepts several', 'Other']);
+    expect(packaging.slice(0, -2)).toEqual(
+      [...packaging.slice(0, -2)].sort((a, b) => a.localeCompare(b)),
     );
   });
 
