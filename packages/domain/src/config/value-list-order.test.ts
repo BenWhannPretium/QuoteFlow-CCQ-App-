@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareValueListLabels,
   isBlendEntry,
+  isFlexibleEntry,
   isOtherEntry,
   listKeepsOrder,
   sortValueListEntries,
@@ -68,6 +69,18 @@ describe('FB-24 (N17-08): value lists A to Z', () => {
     expect(labels(sorted)).toEqual(['HDPE', 'LDPE', 'PET', 'Blend of resins', 'Other']);
     expect(isBlendEntry(e('BLEND', 'Blend of resins', 0, { blend: true }))).toBe(true);
     expect(isBlendEntry(e('HDPE', 'HDPE'))).toBe(false);
+  });
+
+  it('FB-59: puts "Customer accepts several" after the pack-outs and before Other, whatever its label', () => {
+    const sorted = sortValueListEntries([
+      e('TRAYED', 'Trayed', 10),
+      e('FLEXIBLE', 'Customer accepts several', 80, { freeText: true, flexible: true }),
+      e('OTHER', 'Other', 70, { freeText: true }),
+      e('BULK', 'Bulk', 20),
+    ]);
+    expect(labels(sorted)).toEqual(['Bulk', 'Trayed', 'Customer accepts several', 'Other']);
+    expect(isFlexibleEntry(e('FLEXIBLE', 'x', 0, { flexible: true }))).toBe(true);
+    expect(isFlexibleEntry(e('BULK', 'Bulk'))).toBe(false);
   });
 
   it('keeps the stored order (sort, then code) for a list with meta.keepOrder', () => {

@@ -66,7 +66,7 @@ describe('config seeds', () => {
       component: 6, // FB-02 (F-013): + Decoration
       request_class: 5, // FB-24 (N17-03): + Concept / innovation
       drawing_status: 4,
-      packaging_type: 6, // FB-24 (N17-04): + Soldier pack
+      packaging_type: 7, // FB-24 (N17-04): + Soldier pack. FB-59 (N1210-20): + Customer accepts several
       plant: 25, // FB-13: Jim Zweifel's 22 locations + the 3 placeholders kept inactive
       machine_type: 21, // FB-13: his 14 types + the 7 placeholders kept inactive
       // FB-02: Jim Zweifel's neck lists (F-010), PCR (F-055), color (F-023), component follow-ups (F-013).

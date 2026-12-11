@@ -26,9 +26,15 @@ export const isOtherEntry = (e: OrderableValueListEntry): boolean =>
 /** FB-51 (N1209-06): a blend choice (`meta.blend`) is not itself a value: shown after the others, before Other. */
 export const isBlendEntry = (e: OrderableValueListEntry): boolean => metaOf(e).blend === true;
 
-/** 0 for an ordinary entry, 1 for a blend choice, 2 for Other. */
+/**
+ * FB-59 (N1210-20): "Customer accepts several" (`meta.flexible`) is not itself a value either: shown after
+ * the others, before Other, as a blend is (it also asks for words, but it is not "Other").
+ */
+export const isFlexibleEntry = (e: OrderableValueListEntry): boolean => metaOf(e).flexible === true;
+
+/** 0 for an ordinary entry, 1 for a blend or "accepts several" choice, 2 for Other. */
 const tailRank = (e: OrderableValueListEntry): number =>
-  isOtherEntry(e) ? 2 : isBlendEntry(e) ? 1 : 0;
+  isBlendEntry(e) || isFlexibleEntry(e) ? 1 : isOtherEntry(e) ? 2 : 0;
 
 /** True when any entry of the list asks to keep the stored order (`meta.keepOrder`). */
 export const listKeepsOrder = (entries: readonly OrderableValueListEntry[]): boolean =>
