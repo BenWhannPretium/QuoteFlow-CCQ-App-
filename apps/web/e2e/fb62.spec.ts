@@ -5,7 +5,7 @@ import { as, quoteInCustomerDecision } from './customer-decision';
 import { signInAs } from './personas';
 import { isoDaysFromNow } from './quotes';
 
-// FB-62 (Dec 10 feedback, N1210-10 to N1210-12): an expired quote is re-quoted with "nothing has
+// FB-62 (Dec 10 feedback, N1210-25): an expired quote is re-quoted with "nothing has
 // changed": the new question, the new quote straight to Engineering review with the "copied from" banner,
 // and "Nothing has changed: confirm" leading the lead into the usual G2 decision. 1366 × 768 and 390 px,
 // light and dark, axe clean. Synthetic data only (SF_MODE=fake). The validity is put in the past through

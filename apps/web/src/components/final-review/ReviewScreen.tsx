@@ -209,7 +209,7 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
 
       <Header s={s} now={summary.dataUpdatedAt} />
       {decided && <AfterDecision text={decided} />}
-      {/* FB-62 (N1210-12): a re-quote after expiry says so. */}
+      {/* FB-62 (N1210-25): a re-quote after expiry says so. */}
       <RequoteExpiryNote quoteNumber={q.quoteNumber} />
       {q.status === 'on_hold' && <OnHoldBanner reviewDate={q.reviewDate} />}
       {!s.inFinalReview && <NotInFinalReview s={s} />}

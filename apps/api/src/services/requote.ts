@@ -180,7 +180,7 @@ export class RequoteService {
             "Only the quote's KAM or a sales leader can start a linked re-quote",
           );
         }
-        // FB-62 (N1210-10): "nothing has changed" only while the setting offers it.
+        // FB-62 (N1210-25): "nothing has changed" only while the setting offers it.
         const mode = body.mode ?? 'full';
         if (
           mode === 'unchanged' &&
@@ -309,7 +309,7 @@ export class RequoteService {
   }
 
   /**
-   * POST /quotes/:qn/requote-confirm (FB-62, N1210-11): on an "unchanged" re-quote in Engineering review,
+   * POST /quotes/:qn/requote-confirm (FB-62, N1210-25): on an "unchanged" re-quote in Engineering review,
    * the engineer or the lead records that the cost lines, the pack-out and the capacity were rechecked
    * and nothing changed (timeline and audit). It decides nothing: the existing G2 submit and decision
    * follow, and the capacity is signed off again.

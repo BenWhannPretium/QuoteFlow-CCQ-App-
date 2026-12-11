@@ -487,7 +487,7 @@ Added for the Dec 10 QuoteFlow sessions (N1210-16 to N1210-18, Bailey Schmitt; p
 
 ## FB-62: a re-quote when nothing has changed (2026-12-11)
 
-Added for the Dec 10 QuoteFlow sessions (N1210-10 to N1210-12; provisional, waits on Bailey Schmitt). "Nothing has changed" is on as seeded (`requote_unchanged_enabled`). Bailey prepares `<CCQ-EXPIRED-1>`: one of your quotes whose offer has expired, with Engineering's solution, cost lines and a capacity row.
+Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional, waits on Bailey Schmitt). "Nothing has changed" is on as seeded (`requote_unchanged_enabled`). Bailey prepares `<CCQ-EXPIRED-1>`: one of your quotes whose offer has expired, with Engineering's solution, cost lines and a capacity row.
 
 | # | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|

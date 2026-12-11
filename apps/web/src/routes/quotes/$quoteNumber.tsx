@@ -541,7 +541,7 @@ function QuotePage() {
         {/* FB-30: the Engineering and Capacity tabs show the same item of a multi-item quote. */}
         <EngineeringItemProvider key={q.quoteNumber} quoteNumber={q.quoteNumber}>
           <Tabs.Content value="engineering" {...kept('engineering')}>
-            {/* FB-62 (N1210-11): an "unchanged" re-quote: what was copied, and "Nothing has changed". */}
+            {/* FB-62 (N1210-25): an "unchanged" re-quote: what was copied, and "Nothing has changed". */}
             <RequoteUnchangedBanner
               quote={q}
               onDecide={() => setDeciding({ gate: 'G2', outcome: 'proceed' })}
@@ -608,7 +608,7 @@ function QuotePage() {
           </Card>
         </Tabs.Content>
         <Tabs.Content value="quoting" {...kept('quoting')}>
-          {/* FB-62 (N1210-12): the expiry, called out for Pricing. */}
+          {/* FB-62 (N1210-25): the expiry, called out for Pricing. */}
           <RequoteExpiryLine quote={q} />
           <RequoteSourcePanel quote={q} className="mb-4" />
           <FlaggedAnswers flags={q.flaggedAnswers} place="quoting" className="mb-4" />

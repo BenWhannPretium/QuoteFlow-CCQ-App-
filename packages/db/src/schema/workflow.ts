@@ -998,10 +998,10 @@ export const quote = documented(
         'FB-26 (N17-30): set on a linked re-quote: the expired quote it re-quotes (a new quote with its own record, pre-filled from the old intake, reviewed again). Set when the new quote is created (intake submit). Unique: one linked re-quote per quote. The old quote keeps what was quoted.',
         SYSTEM,
       ),
-      // FB-62 (N1210-10): the "nothing has changed" re-quote.
+      // FB-62 (N1210-25): the "nothing has changed" re-quote.
       requoteMode: c(
         text('requote_mode'),
-        'FB-62 (N1210-10, provisional): how a linked re-quote was started: unchanged (nothing changed for the customer: the engineering inputs and capacity rows were copied and it went straight to Engineering review) or full; null (and full) = FB-26 as before.',
+        'FB-62 (N1210-25, provisional): how a linked re-quote was started: unchanged (nothing changed for the customer: the engineering inputs and capacity rows were copied and it went straight to Engineering review) or full; null (and full) = FB-26 as before.',
         SYSTEM,
       ),
     },
@@ -1358,7 +1358,7 @@ export const quoteDraft = documented(
       ),
       requoteMode: c(
         text('requote_mode'),
-        "FB-62 (N1210-10, provisional): the re-quote's mode as chosen at the start (full or unchanged), copied to quote.requote_mode on submit; null on other drafts.",
+        "FB-62 (N1210-25, provisional): the re-quote's mode as chosen at the start (full or unchanged), copied to quote.requote_mode on submit; null on other drafts.",
         SYSTEM,
       ),
     },
@@ -1715,12 +1715,12 @@ export const engReview = documented(
         text('like_item_note'),
         'FB-46 (N1208-06, provisional): the existing item Engineering compared this one to (item number or description), optional. Its length limit is app_setting.eng_like_item_max_length (seed 300); the column allows up to 2000. Never required by a gate rule.',
       ),
-      // FB-62 (N1210-10): where an "unchanged" re-quote copied the row from.
+      // FB-62 (N1210-25): where an "unchanged" re-quote copied the row from.
       copiedFromQuoteId: c(
         uuid('copied_from_quote_id').references((): AnyPgColumn => quote.id, {
           onDelete: 'restrict',
         }),
-        'FB-62 (N1210-10, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
+        'FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
         SYSTEM,
       ),
     },
@@ -1795,12 +1795,12 @@ export const engCostLine = documented(
         'Freight only: the number of lower blow molds the freight was pre-filled for (1 to 99); null = a complete mold or typed.',
       ),
       updatedBy: c(userRef('updated_by'), 'Who last changed the line.'),
-      // FB-62 (N1210-10): where an "unchanged" re-quote copied the row from.
+      // FB-62 (N1210-25): where an "unchanged" re-quote copied the row from.
       copiedFromQuoteId: c(
         uuid('copied_from_quote_id').references((): AnyPgColumn => quote.id, {
           onDelete: 'restrict',
         }),
-        'FB-62 (N1210-10, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
+        'FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
         SYSTEM,
       ),
     },
@@ -1879,12 +1879,12 @@ export const capacityEvidence = documented(
       analysisDate: c(date('analysis_date', { mode: 'string' }).notNull(), 'Date of the analysis.'),
       analystId: c(userRef('analyst_id').notNull(), 'Analyst who did it.'),
       notes: c(text('notes'), 'Assumptions and notes.'),
-      // FB-62 (N1210-10): where an "unchanged" re-quote copied the row from.
+      // FB-62 (N1210-25): where an "unchanged" re-quote copied the row from.
       copiedFromQuoteId: c(
         uuid('copied_from_quote_id').references((): AnyPgColumn => quote.id, {
           onDelete: 'restrict',
         }),
-        'FB-62 (N1210-10, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
+        'FB-62 (N1210-25, provisional): set when an "unchanged" linked re-quote copied this row from the expired quote (that quote\'s id); null for a row entered on this quote.',
         SYSTEM,
       ),
     },

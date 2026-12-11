@@ -63,7 +63,7 @@ test('a KAM re-quotes an expired quote as a new linked quote, changes a value an
   await expect(dialog).toContainText(`${old} is closed as "No response / Expired" first`);
   await dialog.getByTestId('requote-reason').selectOption({ label: 'Proposal validity lapsed' });
   await dialog.getByTestId('requote-note').fill('The customer said yes after the validity date.');
-  // FB-62 (N1210-10): the new question; something changed keeps the re-quote as before.
+  // FB-62 (N1210-25): the new question; something changed keeps the re-quote as before.
   await dialog.getByTestId('requote-mode-full').check();
   await dialog.getByRole('button', { name: 'Start the re-quote' }).click();
 

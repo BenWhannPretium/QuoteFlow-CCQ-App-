@@ -102,7 +102,7 @@ export function StartRequote({ quote }: { quote: QuoteDetail }) {
     quote.availableActions.find((a) => a.gateKey === 'G5' && a.outcomeKey === EXPIRED_OUTCOME)
       ?.reasonCodes ?? [];
   const [reasonCode, setReasonCode] = useState('');
-  // FB-62 (N1210-10): "Has anything changed for the customer?" (only while the setting offers it).
+  // FB-62 (N1210-25): "Has anything changed for the customer?" (only while the setting offers it).
   const offerUnchanged = Boolean(r?.unchangedAvailable);
   const [mode, setMode] = useState<'full' | 'unchanged' | null>(null);
   const [error, setError] = useState<string | null>(null);

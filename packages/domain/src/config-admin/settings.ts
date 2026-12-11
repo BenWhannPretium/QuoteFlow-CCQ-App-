@@ -1263,7 +1263,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'integer',
     notNull(OFFER_SENT_PROMPT_MAX_SETTING, parseOfferSentPromptMax),
   ),
-  // FB-62 (N1210-10, provisional).
+  // FB-62 (N1210-25, provisional).
   spec(
     REQUOTE_UNCHANGED_ENABLED_SETTING,
     'proposal',

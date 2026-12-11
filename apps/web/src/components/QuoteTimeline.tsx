@@ -71,7 +71,7 @@ export function describeEvent(
   switch (e.type) {
     case 'quote_created':
       // FB-26 (N17-30): a linked re-quote names the expired quote it re-quotes.
-      // FB-62 (N1210-12): with the expiry, and "nothing has changed" when it was started that way.
+      // FB-62 (N1210-25): with the expiry, and "nothing has changed" when it was started that way.
       return {
         title: str(p.requoteOf)
           ? str(p.requoteExpiredOn)
@@ -89,7 +89,7 @@ export function describeEvent(
     // FB-26 (N17-30): on the expired quote, the linked re-quote started and created.
     case 'requote_started':
       return { title: 'Linked re-quote started', detail: note(str(p.note)), kind: 'stage' };
-    // FB-62 (N1210-11): "Nothing has changed" confirmed on an unchanged re-quote.
+    // FB-62 (N1210-25): "Nothing has changed" confirmed on an unchanged re-quote.
     case 'requote_unchanged_confirmed':
       return {
         title: 'Re-quote confirmed unchanged',

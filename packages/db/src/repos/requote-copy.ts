@@ -12,7 +12,7 @@ import type { DbOrTx } from '../client';
 import { capacityEvidence, engCostLine, engReview, quoteItem } from '../schema/index';
 
 /**
- * FB-62 (N1210-10): an "unchanged" linked re-quote copies the expired quote's engineering inputs (the
+ * FB-62 (N1210-25): an "unchanged" linked re-quote copies the expired quote's engineering inputs (the
  * review fields, the cost lines) and its capacity rows onto the new quote, item by item number, by the
  * explicit column lists in `@ccq/domain` (`requote-unchanged.ts`): never the capacity sign-off, the
  * acceptance, pricing, terms, decisions or the offer letter. Each copied row carries

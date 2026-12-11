@@ -16,7 +16,7 @@ import { quoteQueryKey } from '../GateDecisionDialog';
 import { timelineQueryKey } from '../Overrides';
 
 /**
- * FB-62 (N1210-10 to N1210-12, provisional): the "nothing has changed" re-quote of an expired quote.
+ * FB-62 (N1210-25, provisional): the "nothing has changed" re-quote of an expired quote.
  * The banner on the Engineering tab says what was copied from where; "Nothing has changed: confirm and
  * send to Quoting" asks for three ticks, records them, then follows the existing path: the lead decides
  * G2 (the usual dialog), the engineer submits to the lead. No gate is skipped; the capacity is signed off

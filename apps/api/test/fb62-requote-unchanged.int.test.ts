@@ -21,7 +21,7 @@ import { buildApp } from '../src/app';
 import { testConfig } from '../src/test-utils';
 
 /**
- * FB-62 (N1210-10 to N1210-12): the "nothing has changed" re-quote of an expired quote. `full` (the
+ * FB-62 (N1210-25): the "nothing has changed" re-quote of an expired quote. `full` (the
  * default) is FB-26 unchanged; `unchanged` copies the engineering inputs, cost lines and capacity rows
  * (never the sign-off, pricing, terms or decisions), goes straight to Engineering review, and the existing
  * G2 path follows with a new capacity sign-off. The switch hides the choice. Synthetic data only.

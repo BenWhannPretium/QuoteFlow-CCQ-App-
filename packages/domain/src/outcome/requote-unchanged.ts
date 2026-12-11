@@ -1,7 +1,7 @@
 import { DomainError } from '../errors';
 
 /**
- * FB-62 (N1210-10 to N1210-12; Dec 10 Final Review walkthrough, provisional): a **quick** linked re-quote
+ * FB-62 (N1210-25; Dec 10 Final Review walkthrough, provisional): a **quick** linked re-quote
  * of an expired quote when nothing has changed for the customer. The start asks "Has anything changed?";
  * `full` is FB-26's re-quote as it was (a new intake, every stage again); `unchanged` also copies the
  * earlier quote's engineering inputs and capacity rows, and the new quote goes straight to Engineering

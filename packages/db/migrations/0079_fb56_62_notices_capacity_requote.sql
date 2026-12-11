@@ -34,7 +34,7 @@ FROM (VALUES
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;
 --> statement-breakpoint
--- FB-62 (N1210-10 to N1210-12): the "nothing has changed" re-quote. Schema: quote.requote_mode and
+-- FB-62 (N1210-25): the "nothing has changed" re-quote. Schema: quote.requote_mode and
 -- quote_draft.requote_mode (null = the re-quote as before), and copied_from_quote_id on eng_review,
 -- eng_cost_line and capacity_evidence (the expired quote a row was copied from). No existing row changes.
 ALTER TABLE "capacity_evidence" ADD COLUMN "copied_from_quote_id" uuid;--> statement-breakpoint
@@ -58,7 +58,7 @@ SELECT encode(
     'hex')::uuid, s.key, s.value::jsonb, s.description, true
 FROM (VALUES
   ('requote_unchanged_enabled', 'true',
-   'FB-62 (N1210-10): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote''s engineering inputs, cost lines and capacity rows (never the capacity sign-off, pricing, terms, decisions or the offer letter) and sends the new quote straight to Engineering review to re-confirm; every gate after that runs as usual, and the capacity is signed off again. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.')
+   'FB-62 (N1210-25): when on, starting a linked re-quote of an expired quote asks "Has anything changed for the customer?". "No" copies the expired quote''s engineering inputs, cost lines and capacity rows (never the capacity sign-off, pricing, terms, decisions or the offer letter) and sends the new quote straight to Engineering review to re-confirm; every gate after that runs as usual, and the capacity is signed off again. Off = the re-quote exactly as before (a new intake, every stage). Seeded on: provisional until Bailey Schmitt approves.')
 ) AS s(key, value, description)
 WHERE EXISTS (SELECT 1 FROM "app_setting")
 ON CONFLICT ("key") DO NOTHING;--> statement-breakpoint

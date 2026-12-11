@@ -91,7 +91,7 @@ export async function requoteLinks(
     mayHaveRequote ? await allowedFrom(db) : [],
     now,
   );
-  // FB-62 (N1210-11): on an "unchanged" re-quote, whether Engineering changed the copy (the expired
+  // FB-62 (N1210-25): on an "unchanged" re-quote, whether Engineering changed the copy (the expired
   // quote's rows read in system context: the engineer may not see it) and the last confirmation.
   let unchanged: QuoteRequoteLinks['unchanged'] = null;
   if (q.requoteMode === 'unchanged' && q.requotedFromQuoteId) {

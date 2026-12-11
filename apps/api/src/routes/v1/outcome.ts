@@ -212,7 +212,7 @@ export const outcomeRoutes: FastifyPluginAsyncZod<{
       ),
   );
 
-  // FB-62 (N1210-11): "Nothing has changed: confirm and send to Quoting" on an "unchanged" re-quote.
+  // FB-62 (N1210-25): "Nothing has changed: confirm and send to Quoting" on an "unchanged" re-quote.
   // The engineering edit permission (no new one); the existing G2 submit and decision follow.
   app.post(
     '/quotes/:quoteNumber/requote-confirm',

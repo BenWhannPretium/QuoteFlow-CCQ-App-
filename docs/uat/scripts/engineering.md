@@ -367,7 +367,7 @@ Added for the Dec 10 QuoteFlow sessions (N1210-09, N1210-24; read-only, nothing 
 
 ## FB-62: re-confirming a re-quote when nothing has changed (2026-12-11)
 
-Added for the Dec 10 QuoteFlow sessions (N1210-10, N1210-11; provisional). A KAM has re-quoted an expired quote with "No, same item and spec" (KAM script rows 201 to 203).
+Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional). A KAM has re-quoted an expired quote with "No, same item and spec" (KAM script rows 201 to 203).
 
 | # | Who | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|---|

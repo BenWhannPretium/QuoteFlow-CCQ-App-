@@ -1085,7 +1085,7 @@ export class IntakeService {
         version: 1,
         ...fields,
         requotedFromQuoteId: requoteOf?.id ?? null,
-        // FB-62 (N1210-10): how the re-quote was started (null on any other quote).
+        // FB-62 (N1210-25): how the re-quote was started (null on any other quote).
         requoteMode: requoteOf ? (draft.requoteMode ?? 'full') : null,
         createdAt: now,
         createdBy: actor.userId,
@@ -1107,7 +1107,7 @@ export class IntakeService {
           sfOpportunityId,
           draftId: draft.id,
           warnings: warningCodes,
-          // FB-26 (N17-30): "Re-quote of CCQ-…" on the new quote's timeline. FB-62 (N1210-12): with
+          // FB-26 (N17-30): "Re-quote of CCQ-…" on the new quote's timeline. FB-62 (N1210-25): with
           // the expiry and the mode ("Re-quote after expiry (CCQ-… expired <date>)").
           ...(requoteOf
             ? {
@@ -1201,7 +1201,7 @@ export class IntakeService {
       linkedFromQuoteId: requoteOf?.id ?? null,
     });
 
-    // FB-62 (N1210-10): "nothing has changed": the expired quote's engineering inputs and capacity rows
+    // FB-62 (N1210-25): "nothing has changed": the expired quote's engineering inputs and capacity rows
     // are copied by the explicit lists (never the sign-off, pricing, terms or decisions; audited).
     const unchangedRequote = requoteOf && draft.requoteMode === 'unchanged' ? requoteOf : null;
     if (unchangedRequote) {
@@ -1318,7 +1318,7 @@ export class IntakeService {
     // FB-10 (T-011): with volume-band routing on, the band decides G1 or Engineering for THIS submit
     // (outside the band: the sales leader qualifies; inside: straight to Engineering). Off by default,
     // and then `g1_enabled` alone decides. The stored workflow config is never changed.
-    // FB-62 (N1210-10): an "unchanged" re-quote was qualified as the earlier quote: straight to
+    // FB-62 (N1210-25): an "unchanged" re-quote was qualified as the earlier quote: straight to
     // Engineering review to re-confirm (the KAM's submit gate, as volume-band routing does). Every gate
     // after that runs as usual.
     const volumeRoute: ReturnType<typeof routeByVolumeBand> = unchangedRequote

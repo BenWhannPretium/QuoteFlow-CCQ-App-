@@ -90,7 +90,7 @@ const RETIRED = new Set(['requote:price_change', 'requote:validity_lapsed']);
 
 /**
  * Codes added after the first seed, appended so the earlier codes keep their order and sort values:
- * FB-62 (N1210-12, provisional, waits on Bailey Schmitt): "Expired" on the send-back list, for a re-quote
+ * FB-62 (N1210-25, provisional, waits on Bailey Schmitt): "Expired" on the send-back list, for a re-quote
  * of an expired offer. Nothing depends on it.
  */
 const LATER: [context: string, code: string, label: string][] = [['rework', 'expired', 'Expired']];

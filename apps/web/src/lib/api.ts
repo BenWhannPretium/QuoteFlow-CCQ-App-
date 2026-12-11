@@ -511,7 +511,7 @@ export const api = {
     getJson(`${quotePath(quoteNumber)}/requote`, RequoteResponse, { method: 'POST', body }),
   requoteSource: (quoteNumber: string) =>
     getJson(`${quotePath(quoteNumber)}/requote-source`, RequoteSourceResponse),
-  // FB-62 (N1210-11): "Nothing has changed: confirm" on an unchanged re-quote (all three ticked).
+  // FB-62 (N1210-25): "Nothing has changed: confirm" on an unchanged re-quote (all three ticked).
   confirmRequoteUnchanged: (quoteNumber: string) =>
     getJson(`${quotePath(quoteNumber)}/requote-confirm`, RequoteConfirmResponse, {
       method: 'POST',
