@@ -1568,7 +1568,10 @@ describe('FB-52 (N1210-02): the Legal review at Commit & Hand Off', () => {
         ),
       )
       .orderBy(desc(schema.auditEvent.at));
-    expect(JSON.stringify(audits[0]!.after)).toContain('2026-10-30');
+    // The clock is frozen, so rows tie on `at`: look for the update that carries the review.
+    expect(
+      audits.some((e) => e.action === 'update' && JSON.stringify(e.after).includes('2026-10-30')),
+    ).toBe(true);
     ok(await won(qn));
     expect(await closure(qn)).toMatchObject({ stageKey: 'AWARDED', outcome: 'awarded' });
   });
