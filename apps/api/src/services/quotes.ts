@@ -246,13 +246,7 @@ function withSubmitMissing<T extends { leadReview: LeadReviewView }>(
     // FB-19: a rule that reads an item's engineering facts is checked for every item.
     ...evaluateQuoteRules(rules, all),
     // FB-16 (W13-14): one pack-out count, while `pack_out_rule.requireOneOf` is on (off in the seed).
-    ...engineeringSubmissionExtras(
-      kind,
-      workflow,
-      all,
-      ctx.packOutRule,
-      ctx.flexiblePackOutCodes,
-    ),
+    ...engineeringSubmissionExtras(kind, workflow, all, ctx.packOutRule, ctx.flexiblePackOutCodes),
   ]);
   return {
     ...view,

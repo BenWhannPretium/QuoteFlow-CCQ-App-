@@ -44,7 +44,9 @@ test('the KAM picks "Customer accepts several" and is asked for the ways', async
   await toStep3(page, request);
   await page.locator('#intake-packaging-type').selectOption({ label: 'Customer accepts several' });
   await expect(page.getByLabel('Ways the customer will take it')).toBeVisible();
-  await expect(page.getByTestId('packaging-flexible-hint')).toContainText('Engineering will choose');
+  await expect(page.getByTestId('packaging-flexible-hint')).toContainText(
+    'Engineering will choose',
+  );
   await expect(page.locator('#intake-packaging-notes')).toHaveAttribute(
     'placeholder',
     'Bagged or trayed, either is fine',

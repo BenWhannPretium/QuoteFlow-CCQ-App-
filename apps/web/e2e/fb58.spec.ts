@@ -63,9 +63,14 @@ test('a delivered price raises the flag only while the switch is on', async ({ p
   await setFlags(request, true);
   await page.reload();
   const banner = page.getByTestId('flagged-answers-quoting');
-  await expect(banner).toContainText('Delivered pricing requested: check the freight before quoting');
+  await expect(banner).toContainText(
+    'Delivered pricing requested: check the freight before quoting',
+  );
   await expect(banner).toContainText('Delivered or FOB: Delivered');
-  await expect(banner.getByTestId('flagged-answer')).toHaveAttribute('data-flag', 'delivered_pricing');
+  await expect(banner.getByTestId('flagged-answer')).toHaveAttribute(
+    'data-flag',
+    'delivered_pricing',
+  );
   await banner.scrollIntoViewIfNeeded();
   await checkLayouts(page, 'quoting tab with a flag');
 });

@@ -10,7 +10,6 @@ import {
 } from '.';
 import { parseSettingValue } from '../config-admin/settings';
 
-
 describe('FB-63: show field definitions', () => {
   it('a missing preference means on; only false turns it off', () => {
     expect(showFieldDefinitions(undefined)).toBe(true);

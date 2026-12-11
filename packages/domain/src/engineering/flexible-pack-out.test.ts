@@ -14,7 +14,6 @@ import {
 import { customValuePicked } from '../intake/intake';
 import { REQUIREMENT_LABELS } from '../workflow/requirement-labels';
 
-
 // The seeded packaging_type list, as the value list returns it (FB-59 adds FLEXIBLE).
 const PACKAGING = [
   { code: 'BULK', meta: {} },

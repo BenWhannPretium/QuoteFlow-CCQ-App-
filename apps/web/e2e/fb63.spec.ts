@@ -83,7 +83,10 @@ test('definitions off: the help collapses to an "i", opens from the keyboard, li
   await page.keyboard.press('Enter');
   const popover = page.getByTestId('field-help-popover');
   await expect(popover).toContainText('Anything added to the resin');
-  await expect(popover.getByTestId('glossary-link')).toHaveAttribute('href', '/help/glossary#additive');
+  await expect(popover.getByTestId('glossary-link')).toHaveAttribute(
+    'href',
+    '/help/glossary#additive',
+  );
   await checkLayouts(page, 'intake with definitions off, one open');
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);

@@ -47,7 +47,8 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
   // FB-16 (W13-14): only while `pack_out_rule.requireOneOf` is on (seeded off).
   pack_out_units: 'Pack-out: units per bag, per tray or per case (fill in one)',
   // FB-59 (N1210-20): the KAM said the customer accepts several pack-outs; Engineering picks one.
-  pack_method_flexible: 'Pack-out: the customer accepts several, so choose the pack method you will quote',
+  pack_method_flexible:
+    'Pack-out: the customer accepts several, so choose the pack method you will quote',
   capacity_utilization_missing:
     'Utilization after calculated on every capacity row (effectiveness above 0%, cycle time and volume)',
   // FB-17 (W13-22): every G2 Advance needs the figure. FB-45 (N1208-01): the cost lines make it, so saving
