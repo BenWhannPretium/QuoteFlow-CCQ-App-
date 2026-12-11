@@ -178,6 +178,30 @@ describe('FB-55: the tooling payment sentence follows the terms', () => {
   });
 });
 
+describe('FB-55: mold ownership', () => {
+  // The payment sentence does not repeat the ownership: the template's own "Mold ownership: …" line prints
+  // the ownership recorded at Final Review, beside the payment sentence (deviation recorded in the close-out).
+  it('the ownership line follows terms_mold_ownership next to the payment sentence; none when unset', () => {
+    for (const owner of ['Pretium', 'Customer']) {
+      const t = texts(
+        facts({
+          toolingPayment: 'SPLIT_50_50',
+          termLabels: {
+            paymentTerms: 'Net 30',
+            toolingFunding: 'Customer funded',
+            moldOwnership: owner,
+          },
+        }),
+      );
+      expect(t).toContain(`Mold ownership: ${owner}.`);
+      expect(t).toContain(SENTENCE.SPLIT_50_50);
+    }
+    expect(
+      texts(facts({ toolingPayment: 'SPLIT_50_50' })).some((x) => x.startsWith('Mold ownership')),
+    ).toBe(false);
+  });
+});
+
 describe('FB-55: the up-front box', () => {
   const box = (f: OfferFacts, s = settings()) =>
     buildOfferLetterModel(f, { attention: null, partNumbers: {} }, s).upfrontNotice;
@@ -270,6 +294,20 @@ describe('FB-55: Attention and the terms link', () => {
     expect(link(settings({ termsUrl: 'https://example.com/terms' }))).toBe(
       'https://example.com/terms',
     );
+  });
+
+  it('a set link with no marked terms sentence (an Admin-edited template) warns; marked or unset, no warning', () => {
+    const unmarked: OfferLetterTemplate = {
+      ...OFFER_LETTER_TEMPLATE_SEED,
+      assumptions: OFFER_LETTER_TEMPLATE_SEED.assumptions.map(({ kind: _kind, ...rest }) => rest),
+    };
+    const codes = (s: OfferSettings) => offerWarnings(facts(), s, null).map((w) => w.code);
+    const url = 'https://example.com/terms';
+    expect(codes(settings({ template: unmarked, termsUrl: url }))).toContain('terms_link_unplaced');
+    expect(codes(settings({ template: unmarked, termsUrl: '' }))).not.toContain(
+      'terms_link_unplaced',
+    );
+    expect(codes(settings({ termsUrl: url }))).not.toContain('terms_link_unplaced');
   });
 
   it('offer_terms_url: empty or an https address', () => {

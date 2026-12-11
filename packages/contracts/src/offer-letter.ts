@@ -22,12 +22,16 @@ export const OfferBlockerView = z.object({
 });
 export type OfferBlockerView = z.infer<typeof OfferBlockerView>;
 
-/** FB-55 adds `tooling_terms_unmapped`: the payment option recorded has no sentence in the template. */
+/**
+ * FB-55 adds `tooling_terms_unmapped` (the payment option recorded has no sentence in the template) and
+ * `terms_link_unplaced` (offer_terms_url is set but the template marks no terms sentence).
+ */
 export const OFFER_WARNING_VIEW_CODES = [
   'wording_not_approved',
   'no_attention',
   'no_part_number',
   'tooling_terms_unmapped',
+  'terms_link_unplaced',
 ] as const;
 
 export const OfferWarningView = z.object({

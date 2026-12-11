@@ -59,7 +59,9 @@ export function formWarnings(
     },
   );
   // FB-55 (N1210-11): a warning only the server can tell (the quote's tooling payment terms).
-  const fromServer = (data.warnings ?? []).filter((w) => w.code === 'tooling_terms_unmapped');
+  const fromServer = (data.warnings ?? []).filter(
+    (w) => w.code === 'tooling_terms_unmapped' || w.code === 'terms_link_unplaced',
+  );
   return [...typed, ...fromServer];
 }
 

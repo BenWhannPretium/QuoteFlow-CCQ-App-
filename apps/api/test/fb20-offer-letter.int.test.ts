@@ -10,7 +10,13 @@ import {
   type IntakeItemData,
 } from '@ccq/contracts';
 import { schema, type DbClient } from '@ccq/db';
-import { OFFER_LETTER_TEMPLATE_SEED, type Role } from '@ccq/domain';
+import {
+  HANDOFF_ROLES,
+  OFFER_LETTER_TEMPLATE_SEED,
+  ROLES,
+  holdsPermission,
+  type Role,
+} from '@ccq/domain';
 import {
   buildJunkWorkbook,
   buildOfferCostingWorkbook,
@@ -843,11 +849,24 @@ describe('FB-55 (N1210-10 to N1210-14): contact, payment wording, up-front box, 
       before: { customerContactName: 'Alex Buyer' },
       after: { customerContactName: 'Sam Purchasing' },
     });
-    // A role without terms.edit is refused; too long is refused.
-    expect(
-      (await as('Engineer').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'X' }))
-        .statusCode,
-    ).toBe(403);
+    // Every role in ROLES: allowed with terms.edit, denied otherwise (the hand-off roles cannot read a quote
+    // before the award: 403 or 404). Too long is refused.
+    for (const role of ROLES) {
+      const res = await as(role).put(`/api/v1/quotes/${qn}/terms`, {
+        customerContactName: `Contact for ${role}`,
+      });
+      if (holdsPermission({ roles: [role] }, 'terms.edit')) {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(200);
+        expect(await stored()).toBe(`Contact for ${role}`);
+      } else if (HANDOFF_ROLES.includes(role)) {
+        expect([403, 404], `${role}: ${res.body}`).toContain(res.statusCode);
+      } else {
+        expect(res.statusCode, `${role}: ${res.body}`).toBe(403);
+      }
+    }
+    ok(
+      await as('KAM').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'Sam Purchasing' }),
+    );
     expect(
       (await as('KAM').put(`/api/v1/quotes/${qn}/terms`, { customerContactName: 'x'.repeat(121) }))
         .statusCode,
@@ -949,7 +968,16 @@ describe('FB-55 (N1210-10 to N1210-14): contact, payment wording, up-front box, 
     await setSetting('offer_terms_url', 'https://example.com/terms');
     try {
       expect(await terms()).toMatchObject({ link: 'https://example.com/terms' });
+      expect((await view(qn)).warnings.map((w) => w.code)).not.toContain('terms_link_unplaced');
+      // A template an Admin edited before FB-55 has no marked terms sentence: no link, and a warning.
+      await setSetting('offer_letter_template', {
+        ...OFFER_LETTER_TEMPLATE_SEED,
+        assumptions: OFFER_LETTER_TEMPLATE_SEED.assumptions.map(({ kind: _kind, ...a }) => a),
+      });
+      expect(await terms()).toMatchObject({ link: null });
+      expect((await view(qn)).warnings.map((w) => w.code)).toContain('terms_link_unplaced');
     } finally {
+      await setSetting('offer_letter_template', OFFER_LETTER_TEMPLATE_SEED);
       await setSetting('offer_terms_url', '');
     }
     expect(

@@ -164,6 +164,8 @@ export const OFFER_WARNING_CODES = [
   'no_part_number',
   // FB-55 (N1210-11): the payment option recorded has no sentence in the template: none is printed.
   'tooling_terms_unmapped',
+  // FB-55 (N1210-14): offer_terms_url is set, but the template marks no sentence for it: no link prints.
+  'terms_link_unplaced',
 ] as const;
 export type OfferWarningCode = (typeof OFFER_WARNING_CODES)[number];
 
@@ -370,7 +372,8 @@ const fmtDate = (d: Date) =>
 /** The advisory warnings, given what the user typed (or will type). */
 export function offerWarnings(
   facts: Pick<OfferFacts, 'items'> & Partial<OfferToolingTerms>,
-  settings: Pick<OfferSettings, 'wordingApproved'> & Partial<Pick<OfferSettings, 'template'>>,
+  settings: Pick<OfferSettings, 'wordingApproved'> &
+    Partial<Pick<OfferSettings, 'template' | 'termsUrl'>>,
   inputs: OfferInputs | null,
 ): OfferWarning[] {
   const out: OfferWarning[] = [];
@@ -390,6 +393,18 @@ export function offerWarnings(
       out.push({
         code: 'tooling_terms_unmapped',
         message: `The letter has no sentence for the tooling payment option recorded (${tooling.code}), so it prints no tooling payment terms. Ask an Admin to add one to the offer letter template.`,
+      });
+    }
+    // The link prints only after the assumption marked `kind: 'terms'`. A template an Admin edited or
+    // approved before FB-55 has no marker (0077 updates only the unedited seed), so say so.
+    if (
+      settings.termsUrl?.trim() &&
+      !settings.template.assumptions.some((a) => a.kind === 'terms')
+    ) {
+      out.push({
+        code: 'terms_link_unplaced',
+        message:
+          'The terms and conditions link is set, but the offer letter template marks no sentence for it, so the letter prints no link. Ask an Admin to mark the terms sentence in the template (kind "terms").',
       });
     }
   }
