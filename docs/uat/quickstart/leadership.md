@@ -13,7 +13,7 @@
 3. **Check the audit trail.** **Admin** → **Audit log**: every view, change, decision, export and sign-in.
 4. **Export.** **Pipeline** → **Export CSV** (every export is audited).
 5. **Decide a payment-terms exception.** When a KAM or Pricing enters Net 60, Net 90, Net 120 or Other, you are told. Open the notice: it goes to the quote's **Commercial terms** tab. Read the **supporting document** (Payment-terms approval), write a **Rationale** and **Approve the exception** or **Reject**. You cannot approve until the document is attached; the person who entered the terms attaches it.
-6. **Give the finance review.** A quote whose tooling is **Customer funded (amortized)** needs your **Sign off** in Final Review (**Finance review (Leadership)**) before the offer can be released.
+6. **Give the finance review.** A quote whose tooling is **Customer funded (amortized)** needs your **Sign off** in Final Review (**Finance review (Leadership)**) before the offer can be released. Confirming the capital terms does not give it. Others see "Waiting for Leadership to sign off"; you see "you can sign it off now" and **Go to the sign-off**.
 
 ## What changed from the ERF
 

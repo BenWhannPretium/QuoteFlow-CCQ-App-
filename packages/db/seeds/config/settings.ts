@@ -68,6 +68,7 @@ import {
   FIELD_FLAG_NOTE_MAX_SETTING,
   FINAL_REVIEW_HIDDEN_WARNINGS_SEED,
   LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
+  LEGAL_REVIEW_STAGE_SEED,
   CSR_TEAMS_SEED,
   CSR_TEAMS_SETTING,
   FINANCE_READS_COSTING_WORKBOOK_SEED,
@@ -671,6 +672,20 @@ export const FB49_SETTINGS: readonly { key: string; value: unknown; description:
   },
 ];
 
+/**
+ * FB-52 to FB-55 (bundle D, Dec 10 Final Review walkthrough; provisional). Existing environments get the same
+ * rows and words from the bundle's migration (0077), inserted only where absent.
+ */
+export const LEGAL_REVIEW_STAGE_DESCRIPTION =
+  'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey (asking Oleg Yarovinski and the sales directors).';
+export const FB52_55_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: 'legal_review_stage',
+    value: LEGAL_REVIEW_STAGE_SEED,
+    description: LEGAL_REVIEW_STAGE_DESCRIPTION,
+  },
+];
+
 /** FB-51 (N1209-06): the most resins in a blend. */
 export const INTAKE_RESIN_BLEND_MAX_ROWS_DESCRIPTION =
   'FB-51 (N1209-06, Bailey Schmitt, confirmed by Ben Whann): the most rows (resins) a "Blend of resins" may have at intake. A blend needs two rows or more, each a resin from the Resin list (not a blend choice, not Other) with a whole percent, totalling 100. Whole number from 2 to 10. Provisional: Bailey Schmitt confirms four.';
@@ -1260,6 +1275,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB48_SETTINGS,
   ...FB49_SETTINGS,
   ...FB51_SETTINGS,
+  // ── FB-52 to FB-55 (Dec 10): Legal review stage, markup, floor price check, offer letter. Provisional; 0077.
+  ...FB52_55_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

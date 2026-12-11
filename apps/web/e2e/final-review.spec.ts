@@ -257,6 +257,11 @@ test('an Approver approves one quote and declines another from a phone', async (
   await dialog.getByRole('button', { name: 'Record decision' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Advance (release the offer) recorded')).toBeVisible();
+  // FB-52 (N1210-04): the approver stays on the quote, reads what happens next, and can go back.
+  await expect(page.getByTestId('after-decision')).toContainText(
+    'The offer letter can now be generated.',
+  );
+  await page.getByTestId('back-to-queue').click();
   await expect(page).toHaveURL(/\/approvals\?tab=final-review/);
 
   // Customer Decision, with the proposal dates; not Awarded, not Lost, still open.

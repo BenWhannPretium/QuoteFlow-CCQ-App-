@@ -104,6 +104,9 @@ export const REQUIREMENT_LABELS: Readonly<Record<string, string>> = {
     'A note saying why it is expired now (the proposal is still valid)',
   'handoff_record.cer_status': 'The CER approved, or marked not required',
   'handoff_record.completed_at': 'The receiving team accepted the hand-off',
+  // FB-52 (N1210-02): with legal_review_stage = COMMIT_HANDOFF, recorded on the hand-off card.
+  'handoff_legal_review_required,legal_reviewed_on':
+    'The Legal review (a Legal trigger applies): record it on the hand-off card',
   // Holds (any gate)
   review_date: 'A review date',
   hold_owner_id: 'A hold owner',

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import { AdditionalApprovalView, CapitalTermsView, TermsExceptionView } from './commercial';
+import {
+  AdditionalApprovalView,
+  CapitalTermsView,
+  LegalReviewStageSchema,
+  TermsExceptionView,
+} from './commercial';
 import { EngineeringDetail } from './eng-review';
 import { IntakeAddress } from './intake';
 import { CapitalReadiness, QuotingDetail } from './pricing';
@@ -172,6 +177,11 @@ export const ReviewSummary = z.object({
       reviewedOn: z.string().nullable(),
       reviewerName: z.string().nullable(),
       note: z.string().nullable(),
+      /**
+       * FB-52 (N1210-02): `legal_review_stage`. `COMMIT_HANDOFF`: Final Review shows no Legal line, warning
+       * or required check; the review is recorded at Commit & Hand Off.
+       */
+      stage: LegalReviewStageSchema,
     }),
     /** `g4_required_checks`: the checks that block G4 Advance (provisional, D-003). */
     requiredChecks: z.array(z.string()),

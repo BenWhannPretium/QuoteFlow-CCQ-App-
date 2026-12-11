@@ -223,13 +223,13 @@ async function inFinalReview() {
 }
 
 /** Released by Final Review: waiting for the customer, validity = today + 30 (D-12 seed). */
-async function inCustomerDecision() {
+async function inCustomerDecision(toolingCommitment = false) {
   const qn = await inFinalReview();
   // B-26: the KAM checks the terms before the offer is released.
   ok(
     await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
       termsPaymentTermsCode: 'NET_30',
-      termsToolingCommitment: false,
+      termsToolingCommitment: toolingCommitment,
       checked: true,
     }),
     200,
@@ -242,16 +242,16 @@ async function inCustomerDecision() {
 }
 
 /** B-26: awarded by the customer (G5), now in Commit & Hand Off. */
-async function inCommit(evidence = 'loi') {
-  const qn = await inCustomerDecision();
+async function inCommit(evidence = 'loi', toolingCommitment = false) {
+  const qn = await inCustomerDecision(toolingCommitment);
   ok(await g5(qn, { outcomeKey: 'awarded', reasonCode: evidence, acceptedAt: today() }));
   tick();
   return qn;
 }
 
 /** B-26: the CER is not required and the receiving team accepted the hand-off (G6 can close Won). */
-async function committed(evidence = 'loi') {
-  const qn = await inCommit(evidence);
+async function committed(evidence = 'loi', toolingCommitment = false) {
+  const qn = await inCommit(evidence, toolingCommitment);
   ok(
     await persona('kam').put(`/api/v1/quotes/${qn}/handoff`, {
       cerStatus: 'not_required',
@@ -1518,5 +1518,86 @@ describe('FB-34 (N1201-01, N1201-03): "Competitor lost to" is reportable; every 
     expect((await detail(expired)).customerDecision.closure?.note).toBe(
       'Customer went quiet; project shelved',
     );
+  });
+});
+
+describe('FB-52 (N1210-02): the Legal review at Commit & Hand Off', () => {
+  const setLegalStage = (value: string) =>
+    db.db.execute(
+      sql`update app_setting set value = ${JSON.stringify(value)}::jsonb where key = 'legal_review_stage'`,
+    );
+  const won = (qn: string) => decide(qn, 'G6', { outcomeKey: 'advance', reasonCode: 'po' }, 'kam');
+  const legal = { reviewedOn: '2026-10-30', reviewerName: 'Legal reviewer (synthetic)' };
+  afterAll(() => setLegalStage('COMMIT_HANDOFF'));
+
+  it('the seed puts it at Commit & Hand Off: G4 releases without it, G6 Won needs it', async () => {
+    // The customer has committed to fund tooling: a Legal trigger applies.
+    const qn = await committed('po', true);
+    expect((await detail(qn)).commercial.legal).toMatchObject({
+      required: true,
+      stage: 'COMMIT_HANDOFF',
+      canRecordAtHandoff: true,
+      reviewedOn: null,
+    });
+    const blocked = await won(qn);
+    expect(blocked.statusCode).toBe(422);
+    expect(errorPaths(blocked)).toEqual(['/handoff_legal_review_required,legal_reviewed_on']);
+
+    // The terms are locked after Final Review: any other terms field is still refused ...
+    const other = await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { termsNotes: 'x' });
+    expect(other.statusCode, other.body).toBe(409);
+    const mixed = await persona('kam').put(`/api/v1/quotes/${qn}/terms`, {
+      legal,
+      termsNotes: 'x',
+    });
+    expect(mixed.statusCode, mixed.body).toBe(409);
+    // ... and a role without terms.edit cannot record the review.
+    for (const key of ['eng-lead', 'approver', 'finance']) {
+      const res = await persona(key).put(`/api/v1/quotes/${qn}/terms`, { legal });
+      expect(res.statusCode, `${key}: ${res.body}`).toBe(403);
+    }
+    // The KAM records the Legal review on its own; it is audited.
+    ok(await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { legal }), 200);
+    const audits = await db.db
+      .select()
+      .from(schema.auditEvent)
+      .where(
+        and(
+          eq(schema.auditEvent.entity, 'quote'),
+          eq(schema.auditEvent.quoteId, (await quoteRow(qn)).id),
+        ),
+      )
+      .orderBy(desc(schema.auditEvent.at));
+    expect(JSON.stringify(audits[0]!.after)).toContain('2026-10-30');
+    ok(await won(qn));
+    expect(await closure(qn)).toMatchObject({ stageKey: 'AWARDED', outcome: 'awarded' });
+  });
+
+  it('with no Legal trigger, G6 Won is unchanged and the review cannot be recorded after Final Review', async () => {
+    const qn = await committed('po');
+    expect((await detail(qn)).commercial.legal).toMatchObject({
+      required: false,
+      canRecordAtHandoff: false,
+    });
+    const res = await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { legal });
+    expect(res.statusCode, res.body).toBe(409);
+    ok(await won(qn));
+  });
+
+  it('set to FINAL_REVIEW, Commit & Hand Off is as before: G6 does not ask and the terms stay locked', async () => {
+    await setLegalStage('FINAL_REVIEW');
+    try {
+      const qn = await committed('po', true);
+      expect((await detail(qn)).commercial.legal).toMatchObject({
+        required: true,
+        stage: 'FINAL_REVIEW',
+        canRecordAtHandoff: false,
+      });
+      const res = await persona('kam').put(`/api/v1/quotes/${qn}/terms`, { legal });
+      expect(res.statusCode, res.body).toBe(409);
+      ok(await won(qn));
+    } finally {
+      await setLegalStage('COMMIT_HANDOFF');
+    }
   });
 });

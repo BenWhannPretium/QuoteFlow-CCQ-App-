@@ -1262,20 +1262,24 @@ describe('Final Review and the customer outcome stay separate', () => {
 describe('B-26: the offer is ready before it is released (deck slide 13)', () => {
   // FB-01 (F-069): these checks block only when `g4_required_checks` names them (seeded []). Here both
   // are switched on; `workflow-integrity.int.test.ts` covers the seeded default.
-  beforeAll(() =>
-    setSetting('g4_required_checks', [
+  // FB-52 (N1210-02): the Legal review is recorded at Final Review only while `legal_review_stage` says
+  // FINAL_REVIEW (seeded COMMIT_HANDOFF); these tests pin it there. `fb52-55.int.test.ts` covers the seed.
+  beforeAll(async () => {
+    await setSetting('legal_review_stage', 'FINAL_REVIEW');
+    await setSetting('g4_required_checks', [
       'terms_checked',
       'legal_review',
       ...['terms_exception', 'terms_finalized', 'tooling_commitment_answered'],
-    ]),
-  );
-  afterAll(() =>
-    setSetting('g4_required_checks', [
+    ]);
+  });
+  afterAll(async () => {
+    await setSetting('legal_review_stage', 'COMMIT_HANDOFF');
+    await setSetting('g4_required_checks', [
       'terms_exception',
       'terms_finalized',
       'tooling_commitment_answered',
-    ]),
-  );
+    ]);
+  });
 
   it('G4 Advance needs the terms check; a new customer also needs the Legal review', async () => {
     const qn = await inFinalReview({ terms: false });

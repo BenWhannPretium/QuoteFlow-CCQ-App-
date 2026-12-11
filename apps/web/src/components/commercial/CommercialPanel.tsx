@@ -381,6 +381,7 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
     paymentTermsCode: form.termsPaymentTermsCode,
     nonstandardBox: form.termsNonstandard,
     standard,
+    stage: c.legal.stage,
   });
   const legalPending =
     changed('termsToolingCommitment') ||
@@ -391,8 +392,11 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
   // and saved rather than dropped behind the "No Legal review needed" line.
   const legalTyped =
     changed('legalReviewedOn') || changed('legalReviewerName') || changed('legalNote');
+  // FB-52 (N1210-02): with `legal_review_stage` = COMMIT_HANDOFF the fields are on the hand-off card, not
+  // here (a review already recorded still shows, read-only, in the summary).
   const showLegalFields =
-    live.required || legalTyped || !!c.legal.reviewedOn || !!c.legal.reviewerName;
+    c.legal.stage !== 'COMMIT_HANDOFF' &&
+    (live.required || legalTyped || !!c.legal.reviewedOn || !!c.legal.reviewerName);
   const legalMarked = c.terms.requiredChecks.includes('legal_review') && live.required;
   // FB-41 (N1204-05): a save's change cleared "Terms checked" and nobody has ticked it again.
   const checkCleared = useCheckCleared(quote.quoteNumber, c.terms.checkedAt);
@@ -506,7 +510,8 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
   if (!c.terms.canEdit) {
     return (
       <section aria-label="Terms" className="grid gap-4" data-testid="terms">
-        <SectionLockLine lock={c.terms.lock} />
+        {/* FB-52 (N1210-04): why it is read-only, and that a send-back is the way to change it. */}
+        <SectionLockLine lock={c.terms.lock} reason />
         {required.any && <ReleaseRequiredKey className="-mt-2" />}
         <KeyValueGrid
           items={[
@@ -567,8 +572,9 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
                 </ReadOnlyAnchor>
               ),
             },
-            // FB-41 (N1204-09): only when a trigger applies or a review is recorded.
-            ...(showLegalFields
+            // FB-41 (N1204-09): only when a trigger applies or a review is recorded. FB-52: a review
+            // recorded at hand-off shows here too, read-only.
+            ...(showLegalFields || (c.legal.stage === 'COMMIT_HANDOFF' && !!c.legal.reviewedOn)
               ? [
                   {
                     id: 'legal',

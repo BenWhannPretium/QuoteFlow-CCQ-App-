@@ -8,6 +8,7 @@ import { REQUIREMENT_LABELS, termsExceptionOpen, uniqueRequirements } from '@ccq
  * - `legal-review`: the Legal review's date on that tab (FB-37);
  * - `terms-legal`: the Terms and Legal section of the review screen (the approver's own confirmation, and
  *   FB-31's extra sign-offs);
+ * - `signoff`: FB-52 (N1210-03) an extra sign-off, given in the sign-off block of the Terms and Legal section;
  * - `commercial-fields`: FB-41 (N1204-07) the one line for everything fixed on the Commercial terms tab,
  *   going to the first unanswered required field there (`field` is its DOM id);
  * - `quote`: somewhere else on the full quote;
@@ -21,6 +22,7 @@ export type FixAt =
   | 'tooling-commitment'
   | 'legal-review'
   | 'terms-legal'
+  | 'signoff'
   | 'commercial-fields'
   | 'quote'
   | 'none';
@@ -211,10 +213,31 @@ function withSignoffs(list: ReleaseBlocker[], t: Terms): ReleaseBlocker[] {
     ...list,
     ...missing.map((a): ReleaseBlocker => ({
       key: `signoff:${a.ruleKey}:${a.signoffKey}`,
-      message: `Final Review also needs: ${a.signoffLabel}`,
-      fixAt: 'terms-legal',
+      message: signoffBlockerText(a),
+      fixAt: 'signoff',
     })),
   ];
+}
+
+/**
+ * FB-52 (N1210-03; Matthew Graden, Bailey Schmitt, Ben Whann, Dec 10): "Finance review (Leadership)" stayed
+ * on the screen after the capital terms were confirmed because nobody in the signing role had signed, and
+ * the screen did not say so. The line now names who signs (the rule's roles, from config) and whether the
+ * reader can: "Final Review also needs: Finance review (Leadership). You can sign it off below." or "…
+ * Waiting for Leadership to sign off." The rule and the sign-off permission are unchanged.
+ */
+export function signoffBlockerText(
+  a: Pick<
+    Terms['additionalApprovals'][number],
+    'signoffLabel' | 'signerRoles' | 'canSign' | 'ready'
+  >,
+): string {
+  const head = `Final Review also needs: ${a.signoffLabel}.`;
+  if (a.canSign) return `${head} You can sign it off below.`;
+  const who = a.signerRoles.length > 0 ? a.signerRoles.join(' or ') : 'the named approver';
+  return a.ready
+    ? `${head} Waiting for ${who} to sign off.`
+    : `${head} ${who} signs off after the sign-off before it.`;
 }
 
 /**
@@ -266,25 +289,35 @@ function fieldsFor(b: ReleaseBlocker, t: Terms, fundingNotAnswered: readonly str
  * first of them. Its link opens the tab at the first unanswered required field in screen order. Every
  * other blocker keeps its own line.
  */
+const onTab = (b: ReleaseBlocker) =>
+  b.fixAt === 'commercial' ||
+  b.fixAt === 'tooling-commitment' ||
+  b.fixAt === 'legal-review' ||
+  b.fixAt === 'terms-legal';
+
+/** The Commercial terms tab fields the blockers need answered, in screen order. */
+function commercialFields(
+  list: readonly ReleaseBlocker[],
+  t: Terms,
+  fundingNotAnswered: readonly string[],
+): string[] {
+  const order = (id: string) => {
+    const i = (COMMERCIAL_FIELD_ORDER as readonly string[]).indexOf(id);
+    return i < 0 ? COMMERCIAL_FIELD_ORDER.length : i;
+  };
+  return [...new Set(list.filter(onTab).flatMap((b) => fieldsFor(b, t, fundingNotAnswered)))].sort(
+    (a, b) => order(a) - order(b),
+  );
+}
+
 function withCommercialFields(
   list: ReleaseBlocker[],
   t: Terms,
   fundingNotAnswered: readonly string[],
 ): ReleaseBlocker[] {
-  const onTab = (b: ReleaseBlocker) =>
-    b.fixAt === 'commercial' ||
-    b.fixAt === 'tooling-commitment' ||
-    b.fixAt === 'legal-review' ||
-    b.fixAt === 'terms-legal';
   const at = list.findIndex(onTab);
   if (at < 0) return list;
-  const order = (id: string) => {
-    const i = (COMMERCIAL_FIELD_ORDER as readonly string[]).indexOf(id);
-    return i < 0 ? COMMERCIAL_FIELD_ORDER.length : i;
-  };
-  const fields = [
-    ...new Set(list.filter(onTab).flatMap((b) => fieldsFor(b, t, fundingNotAnswered))),
-  ].sort((a, b) => order(a) - order(b));
+  const fields = commercialFields(list, t, fundingNotAnswered);
   const line: ReleaseBlocker = {
     key: COMMERCIAL_TERMS_BLOCKER_KEY,
     message: `${REQUIREMENT_LABELS[COMMERCIAL_TERMS_BLOCKER_KEY] ?? 'Answer the required questions on the Commercial terms tab'} (${fields.length} left)`,
@@ -293,4 +326,108 @@ function withCommercialFields(
     left: fields.length,
   };
   return [...list.slice(0, at), line, ...list.slice(at + 1).filter((b) => !onTab(b))];
+}
+
+// ── FB-52 (N1210-04): the ordered checklist at the top of the decision area ─────────────────────────
+
+export type ChecklistStepKey = 'entered' | 'confirmed' | 'signoffs' | 'decide';
+
+export interface ChecklistStep {
+  key: ChecklistStepKey;
+  label: string;
+  done: boolean;
+  /** The first step not done: highlighted, with the control that does it. */
+  next: boolean;
+  /** What is left, in a few words (empty when done). */
+  detail: string;
+  /** For `entered`: the DOM id on the Commercial terms tab of the first field to answer. */
+  field?: string;
+}
+
+/**
+ * FB-52 (N1210-04; Matthew Graden: "the only thing that I struggle with is knowing the sequence of
+ * buttons"): "1. Terms entered 2. Terms confirmed 3. Sign-offs 4. Decide", each done or not from what the
+ * review summary already says (the same facts the blockers read; no new rule):
+ * - entered: nothing on the Commercial terms tab still open apart from the approver's confirmation;
+ * - confirmed: the approver confirmed the capital terms (done when `g4_required_checks` does not ask);
+ * - signoffs: every extra sign-off that applies is given (done when none applies);
+ * - decide: Final Review is decided (the quote is no longer waiting in it).
+ * Empty for a quote no longer waiting in Final Review.
+ */
+export function reviewChecklist(
+  s: Pick<ReviewSummary, 'inFinalReview' | 'availableActions' | 'requirement' | 'termsAndLegal'>,
+  fundingNotAnswered: readonly string[] = [],
+): ChecklistStep[] {
+  if (!s.inFinalReview) return [];
+  const t = s.termsAndLegal;
+  // The raw blockers (before the one Commercial-terms line folds them), so every open field is counted.
+  const release = s.availableActions.find((a) => a.releasesProposal);
+  const raw: ReleaseBlocker[] = release
+    ? uniqueRequirements(release.missing).map((m) => blocker(m.field, m.message))
+    : REQUIRED_CHECKS.filter((c) => t.requiredChecks.includes(c.check) && c.open(t)).map((c) =>
+        blocker(c.key, c.fallback),
+      );
+  const confirmRequired = t.requiredChecks.includes('terms_finalized');
+  // The capital terms must be answered before they can be confirmed, whether or not it is required.
+  const unansweredCapital = t.capital.finalizedAt
+    ? []
+    : capitalTermsUnanswered(t, fundingNotAnswered).map(capitalTermField);
+  const fields = [
+    ...new Set([
+      ...commercialFields(raw, t, fundingNotAnswered).filter((f) => f !== 'capital-term-confirm'),
+      ...unansweredCapital,
+    ]),
+  ];
+  const signoffs = (t.additionalApprovals ?? []).filter((a) => !a.signedAt);
+  const steps: Omit<ChecklistStep, 'next'>[] = [
+    {
+      key: 'entered',
+      label: 'Terms entered',
+      done: fields.length === 0,
+      detail: fields.length === 0 ? '' : `${fields.length} left on the Commercial terms tab`,
+      ...(fields[0] ? { field: fields[0] } : {}),
+    },
+    {
+      key: 'confirmed',
+      label: 'Terms confirmed',
+      done: !!t.capital.finalizedAt || !confirmRequired,
+      detail:
+        t.capital.finalizedAt || !confirmRequired ? '' : 'The approver confirms the capital terms',
+    },
+    {
+      key: 'signoffs',
+      label: 'Sign-offs',
+      done: signoffs.length === 0,
+      detail:
+        signoffs.length === 0
+          ? (t.additionalApprovals ?? []).length === 0
+            ? 'None needed'
+            : ''
+          : signoffs.map((a) => a.signoffLabel).join(', then '),
+    },
+    { key: 'decide', label: 'Decide', done: false, detail: 'Decide Final Review' },
+  ];
+  const nextAt = steps.findIndex((st) => !st.done);
+  return steps.map((st, i) => ({ ...st, next: i === nextAt }));
+}
+
+/**
+ * FB-52 (N1210-04): after "Record decision" the approver stays on the quote and reads what happens next
+ * (instead of being sent back to the queue at once): the outcome, the stage the quote is in now and the
+ * next-step sentence (`describeNextStep`, the same words as the quote header). Pure.
+ */
+export function afterDecisionText(input: {
+  outcomeLabel: string;
+  stageLabel: string;
+  /** `describeNextStep` of the quote's new next step; null when the quote carries none. */
+  nextStep: string | null;
+  /** The quote is now with the customer (the offer letter can be generated). */
+  offerLetterReady: boolean;
+}): string {
+  const parts = [
+    `Decision recorded: ${input.outcomeLabel}. The quote is now in ${input.stageLabel}.`,
+  ];
+  if (input.offerLetterReady) parts.push('The offer letter can now be generated.');
+  if (input.nextStep) parts.push(input.nextStep);
+  return parts.join(' ');
 }

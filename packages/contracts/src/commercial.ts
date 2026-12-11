@@ -170,6 +170,10 @@ export const TermsExceptionView = z
   .nullable();
 export type TermsExceptionView = z.infer<typeof TermsExceptionView>;
 
+/** FB-52 (N1210-02): `app_setting.legal_review_stage`. */
+export const LegalReviewStageSchema = z.enum(['FINAL_REVIEW', 'COMMIT_HANDOFF']);
+export type LegalReviewStage = z.infer<typeof LegalReviewStageSchema>;
+
 /** FB-08 (F-082, off until A-035): the extra Final Review sign-offs this quote needs. */
 export const AdditionalApprovalView = z.object({
   ruleKey: z.string(),
@@ -180,6 +184,13 @@ export const AdditionalApprovalView = z.object({
   signedAt: z.string().nullable(),
   note: z.string().nullable(),
   canSign: z.boolean(),
+  /**
+   * FB-52 (N1210-03): who signs, from the rule's config (role labels, "Leadership"), so the screen can
+   * say "Waiting for Leadership to sign off" instead of only "Final Review also needs: …".
+   */
+  signerRoles: z.array(z.string()),
+  /** FB-52: the sign-offs before it are done (it is this one's turn). */
+  ready: z.boolean(),
 });
 export type AdditionalApprovalView = z.infer<typeof AdditionalApprovalView>;
 
@@ -263,6 +274,13 @@ export const CommercialDetail = z.object({
     reviewerName: z.string().nullable(),
     note: z.string().nullable(),
     recordedByName: z.string().nullable(),
+    /**
+     * FB-52 (N1210-02): `legal_review_stage`, where the review is recorded. `COMMIT_HANDOFF`: on the
+     * hand-off card, and G6 Advance needs it when a trigger applies; Final Review no longer asks.
+     */
+    stage: LegalReviewStageSchema,
+    /** FB-52: the viewer may record the review on the hand-off card now (Commit & Hand Off, terms.edit). */
+    canRecordAtHandoff: z.boolean(),
   }),
   /** FB-08 (F-082): extra Final Review sign-offs (empty while the rule is off). */
   additionalApprovals: z.array(AdditionalApprovalView),

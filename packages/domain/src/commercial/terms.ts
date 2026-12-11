@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { DomainError } from '../errors';
 import { requesterBarApplies, type TermsExceptionRouting } from './terms-routes';
 import { pastDateErrors } from '../outcome/handoff';
+import { COMMIT_STAGE_KEY } from '../outcome/report';
 
 /**
  * B-26: the commercial terms on a quote and the Legal review (future-state deck slides 12-13).
@@ -85,6 +86,60 @@ export function parseLegalToolingCommitmentAnswer(input: unknown): LegalToolingC
     );
   }
   return parsed.data;
+}
+
+/**
+ * FB-52 (N1210-02; Matthew Graden, Bailey Schmitt, Dec 10): where the Legal review is recorded
+ * (`app_setting.legal_review_stage`). Legal does not look until a customer wants to proceed, so the review
+ * belongs to Commit & Hand Off, not Final Review.
+ * - `FINAL_REVIEW`: exactly the rule before FB-52 (the Final Review warning `LEGAL_REVIEW_NOT_RECORDED`, or a
+ *   blocker when `g4_required_checks` lists `legal_review`; nothing at hand-off).
+ * - `COMMIT_HANDOFF` (seed, provisional until Bailey Schmitt signs off): Final Review neither warns about nor
+ *   blocks on the Legal review (a stored `g4_required_checks` that lists `legal_review` is ignored for G4),
+ *   and the G6 Advance (close Won) needs it whenever a trigger applies to the final terms.
+ * Which opportunities need a review stays `legal_review_triggers` (the attributes wait on Bailey).
+ */
+export const LEGAL_REVIEW_STAGES = ['FINAL_REVIEW', 'COMMIT_HANDOFF'] as const;
+export type LegalReviewStage = (typeof LEGAL_REVIEW_STAGES)[number];
+export const LEGAL_REVIEW_STAGE_SEED: LegalReviewStage = 'COMMIT_HANDOFF';
+
+/**
+ * `app_setting.legal_review_stage`. Unset = `FINAL_REVIEW` (an environment without the row behaves as
+ * before FB-52; the seed and the migration insert `COMMIT_HANDOFF`); malformed = INVALID_CONFIG.
+ */
+export function parseLegalReviewStage(input: unknown): LegalReviewStage {
+  if (input === undefined || input === null) return 'FINAL_REVIEW';
+  const parsed = z.enum(LEGAL_REVIEW_STAGES).safeParse(input);
+  if (!parsed.success) {
+    throw new DomainError(
+      'INVALID_CONFIG',
+      'legal_review_stage must be "FINAL_REVIEW" or "COMMIT_HANDOFF"',
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * FB-52 (N1210-02): the Legal review may be recorded on the hand-off card although the commercial terms
+ * locked at G4: only with `legal_review_stage` = `COMMIT_HANDOFF`, only while the open quote is in Commit &
+ * Hand Off, only when a review is due (a Legal trigger applies) or one is already recorded (so it can be
+ * corrected), and only the Legal fields (the route still needs `terms.edit`; nothing else reopens). Pure.
+ */
+export function legalReviewOpenAtHandoff(input: {
+  stage: LegalReviewStage;
+  stageKey: string;
+  closed: boolean;
+  /** A Legal trigger applies to the final terms. */
+  required: boolean;
+  /** A review is already recorded on the quote. */
+  recorded: boolean;
+}): boolean {
+  return (
+    input.stage === 'COMMIT_HANDOFF' &&
+    input.stageKey === COMMIT_STAGE_KEY &&
+    !input.closed &&
+    (input.required || input.recorded)
+  );
 }
 
 /**
@@ -269,7 +324,8 @@ export const CAPITAL_TERM_LABELS: Record<CapitalTerm, string> = {
   mold_ownership: 'mold ownership',
   amortization: 'whether it is amortized',
   min_supply: 'the minimum supply / shortfall terms',
-  agreement: 'whether an agreement is in place',
+  // FB-52 (N1210-01): nothing has gone to the customer at Final Review, so the agreement is the one proposed.
+  agreement: 'whether an agreement will be proposed',
 };
 
 const CAPITAL_TERM_FIELD: Record<CapitalTerm, keyof TermsValues> = {

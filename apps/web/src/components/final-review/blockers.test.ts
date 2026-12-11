@@ -1,7 +1,14 @@
 import type { AvailableGateAction, ReviewSummary } from '@ccq/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { COMMERCIAL_TERMS_BLOCKER_KEY, capitalTermsUnanswered, releaseBlockers } from './blockers';
+import {
+  COMMERCIAL_TERMS_BLOCKER_KEY,
+  afterDecisionText,
+  capitalTermsUnanswered,
+  releaseBlockers,
+  reviewChecklist,
+  signoffBlockerText,
+} from './blockers';
 
 type Input = Parameters<typeof releaseBlockers>[0];
 type Terms = ReviewSummary['termsAndLegal'];
@@ -409,15 +416,19 @@ describe('FB-31 (N19-08): an extra Final Review sign-off still missing blocks th
       signedAt,
       note: null,
       canSign: false,
+      signerRoles: ['Leadership'],
+      ready: true,
     }) as Terms['additionalApprovals'][number];
 
-  it('is listed in the server’s words until it is given, for the approver and for a reader', () => {
+  // FB-52 (N1210-03) changed the words (who signs) and where the line goes (the sign-off block).
+  it('is listed, naming who signs, until it is given, for the approver and for a reader', () => {
     const t = { ...terms({}), additionalApprovals: [signoff(null)] };
     const expected = [
       {
         key: 'signoff:amortized_finance_review:finance_review',
-        message: 'Final Review also needs: Finance review (Leadership)',
-        fixAt: 'terms-legal',
+        message:
+          'Final Review also needs: Finance review (Leadership). Waiting for Leadership to sign off.',
+        fixAt: 'signoff',
       },
     ];
     expect(releaseBlockers(review({ termsAndLegal: t }))).toEqual(expected);
@@ -431,5 +442,128 @@ describe('FB-31 (N19-08): an extra Final Review sign-off still missing blocks th
     ).toEqual(expected);
     const given = { ...t, additionalApprovals: [signoff('2026-11-20T10:00:00.000Z')] };
     expect(releaseBlockers(review({ termsAndLegal: given }))).toEqual([]);
+  });
+});
+
+describe('FB-52 (N1210-03): the sign-off line names who signs and whether the reader can', () => {
+  const base = { signoffLabel: 'Finance review (Leadership)', signerRoles: ['Leadership'] };
+  it('tells a reader who can sign that they can', () => {
+    expect(signoffBlockerText({ ...base, canSign: true, ready: true })).toBe(
+      'Final Review also needs: Finance review (Leadership). You can sign it off below.',
+    );
+  });
+  it('tells a reader who cannot sign who is waited for', () => {
+    expect(signoffBlockerText({ ...base, canSign: false, ready: true })).toBe(
+      'Final Review also needs: Finance review (Leadership). Waiting for Leadership to sign off.',
+    );
+    expect(
+      signoffBlockerText({
+        ...base,
+        signerRoles: ['Sales leader', 'Leadership'],
+        canSign: false,
+        ready: true,
+      }),
+    ).toContain('Waiting for Sales leader or Leadership to sign off.');
+  });
+  it('says a later sign-off waits for the one before it', () => {
+    expect(signoffBlockerText({ ...base, canSign: false, ready: false })).toBe(
+      'Final Review also needs: Finance review (Leadership). Leadership signs off after the sign-off before it.',
+    );
+  });
+});
+
+describe('FB-52 (N1210-04): the Final Review checklist', () => {
+  const signoff = (signedAt: string | null) =>
+    ({
+      ruleKey: 'amortized_finance_review',
+      ruleLabel: 'Customer funded (amortized): finance review',
+      signoffKey: 'finance_review',
+      signoffLabel: 'Finance review (Leadership)',
+      signedByName: null,
+      signedAt,
+      note: null,
+      canSign: false,
+      signerRoles: ['Leadership'],
+      ready: true,
+    }) as Terms['additionalApprovals'][number];
+  const state = (r: ReturnType<typeof reviewChecklist>) =>
+    Object.fromEntries(r.map((st) => [st.key, st.next ? 'next' : st.done ? 'done' : 'open']));
+  const required = ['terms_finalized', 'tooling_commitment_answered'];
+
+  for (const entered of [true, false]) {
+    for (const confirmed of [true, false]) {
+      for (const signed of [true, false]) {
+        it(`entered ${entered}, confirmed ${confirmed}, signed ${signed}`, () => {
+          const t = {
+            ...terms({
+              requiredChecks: required,
+              finalizedAt: confirmed ? '2026-12-10T15:00:00.000Z' : null,
+              toolingCommitment: entered ? true : null,
+              capital: { required: ['mold_ownership'], moldOwnership: entered ? 'PRETIUM' : null },
+            }),
+            additionalApprovals: [signoff(signed ? '2026-12-10T16:00:00.000Z' : null)],
+          };
+          const steps = reviewChecklist(review({ termsAndLegal: t }));
+          expect(steps.map((st) => st.key)).toEqual(['entered', 'confirmed', 'signoffs', 'decide']);
+          const done = { entered, confirmed, signoffs: signed };
+          const first =
+            (['entered', 'confirmed', 'signoffs'] as const).find((k) => !done[k]) ?? 'decide';
+          const expected = Object.fromEntries(
+            (['entered', 'confirmed', 'signoffs', 'decide'] as const).map((k) => [
+              k,
+              k === first
+                ? 'next'
+                : k !== 'decide' && done[k]
+                  ? 'done'
+                  : 'open',
+            ]),
+          );
+          expect(state(steps)).toEqual(expected);
+          if (!entered) {
+            expect(steps[0]!.field).toBe('terms-tooling-commitment');
+          }
+        });
+      }
+    }
+  }
+
+  it('counts no sign-offs as done ("None needed") and a confirmation not required as done', () => {
+    const steps = reviewChecklist(review({ termsAndLegal: terms({}) }));
+    expect(state(steps)).toEqual({
+      entered: 'done',
+      confirmed: 'done',
+      signoffs: 'done',
+      decide: 'next',
+    });
+    expect(steps[2]!.detail).toBe('None needed');
+  });
+
+  it('is empty once the quote has left Final Review', () => {
+    expect(reviewChecklist(review({ inFinalReview: false }))).toEqual([]);
+  });
+});
+
+describe('FB-52 (N1210-04): the line after recording the decision', () => {
+  it('names the outcome, the new stage, the offer letter and the next step', () => {
+    expect(
+      afterDecisionText({
+        outcomeLabel: 'Advance',
+        stageLabel: 'Customer Decision',
+        nextStep: 'Waiting on: the KAM. Next: record customer decision.',
+        offerLetterReady: true,
+      }),
+    ).toBe(
+      'Decision recorded: Advance. The quote is now in Customer Decision. The offer letter can now be generated. Waiting on: the KAM. Next: record customer decision.',
+    );
+  });
+  it('leaves out what does not apply', () => {
+    expect(
+      afterDecisionText({
+        outcomeLabel: 'Send back',
+        stageLabel: 'Quoting',
+        nextStep: null,
+        offerLetterReady: false,
+      }),
+    ).toBe('Decision recorded: Send back. The quote is now in Quoting.');
   });
 });

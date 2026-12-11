@@ -5,8 +5,9 @@ import {
   type QuoteDetail,
   type ReviewSummary,
 } from '@ccq/contracts';
+import { describeNextStep } from '@ccq/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import {
   CheckCircle2Icon,
   CircleAlertIcon,
@@ -26,10 +27,16 @@ import { absoluteTime, relativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { marketText, resinText, valueListLabel } from '@/lib/value-label';
 
-import { releaseBlockers, type ReleaseBlocker } from './blockers';
+import {
+  afterDecisionText,
+  releaseBlockers,
+  reviewChecklist,
+  type ChecklistStep,
+  type ReleaseBlocker,
+} from './blockers';
 import { reviewSummaryKey } from './keys';
 import { AttachmentDownloadLink } from '../attachments/Attachments';
-import { CapitalTerms } from '../commercial/CapitalTerms';
+import { CAPITAL_CONFIRM_ID, CapitalTerms } from '../commercial/CapitalTerms';
 import {
   CHECK_CLEARED_OTHERS_TEXT,
   noteCheckCleared,
@@ -64,6 +71,8 @@ import { StageBadge } from '../StageBadge';
 
 /** The Terms and Legal section's id (its heading is `${id}-heading`). */
 const TERMS_LEGAL_ID = 'terms-legal';
+/** FB-52: the sign-off block (`AdditionalApprovals`). */
+const SIGNOFF_ID = 'additional-approvals';
 
 const money = (n: number | null | undefined) =>
   n === null || n === undefined ? null : `$${n.toLocaleString('en-US')}`;
@@ -146,7 +155,9 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
   });
   // FB-25 (N17-25): one "Decide final review"; the dialog's groups offer the outcomes.
   const [deciding, setDeciding] = useState(false);
-  const navigate = useNavigate();
+  // FB-52 (N1210-04): after "Record decision" the approver stays here and reads what happens next.
+  const [decided, setDecided] = useState<string | null>(null);
+  const { data: publicConfig } = usePublicConfig();
   const fundingNotAnswered = useFundingNotAnswered();
   // FB-27 (N17-09): the red / yellow key watches the whole review.
   const pageRef = useRef<HTMLDivElement>(null);
@@ -195,9 +206,17 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
       />
 
       <Header s={s} now={summary.dataUpdatedAt} />
+      {decided && <AfterDecision text={decided} />}
       {q.status === 'on_hold' && <OnHoldBanner reviewDate={q.reviewDate} />}
       {!s.inFinalReview && <NotInFinalReview s={s} />}
       <FlagKey scope={pageRef} />
+      {/* FB-52 (N1210-04): the order of the buttons, at the top of the decision work. */}
+      <ReviewChecklist
+        steps={reviewChecklist(s, fundingNotAnswered)}
+        quoteNumber={quoteNumber}
+        s={s}
+        onDecide={() => setDeciding(true)}
+      />
       <Warnings s={s} quoteNumber={quoteNumber} fundingNotAnswered={fundingNotAnswered} />
       <RequestSection s={s} />
       <PrioritySection s={s} />
@@ -227,9 +246,51 @@ export function ReviewScreen({ quoteNumber }: { quoteNumber: string }) {
           quoteNumber={quoteNumber}
           // FB-01 (F-069): the decision records the warnings this screen showed.
           acknowledgedWarnings={s.warnings.filter((w) => w.link).map((w) => w.code)}
-          onDecided={() => void navigate({ to: '/approvals', search: { tab: 'final-review' } })}
+          onDecided={(result) => {
+            const gate = publicConfig?.gates.find((g) => g.key === result.decision.gateKey);
+            const outcome = publicConfig?.outcomes.find(
+              (o) => o.gateKey === result.decision.gateKey && o.key === result.decision.outcomeKey,
+            );
+            const next = result.quote.nextStep;
+            setDecided(
+              afterDecisionText({
+                outcomeLabel: outcome?.label ?? result.decision.outcomeKey,
+                stageLabel: stageLabel(publicConfig, result.quote.stageKey),
+                nextStep: next ? describeNextStep(next, gate?.label) : null,
+                offerLetterReady: result.quote.stageKey === 'CUSTOMER_DECISION',
+              }),
+            );
+            window.scrollTo({ top: 0 });
+          }}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * FB-52 (N1210-04): the sentence after a decision, with the way back to the queue (the screen no longer
+ * jumps there at once). Announced politely; focus stays where the dialog returned it.
+ */
+function AfterDecision({ text }: { text: string }) {
+  return (
+    <div
+      role="status"
+      className="bg-success/10 border-success/40 rounded-card grid gap-2 border px-4 py-3 text-sm sm:flex sm:items-center sm:justify-between"
+      data-testid="after-decision"
+    >
+      <p className="flex items-start gap-2">
+        <CheckCircle2Icon className="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>{text}</span>
+      </p>
+      <Link
+        to="/approvals"
+        search={{ tab: 'final-review' }}
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+        data-testid="back-to-queue"
+      >
+        Back to the Final Review queue
+      </Link>
     </div>
   );
 }
@@ -389,6 +450,7 @@ function BlockerItem({ b, quoteNumber }: { b: ReleaseBlocker; quoteNumber: strin
         </CommercialLink>
       )}
       {b.fixAt === 'terms-legal' && <TermsLegalJump />}
+      {b.fixAt === 'signoff' && <SignoffJump />}
       {b.fixAt === 'quote' && (
         <Link to="/quotes/$quoteNumber" params={{ quoteNumber }} className={FIX_LINK}>
           Open the full quote
@@ -441,6 +503,22 @@ function TermsLegalJump() {
       }}
     >
       Go to Terms and Legal on this page
+    </button>
+  );
+}
+
+/** FB-52 (N1210-03): scroll to the sign-off block and focus its "Sign off" button (or the block). */
+function jumpToSignoff() {
+  const block = document.getElementById(SIGNOFF_ID);
+  block?.scrollIntoView({ block: 'center' });
+  const button = block?.querySelector<HTMLButtonElement>('button');
+  (button ?? block)?.focus({ preventScroll: true });
+}
+
+function SignoffJump() {
+  return (
+    <button type="button" className={cn(FIX_LINK, 'cursor-pointer')} onClick={jumpToSignoff}>
+      Go to the sign-off
     </button>
   );
 }
@@ -536,44 +614,59 @@ function TermsLegalSection({ s, quoteNumber }: { s: ReviewSummary; quoteNumber: 
           {CHECK_CLEARED_OTHERS_TEXT}
         </p>
       )}
-      <div className="grid gap-1 text-sm" data-testid="review-legal">
-        <p className="font-medium">
-          Legal review{required('legal_review') ? ' (required when triggered)' : ' (optional)'}
-        </p>
-        {/* FB-41 (N1204-06): the same words as the Commercial terms tab, from the saved quote. */}
-        {t.legal.reasons.length > 0 ? (
-          <p data-testid="review-legal-line" data-required="true">
-            A Legal review applies: {t.legal.reasons.map((r) => r.reason).join('; ')}.
+      {t.legal.stage === 'COMMIT_HANDOFF' ? (
+        // FB-52 (N1210-02): Legal looks once the customer wants to proceed, so Final Review neither asks
+        // for it nor counts it; it is recorded on the hand-off card at Commit & Hand Off.
+        <div className="grid gap-1 text-sm" data-testid="review-legal" data-stage="COMMIT_HANDOFF">
+          <p className="font-medium">Legal review</p>
+          <p className="text-muted-foreground" data-testid="review-legal-line">
+            {t.legal.reviewedOn
+              ? `Reviewed ${t.legal.reviewedOn}${t.legal.reviewerName ? ` by ${t.legal.reviewerName}` : ''}.`
+              : t.legal.required
+                ? 'Recorded at Commit & Hand Off, once the customer wants to proceed (a Legal trigger applies).'
+                : 'Recorded at Commit & Hand Off when a Legal trigger applies. None applies now.'}
           </p>
-        ) : (
-          <p
-            className="text-muted-foreground"
-            data-testid="review-legal-line"
-            data-required="false"
-          >
-            {NO_LEGAL_TEXT}.
+        </div>
+      ) : (
+        <div className="grid gap-1 text-sm" data-testid="review-legal">
+          <p className="font-medium">
+            Legal review{required('legal_review') ? ' (required when triggered)' : ' (optional)'}
           </p>
-        )}
-        {t.legal.reviewedOn ? (
-          <p>
-            Reviewed {t.legal.reviewedOn}
-            {t.legal.reviewerName ? ` by ${t.legal.reviewerName}` : ''}
-            {t.legal.note ? `: ${t.legal.note}` : ''}
-          </p>
-        ) : (
-          // FB-37 (N1203-01): only the date counts, so say exactly what is missing.
-          t.legal.required && (
-            <p data-testid="review-legal-missing">
-              {t.legal.reviewerName
-                ? `Reviewed by ${t.legal.reviewerName}, but the date is not recorded: add the date Legal reviewed it.`
-                : 'No review recorded: add the date Legal reviewed it and who reviewed it.'}{' '}
-              <CommercialLink quoteNumber={quoteNumber} hash="terms-legal-review">
-                Add it on the Commercial terms tab
-              </CommercialLink>
+          {/* FB-41 (N1204-06): the same words as the Commercial terms tab, from the saved quote. */}
+          {t.legal.reasons.length > 0 ? (
+            <p data-testid="review-legal-line" data-required="true">
+              A Legal review applies: {t.legal.reasons.map((r) => r.reason).join('; ')}.
             </p>
-          )
-        )}
-      </div>
+          ) : (
+            <p
+              className="text-muted-foreground"
+              data-testid="review-legal-line"
+              data-required="false"
+            >
+              {NO_LEGAL_TEXT}.
+            </p>
+          )}
+          {t.legal.reviewedOn ? (
+            <p>
+              Reviewed {t.legal.reviewedOn}
+              {t.legal.reviewerName ? ` by ${t.legal.reviewerName}` : ''}
+              {t.legal.note ? `: ${t.legal.note}` : ''}
+            </p>
+          ) : (
+            // FB-37 (N1203-01): only the date counts, so say exactly what is missing.
+            t.legal.required && (
+              <p data-testid="review-legal-missing">
+                {t.legal.reviewerName
+                  ? `Reviewed by ${t.legal.reviewerName}, but the date is not recorded: add the date Legal reviewed it.`
+                  : 'No review recorded: add the date Legal reviewed it and who reviewed it.'}{' '}
+                <CommercialLink quoteNumber={quoteNumber} hash="terms-legal-review">
+                  Add it on the Commercial terms tab
+                </CommercialLink>
+              </p>
+            )
+          )}
+        </div>
+      )}
       <p className="text-sm font-medium" data-testid="review-terms-exception-required">
         Payment-terms exception
         {required('terms_exception') ? ' (must be approved to release)' : ' (a warning only)'}
@@ -1073,5 +1166,112 @@ function DecisionBar({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * FB-52 (N1210-04; Matthew Graden, Bailey Schmitt, Dec 10): the order of the buttons, as a short checklist
+ * above the decision bar. Each step is done or not from what the screen already knows (`reviewChecklist`);
+ * the next one is highlighted with the control that does it. Words and order only: no new rule.
+ */
+function ReviewChecklist({
+  steps,
+  quoteNumber,
+  s,
+  onDecide,
+}: {
+  steps: ChecklistStep[];
+  quoteNumber: string;
+  s: ReviewSummary;
+  onDecide: () => void;
+}) {
+  if (steps.length === 0) return null;
+  const action = (st: ChecklistStep): ReactNode => {
+    if (!st.next) return null;
+    switch (st.key) {
+      case 'entered':
+        return (
+          <CommercialLink quoteNumber={quoteNumber} hash={st.field ?? 'commercial'}>
+            Open the Commercial terms tab
+          </CommercialLink>
+        );
+      case 'confirmed':
+        return (
+          <button
+            type="button"
+            className={cn(FIX_LINK, 'cursor-pointer')}
+            onClick={() => {
+              const block =
+                document.getElementById(CAPITAL_CONFIRM_ID) ??
+                document.querySelector<HTMLElement>('[data-testid="review-capital-terms"]');
+              block?.scrollIntoView({ block: 'center' });
+              const control =
+                block?.matches('button, input, select') === true
+                  ? block
+                  : block?.querySelector<HTMLElement>('button, select, input');
+              control?.focus({ preventScroll: true });
+            }}
+          >
+            Go to the capital terms
+          </button>
+        );
+      case 'signoffs':
+        return <SignoffJump />;
+      case 'decide':
+        return s.canDecide && s.availableActions.length > 0 ? (
+          <button type="button" className={cn(FIX_LINK, 'cursor-pointer')} onClick={onDecide}>
+            Decide final review
+          </button>
+        ) : null;
+    }
+  };
+  return (
+    <section
+      aria-labelledby="review-checklist-heading"
+      className="bg-card rounded-card grid gap-2 border px-4 py-3"
+      data-testid="review-checklist"
+    >
+      <h2 id="review-checklist-heading" className="text-sm font-semibold">
+        Steps to a decision
+      </h2>
+      <ol className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:gap-3">
+        {steps.map((st, i) => (
+          <li
+            key={st.key}
+            data-step={st.key}
+            data-state={st.done ? 'done' : st.next ? 'next' : 'open'}
+            aria-current={st.next ? 'step' : undefined}
+            className={cn(
+              'grid content-start gap-0.5 rounded-md px-2 py-1',
+              st.next && 'bg-secondary ring-emphasis ring-2',
+            )}
+          >
+            <span className="flex items-center gap-1.5 font-medium">
+              {st.done ? (
+                <CheckCircle2Icon className="text-success size-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <CircleAlertIcon
+                  className={cn('size-4 shrink-0', !st.next && 'text-muted-foreground')}
+                  aria-hidden="true"
+                />
+              )}
+              {i + 1}. {st.label}
+              <span className="sr-only">
+                {st.done ? ' (done)' : st.next ? ' (next)' : ' (to do)'}
+              </span>
+            </span>
+            {st.done ? (
+              <span className="text-muted-foreground text-xs">{st.detail || 'Done'}</span>
+            ) : (
+              <span className="text-xs">
+                {st.next ? 'Next: ' : ''}
+                {st.detail}
+              </span>
+            )}
+            {action(st)}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
