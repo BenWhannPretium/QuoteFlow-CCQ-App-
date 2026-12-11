@@ -190,6 +190,17 @@ test('bundle D on one quote: markup, offer letter, Legal review at hand-off', as
     await page.goto(`/quotes/${qn}?tab=quoting`);
     await expect(page.getByText('Tooling markup', { exact: true })).toBeVisible();
     await expect(page.getByText('12 %', { exact: true })).toBeVisible();
+    // FB-53 (N1210-08): the Quoting steps stack; nothing scrolls sideways down to 320 px; axe clean.
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      for (const size of [LAPTOP, PHONE, { width: 320, height: 640 }]) {
+        await page.setViewportSize(size);
+        expect(await noSideScroll(page), `quoting ${theme} ${size.width}`).toBe(true);
+        expect(await seriousViolations(page), `quoting ${theme} ${size.width}`).toEqual([]);
+      }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize(LAPTOP);
 
     // FB-55: the offer letter card, prefilled from the customer contact.
     await signInAs(page, 'kam');
