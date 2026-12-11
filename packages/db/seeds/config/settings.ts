@@ -678,6 +678,13 @@ export const FB49_SETTINGS: readonly { key: string; value: unknown; description:
  */
 export const LEGAL_REVIEW_STAGE_DESCRIPTION =
   'FB-52 (N1210-02): where the Legal review is recorded. COMMIT_HANDOFF (seed): Legal looks once the customer wants to proceed, so Final Review no longer warns about it, lists it or blocks on it (a g4_required_checks that still lists legal_review is ignored for G4), the review is recorded on the hand-off card, and Commit & Hand Off cannot close the quote Won without it when a Legal trigger (legal_review_triggers) applies to the final terms. FINAL_REVIEW: exactly the rule before FB-52 (a Final Review warning, or a blocker when g4_required_checks lists legal_review). Which opportunities need a review stays legal_review_triggers. Provisional until Bailey Schmitt signs off; the attributes that decide which opportunities need Legal wait on Bailey (asking Oleg Yarovinski and the sales directors).';
+/**
+ * FB-53 (N1210-06): the tooling markup default's words from FB-53 on (FB-23's are kept for its migration).
+ * Migration 0077 moves an unedited, unapproved 0 to 15 with these words.
+ */
+export const TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION =
+  "FB-53 (N1210-06): the markup on customer-funded tooling, in %, applied when neither Pricing (the Quoting tab) nor Engineering (the item's suggested markup) entered one. Customer tooling price = customer funded × (1 + markup / 100). The old form used about 15 %. Seed 15 (was 0 until FB-53): it changes the customer tooling price of every quote with no markup entered. Provisional until Bailey Schmitt confirms with the pricing lead's team.";
+
 export const FB52_55_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: 'legal_review_stage',
@@ -1086,7 +1093,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   {
     key: 'tooling_markup_default_pct',
     value: TOOLING_MARKUP_DEFAULT_PCT_SEED,
-    description: FB23_SETTING_DESCRIPTIONS.tooling_markup_default_pct,
+    // FB-53: 15 and new words (FB-23's words stay in FB23_SETTING_DESCRIPTIONS for migration 0055).
+    description: TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION,
   },
   {
     key: 'offer_mold_charge_source',

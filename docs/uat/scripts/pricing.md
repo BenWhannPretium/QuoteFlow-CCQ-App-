@@ -111,7 +111,7 @@ Every role that can read a quote sees its pricing, margin and capital figures. O
 | # | Who | Action | Expected result | Pass/Fail | Notes |
 |---|---|---|---|---|---|
 | 33 | Analyst | Open `<CCQ-QT-4>` (capital needed: advanced at G2 with a capital estimate above $0) → **Quoting** tab. | A **From engineering** card shows the **Equipment BOM** (file name, version, who uploaded it and when) with a download link, the two-step details if Engineering ticked **Two-step process** (preform plant, blow plant, preform number, freight between plants), and the pack-out (units per bag, tray, case and pallet). "No two-step or pack-out details entered." when there are none. Nothing on the card is editable. | | |
-| 33a | Analyst | (FB-23) On a quote whose items have Engineering's cost estimate (engineering.md Part J), read **From engineering**. | Per item: **Estimated mold lead time**, the cost lines that have a value, **Customer funded**, **Net cost to Pretium**, **Project total**, **Customer tooling price** (with "+ n % markup" only when Engineering noted one: D5, no markup unless noted), **Direct labor** and the **Pack-out** with bags or cartons per pallet, pieces per pallet and pieces per trailer. On a multi-item quote an **All items** line sums them. None of it can be edited here. | | |
+| 33a | Analyst | (FB-23) On a quote whose items have Engineering's cost estimate (engineering.md Part J), read **From engineering**. | Per item: **Estimated mold lead time**, the cost lines that have a value, **Customer funded**, **Net cost to Pretium**, **Project total**, **Customer tooling price** with the markup and where it came from (FB-53: "(set by Pricing)", "(Engineering's note)" or "(default)"), **Direct labor** and the **Pack-out** with bags or cartons per pallet, pieces per pallet and pieces per trailer. On a multi-item quote an **All items** line sums them. None of it can be edited here. | | |
 | 33b | Analyst | (FB-23) On a customer-funded quote in Customer Decision whose costing workbook has no mold charge, open the offer letter preview. | The **Molds** row shows the item's customer tooling price. The letter never prints a cost line, a total or the markup. **Question for Notes (Gemma):** should the markup cover freight, start-up and tariffs too? Who notes it (built: Engineering)? Is dunnage cost per trip or one-time? | | |
 | 34 | Analyst | Download the equipment BOM. Is it the one-page CSR BOM you need for costing, with each line flagged **C** (capital) or **P** (customer paid)? | Write yes, or what is missing, in Notes (A-030: Kal Kaliszewski's minimum fields are still to come). | | |
 
@@ -213,6 +213,19 @@ Added for the Dec 9 pricing walkthrough (N1209-07 to N1209-09; Bailey Schmitt, M
 | 79 | Analyst | Read the hint under the card, then the **Capacity** card. | "Utilization after is how full the line is once this item runs. It is not the OEE." Each capacity line names **Assumed effectiveness (OEE) %** and **Utilization after (%)** apart. The card that held the engineering decision is now titled **Engineering decision**, with the same content. | | |
 | 80 | Analyst | Narrow the window to a phone width (or open on a phone). | The card becomes one block per item, stacked; nothing scrolls sideways. | | |
 | 81 | Finance | Open the quote's **Quoting** tab as Finance. | No **Engineering summary** card (as before, Finance sees none of the engineering figures there). | | |
+
+## FB-53: the tooling markup is Pricing's, 15 % by default; the Quoting steps stack (2026-12-11)
+
+Bailey Schmitt (Dec 10): the markup on customer-funded tooling belongs to Pricing, on the Quoting tab, and the old form used about 15 %. The default `tooling_markup_default_pct` is now **15** (provisional, waiting on Bailey). The markup is a percentage, not a price: QuoteFlow works the customer tooling price out from Engineering's cost lines.
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 82 | Analyst | Open a customer-funded quote in Quoting with Engineering's cost lines and no markup noted. Read **From engineering**. | **Customer tooling price** reads "<customer funded × 1.15> · +15 % markup (default)". | | |
+| 83 | Analyst | In **Price approval record**, type 12 in **Tooling markup (%)** and save. Read **From engineering** again. | "… · +12 % markup (set by Pricing)". The quote's timeline shows the change. A value above 100 or with three decimals is refused under the field. | | |
+| 84 | Analyst | Clear **Tooling markup (%)**, save. | Engineering's suggested markup applies if they noted one ("(Engineering's note)"), else the default. | | |
+| 85 | Analyst | Read **Costing, payback and price approval** at full width, then at a phone width. | The three steps are stacked in order (1, 2, 3) at every width; nothing scrolls sideways. | | |
+| 86 | Approver | Open the quote in Final Review → **Engineering cost estimate**. | The same price and the same source label as on the Quoting tab. | | |
+| 87 | Finance | Open the quote as Finance. | No markup, no customer tooling price, no price approval record (as before). | | |
 
 ## Sign-off
 

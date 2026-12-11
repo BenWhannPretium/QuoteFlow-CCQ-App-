@@ -35,4 +35,22 @@ UPDATE "gate_outcome_definition"
 SET "required_fields" = "required_fields" || '[{"anyOf":[{"field":"handoff_legal_review_required","op":"equals","value":false},{"field":"legal_reviewed_on","op":"present"}]}]'::jsonb,
   "updated_at" = now()
 WHERE "gate_key" = 'G6' AND "key" = 'advance' AND "approved_at" IS NULL
-  AND "required_fields" = '[{"field":"handoff_record.cer_status","op":"oneOf","value":["approved","not_required"]},{"field":"handoff_record.completed_at","op":"present"},{"field":"cer_proof_ok","op":"equals","value":true}]'::jsonb;
+  AND "required_fields" = '[{"field":"handoff_record.cer_status","op":"oneOf","value":["approved","not_required"]},{"field":"handoff_record.completed_at","op":"present"},{"field":"cer_proof_ok","op":"equals","value":true}]'::jsonb;--> statement-breakpoint
+--
+-- ── FB-53 (N1210-06, N1210-08; Bailey Schmitt, the sales leaders; provisional) ──────────────────────────────
+-- The tooling markup: a default of 15 % that Pricing owns on the Quoting tab. Schema: one nullable column on
+-- the pricing record (numeric(5,2), mirror-safe), 0 to 100.
+ALTER TABLE "pricing_record" ADD COLUMN "tooling_markup_pct" numeric(5, 2);--> statement-breakpoint
+ALTER TABLE "pricing_record" ADD CONSTRAINT "pricing_record_tooling_markup_check" CHECK ("pricing_record"."tooling_markup_pct" is null or "pricing_record"."tooling_markup_pct" between 0 and 100);--> statement-breakpoint
+-- FB-53: data.
+--
+-- 1. tooling_markup_default_pct 0 → 15, with FB-53's words, only where it is still the FB-23 seed (0), nobody
+--    approved it and no Admin edited it (version 1). This changes the customer tooling price of every quote
+--    with no markup entered by 15 %, which is the intent (Bailey Schmitt, Dec 10). An approved or edited row,
+--    and a fresh database (the seed inserts 15), are left alone.
+UPDATE "app_setting"
+  SET "value" = '15'::jsonb,
+      "description" = 'FB-53 (N1210-06): the markup on customer-funded tooling, in %, applied when neither Pricing (the Quoting tab) nor Engineering (the item''s suggested markup) entered one. Customer tooling price = customer funded × (1 + markup / 100). The old form used about 15 %. Seed 15 (was 0 until FB-53): it changes the customer tooling price of every quote with no markup entered. Provisional until Bailey Schmitt confirms with the pricing lead''s team.',
+      "updated_at" = now()
+  WHERE "key" = 'tooling_markup_default_pct' AND "approved_at" IS NULL AND "version" = 1
+    AND "value" = '0'::jsonb;--> statement-breakpoint

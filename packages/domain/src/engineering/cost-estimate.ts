@@ -9,9 +9,10 @@ import { DomainError } from '../errors';
  *   new-line equipment lines Operations would. Each line says which processes show it and whether the
  *   customer funds it. Blank (or $0) = not used.
  * - **Totals**: project total = every line; customer funded = the lines marked `customerFunded`; net cost to
- *   Pretium = project total − customer funded; **customer tooling price** = customer funded × (1 + markup %),
- *   the markup being the one noted on the item, else `tooling_markup_default_pct` (seed 0: D5, no markup
- *   unless noted).
+ *   Pretium = project total − customer funded; **customer tooling price** = customer funded × (1 + markup %).
+ *   FB-53 (N1210-06): the markup is Pricing's (the pricing record's `tooling_markup_pct`), else the one
+ *   Engineering noted on the item, else `tooling_markup_default_pct` (seed 15, provisional: the old form
+ *   used about 15 %). `effectiveToolingMarkup` is the only place that picks it.
  * - **Pack-out calculation**: containers per pallet, pieces per pallet, pieces per trailer.
  * - **Labor**: packers + operators per line.
  *
@@ -215,7 +216,11 @@ export function parseEngineeringCostDefaults(input: unknown): EngineeringCostDef
   return out;
 }
 
-export const TOOLING_MARKUP_DEFAULT_PCT_SEED = 0;
+/**
+ * FB-53 (N1210-06; provisional, Bailey Schmitt confirms with the pricing lead's team): the markup applied
+ * when neither Pricing nor Engineering entered one. Was 0 (FB-23, D5) until FB-53.
+ */
+export const TOOLING_MARKUP_DEFAULT_PCT_SEED = 15;
 
 /** Is `n` a percentage from 0 to 100 with at most two decimals? */
 export function isMarkupPct(n: unknown): n is number {
@@ -228,7 +233,7 @@ export function isMarkupPct(n: unknown): n is number {
   );
 }
 
-/** `tooling_markup_default_pct`: null / undefined → 0 (D5). */
+/** `tooling_markup_default_pct`: null / undefined → the seed (15, FB-53). */
 export function parseToolingMarkupDefaultPct(input: unknown): number {
   if (input === undefined || input === null) return TOOLING_MARKUP_DEFAULT_PCT_SEED;
   if (!isMarkupPct(input)) {
@@ -306,15 +311,59 @@ export interface CostLineValue {
   amountUsd: number;
 }
 
+/** FB-53: where the applied markup came from. */
+export const MARKUP_SOURCES = ['pricing', 'engineering', 'default'] as const;
+export type MarkupSource = (typeof MARKUP_SOURCES)[number];
+
+/** FB-53: the words after "+n % markup" wherever the customer tooling price is shown. */
+export const MARKUP_SOURCE_LABELS: Record<MarkupSource, string> = {
+  pricing: 'set by Pricing',
+  engineering: "Engineering's note",
+  default: 'default',
+};
+
+export interface EffectiveMarkupInput {
+  /** The pricing record's `tooling_markup_pct` (null = Pricing has not set one). */
+  pricingPct?: number | null | undefined;
+  /** The item's `eng_review.tooling_markup_pct` (null = Engineering noted none). */
+  engineeringPct: number | null;
+  /** `tooling_markup_default_pct`. */
+  defaultPct: number;
+}
+
+/**
+ * FB-53 (N1210-06): the markup on customer-funded tooling, and where it came from: Pricing's, else
+ * Engineering's note, else the setting. A 0 entered by Pricing or Engineering is a real 0 and beats the
+ * default. The only function that picks it: the Quoting tab, Final Review, the Engineering tab, the
+ * pipeline and the offer letter all read it through `costTotals`.
+ */
+export function effectiveToolingMarkup(input: EffectiveMarkupInput): {
+  pct: number;
+  source: MarkupSource;
+} {
+  if (input.pricingPct !== null && input.pricingPct !== undefined) {
+    return { pct: input.pricingPct, source: 'pricing' };
+  }
+  if (input.engineeringPct !== null) return { pct: input.engineeringPct, source: 'engineering' };
+  return { pct: input.defaultPct, source: 'default' };
+}
+
+/** FB-53: "+15 % markup (default)". */
+export function markupText(pct: number, source: MarkupSource): string {
+  return `+${pct} % markup (${MARKUP_SOURCE_LABELS[source]})`;
+}
+
 export interface CostTotals {
   projectTotalUsd: number;
   customerFundedUsd: number;
   /** Project total − customer funded. */
   netCostUsd: number;
-  /** The markup applied: the item's noted markup, else the default (0 by D5). */
+  /** The markup applied (`effectiveToolingMarkup`). */
   markupPct: number;
-  /** The item has its own markup noted (blank = the default). */
+  /** Pricing or Engineering entered it (false = the default). */
   markupNoted: boolean;
+  /** FB-53: where `markupPct` came from. */
+  markupSource: MarkupSource;
   /** Customer funded × (1 + markup %), to the cent. */
   customerToolingPriceUsd: number;
 }
@@ -324,6 +373,8 @@ export interface MarkupInput {
   notedPct: number | null;
   /** `tooling_markup_default_pct`. */
   defaultPct: number;
+  /** FB-53: the pricing record's `tooling_markup_pct` (null or omitted = none set). */
+  pricingPct?: number | null | undefined;
 }
 
 /**
@@ -344,20 +395,24 @@ export function costTotals(
     total += c;
     if (funded.has(l.lineKey)) customer += c;
   }
-  const markupNoted = markup.notedPct !== null;
-  const markupPct = markup.notedPct ?? markup.defaultPct;
+  const { pct: markupPct, source: markupSource } = effectiveToolingMarkup({
+    pricingPct: markup.pricingPct,
+    engineeringPct: markup.notedPct,
+    defaultPct: markup.defaultPct,
+  });
   return {
     projectTotalUsd: fromCents(total),
     customerFundedUsd: fromCents(customer),
     netCostUsd: fromCents(total - customer),
     markupPct,
-    markupNoted,
+    markupNoted: markupSource !== 'default',
+    markupSource,
     customerToolingPriceUsd: fromCents(applyMarkup(customer, markupPct)),
   };
 }
 
 /** The quote's totals: the sum over items (null when no item has a line). */
-export type CostTotalsSum = Omit<CostTotals, 'markupPct' | 'markupNoted'>;
+export type CostTotalsSum = Omit<CostTotals, 'markupPct' | 'markupNoted' | 'markupSource'>;
 
 export function sumCostTotals(items: readonly (CostTotalsSum | null)[]): CostTotalsSum | null {
   const present = items.filter((t): t is CostTotalsSum => t !== null);

@@ -233,9 +233,11 @@ export const CostTotalsView = z.object({
   customerFundedUsd: z.number(),
   netCostUsd: z.number(),
   customerToolingPriceUsd: z.number(),
-  /** The markup applied (the noted one, else the default). Absent on the quote's sum. */
+  /** The markup applied (FB-53: Pricing's, else Engineering's note, else the default). Absent on the quote's sum. */
   markupPct: z.number().optional(),
   markupNoted: z.boolean().optional(),
+  /** FB-53 (N1210-06): where the markup came from, for "+15 % markup (default)". Absent on the quote's sum. */
+  markupSource: z.enum(['pricing', 'engineering', 'default']).optional(),
 });
 export type CostTotalsView = z.infer<typeof CostTotalsView>;
 

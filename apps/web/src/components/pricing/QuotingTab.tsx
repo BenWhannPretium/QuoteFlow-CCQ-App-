@@ -10,6 +10,7 @@ import {
   CAPITAL_READINESS_HELP,
   CAPITAL_READINESS_INTRO,
   CAPITAL_READINESS_LABELS,
+  parseToolingMarkupDefaultPct,
   roundPct,
 } from '@ccq/domain';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +48,9 @@ import { quoteQueryKey } from '../GateDecisionDialog';
 import {
   capitalComparable,
   capitalForm,
+  markupBody,
+  markupComparable,
+  markupError,
   recordComparable,
   splitRefs,
   type PricingRecordForm,
@@ -251,6 +255,7 @@ const RECORD_INLINE = new Set([
   '/approvedAt',
   '/pricingBasisNote',
   '/approvedRangeNote',
+  '/toolingMarkupPct',
 ]);
 
 /**
@@ -566,6 +571,15 @@ function PricingRecordCard({ quote }: { quote: QuoteDetail }) {
   const record = quoting.pricingRecord ?? null;
   const me = useCurrentUser();
   const refresh = useRefresh(quote.quoteNumber);
+  const { data: config } = usePublicConfig();
+  // FB-53: the default the hint names (the server applies it; a bad setting reads as the seed here).
+  const defaultMarkupPct = (() => {
+    try {
+      return parseToolingMarkupDefaultPct(config?.settings.tooling_markup_default_pct);
+    } catch {
+      return parseToolingMarkupDefaultPct(null);
+    }
+  })();
   const meIsPricing = quoting.pricingUsers.some((u) => u.id === me.user.id);
   // The form for a record: the approver defaults to the caller when they are in Pricing.
   const formOf = (r: typeof record): PricingRecordForm => ({
@@ -575,6 +589,7 @@ function PricingRecordCard({ quote }: { quote: QuoteDetail }) {
     approvedRangeNote: r?.approvedRangeNote ?? '',
     erfRefs: (r?.erfRefs ?? []).join(', '),
     costingCompleted: r?.costingCompleted ?? false,
+    toolingMarkupPct: r?.toolingMarkupPct == null ? '' : String(r.toolingMarkupPct),
   });
   const initial = formOf(record);
   // What is stored: the defaulted approver (the caller) and time are a change until saved.
@@ -607,6 +622,9 @@ function PricingRecordCard({ quote }: { quote: QuoteDetail }) {
       if (changed('approvedRangeNote')) body.approvedRangeNote = form.approvedRangeNote;
       if (changed('erfRefs')) body.erfRefs = splitRefs(form.erfRefs);
       if (changed('costingCompleted')) body.costingCompleted = form.costingCompleted;
+      if (markupComparable(form.toolingMarkupPct) !== markupComparable(stored.toolingMarkupPct)) {
+        body.toolingMarkupPct = markupBody(form.toolingMarkupPct);
+      }
       return api.updatePricingRecord(quote.quoteNumber, body);
     },
     onSuccess: async (detail) => {
@@ -814,6 +832,27 @@ function PricingRecordCard({ quote }: { quote: QuoteDetail }) {
                 />
               )}
             </Field>
+            {/* FB-53 (N1210-06): Pricing owns the markup on customer-funded tooling. */}
+            <Field
+              label="Tooling markup (%)"
+              hint={`On customer-funded tooling. Blank uses Engineering's suggested markup, else the default ${defaultMarkupPct} %. A percentage, not a price: QuoteFlow works out the customer tooling price from Engineering's cost lines.`}
+              error={markupError(form.toolingMarkupPct) ?? errorFor(errors, 'toolingMarkupPct')}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  inputMode="decimal"
+                  className="max-w-40"
+                  data-testid="pricing-tooling-markup"
+                  value={form.toolingMarkupPct}
+                  onChange={(e) => set('toolingMarkupPct')(e.target.value)}
+                />
+              )}
+            </Field>
           </fieldset>
           {/* DR-pricing-finance-01: every error is shown once: under its field, or here. */}
           <FormErrors
@@ -1016,6 +1055,14 @@ function RecordView({ record }: { record: PricingRecordView }) {
         },
         { id: 'basis', label: 'Pricing basis', value: record.pricingBasisNote },
         { id: 'range', label: 'Approved range', value: record.approvedRangeNote },
+        {
+          id: 'tooling-markup',
+          label: 'Tooling markup',
+          value:
+            record.toolingMarkupPct === null
+              ? 'Not set (the default applies)'
+              : `${record.toolingMarkupPct} %`,
+        },
         { label: 'Legacy ERF #', value: record.erfRefs.join(', ') || null },
         { label: 'Costing completed', value: record.costingCompleted ? 'Yes' : 'No' },
         {

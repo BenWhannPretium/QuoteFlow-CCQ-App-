@@ -4,7 +4,11 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
-import { LEGAL_REVIEW_STAGE_DESCRIPTION } from '../seeds/config/settings';
+import {
+  FB23_SETTING_DESCRIPTIONS,
+  LEGAL_REVIEW_STAGE_DESCRIPTION,
+  TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION,
+} from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
@@ -63,7 +67,7 @@ describe('bundle D migration', () => {
   it('a database with no config yet is untouched by every step (the seed inserts the rows)', async () => {
     await rolledBack(async (tx) => {
       await tx.execute(sql`delete from app_setting`);
-      for (const step of ['52']) await run(step)(tx);
+      for (const step of ['52', '53']) await run(step)(tx);
       expect(await raw(tx, sql`select 1 from app_setting`)).toEqual([]);
     });
   });
@@ -162,6 +166,80 @@ describe('FB-52 migration (the Legal review at Commit & Hand Off)', () => {
       );
       await run('52')(tx);
       for (const r of await g6(tx)) expect(r).toEqual(edited);
+    });
+  });
+});
+
+describe('FB-53 migration (the tooling markup: 15 % by default, Pricing owns it)', () => {
+  const KEY = 'tooling_markup_default_pct';
+  const asFb23Left = (tx: Tx) =>
+    tx.execute(
+      sql`update app_setting set value = '0'::jsonb, description = ${FB23_SETTING_DESCRIPTIONS.tooling_markup_default_pct},
+            version = 1, approved_at = null where key = ${KEY}`,
+    );
+
+  it('the seed and the migration hold the same row', async () => {
+    expect(await setting(db as never, KEY)).toEqual([
+      {
+        value: 15,
+        description: TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION,
+        provisional: true,
+        version: 1,
+      },
+    ]);
+    expect(MIGRATION).toContain(TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION.replace(/'/g, "''"));
+  });
+
+  it('moves the FB-23 seed (0, unedited, unapproved) to 15 with the new words; a re-run changes nothing', async () => {
+    await rolledBack(async (tx) => {
+      await asFb23Left(tx);
+      await run('53')(tx);
+      expect(await setting(tx, KEY)).toEqual([
+        {
+          value: 15,
+          description: TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION,
+          provisional: true,
+          version: 1,
+        },
+      ]);
+      await run('53')(tx);
+      expect((await setting(tx, KEY))[0]).toMatchObject({ value: 15, version: 1 });
+    });
+  });
+
+  it('leaves an approved row, an Admin-edited row and an Admin-chosen value alone', async () => {
+    await rolledBack(async (tx) => {
+      await asFb23Left(tx);
+      await tx.execute(sql`update app_setting set approved_at = now() where key = ${KEY}`);
+      await run('53')(tx);
+      expect((await setting(tx, KEY))[0]).toMatchObject({ value: 0 });
+    });
+    await rolledBack(async (tx) => {
+      // An Admin saved 0 deliberately (version 2).
+      await asFb23Left(tx);
+      await tx.execute(sql`update app_setting set version = 2 where key = ${KEY}`);
+      await run('53')(tx);
+      expect((await setting(tx, KEY))[0]).toMatchObject({ value: 0, version: 2 });
+    });
+    await rolledBack(async (tx) => {
+      await asFb23Left(tx);
+      await tx.execute(sql`update app_setting set value = '20'::jsonb where key = ${KEY}`);
+      await run('53')(tx);
+      expect((await setting(tx, KEY))[0]).toMatchObject({ value: 20 });
+    });
+  });
+
+  it('the new column is on the populated pricing table, empty, 0 to 100', async () => {
+    const [counts] = await raw<{ rows: string; set: string }>(
+      db as never,
+      sql`select count(*) as rows, count(tooling_markup_pct) as set from pricing_record`,
+    );
+    expect(Number(counts!.rows)).toBeGreaterThan(0);
+    expect(Number(counts!.set)).toBe(0);
+    await rolledBack(async (tx) => {
+      await expect(
+        tx.execute(sql`update pricing_record set tooling_markup_pct = 100.01`),
+      ).rejects.toThrow();
     });
   });
 });

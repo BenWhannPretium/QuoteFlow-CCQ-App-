@@ -74,7 +74,8 @@ export function QuotingSteps({
           then the pricing lead approves the price.
         </p>
       </div>
-      <ol className="grid gap-3 lg:grid-cols-3">
+      {/* FB-53 (N1210-08): the three steps stack, in order, at every width. */}
+      <ol className="grid gap-3">
         <Step
           n={1}
           title="Costing"

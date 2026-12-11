@@ -1907,6 +1907,11 @@ export const pricingRecord = documented(
         text('payback_request_withdraw_reason'),
         'FB-21: why the request was withdrawn (200 characters at most).',
       ),
+      toolingMarkupPct: c(
+        numeric('tooling_markup_pct', { precision: 5, scale: 2, mode: 'number' }),
+        "FB-53 (N1210-06): Pricing's markup on customer-funded tooling for this version, 0 to 100 %. Blank = Engineering's noted markup (eng_review.tooling_markup_pct), else tooling_markup_default_pct (15). A percentage that drives the derived customer tooling price, not a price. Carried to the next version on a send-back." +
+          COMMERCIAL,
+      ),
     },
     (t) => [
       uniqueIndex('pricing_record_quote_version_uniq').on(t.quoteId, t.quoteVersion),
@@ -1917,6 +1922,10 @@ export const pricingRecord = documented(
           and (${t.paybackRequestWithdrawnAt} is null or ${t.paybackRequestedAt} is not null)
           and (${t.paybackRequestNote} is null or char_length(${t.paybackRequestNote}) <= 500)
           and (${t.paybackRequestWithdrawReason} is null or char_length(${t.paybackRequestWithdrawReason}) <= 200)`,
+      ),
+      check(
+        'pricing_record_tooling_markup_check',
+        sql`${t.toolingMarkupPct} is null or ${t.toolingMarkupPct} between 0 and 100`,
       ),
       check(
         'pricing_record_capital_readiness_check',

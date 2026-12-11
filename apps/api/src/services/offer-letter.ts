@@ -243,7 +243,7 @@ export class OfferLetterService {
       getSetting(tx, 'offer_mold_charge_source'),
       listEngReviews(tx, q.id),
       listEngCostLines(tx, q.id),
-      loadCostEstimateContext(tx),
+      loadCostEstimateContext(tx, q.id),
     ]);
     const valueLists = new Map<string, { code: string; label: string; meta: unknown }[]>(lists);
     const labelOf = (list: string, code: string | null | undefined) =>

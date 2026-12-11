@@ -772,6 +772,23 @@ describe('FB-23 (N18-03, N18-14, D5): the Molds row from Engineering, and the le
       .where(eq(schema.offerLetterItem.quoteId, quoteId));
     expect(line).toMatchObject({ moldCharge: '297850.0000', moldChargeSource: 'engineering' });
 
+    // FB-53 (N1210-06): Pricing's markup wins over Engineering's note; a 0 from Pricing prints the
+    // customer-funded total with no markup, and with neither the default (15 %) applies.
+    await db.db
+      .update(schema.pricingRecord)
+      .set({ toolingMarkupPct: 0 })
+      .where(eq(schema.pricingRecord.quoteId, quoteId));
+    expect((await view(qn)).preview!.items[0]!.moldCharge).toBe('$259,000.00');
+    await db.db
+      .update(schema.pricingRecord)
+      .set({ toolingMarkupPct: null })
+      .where(eq(schema.pricingRecord.quoteId, quoteId));
+    await db.db
+      .update(schema.engReview)
+      .set({ toolingMarkupPct: null })
+      .where(eq(schema.engReview.quoteItemId, items[0]!));
+    expect((await view(qn)).preview!.items[0]!.moldCharge).toBe('$297,850.00');
+
     // workbook_only (FB-20's rule): the same quote is refused again.
     await setSetting('offer_mold_charge_source', 'workbook_only');
     try {
