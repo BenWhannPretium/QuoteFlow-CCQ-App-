@@ -44,9 +44,10 @@ export function FieldHelpButton({
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {/* Named by hidden text, not aria-label: an aria-label is also a label, so the field's own label
+            text would then find this button as well as the input (for assistive tech and getByLabel). */}
         <button
           type="button"
-          aria-label={`About ${label}`}
           data-testid="field-help-button"
           className={cn(
             'text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle focus-visible:ring-2 focus-visible:outline-none',
@@ -54,12 +55,13 @@ export function FieldHelpButton({
           )}
         >
           <InfoIcon className="size-4" aria-hidden="true" />
+          <span className="sr-only">About {label}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         className="grid gap-2 text-sm"
-        aria-label={`About ${label}`}
+        aria-label={`Definition of ${label}`}
         data-testid="field-help-popover"
       >
         {text && <p>{text}</p>}

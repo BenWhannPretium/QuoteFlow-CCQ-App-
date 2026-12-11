@@ -12,7 +12,7 @@ import { Field } from './forms';
  * FB-63 (N1210-26): "Show field definitions". On (the default) is today's screens; off moves the help
  * behind an "i" named "About <label>"; a field with no help shows no "i"; errors and required marks never
  * hide. Keyboard open and close (Radix popover: Enter/Space opens, Escape closes, focus returns) is in
- * the Playwright happy path (`e2e/fb63-field-definitions.spec.ts`).
+ * the Playwright happy path (`e2e/fb63.spec.ts`).
  */
 const html = (el: ReactElement, show?: boolean) =>
   renderToStaticMarkup(
@@ -44,7 +44,9 @@ describe('forms Field', () => {
   it('off hides the hint, shows an "i" named for the field, and never hides the error', () => {
     const off = html(formsField({ error: 'Enter the MOQ', required: true }), false);
     expect(off).not.toContain('The smallest order the customer commits to');
-    expect(off).toContain('aria-label="About MOQ"');
+    expect(off).toContain('<span class="sr-only">About MOQ</span>');
+    // Not an aria-label: that would make the field's label find the button too (getByLabel, assistive tech).
+    expect(off).not.toContain('aria-label="About');
     expect(off).toContain('data-testid="field-help-button"');
     expect(off).toContain('Enter the MOQ');
     expect(off).toContain('role="alert"');
@@ -59,7 +61,7 @@ describe('forms Field', () => {
   it('a term keeps its "i" (with the glossary link) while definitions show', () => {
     const on = html(formsField({ term: 'moq' }), true);
     expect(on).toContain('The smallest order the customer commits to');
-    expect(on).toContain('aria-label="About MOQ"');
+    expect(on).toContain('<span class="sr-only">About MOQ</span>');
   });
 });
 
@@ -75,13 +77,15 @@ describe('intake Field and HelpText', () => {
     expect(html(intake())).toContain('id="f-additive-help"');
     const off = html(intake({ required: true }), false);
     expect(off).not.toContain('Anything added to the resin');
-    expect(off).toContain('aria-label="About Additive"');
+    expect(off).toContain('<span class="sr-only">About Additive</span>');
     expect(off).toContain('data-required="true"');
   });
 
   it('no help, no "i"; a term adds the "i" while on', () => {
     expect(html(intake({ help: undefined }), false)).not.toContain('field-help-button');
-    expect(html(intake({ term: 'additive' }), true)).toContain('aria-label="About Additive"');
+    expect(html(intake({ term: 'additive' }), true)).toContain(
+      '<span class="sr-only">About Additive</span>',
+    );
   });
 
   it('HelpText: the line when on (with the glossary link for a term), an "i" when off', () => {
@@ -93,7 +97,7 @@ describe('intake Field and HelpText', () => {
     expect(on).toContain('href="/help/glossary#let_down_ratio"');
     const off = html(line, false);
     expect(off).not.toContain('Tick it');
-    expect(off).toContain('aria-label="About Colour is added"');
+    expect(off).toContain('<span class="sr-only">About Colour is added</span>');
     expect(html(<HelpText label="x" text={undefined} />, false)).toBe('');
   });
 });
@@ -102,7 +106,7 @@ describe('the "i" and the glossary link', () => {
   it('is a 24 px button with an accessible name; nothing without text or term', () => {
     const button = html(<FieldHelpButton label="PCR" text="Recycled content" />);
     expect(button).toContain('type="button"');
-    expect(button).toContain('aria-label="About PCR"');
+    expect(button).toContain('<span class="sr-only">About PCR</span>');
     expect(button).toContain('size-6');
     expect(html(<FieldHelpButton label="PCR" text={undefined} />)).toBe('');
   });
