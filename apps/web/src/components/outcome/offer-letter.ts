@@ -36,7 +36,8 @@ export function blockerFixText(fixAt: OfferBlockerView['fixAt']): string | null 
  * (from the server's settings) plus Attention and Part # (from what is typed).
  */
 export function formWarnings(
-  data: Pick<OfferLetterResponse, 'wordingApproved' | 'preview'>,
+  data: Pick<OfferLetterResponse, 'wordingApproved' | 'preview'> &
+    Partial<Pick<OfferLetterResponse, 'warnings'>>,
   form: OfferLetterForm,
 ): OfferWarningView[] {
   const items: OfferItemFacts[] = (data.preview?.items ?? []).map((i) => ({
@@ -49,7 +50,7 @@ export function formWarnings(
     annualVolume: i.annualVolume,
     specs: {},
   }));
-  return offerWarnings(
+  const typed = offerWarnings(
     { items },
     { wordingApproved: data.wordingApproved },
     {
@@ -57,6 +58,20 @@ export function formWarnings(
       partNumbers: form.partNumbers,
     },
   );
+  // FB-55 (N1210-11): a warning only the server can tell (the quote's tooling payment terms).
+  const fromServer = (data.warnings ?? []).filter((w) => w.code === 'tooling_terms_unmapped');
+  return [...typed, ...fromServer];
+}
+
+/**
+ * FB-55 (N1210-10): the form's starting values: Attention from the quote's customer contact (else the last
+ * letter's), each Part # from the last letter.
+ */
+export function prefilledForm(data: Pick<OfferLetterResponse, 'prefill'>): OfferLetterForm {
+  return {
+    attention: data.prefill.attention ?? '',
+    partNumbers: Object.fromEntries(data.prefill.partNumbers.map((p) => [p.itemNo, p.partNumber])),
+  };
 }
 
 /** Every warning is ticked. */

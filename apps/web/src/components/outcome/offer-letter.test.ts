@@ -6,6 +6,7 @@ import {
   blockerFixText,
   blockerTab,
   formWarnings,
+  prefilledForm,
   problemLists,
   volumeText,
 } from './offer-letter';
@@ -36,6 +37,7 @@ const data = (wordingApproved: boolean, items = [item(1), item(2)]) =>
         changeParts: 'Change parts',
       },
       assumptions: [],
+      upfrontNotice: null,
     },
   }) satisfies Pick<OfferLetterResponse, 'wordingApproved' | 'preview'>;
 
@@ -51,6 +53,35 @@ describe('offer letter card logic (FB-20)', () => {
     expect(
       formWarnings(data(true), { attention: 'Alex', partNumbers: { 1: 'A-1', 2: 'B-2' } }),
     ).toEqual([]);
+  });
+
+  it('FB-55: adds the server-only warning about unmapped tooling terms, and no other server warning twice', () => {
+    const w = formWarnings(
+      {
+        ...data(true, [item(1)]),
+        warnings: [
+          { code: 'wording_not_approved', message: 'x' },
+          { code: 'tooling_terms_unmapped', message: 'No sentence for QUARTERLY' },
+        ],
+      },
+      { attention: 'Alex', partNumbers: { 1: 'A-1' } },
+    );
+    expect(w.map((x) => x.code)).toEqual(['tooling_terms_unmapped']);
+  });
+
+  it('FB-55: the form starts from the prefill (the contact, the last letter’s Part #s)', () => {
+    expect(
+      prefilledForm({
+        prefill: {
+          attention: 'Alex Buyer',
+          partNumbers: [{ itemId: null, itemNo: 2, partNumber: 'B-2' }],
+        },
+      }),
+    ).toEqual({ attention: 'Alex Buyer', partNumbers: { 2: 'B-2' } });
+    expect(prefilledForm({ prefill: { attention: null, partNumbers: [] } })).toEqual({
+      attention: '',
+      partNumbers: {},
+    });
   });
 
   it('treats blank input as missing', () => {

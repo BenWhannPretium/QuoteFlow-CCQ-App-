@@ -69,6 +69,7 @@ import {
   FINAL_REVIEW_HIDDEN_WARNINGS_SEED,
   LEGAL_TOOLING_COMMITMENT_ANSWER_SEED,
   LEGAL_REVIEW_STAGE_SEED,
+  OFFER_TERMS_URL_SEED,
   CSR_TEAMS_SEED,
   CSR_TEAMS_SETTING,
   FINANCE_READS_COSTING_WORKBOOK_SEED,
@@ -684,12 +685,19 @@ export const LEGAL_REVIEW_STAGE_DESCRIPTION =
  */
 export const TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION =
   "FB-53 (N1210-06): the markup on customer-funded tooling, in %, applied when neither Pricing (the Quoting tab) nor Engineering (the item's suggested markup) entered one. Customer tooling price = customer funded × (1 + markup / 100). The old form used about 15 %. Seed 15 (was 0 until FB-53): it changes the customer tooling price of every quote with no markup entered. Provisional until Bailey Schmitt confirms with the pricing lead's team.";
-
+/** FB-55 (N1210-14): the terms and conditions link on the offer letter. */
+export const OFFER_TERMS_URL_DESCRIPTION =
+  'FB-55 (N1210-14): the link to Pretium\'s online terms and conditions, printed on the offer letter after the sentence "Pretium standard terms & conditions apply." An https address; blank = no link. Provisional and empty: a Legal contact is sending the links to Ben Whann. If there is one link per plant or region, this becomes a map (question 2 for Bailey Schmitt).';
 export const FB52_55_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: 'legal_review_stage',
     value: LEGAL_REVIEW_STAGE_SEED,
     description: LEGAL_REVIEW_STAGE_DESCRIPTION,
+  },
+  {
+    key: 'offer_terms_url',
+    value: OFFER_TERMS_URL_SEED,
+    description: OFFER_TERMS_URL_DESCRIPTION,
   },
 ];
 

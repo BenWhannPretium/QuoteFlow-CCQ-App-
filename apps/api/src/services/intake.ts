@@ -940,6 +940,8 @@ export class IntakeService {
       quoteVariantsNote: values.quote_variants_note,
       // FB-34 (N1201-02): optional free text (length checked by the domain).
       endUserName: values.end_user_name,
+      // FB-55 (N1210-10): optional; prefills the offer letter's Attention line.
+      customerContactName: blankToNull(data.customerContactName),
       distributorOrFillerName: values.distributor_or_filler_name,
       // FB-49 (N1209-05): the KAM's box, or a listed distributor account (always true then).
       customerIsDistributor: customerIsDistributor(values, config),
@@ -1519,6 +1521,7 @@ export function dataFromQuote(q: Quote): IntakeDraftData {
     endUserName: q.endUserName,
     distributorOrFillerName: q.distributorOrFillerName,
     customerIsDistributor: q.customerIsDistributor,
+    customerContactName: q.customerContactName,
     rfpLink: q.rfpLink,
     requestedPaymentTerms: q.requestedPaymentTerms,
     requestedPaymentTermsOther: q.requestedPaymentTermsOther,

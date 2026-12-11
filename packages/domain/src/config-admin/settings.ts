@@ -92,6 +92,7 @@ import {
   parseOfferLetterBlockIfCostingChanged,
   parseOfferLetterTemplate,
   parseOfferLetterWordingApproved,
+  parseOfferTermsUrl,
 } from '../offer-letter';
 import { parseReceivingRoles } from '../outcome/handoff';
 import { parseCsrTeams, parseNpiAssigneeRoles } from '../outcome/handoff-assignment';
@@ -835,6 +836,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Refuse an offer letter when the costing workbook was replaced after Final Review approved the quote',
     'boolean',
     notNull('offer_letter_block_if_costing_changed', parseOfferLetterBlockIfCostingChanged),
+  ),
+  // FB-55 (N1210-14): the terms and conditions link on the offer letter.
+  spec(
+    'offer_terms_url',
+    'pricing',
+    "Offer letter: link to Pretium's online terms and conditions, printed after the terms sentence (an https address; blank = no link)",
+    'text',
+    (v) => parseOfferTermsUrl(v) ?? '',
   ),
   // Capital and Market Development notices (B-26, D-27)
   spec(

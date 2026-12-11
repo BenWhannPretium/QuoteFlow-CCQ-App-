@@ -991,7 +991,35 @@ export class CommercialService {
       const current = termsValues(q);
       const settings = await loadCommercialSettings(tx);
       const lists = await termsLists(tx, settings);
-      const { legal, ...terms } = body as TermsBody & EngineeringTermsBody & CapitalTermsBody;
+      const {
+        legal,
+        customerContactName: contactEdit,
+        ...terms
+      } = body as TermsBody & EngineeringTermsBody & CapitalTermsBody;
+      // FB-55 (N1210-10): who the offer is addressed to. Not a term: it never clears "Terms checked".
+      const contactBefore = q.customerContactName;
+      const contactAfter =
+        contactEdit === undefined ? contactBefore : contactEdit?.trim() ? contactEdit.trim() : null;
+      if (contactAfter !== contactBefore) {
+        await updateQuote(tx, q.id, { customerContactName: contactAfter });
+        await insertActivityEvent(tx, {
+          quoteId: q.id,
+          type: 'terms_updated',
+          actorId: actor.userId,
+          at: now,
+          payload: { fields: ['customerContactName'], checkCleared: false },
+          createdBy: actor.userId,
+        });
+        await recordAudit(tx, actor, meta, {
+          action: 'update',
+          entity: 'quote',
+          entityId: q.id,
+          quoteId: q.id,
+          before: { customerContactName: contactBefore },
+          after: { customerContactName: contactAfter },
+          at: now,
+        });
+      }
       const plan = planTerms({
         current,
         edit: {

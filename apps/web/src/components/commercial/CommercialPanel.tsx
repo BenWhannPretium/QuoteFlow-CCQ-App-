@@ -266,6 +266,7 @@ const INLINE_TERMS_PATHS = new Set(
     'termsToolingPayment',
     'termsMilestoneNote',
     'termsNotes',
+    'customerContactName',
     'legal/reviewedOn',
     'legal/reviewerName',
     'legal/note',
@@ -280,13 +281,15 @@ type TermsForm = {
   termsToolingPayment: string;
   termsMilestoneNote: string;
   termsNotes: string;
+  /** FB-55 (N1210-10): who the offer is addressed to (not a term: saving it keeps "Terms checked"). */
+  customerContactName: string;
   checked: boolean;
   legalReviewedOn: string;
   legalReviewerName: string;
   legalNote: string;
 };
 
-function termsFormFrom(c: CommercialDetail): TermsForm {
+function termsFormFrom(c: CommercialDetail, contact: string | null): TermsForm {
   const t = c.terms;
   return {
     termsToolingCommitment:
@@ -297,6 +300,7 @@ function termsFormFrom(c: CommercialDetail): TermsForm {
     termsToolingPayment: t.termsToolingPayment ?? '',
     termsMilestoneNote: t.termsMilestoneNote ?? '',
     termsNotes: t.termsNotes ?? '',
+    customerContactName: contact ?? '',
     checked: t.checkedAt !== null,
     legalReviewedOn: c.legal.reviewedOn ?? '',
     legalReviewerName: c.legal.reviewerName ?? '',
@@ -352,7 +356,7 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
   const listLabel = (list: { code: string; label: string }[], code: string | null) =>
     code ? (list.find((m) => m.code === code)?.label ?? code) : null;
   const apply = useApplyQuote(quote);
-  const stored = termsFormFrom(c);
+  const stored = termsFormFrom(c, quote.intakeFacts.customerContactName);
   const [form, setForm] = useState<TermsForm>(() =>
     c.terms.canEdit ? withDefaultTerms(stored, quote, fallback) : stored,
   );
@@ -416,6 +420,7 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
       if (changed('termsToolingPayment')) body.termsToolingPayment = text(form.termsToolingPayment);
       if (changed('termsMilestoneNote')) body.termsMilestoneNote = text(form.termsMilestoneNote);
       if (changed('termsNotes')) body.termsNotes = text(form.termsNotes);
+      if (changed('customerContactName')) body.customerContactName = text(form.customerContactName);
       if (changed('checked')) body.checked = form.checked;
       if (
         showLegalFields &&
@@ -536,6 +541,12 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
               value: toolingOption?.label ?? c.terms.termsToolingPayment,
             },
             { id: 'milestone-note', label: 'Milestone note', value: c.terms.termsMilestoneNote },
+            // FB-55 (N1210-10): prefills the offer letter's Attention line.
+            {
+              id: 'customer-contact',
+              label: 'Customer contact',
+              value: quote.intakeFacts.customerContactName,
+            },
             {
               id: 'tooling',
               label: (
@@ -730,6 +741,23 @@ function TermsEditor({ quote, required }: { quote: QuoteDetail; required: TermsR
             Entered before the list: {c.terms.termsPaymentTerms}. Pick the matching terms above.
           </p>
         )}
+        {/* FB-55 (N1210-10): who the offer is addressed to; locked with the terms after Final Review. */}
+        <Field
+          label="Customer contact"
+          hint="Who the offer is addressed to. You can change it when you generate the letter."
+          error={errorFor(errors, 'customerContactName')}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              maxLength={120}
+              autoComplete="off"
+              data-testid="terms-customer-contact"
+              value={form.customerContactName}
+              onChange={(e) => set('customerContactName')(e.target.value)}
+            />
+          )}
+        </Field>
         <Field
           label="Milestone note"
           hint="Up to 300 characters, e.g. when qualification is expected."

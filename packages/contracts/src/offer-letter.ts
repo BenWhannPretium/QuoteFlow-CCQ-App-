@@ -22,8 +22,16 @@ export const OfferBlockerView = z.object({
 });
 export type OfferBlockerView = z.infer<typeof OfferBlockerView>;
 
+/** FB-55 adds `tooling_terms_unmapped`: the payment option recorded has no sentence in the template. */
+export const OFFER_WARNING_VIEW_CODES = [
+  'wording_not_approved',
+  'no_attention',
+  'no_part_number',
+  'tooling_terms_unmapped',
+] as const;
+
 export const OfferWarningView = z.object({
-  code: z.enum(['wording_not_approved', 'no_attention', 'no_part_number']),
+  code: z.enum(OFFER_WARNING_VIEW_CODES),
   message: z.string(),
 });
 export type OfferWarningView = z.infer<typeof OfferWarningView>;
@@ -94,9 +102,30 @@ export const OfferLetterResponse = z.object({
       validUntil: z.string().nullable(),
       items: z.array(OfferLetterItemPreview),
       labels: z.object({ piecePrice: z.string(), molds: z.string(), changeParts: z.string() }),
-      assumptions: z.array(z.object({ text: z.string(), points: z.array(z.string()) })),
+      assumptions: z.array(
+        z.object({
+          text: z.string(),
+          points: z.array(z.string()),
+          /** FB-55 (N1210-14): the terms and conditions link printed after the sentence. */
+          link: z.string().nullable().default(null),
+        }),
+      ),
+      /** FB-55 (N1210-12): the boxed up-front payment paragraph, null when none is printed. */
+      upfrontNotice: z.string().nullable().default(null),
     })
     .nullable(),
+  /**
+   * FB-55 (N1210-10): what the generate form starts with: Attention from the quote's customer contact, else
+   * the last letter's; each item's Part # from the last letter (by item).
+   */
+  prefill: z
+    .object({
+      attention: z.string().nullable(),
+      partNumbers: z.array(
+        z.object({ itemId: z.uuid().nullable(), itemNo: z.number().int(), partNumber: z.string() }),
+      ),
+    })
+    .default({ attention: null, partNumbers: [] }),
   letters: z.array(OfferLetterSummary),
 });
 export type OfferLetterResponse = z.infer<typeof OfferLetterResponse>;
@@ -114,10 +143,7 @@ export const GenerateOfferLetterBody = z.object({
     .max(50)
     .default([]),
   /** The warning codes the user ticked. Every current warning must be in it. */
-  acknowledgedWarnings: z
-    .array(z.enum(['wording_not_approved', 'no_attention', 'no_part_number']))
-    .max(10)
-    .default([]),
+  acknowledgedWarnings: z.array(z.enum(OFFER_WARNING_VIEW_CODES)).max(10).default([]),
 });
 export type GenerateOfferLetterBody = z.infer<typeof GenerateOfferLetterBody>;
 

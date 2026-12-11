@@ -438,6 +438,22 @@ Added for the Dec 9 QuoteFlow sessions (N1209-06, Bailey Schmitt, confirmed by B
 | 191 | On another intake, pick **Blend of resins**, then pick **PP** instead. | The rows go away, and are empty if you pick the blend again. **Add a resin** stops at four rows. | | |
 | 192 | As Admin: **Admin** → **Value lists** → `resin`. Find **Blend of resins**, then click **Edit**, clear **Active (offered in pick lists)**, give a reason and click **Save change**. Then turn it back on the same way. | The entry reads **Provisional** in the approved Resin list. While inactive, a new intake's Resin list has no **Blend of resins**, and a quote that already uses it still shows its blend. Turned back on, it is offered again. | | |
 
+## FB-55: the offer letter's contact, payment wording, up-front box and terms link (2026-12-11)
+
+Added for the Dec 10 Final Review walkthrough (N1210-10 to N1210-14; the sales leaders and Bailey Schmitt; provisional). The sentences are in the offer letter template (Admin → Settings → `offer_letter_template`) and stay unapproved until Legal and Sales approve them; every letter still says **DRAFT**. `offer_terms_url` is empty until Legal sends the link. Use synthetic names only.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 193 | On step 2 of a new intake, under the customer, type a **Customer contact** (for example "Alex Buyer, Procurement") and submit. | The field says "Who the offer is addressed to. You can change it when you generate the letter." The **Overview** shows **Customer contact: Alex Buyer, Procurement**. | | |
+| 194 | On the **Commercial** tab change **Customer contact** and save. | It saves; **Terms checked** stays as it was. The **Timeline** records the change. After Final Review the field is locked with the other terms. | | |
+| 195 | Once the quote is approved, open the **Offer letter** card. | **Attention (printed on the letter)** already holds the customer contact. The **Part # (printed on the letter)** boxes are empty on the first letter. | | |
+| 196 | Generate a letter with a Part # for each item, then open the card again. | The **Attention** and every **Part #** start from the last letter; you can still change them. | | |
+| 197 | On a quote whose tooling is customer funded with **Tooling payment: 50% with order, 50% at qualification** (or 100% up front), read the preview and the Word file. | The tooling sentence follows the payment terms, and a box near the top reads "Up-front payment required: $… for tooling, due with the order." The amount is the share of the **Molds** total the terms call for. | | |
+| 198 | On a quote where Pretium funds the tooling, read the letter. | One sentence: "Tooling: Pretium funds the tooling; there is no tooling charge to the customer." No up-front box, no customer split. | | |
+| 199 | On a quote whose tooling payment option has no sentence in the template (an Admin can add one to the value list to try this), open the card. | No tooling payment sentence is printed, and a warning to tick says the template has no sentence for that option. | | |
+| 200 | As Admin, set `offer_terms_url` to an https address, then open the card. | After "Pretium standard terms & conditions apply." the preview and the Word file show the link. Clear the setting: no link. An address that is not https is refused. | | |
+| 201 | Leave **Attention** empty and generate. | The letter has no **Attention** line at all. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

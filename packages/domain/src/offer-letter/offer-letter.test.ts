@@ -401,7 +401,18 @@ describe('buildOfferLetterModel', () => {
     expect(texts).toContain('Payment terms: Net 30 from date of invoice.');
     expect(texts).toContain('Tooling funding: Company-funded.');
     expect(texts.some((t) => t.startsWith('Mold ownership'))).toBe(false);
-    const tooling = m.assumptions.items.find((a) => a.text === 'Tooling payment terms:');
+    // FB-55 (N1210-11): a Pretium-funded quote no longer prints the customer's payment split.
+    expect(texts).toContain(
+      'Tooling: Pretium funds the tooling; there is no tooling charge to the customer.',
+    );
+    expect(texts).not.toContain('Tooling payment terms:');
+    // With no payment option recorded on a customer-funded quote, the split prints as before.
+    const old = buildOfferLetterModel(
+      facts({ toolingFundingModel: 'CUSTOMER_FUNDED' }),
+      inputs,
+      settings(),
+    );
+    const tooling = old.assumptions.items.find((a) => a.text === 'Tooling payment terms:');
     expect(tooling?.points).toHaveLength(2);
   });
 
@@ -571,8 +582,9 @@ describe('FB-23 (N18-03, N18-14, D5): the Molds row from Engineering and the lea
     const none = buildOfferLetterModel(facts(), { attention: null, partNumbers: {} }, settings())
       .specifications!.rows;
     expect(none.some((r) => r.label === 'Equipment / tool lead time')).toBe(false);
+    // FB-55 moved the seed's version on (its own test checks the new wording).
     expect(parseOfferLetterTemplate(OFFER_LETTER_TEMPLATE_SEED).templateVersion).toBe(
-      'fb23-2026-11-19',
+      'fb55-2026-12-11',
     );
   });
 });

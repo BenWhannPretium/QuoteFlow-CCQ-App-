@@ -46,6 +46,8 @@ const ADDED_BY_FB42 = new Set([
   'canRecordAtHandoff',
   // FB-53 (N1210-06): where the tooling markup came from (Pricing's markup: PRICING_RECORD_ADDED below).
   'markupSource',
+  // FB-55 (N1210-10): the customer contact in the intake facts.
+  'customerContactName',
 ]);
 /** FB-53 (N1210-06): Pricing's tooling markup, new on the pricing record only (Engineering's is not new). */
 const PRICING_RECORD_ADDED = new Set(['toolingMarkupPct']);
@@ -102,7 +104,9 @@ function normalize(body: unknown): unknown {
                   : k === 'pricingRecord' && c && typeof c === 'object'
                     ? drop(
                         Object.fromEntries(
-                          Object.entries(c).filter(([p]) => !PRICING_RECORD_ADDED.has(p)),
+                          Object.entries(c as Record<string, unknown>).filter(
+                            ([p]) => !PRICING_RECORD_ADDED.has(p),
+                          ),
                         ),
                       )
                     : drop(c),

@@ -7,6 +7,7 @@ import {
   type OfferLetterToken,
 } from './config';
 import { isPositiveDecimal, toCharge, toPer1000 } from './money';
+import { toolingPaymentText, type OfferToolingTerms } from './tooling-terms';
 import { CUSTOMER_DECISION_STAGE_KEY } from '../final-review/release';
 import {
   OFFER_PRICE_UNITS,
@@ -93,7 +94,7 @@ export interface OfferCostingTemplate {
   hint: string | null;
 }
 
-export interface OfferFacts {
+export interface OfferFacts extends OfferToolingTerms {
   quoteNumber: string;
   quoteVersion: number;
   stageKey: string;
@@ -125,6 +126,8 @@ export interface OfferSettings {
   blockIfCostingChanged: boolean;
   /** FB-23 (D5): `offer_mold_charge_source`; omitted = the seed (workbook, then engineering). */
   moldChargeSource?: OfferMoldChargeSource;
+  /** FB-55 (N1210-14): `offer_terms_url`; null / omitted = no link. */
+  termsUrl?: string | null;
 }
 
 export interface OfferInputs {
@@ -159,6 +162,8 @@ export const OFFER_WARNING_CODES = [
   'wording_not_approved',
   'no_attention',
   'no_part_number',
+  // FB-55 (N1210-11): the payment option recorded has no sentence in the template: none is printed.
+  'tooling_terms_unmapped',
 ] as const;
 export type OfferWarningCode = (typeof OFFER_WARNING_CODES)[number];
 
@@ -364,8 +369,8 @@ const fmtDate = (d: Date) =>
 
 /** The advisory warnings, given what the user typed (or will type). */
 export function offerWarnings(
-  facts: Pick<OfferFacts, 'items'>,
-  settings: Pick<OfferSettings, 'wordingApproved'>,
+  facts: Pick<OfferFacts, 'items'> & Partial<OfferToolingTerms>,
+  settings: Pick<OfferSettings, 'wordingApproved'> & Partial<Pick<OfferSettings, 'template'>>,
   inputs: OfferInputs | null,
 ): OfferWarning[] {
   const out: OfferWarning[] = [];
@@ -375,6 +380,18 @@ export function offerWarnings(
       message:
         'The letter wording is not yet approved by Legal. Every letter is marked "DRAFT" until an Admin records the approval.',
     });
+  }
+  if (settings.template) {
+    const tooling = toolingPaymentText(
+      { ...facts, toolingFundingModel: facts.toolingFundingModel ?? null },
+      settings.template,
+    );
+    if (tooling.kind === 'unmapped') {
+      out.push({
+        code: 'tooling_terms_unmapped',
+        message: `The letter has no sentence for the tooling payment option recorded (${tooling.code}), so it prints no tooling payment terms. Ask an Admin to add one to the offer letter template.`,
+      });
+    }
   }
   if (inputs) {
     if (!inputs.attention?.trim()) {

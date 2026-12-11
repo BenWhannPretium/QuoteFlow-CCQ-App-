@@ -44,6 +44,11 @@ export const TermsBody = z
     termsToolingPayment: z.string().max(40).nullable(),
     termsMilestoneNote: text(300),
     termsNotes: text(2000),
+    /**
+     * FB-55 (N1210-10): who the offer is addressed to at the customer; blank clears it. Not a term: saving it
+     * never clears "Terms checked". Locked with the terms when Final Review advances.
+     */
+    customerContactName: text(120),
     ...capitalTermFields,
     /** true records the terms check (who and when); false clears it. */
     checked: z.boolean(),

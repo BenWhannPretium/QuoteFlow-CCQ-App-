@@ -7,6 +7,7 @@ import { raw, testDb } from './helpers';
 import {
   FB23_SETTING_DESCRIPTIONS,
   LEGAL_REVIEW_STAGE_DESCRIPTION,
+  OFFER_TERMS_URL_DESCRIPTION,
   TOOLING_MARKUP_DEFAULT_PCT_DESCRIPTION,
 } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
@@ -67,7 +68,7 @@ describe('bundle D migration', () => {
   it('a database with no config yet is untouched by every step (the seed inserts the rows)', async () => {
     await rolledBack(async (tx) => {
       await tx.execute(sql`delete from app_setting`);
-      for (const step of ['52', '53']) await run(step)(tx);
+      for (const step of ['52', '53', '55']) await run(step)(tx);
       expect(await raw(tx, sql`select 1 from app_setting`)).toEqual([]);
     });
   });
@@ -239,6 +240,109 @@ describe('FB-53 migration (the tooling markup: 15 % by default, Pricing owns it)
     await rolledBack(async (tx) => {
       await expect(
         tx.execute(sql`update pricing_record set tooling_markup_pct = 100.01`),
+      ).rejects.toThrow();
+    });
+  });
+});
+
+describe('FB-55 migration (the offer letter: contact, payment wording, up-front box, terms link)', () => {
+  const URL_KEY = 'offer_terms_url';
+  const TEMPLATE_KEY = 'offer_letter_template';
+  /** The template's two JSON literals in the FB-55 statement: the new value, and FB-23's it replaces. */
+  const [fb55Json, fb23Json] = (() => {
+    const update = stepStatements('55').find((x) => x.includes(`'${TEMPLATE_KEY}'`))!;
+    const literals = [...update.matchAll(/'((?:[^']|'')*)'::jsonb/g)].map((m) =>
+      m[1]!.replace(/''/g, "'"),
+    );
+    expect(literals).toHaveLength(2);
+    return literals as [string, string];
+  })();
+  const template = (tx: Tx) =>
+    raw<{ value: { templateVersion: string }; version: number }>(
+      tx,
+      sql`select value, version from app_setting where key = ${TEMPLATE_KEY}`,
+    );
+  const asFb23Left = (tx: Tx) =>
+    tx.execute(
+      sql`update app_setting set value = ${fb23Json}::jsonb, version = 1, approved_at = null
+            where key = ${TEMPLATE_KEY}`,
+    );
+
+  it('the seed and the migration hold the same rows', async () => {
+    expect(await setting(db as never, URL_KEY)).toEqual([
+      { value: '', description: OFFER_TERMS_URL_DESCRIPTION, provisional: true, version: 1 },
+    ]);
+    expect(MIGRATION).toContain(OFFER_TERMS_URL_DESCRIPTION.replace(/'/g, "''"));
+    const [seeded] = await template(db as never);
+    expect(seeded!.value).toEqual(JSON.parse(fb55Json) as unknown);
+    expect(JSON.parse(fb23Json) as unknown).toMatchObject({ templateVersion: 'fb23-2026-11-19' });
+  });
+
+  it('adds the terms link setting only where absent; an Admin-set link is left alone', async () => {
+    await rolledBack(async (tx) => {
+      await tx.execute(sql`delete from app_setting where key = ${URL_KEY}`);
+      await run('55')(tx);
+      expect(await setting(tx, URL_KEY)).toEqual([
+        { value: '', description: OFFER_TERMS_URL_DESCRIPTION, provisional: true, version: 1 },
+      ]);
+      await run('55')(tx);
+      expect(await setting(tx, URL_KEY)).toHaveLength(1);
+    });
+    await rolledBack(async (tx) => {
+      await tx.execute(
+        sql`update app_setting set value = '"https://example.com/terms"'::jsonb, version = 2
+              where key = ${URL_KEY}`,
+      );
+      await run('55')(tx);
+      expect((await setting(tx, URL_KEY))[0]).toMatchObject({
+        value: 'https://example.com/terms',
+        version: 2,
+      });
+    });
+  });
+
+  it('moves the template from the FB-23 seed only while unedited and unapproved; once', async () => {
+    await rolledBack(async (tx) => {
+      await asFb23Left(tx);
+      await run('55')(tx);
+      expect(await template(tx)).toEqual([{ value: JSON.parse(fb55Json) as unknown, version: 2 }]);
+      await run('55')(tx);
+      expect((await template(tx))[0]).toMatchObject({ version: 2 });
+    });
+    await rolledBack(async (tx) => {
+      await asFb23Left(tx);
+      await tx.execute(sql`update app_setting set approved_at = now() where key = ${TEMPLATE_KEY}`);
+      await run('55')(tx);
+      expect((await template(tx))[0]!.value.templateVersion).toBe('fb23-2026-11-19');
+    });
+    await rolledBack(async (tx) => {
+      // An Admin edited the FB-23 wording: their template is left alone.
+      await asFb23Left(tx);
+      await tx.execute(
+        sql`update app_setting set value = jsonb_set(value, '{title}', '"Our offer"'), version = 2
+              where key = ${TEMPLATE_KEY}`,
+      );
+      await run('55')(tx);
+      expect((await template(tx))[0]).toMatchObject({
+        value: { templateVersion: 'fb23-2026-11-19', title: 'Our offer' },
+        version: 2,
+      });
+    });
+  });
+
+  it('the contact column is on the populated quote table, empty, 1 to 120 characters', async () => {
+    const [counts] = await raw<{ rows: string; set: string }>(
+      db as never,
+      sql`select count(*) as rows, count(customer_contact_name) as set from quote`,
+    );
+    expect(Number(counts!.rows)).toBeGreaterThan(0);
+    expect(Number(counts!.set)).toBe(0);
+    await rolledBack(async (tx) => {
+      await expect(tx.execute(sql`update quote set customer_contact_name = ''`)).rejects.toThrow();
+    });
+    await rolledBack(async (tx) => {
+      await expect(
+        tx.execute(sql`update quote set customer_contact_name = ${'x'.repeat(121)}`),
       ).rejects.toThrow();
     });
   });

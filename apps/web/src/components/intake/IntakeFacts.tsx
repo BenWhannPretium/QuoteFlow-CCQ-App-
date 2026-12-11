@@ -216,6 +216,14 @@ export function intakeFactItems(
       label: 'End user',
       value: f.endUserName ? <span data-testid="fact-end-user">{f.endUserName}</span> : null,
     },
+    // FB-55 (N1210-10): who the offer is addressed to.
+    {
+      id: 'customer-contact',
+      label: 'Customer contact',
+      value: f.customerContactName ? (
+        <span data-testid="fact-customer-contact">{f.customerContactName}</span>
+      ) : null,
+    },
     {
       id: 'distributor-or-filler',
       label: 'Distributor or filler',

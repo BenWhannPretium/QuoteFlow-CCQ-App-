@@ -1,5 +1,6 @@
 import { sentenceTokens, type OfferLetterTemplate, type OfferLetterToken } from './config';
 import { formatUsd } from './money';
+import { toolingPaymentText, toolingTermTokens, upfrontAmount } from './tooling-terms';
 import {
   offerItemPrices,
   type OfferFacts,
@@ -79,11 +80,23 @@ export interface OfferLetterModel {
     itemNames: string[];
     rows: { label: string; values: (string | null)[] }[];
   } | null;
-  assumptions: { heading: string; items: { text: string; points: string[] }[] };
+  /** FB-55 (N1210-12): the boxed up-front payment paragraph near the top; null = none. */
+  upfrontNotice: string | null;
+  /**
+   * The assumptions; FB-55 (N1210-14): `link` is the terms and conditions address printed after the terms
+   * sentence (null = none).
+   */
+  assumptions: { heading: string; items: OfferAssumptionLine[] };
   closing: string | null;
   signOff: string;
   signer: { name: string | null; company: string };
   footer: { note: string | null; legalEntity: string | null; address: string | null };
+}
+
+export interface OfferAssumptionLine {
+  text: string;
+  points: string[];
+  link: string | null;
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('en-US', {
@@ -151,6 +164,7 @@ export function buildOfferLetterModel(
   const validUntilText = facts.validityUntil ? longDate(facts.validityUntil) : null;
   const tokens: Partial<Record<OfferLetterToken, string | null>> = {
     ...facts.termLabels,
+    ...toolingTermTokens(facts),
     quoteNumber: facts.quoteNumber,
     customerName: clean(facts.customerName),
     validUntil: validUntilText,
@@ -192,13 +206,39 @@ export function buildOfferLetterModel(
     }))
     .filter((r) => r.values.some((v) => v !== null));
 
+  // FB-55 (N1210-11): the tooling payment assumption follows the terms recorded at Final Review.
+  const tooling = toolingPaymentText(facts, t);
   const assumptions = t.assumptions
     .filter((a) => t.showValidity || !sentenceTokens(a.text).tokens.includes('validUntil'))
-    .map((a) => ({
-      text: fillTokens(a.text, tokens),
-      points: a.points.map((p) => fillTokens(p, tokens)).filter((p): p is string => p !== null),
-    }))
-    .filter((a): a is { text: string; points: string[] } => a.text !== null);
+    .flatMap((a): { text: string | null; points: string[]; link: string | null }[] => {
+      if (a.kind === 'tooling_payment' && tooling.kind !== 'as_written') {
+        return tooling.kind === 'unmapped'
+          ? []
+          : tooling.sentences.map((text) => ({
+              text: fillTokens(text, tokens),
+              points: [],
+              link: null,
+            }));
+      }
+      return [
+        {
+          text: fillTokens(a.text, tokens),
+          points: a.points.map((p) => fillTokens(p, tokens)).filter((p): p is string => p !== null),
+          link: a.kind === 'terms' ? settings.termsUrl?.trim() || null : null,
+        },
+      ];
+    })
+    .filter((a): a is OfferAssumptionLine => a.text !== null);
+  // FB-55 (N1210-12): the amount due with the order, from the letter's own tooling charges.
+  const upfront = upfrontAmount(
+    facts,
+    t,
+    rows.map((r) => r.moldCharge),
+  );
+  const upfrontNotice =
+    upfront && t.upfrontNotice
+      ? fillTokens(t.upfrontNotice.text, { ...tokens, upfrontAmount: formatUsd(upfront) })
+      : null;
 
   return {
     draft: !settings.wordingApproved,
@@ -236,6 +276,7 @@ export function buildOfferLetterModel(
           rows: specRows,
         }
       : null,
+    upfrontNotice,
     assumptions: { heading: t.assumptionsHeading, items: assumptions },
     closing: t.closing ? fillTokens(t.closing, tokens) : null,
     signOff: t.signOff,
