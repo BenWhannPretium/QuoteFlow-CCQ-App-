@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { adminKey, BackToAdmin } from '@/admin/shared';
+import { SkeletonRows } from '@/components';
 import { ErrorState } from '@/components/ErrorState';
 import { PageHeader } from '@/components/PageHeader';
-import { SkeletonRows } from '@/components';
 import { Card } from '@/components/ui/card';
 import { api } from '@/lib/api';
 import { absoluteTime } from '@/lib/time';

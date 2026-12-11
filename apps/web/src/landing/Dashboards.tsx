@@ -24,8 +24,8 @@ import { Stat, fmtCount, fmtDays, fmtPct, fmtUsd, fmtUsdCompact } from '@/compon
 import { InfoTip } from '@/components/charts/InfoTip';
 import { ErrorState } from '@/components/ErrorState';
 import { HoldChip } from '@/components/HoldChip';
-import { OfferSentControl } from '@/components/outcome/OfferSentControl';
 import { ValidityChip } from '@/components/outcome/CustomerDecision';
+import { OfferSentControl } from '@/components/outcome/OfferSentControl';
 import { SkeletonCard } from '@/components/Skeletons';
 import { TierChip } from '@/components/TierChip';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
