@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangleIcon, RefreshCwIcon } from 'lucide-react';
 import { useId } from 'react';
 
+import { FieldHelpButton } from '@/components/FieldHelp';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { api } from '@/lib/api';
@@ -155,6 +156,10 @@ export function ModelSummaryPanel({
               >
                 {f.label}
                 {f.itemNo !== null && f.itemNo !== undefined ? ` (item ${f.itemNo})` : ''}
+                {/* FB-63 (N1210-26): the contribution margin links to the glossary. */}
+                {f.key === 'contribution_margin_pct' && (
+                  <FieldHelpButton label={f.label} term="contribution_margin" />
+                )}
               </dt>
               <dd
                 className={

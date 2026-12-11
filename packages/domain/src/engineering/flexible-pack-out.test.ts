@@ -7,7 +7,8 @@ import {
   flexiblePackOutErrors,
   freeTextCodes,
   isFlexiblePackOut,
-  OFFER_FLEXIBLE_PACKAGING_TEXT,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+  parseOfferFlexiblePackagingText,
   offerPackagingText,
   packOutOtherNoteErrors,
 } from './flexible-pack-out';
@@ -34,9 +35,23 @@ describe('FB-59: customer accepts several', () => {
 
   it('the offer letter promises no pack-out for it, and the label for any other', () => {
     const label = (c: string | null | undefined) => (c ? `label:${c}` : null);
-    expect(offerPackagingText('FLEXIBLE', PACKAGING, label)).toBe(OFFER_FLEXIBLE_PACKAGING_TEXT);
+    expect(offerPackagingText('FLEXIBLE', PACKAGING, label)).toBe(
+      OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+    );
+    expect(offerPackagingText('FLEXIBLE', PACKAGING, label, 'Packed as Engineering confirms')).toBe(
+      'Packed as Engineering confirms',
+    );
     expect(offerPackagingText('BAGGED', PACKAGING, label)).toBe('label:BAGGED');
     expect(offerPackagingText(null, PACKAGING, label)).toBeNull();
+  });
+
+  it('the wording is a setting: a blank or malformed value falls back to the seed', () => {
+    expect(parseOfferFlexiblePackagingText('  Per Engineering  ')).toBe('Per Engineering');
+    expect(parseOfferFlexiblePackagingText('')).toBe(OFFER_FLEXIBLE_PACKAGING_TEXT_SEED);
+    expect(parseOfferFlexiblePackagingText(null)).toBe(OFFER_FLEXIBLE_PACKAGING_TEXT_SEED);
+    expect(parseOfferFlexiblePackagingText('x'.repeat(121))).toBe(
+      OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+    );
   });
 
   it('needs the list of ways at intake, as Other does (meta freeText)', () => {

@@ -350,7 +350,7 @@ Added for the Dec 10 QuoteFlow sessions (N1210-20; Matthew Graden, Bailey Schmit
 | 178 | Engineer | Without choosing a pack method, press **Submit to lead**. | Refused: "Pack-out: the customer accepts several, so choose the pack method you will quote". The lead's **Advance** (G2) lists the same line as missing. | | |
 | 179 | Engineer | Choose **Pack method: Tray** with units per tray, then submit. | The submit goes through; the note says "You chose the one you will quote below." | | |
 | 180 | Engineer | Set **Pack method: Other** (or **Pallet: Other**) and leave **Special packaging** empty; save. | Refused: "Say what the other pack method is in 'Special packaging'" (or "…other pallet…"). With a few words in **Special packaging** it saves. | | |
-| 181 | KAM | Generate the offer letter for a quote with **Customer accepts several**. | The Packaging row reads "To be confirmed with Engineering", never the KAM's list. | | |
+| 181 | KAM | Generate the offer letter for a quote with **Customer accepts several**. | The Packaging row reads the wording in the setting **Offer letter Packaging row when the customer accepts several pack-outs** (seeded "To be confirmed with Engineering"), never the KAM's list. | | |
 
 ## Sign-off
 

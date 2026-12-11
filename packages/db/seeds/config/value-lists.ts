@@ -212,7 +212,7 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['SOLDIER_PACK', 'Soldier pack'],
     // FB-09 (F-012, D-016 default): reserved for customer-dictated packaging; the note is then required.
     ['OTHER', 'Other', { freeText: true }],
-    // FB-59 (N1210-20; Matthew Graden, Bailey Schmitt; provisional, waits on Bailey and the engineering
+    // FB-59 (N1210-20; provisional, waits on Bailey Schmitt and the engineering
     // lead): the customer will take it several ways. Not a pack-out (meta flexible): the KAM lists the ways
     // in the packaging note (freeText, required) and Engineering chooses the pack method it quotes. Stored
     // after Other so no stored sort moves; shown after the pack-outs, before Other (`isFlexibleEntry`).

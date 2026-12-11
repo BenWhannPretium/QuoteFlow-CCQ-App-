@@ -1040,7 +1040,7 @@ function Wizard({
                         issue.item === undefined &&
                         FIELD_META[issue.field]
                           ? `${issueLabel(issue)}: ${issue.message}`
-                          : issueTextIn(data)(issue)}
+                          : issueTextIn(data, cfg)(issue)}
                       </span>
                       {issue.field && (
                         <Button

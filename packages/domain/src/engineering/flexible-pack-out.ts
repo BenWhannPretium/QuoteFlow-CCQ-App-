@@ -1,9 +1,11 @@
+import { z } from 'zod';
+
 import { DomainError } from '../errors';
 import { itemName } from '../intake/items';
 import { quoteItemFacts } from '../workflow/item-rules';
 
 /**
- * FB-59 (N1210-20; Matthew Graden, Bailey Schmitt; provisional): "Customer accepts several" at intake.
+ * FB-59 (N1210-20; provisional, waits on Bailey Schmitt and the engineering lead): "Customer accepts several" at intake.
  *
  * A KAM whose customer will take the item packed several ways picks the intake pack-out entry whose list
  * meta says `flexible` (seed: FLEXIBLE, "Customer accepts several") and lists the acceptable ways in the
@@ -33,20 +35,32 @@ export function flexiblePackagingCodes(
     .map((e) => e.code);
 }
 
-/** What the offer letter's Packaging row says for "Customer accepts several" (the KAM's list is internal). */
-export const OFFER_FLEXIBLE_PACKAGING_TEXT = 'To be confirmed with Engineering';
+/**
+ * What the offer letter's Packaging row says for "Customer accepts several" (the KAM's list is internal).
+ * Letter wording, so a setting (provisional, seeded below); the seed is used when it is missing or blank.
+ */
+export const OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING = 'offer_letter_flexible_packaging_text';
+export const OFFER_FLEXIBLE_PACKAGING_TEXT_SEED = 'To be confirmed with Engineering';
+export const offerFlexiblePackagingTextSchema = z.string().trim().min(1).max(120);
+
+/** The stored wording, or the seed when it is missing or not a usable sentence. */
+export function parseOfferFlexiblePackagingText(value: unknown): string {
+  const parsed = offerFlexiblePackagingTextSchema.safeParse(value);
+  return parsed.success ? parsed.data : OFFER_FLEXIBLE_PACKAGING_TEXT_SEED;
+}
 
 /**
- * The offer letter's Packaging row: "To be confirmed with Engineering" for a flexible pack-out, otherwise
- * the list label (`label`, the caller's value-list lookup).
+ * The offer letter's Packaging row: `flexibleText` (the setting) for a flexible pack-out, otherwise the
+ * list label (`label`, the caller's value-list lookup).
  */
 export function offerPackagingText(
   packagingType: string | null | undefined,
   entries: readonly { code: string; meta?: unknown }[],
   label: (code: string | null | undefined) => string | null,
+  flexibleText: string = OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
 ): string | null {
   return isFlexiblePackOut(packagingType, flexiblePackagingCodes(entries))
-    ? OFFER_FLEXIBLE_PACKAGING_TEXT
+    ? flexibleText
     : label(packagingType);
 }
 

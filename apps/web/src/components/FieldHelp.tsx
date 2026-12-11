@@ -36,7 +36,7 @@ export function FieldHelpButton({
   className,
 }: {
   label: string;
-  text: string | undefined;
+  text?: string | undefined;
   term?: string | undefined;
   className?: string;
 }) {

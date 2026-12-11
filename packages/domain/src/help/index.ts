@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * FB-63 (N1210-26; Bailey Schmitt, Amanda Cronkhite, Linda Vinegar, Matthew Graden; provisional): field
+ * FB-63 (N1210-26; provisional, wording waits on Bailey Schmitt): field
  * definitions a user can switch off, and a glossary.
  *
  * - **Show field definitions** is a per-user preference (`user_preference`, key below). A missing row
@@ -102,9 +102,10 @@ export const GLOSSARY_TERMS_SEED: GlossaryTerm[] = [
   {
     key: 'pcr',
     term: 'PCR (post-consumer recycled content)',
-    plain: 'Recycled plastic from used consumer packaging, mixed into the resin at a stated level.',
+    // The repo's own wording (intake_field_help.pcr_level); nothing more until Bailey reviews it.
+    plain: 'Post-consumer recycled content.',
     whenToUse:
-      'Pick the level the customer asked for from the standard levels; pick Other for a level that is not listed. PCR is chosen separately from a resin blend.',
+      'Pick the level from the standard levels. Pick Other for a level that is not listed.',
     relatedKeys: ['resin_blend'],
   },
   {

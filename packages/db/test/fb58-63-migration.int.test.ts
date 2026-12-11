@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { raw, testDb } from './helpers';
-import { FB58_SETTINGS, FB63_SETTINGS } from '../seeds/config/settings';
+import { FB58_SETTINGS, FB59_SETTINGS, FB63_SETTINGS } from '../seeds/config/settings';
 import type { Tx } from '../src/client';
 
 /**
@@ -54,6 +54,7 @@ type SettingRow = {
   provisional: boolean;
   version: number;
 };
+/** Rows in byte order (COLLATE "C"): a Linux en_US collation ignores "_", Windows does not. */
 const settingsOf = (keys: readonly string[]) => async (tx: Tx) =>
   raw<SettingRow>(
     tx,
@@ -62,7 +63,7 @@ const settingsOf = (keys: readonly string[]) => async (tx: Tx) =>
           keys.map((k) => sql`${k}`),
           sql`, `,
         )})
-        order by key`,
+        order by key collate "C"`,
   );
 const deleteSettings = async (tx: Tx, keys: readonly string[]) =>
   tx.execute(
@@ -93,7 +94,7 @@ describe('FB-58 migration (answers that raise a flag)', () => {
       const rows = await settings(tx);
       expect(rows).toEqual(
         [...FB58_SETTINGS]
-          .sort((a, b) => a.key.localeCompare(b.key))
+          .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
           .map((s) => ({
             key: s.key,
             value: s.value,
@@ -159,7 +160,7 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
       sql`select list_key, code, label, meta - 'approvedByName' as meta, sort from value_list
           where (list_key = 'packaging_type' and code = 'FLEXIBLE')
              or (list_key in ('pack_method', 'pallet_type') and code = 'OTHER')
-          order by list_key, code`,
+          order by list_key collate "C", code collate "C"`,
     );
   const help = async (tx: Tx) =>
     (
@@ -171,13 +172,22 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
   const OLD_RESIN =
     'Pricing needs the exact material when the customer dictates it, not just "polypropylene".';
   const OLD_PACKAGING = 'How it ships (bulk, bagged, trayed) changes pack-out, labour and freight.';
+  const SETTING_KEYS = FB59_SETTINGS.map((x) => x.key);
+  const settings = settingsOf(SETTING_KEYS);
+  const versions = (tx: Tx) =>
+    raw<{ list_key: string; version: number }>(
+      tx,
+      sql`select list_key, version from value_list
+          where list_key in ('pack_method', 'pallet_type') and code = 'OTHER' order by list_key collate "C"`,
+    );
   /** The state of an environment before this migration. */
   const before = async (tx: Tx) => {
+    await deleteSettings(tx, SETTING_KEYS);
     await tx.execute(
       sql`delete from value_list where list_key = 'packaging_type' and code = 'FLEXIBLE'`,
     );
     await tx.execute(
-      sql`update value_list set meta = '{}'::jsonb
+      sql`update value_list set meta = '{}'::jsonb, version = 1
           where list_key in ('pack_method', 'pallet_type') and code = 'OTHER'`,
     );
     await tx.execute(
@@ -188,8 +198,8 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
     );
   };
 
-  it('has an insert and three updates, and touches no quote', () => {
-    expect(statements).toHaveLength(4);
+  it('has two inserts and three updates, and touches no quote', () => {
+    expect(statements).toHaveLength(5);
     expect(statements.join('\n').replace(/--.*$/gm, '')).not.toMatch(/"quote"|quote_item/);
   });
 
@@ -220,9 +230,25 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
           sort: 30,
         },
       ]);
+      const seededSettings = await settings(tx);
+      expect(seededSettings).toEqual(
+        FB59_SETTINGS.map((x) => ({
+          key: x.key,
+          value: x.value,
+          description: x.description,
+          provisional: true,
+          version: 1,
+        })),
+      );
       await before(tx);
       await runMigration(tx);
       expect(await entries(tx)).toEqual(seeded);
+      expect(await settings(tx)).toEqual(seededSettings);
+      // As 0076: a changed list entry is a new version.
+      expect(await versions(tx)).toEqual([
+        { list_key: 'pack_method', version: 2 },
+        { list_key: 'pallet_type', version: 2 },
+      ]);
       expect((await help(tx)).resin_customer_specified).toBe(seededHelp.resin_customer_specified);
       expect((await help(tx)).packaging_type).toBe(seededHelp.packaging_type);
       await runMigration(tx);
@@ -254,6 +280,32 @@ describe('FB-59 migration (customer accepts several, Other asks for words, resin
       expect((await help(tx)).packaging_type).toBe('Our words');
       // The help row was not approved, so the other wording still changed.
       expect((await help(tx)).resin_customer_specified).not.toBe(OLD_RESIN);
+    });
+  });
+
+  it('leaves an existing FLEXIBLE row and an Admin-edited wording alone', async () => {
+    await rolledBack(async (tx) => {
+      await before(tx);
+      await tx.execute(
+        sql`insert into value_list (id, list_key, code, label, sort, active, meta, provisional)
+            values (gen_random_uuid(), 'packaging_type', 'FLEXIBLE', 'Several ways', 5, false,
+                    '{"freeText":true}'::jsonb, false)`,
+      );
+      await tx.execute(
+        sql`insert into app_setting (id, key, value, description, provisional)
+            values (gen_random_uuid(), 'offer_letter_flexible_packaging_text',
+                    '"Our words"'::jsonb, 'Edited', false)`,
+      );
+      await runMigration(tx);
+      const flexible = (await entries(tx)).find((r) => r.code === 'FLEXIBLE');
+      expect(flexible).toEqual({
+        list_key: 'packaging_type',
+        code: 'FLEXIBLE',
+        label: 'Several ways',
+        meta: { freeText: true },
+        sort: 5,
+      });
+      expect((await settings(tx))[0]).toMatchObject({ value: 'Our words', provisional: false });
     });
   });
 

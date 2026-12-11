@@ -1,6 +1,5 @@
 /**
- * FB-58 (N1210-21, also N1209-13; Lawrence Monroe, Bailey Schmitt; provisional, switched off): answers that
- * raise a flag. The quote read (`GET /quotes/:n`) and the Final Review summary carry `flaggedAnswers`; while
+ * FB-58 (N1210-21, also N1209-13; provisional, switched off): answers that raise a flag. The quote read (`GET /quotes/:n`) and the Final Review summary carry `flaggedAnswers`; while
  * `flagged_answers_enabled` is off both are empty. Finance gets no flag on a commercial field (`price_basis`).
  * The list is validated on save (a field off the allowlist is refused). The intake price-basis default is
  * seeded off (null) and, when set, applies to a new draft only.

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isCommercialKey } from '../policy/sensitivity';
 
 /**
- * FB-58 (N1210-21, also N1209-13; Lawrence Monroe, Bailey Schmitt; provisional, switched off): answers that
+ * FB-58 (N1210-21, also N1209-13; provisional, switched off, waits on Bailey Schmitt): answers that
  * raise a visible flag.
  *
  * A config list of (field, answers, label, help, severity, where to show it). When a quote holds one of the
@@ -166,7 +166,7 @@ export const flaggedAnswersSchema = z
   });
 
 /**
- * The seeded list: one entry, delivered pricing (Lawrence Monroe, Dec 9: "we miss that a lot"). Provisional:
+ * The seeded list: one entry, delivered pricing (often missed, per the Dec 9 and 10 sessions). Provisional:
  * Bailey Schmitt agrees the list with the stakeholders (returnable dunnage, safety stock, terms are
  * candidates she named; none is seeded).
  */
@@ -266,7 +266,7 @@ export function flaggedAnswersFor(
 }
 
 /**
- * FB-58 (N1210-21, Lawrence Monroe): the price basis a new intake starts on when the KAM has not chosen one
+ * FB-58 (N1210-21): the price basis a new intake starts on when the KAM has not chosen one
  * (a `price_basis` code, e.g. FOB_PLANT), or null for none, which is today's behaviour (the field starts
  * blank and a blank is a warning at submit). Seeded null: whether the intake may default to FOB waits on
  * Ben Whann (FB-58 question 2), because a default also silences the "Delivered or FOB is blank" warning.

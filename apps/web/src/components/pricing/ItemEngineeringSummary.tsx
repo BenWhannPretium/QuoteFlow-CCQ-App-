@@ -8,6 +8,7 @@ import { COLOR_LETDOWN_LABEL, LIKE_ITEM_LABEL } from '@ccq/contracts';
 import { roundPct } from '@ccq/domain';
 import type { ReactNode } from 'react';
 
+import { FieldHelpButton } from '@/components/FieldHelp';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { valueListLabel } from '@/lib/value-label';
 
@@ -71,6 +72,8 @@ export function preformText(review: EngReviewFields | null, config: Config): str
 type Cell = string | string[] | null;
 
 export interface SummaryRow {
+  /** FB-63: a glossary key; the label then carries an "i" that links to it. */
+  term?: string;
   key: string;
   label: string;
   cells: Cell[];
@@ -119,6 +122,7 @@ export function engineeringSummaryRows(quote: QuoteDetail, config: Config): Summ
     {
       key: 'oee',
       label: OEE_LABEL,
+      term: 'oee',
       cells: engs.map((e) =>
         e.capacityEvidence
           .filter((r) => r.assumedEffectivenessPct != null)
@@ -128,6 +132,7 @@ export function engineeringSummaryRows(quote: QuoteDetail, config: Config): Summ
     {
       key: 'utilization-after',
       label: UTILIZATION_AFTER_LABEL,
+      term: 'utilization',
       cells: engs.map((e) =>
         e.capacityEvidence
           .filter((r) => r.utilizationAfterPct != null)
@@ -258,6 +263,7 @@ export function ItemEngineeringSummary({ quote, config }: { quote: QuoteDetail; 
                     className="text-muted-foreground py-1.5 pr-3 text-left font-normal"
                   >
                     {row.label}
+                    {row.term && <FieldHelpButton label={row.label} term={row.term} />}
                   </th>
                   {row.cells.map((cell, i) => (
                     <td key={quote.items[i]!.id ?? i} className="py-1.5 pr-3 break-words">
@@ -277,7 +283,10 @@ export function ItemEngineeringSummary({ quote, config }: { quote: QuoteDetail; 
               <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                 {rows.map((row) => (
                   <div key={row.key} className="contents">
-                    <dt className="text-muted-foreground">{row.label}</dt>
+                    <dt className="text-muted-foreground">
+                      {row.label}
+                      {row.term && <FieldHelpButton label={row.label} term={row.term} />}
+                    </dt>
                     <dd className="break-words">
                       <CellValue cell={row.cells[i]!} />
                     </dd>

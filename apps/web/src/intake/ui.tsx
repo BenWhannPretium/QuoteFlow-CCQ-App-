@@ -71,6 +71,23 @@ export function Field({
 }
 
 /**
+ * FB-63 (N1210-26): `aria-describedby` from the ids given, leaving out a help line's id (`…-help`) while
+ * "Show field definitions" is off, when that line is not rendered; undefined when nothing is left.
+ */
+export function useDescribedBy(): (
+  ...ids: (string | false | null | undefined)[]
+) => string | undefined {
+  const showDefinitions = useShowFieldDefinitions();
+  return (...ids) => {
+    const kept = ids.filter(
+      (x): x is string =>
+        typeof x === 'string' && x !== '' && (showDefinitions || !x.endsWith('-help')),
+    );
+    return kept.length > 0 ? kept.join(' ') : undefined;
+  };
+}
+
+/**
  * FB-63 (N1210-26): a "why we ask" line that is not under a `Field` (a check box, a group). On: the line,
  * as today (with the glossary link for a term). Off: an "i" named "About <label>" in its place.
  */

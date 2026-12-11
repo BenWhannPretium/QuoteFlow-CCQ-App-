@@ -118,6 +118,73 @@ test('definitions off: the help collapses to an "i", opens from the keyboard, li
   await expect(page).not.toHaveURL(/draft=/);
 });
 
+/** Every configured intake help text (`intake_field_help`), as the form reads it. */
+async function intakeHelpTexts(request: APIRequestContext) {
+  const res = await request.get('/api/v1/config/public', { headers: as('kam') });
+  expect(res.ok(), await res.text()).toBe(true);
+  const { settings } = (await res.json()) as { settings: Record<string, unknown> };
+  return Object.values((settings.intake_field_help ?? {}) as Record<string, string>).filter(
+    (t) => typeof t === 'string' && t.trim().length > 0,
+  );
+}
+
+/** The help texts visible on the page now (substring: a help line may end with its glossary link). */
+async function visibleHelp(page: Page, texts: string[]) {
+  const shown: string[] = [];
+  for (const t of texts) {
+    if ((await page.getByText(t).filter({ visible: true }).count()) > 0) shown.push(t);
+  }
+  return shown;
+}
+
+test('definitions off: no configured help text shows on the customer and product steps', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const texts = await intakeHelpTexts(request);
+  expect(texts.length).toBeGreaterThan(10);
+  await setDefinitions(request, false);
+  await signInAs(page, 'kam');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/intake/new');
+  expect(await pickFirstFree(page, await freeNamed(request, 5)), 'a free opportunity').toBeTruthy();
+  const wizard = page.getByTestId('intake-wizard');
+  await expect(wizard).toHaveAttribute('data-step', '2');
+  expect(await visibleHelp(page, texts), 'step 2, definitions off').toEqual([]);
+  for (const part of ['city', 'state']) {
+    const input = page.locator(`#intake-ship-to-${part}`);
+    if ((await input.isVisible()) && !(await input.inputValue())) {
+      await input.fill(part === 'city' ? 'St. Louis' : 'MO');
+    }
+  }
+  await page.getByRole('button', { name: /^Next/ }).click();
+  await expect(wizard).toHaveAttribute('data-step', '3');
+  // Reveal the help that only shows with an answer: a custom packaging, a mold change, dunnage.
+  await page.locator('#intake-modify-existing-mold').check();
+  expect(await visibleHelp(page, texts), 'step 3, definitions off').toEqual([]);
+  // No dangling description: every id an aria-describedby names is on the page.
+  const dangling = await page.evaluate(() =>
+    [...document.querySelectorAll('[aria-describedby]')].flatMap((el) =>
+      (el.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .filter((id) => id.endsWith('-help') && !document.getElementById(id)),
+    ),
+  );
+  expect(dangling, 'help ids described but not rendered').toEqual([]);
+
+  // The check sees help when it is there: on, the same step shows several lines.
+  await setDefinitions(request, true);
+  await page.reload();
+  while ((await wizard.getAttribute('data-step')) !== '3') {
+    await page.getByRole('button', { name: /^Next/ }).click();
+  }
+  expect((await visibleHelp(page, texts)).length).toBeGreaterThan(3);
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard draft' }).click();
+  await expect(page).not.toHaveURL(/draft=/);
+});
+
 test('the glossary lists the seeded terms, filters, and opens at a term', async ({ page }) => {
   test.setTimeout(90_000);
   await signInAs(page, 'kam');

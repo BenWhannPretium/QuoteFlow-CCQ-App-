@@ -103,6 +103,8 @@ import {
   FLAGGED_ANSWERS_SETTING,
   INTAKE_PRICE_BASIS_DEFAULT_SEED,
   INTAKE_PRICE_BASIS_DEFAULT_SETTING,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -695,11 +697,11 @@ export const FB51_SETTINGS: readonly { key: string; value: unknown; description:
 
 /** FB-58 (N1210-21, also N1209-13): answers that raise a flag. Existing environments get them from the bundle F migration. */
 export const FLAGGED_ANSWERS_ENABLED_DESCRIPTION =
-  "FB-58 (N1210-21, Lawrence Monroe, Bailey Schmitt): when on, a quote that holds one of the answers in flagged_answers shows that entry's banner (an icon, the label and the answer) on the screens the entry names. A flag never blocks anything and sends nothing. Off = no flag is shown anywhere. Seeded off: provisional until Bailey Schmitt agrees the list of answers that flag with the stakeholders.";
+  "FB-58 (N1210-21): when on, a quote that holds one of the answers in flagged_answers shows that entry's banner (an icon, the label and the answer) on the screens the entry names. A flag never blocks anything and sends nothing. Off = no flag is shown anywhere. Seeded off: provisional until Bailey Schmitt agrees the list of answers that flag with the stakeholders.";
 export const FLAGGED_ANSWERS_DESCRIPTION =
-  'FB-58 (N1210-21): the answers that raise a flag. Each entry: id (a-z, 0-9, _), field (one of price_basis, freight_type, requested_payment_terms, tooling_funding_model, returnable_dunnage, stock_hold_requested, packaging_type, color_type; any other field is refused), answers (the list codes that flag, or "true" / "false" for a yes/no), label, help, severity (notice or warning) and showOn (quote_header, engineering, quoting, final_review, offer_letter). Finance never sees a flag on a commercial field (price_basis is one). Seed: one entry, delivered pricing (Lawrence Monroe, Dec 9: "we miss that a lot"). PROVISIONAL: Bailey Schmitt agrees the list (returnable dunnage, safety stock, Net terms and a shortfall clause are candidates she named; none is seeded).';
+  'FB-58 (N1210-21): the answers that raise a flag. Each entry: id (a-z, 0-9, _), field (one of price_basis, freight_type, requested_payment_terms, tooling_funding_model, returnable_dunnage, stock_hold_requested, packaging_type, color_type; any other field is refused), answers (the list codes that flag, or "true" / "false" for a yes/no), label, help, severity (notice or warning) and showOn (quote_header, engineering, quoting, final_review, offer_letter). Finance never sees a flag on a commercial field (price_basis is one). Seed: one entry, delivered pricing (often missed, per the Dec 9 and 10 sessions). PROVISIONAL: Bailey Schmitt agrees the list (returnable dunnage, safety stock, Net terms and a shortfall clause are candidates she named; none is seeded).';
 export const INTAKE_PRICE_BASIS_DEFAULT_DESCRIPTION =
-  'FB-58 (N1210-21, Lawrence Monroe): the price basis a new intake starts on when the KAM has not chosen one (a price_basis code such as FOB_PLANT; used only while that entry is active). null = no default: the field starts blank and a blank is a warning at submit, as before. Seeded null (provisional): whether the intake defaults to FOB waits on Ben Whann, because a default also silences the "Delivered or FOB is blank" warning.';
+  'FB-58 (N1210-21): the price basis a new intake starts on when the KAM has not chosen one (a price_basis code such as FOB_PLANT; used only while that entry is active). null = no default: the field starts blank and a blank is a warning at submit, as before. Seeded null (provisional): whether the intake defaults to FOB waits on Ben Whann, because a default also silences the "Delivered or FOB is blank" warning.';
 export const FB58_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
   {
     key: FLAGGED_ANSWERS_ENABLED_SETTING,
@@ -719,6 +721,18 @@ export const FB58_SETTINGS: readonly { key: string; value: unknown; description:
     key: INTAKE_PRICE_BASIS_DEFAULT_SETTING,
     value: INTAKE_PRICE_BASIS_DEFAULT_SEED,
     description: INTAKE_PRICE_BASIS_DEFAULT_DESCRIPTION,
+  },
+];
+
+/** FB-59 (N1210-20): the offer letter's Packaging row for "Customer accepts several". */
+export const OFFER_FLEXIBLE_PACKAGING_TEXT_DESCRIPTION =
+  "FB-59 (N1210-20): what the offer letter's Packaging row prints when the KAM picked \"Customer accepts several\" (the KAM's list of ways is internal and is not printed; Engineering chooses the pack method). Up to 120 characters. Provisional: the wording waits on Bailey Schmitt and the engineering lead, and Legal reviews the letter's wording as a whole (offer_letter_wording_approved).";
+
+export const FB59_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+    value: OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
+    description: OFFER_FLEXIBLE_PACKAGING_TEXT_DESCRIPTION,
   },
 ];
 
@@ -1317,6 +1331,7 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB51_SETTINGS,
   // ── FB-58 (N1210-21): answers that raise a flag, and the intake price-basis default. Provisional, OFF.
   ...FB58_SETTINGS,
+  ...FB59_SETTINGS,
   ...FB63_SETTINGS,
 ];
 

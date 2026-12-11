@@ -63,7 +63,9 @@ import {
   type OfferSettings,
   type OfferSpecFact,
   type QuoteState,
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
   offerPackagingText,
+  parseOfferFlexiblePackagingText,
 } from '@ccq/domain';
 import type { FileStore, StoredFile } from '@ccq/integrations';
 import type { FastifyBaseLogger } from 'fastify';
@@ -211,6 +213,7 @@ export class OfferLetterService {
       rawApproved,
       rawBlock,
       rawMoldSource,
+      rawFlexibleText,
       reviews,
       costRows,
       costCtx,
@@ -242,11 +245,14 @@ export class OfferLetterService {
       getSetting(tx, 'offer_letter_block_if_costing_changed'),
       // FB-23 (N18-03, N18-14, D5): the lead time and the customer tooling price, per item.
       getSetting(tx, 'offer_mold_charge_source'),
+      // FB-59 (N1210-20): the Packaging row's wording for "Customer accepts several".
+      getSetting(tx, OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING),
       listEngReviews(tx, q.id),
       listEngCostLines(tx, q.id),
       loadCostEstimateContext(tx),
     ]);
     const valueLists = new Map<string, { code: string; label: string; meta: unknown }[]>(lists);
+    const flexibleText = parseOfferFlexiblePackagingText(rawFlexibleText);
     const labelOf = (list: string, code: string | null | undefined) =>
       code ? (valueLists.get(list)?.find((v) => v.code === code)?.label ?? code) : null;
     /**
@@ -320,6 +326,7 @@ export class OfferLetterService {
           src.packagingType,
           valueLists.get('packaging_type') ?? [],
           (c) => labelOf('packaging_type', c),
+          flexibleText,
         ),
       };
       // FB-23: Engineering's figures for the item (a quote with no item rows reads item 1's review).

@@ -106,7 +106,30 @@ describe('FB-63: show field definitions, per user', () => {
       expect(PreferencesResponse.parse(res.json()).ui, role).toEqual({
         showFieldDefinitions: true,
       });
+      // PUT with the ui part: allowed for every role, on the caller's own row only.
+      const off = await asRole(app, role).put('/api/v1/me/preferences', {
+        ui: { showFieldDefinitions: false },
+      });
+      expect(off.statusCode, `${role} ${off.body}`).toBe(200);
+      expect(PreferencesResponse.parse(off.json()).ui, role).toEqual({
+        showFieldDefinitions: false,
+      });
+      const on = await asRole(app, role).put('/api/v1/me/preferences', {
+        ui: { showFieldDefinitions: true },
+      });
+      expect(on.statusCode, `${role} ${on.body}`).toBe(200);
     }
+  });
+
+  it('refuses a caller who is not signed in (GET and PUT)', async () => {
+    const get = await app.inject({ method: 'GET', url: '/api/v1/me/preferences' });
+    expect(get.statusCode).toBe(401);
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/me/preferences',
+      payload: { ui: { showFieldDefinitions: false } },
+    });
+    expect(put.statusCode).toBe(401);
   });
 });
 

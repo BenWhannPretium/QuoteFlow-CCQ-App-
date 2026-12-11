@@ -46,6 +46,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useCurrentUser } from '@/auth';
 import { UploadFormats, acceptFor } from '@/components/attachments/UploadFormats';
+import { FieldHelpButton } from '@/components/FieldHelp';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -1783,7 +1784,10 @@ function CapacityCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
                     data-slot="field"
                     data-testid="utilization-after-field"
                   >
-                    <span className="text-sm font-medium">Utilization after % (calculated)</span>
+                    <span className="flex items-center gap-1 text-sm font-medium">
+                      Utilization after % (calculated)
+                      <FieldHelpButton label="Utilization after %" term="utilization" />
+                    </span>
                     <output
                       className="flex min-h-11 items-center text-sm sm:min-h-10"
                       aria-live="polite"

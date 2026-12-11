@@ -26,6 +26,10 @@ import {
   parseEngineeringCostLines,
   parseToolingMarkupDefaultPct,
 } from '../engineering/cost-estimate';
+import {
+  OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+  offerFlexiblePackagingTextSchema,
+} from '../engineering/flexible-pack-out';
 import { parseLikeItemMaxLength } from '../engineering/intake-fields';
 import { parsePackOutRule } from '../engineering/pack-out';
 import {
@@ -865,6 +869,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'select',
     notNull('offer_mold_charge_source', parseOfferMoldChargeSource),
     { options: [...OFFER_MOLD_CHARGE_SOURCES] },
+  ),
+  // FB-59 (N1210-20; provisional): the Packaging row for "Customer accepts several".
+  spec(
+    OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+    'pricing',
+    "Offer letter Packaging row when the customer accepts several pack-outs (the KAM's list is not printed)",
+    'text',
+    z_(OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING, offerFlexiblePackagingTextSchema),
   ),
   spec(
     'offer_letter_block_if_costing_changed',
