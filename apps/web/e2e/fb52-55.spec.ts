@@ -27,6 +27,10 @@ import { LEGAL_REVIEW_STAGE, readSetting, writeSetting } from './settings';
 // - FB-55 (N1210-10 to N1210-14): the customer contact from intake prefills Attention, the tooling
 //   payment sentence follows the terms (customer funded, 50/50), the up-front box shows half the Molds
 //   total, and the second letter starts from the first one's Part #.
+// - FB-52 (N1210-03, N1210-04) and FB-53 on a second, amortized quote: Pricing types the markup on the
+//   Quoting tab, Final Review shows it with its source, the "Steps to a decision" checklist names the next
+//   step, waits for Leadership's finance review, the approver decides and stays on the quote, and the
+//   locked Commercial terms say why.
 // FB-54 is not built in this bundle (cut). Checked at 1366 × 768 and 390 px, light and dark, axe.
 // Synthetic data only (SF_MODE=fake): the costing workbook is built in the test and read through a
 // synthetic costing map that is removed afterwards.
@@ -260,6 +264,185 @@ test('bundle D on one quote: markup, offer letter, Legal review at hand-off', as
     );
     await writeSetting(request, LEGAL_REVIEW_STAGE, stage.value, 'FB-52 e2e: put back');
   }
+});
+
+/**
+ * One item with a customer-funded Molds line ($40,000), amortized tooling, priced without a markup; the
+ * caller types the markup, then `toFinalReview` takes it through G3 to Final Review with the capital terms
+ * confirmed (amortized over 36 months).
+ */
+async function amortizedToQuoting(request: APIRequestContext): Promise<string> {
+  for (const p of [
+    'kam',
+    'sales-leader',
+    'eng-lead',
+    'pricing',
+    'pricing-lead',
+    'approver',
+    'leadership',
+  ]) {
+    await request.get('/api/v1/me', { headers: as(p) });
+  }
+  const id = async (persona: string) =>
+    (
+      (await (await request.get('/api/v1/me', { headers: as(persona) })).json()) as {
+        user: { id: string };
+      }
+    ).user.id;
+  const qn = await submitQuote(
+    request,
+    await freeOpportunities(request, 3, { preferShared: true }),
+    {
+      items: [{ ...ITEM, key: '0193f2a0-0000-4000-8000-000000000956' }],
+    },
+  );
+  const post = (path: string, persona: string, data: unknown) =>
+    ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
+  const put = (path: string, persona: string, data: unknown) =>
+    ok(request.put(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }));
+  await post('gates/G1/decisions', 'sales-leader', { outcomeKey: 'advance' });
+  await put('eng-review', 'eng-lead', {
+    processType: 'EBM',
+    machineType: 'EBM',
+    plantCode: 'AURORA',
+    cavitation: 8,
+    cycleTimeS: 14.5,
+    costLines: [{ lineKey: 'molds', amountUsd: 40_000 }],
+  });
+  await put('capacity-evidence', 'eng-lead', {
+    rows: [
+      {
+        site: 'AURORA',
+        assumedEffectivenessPct: 70,
+        cycleTimeS: 14.5,
+        utilizationBeforePct: 62,
+        analysisDate: isoDaysFromNow(0),
+        analystId: await id('engineer'),
+      },
+    ],
+  });
+  await signOffCapacity(request, qn);
+  // The Molds line is capital above the $0 threshold, so G2 needs an equipment BOM on file.
+  const bom = await buildOfferCostingWorkbook([{ piece: 0.0825, mold: 40_000 }]);
+  const bomUpload = await request.post(`/api/v1/quotes/${qn}/attachments`, {
+    headers: as('eng-lead'),
+    multipart: {
+      kind: 'equipment_bom',
+      size: String(bom.length),
+      file: {
+        name: 'Equipment BOM.synthetic.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: bom,
+      },
+    },
+  });
+  expect(bomUpload.status(), await bomUpload.text()).toBe(201);
+  await put('terms/engineering', 'eng-lead', { toolingFundingModel: 'AMORTIZED' });
+  await post('gates/G2/decisions', 'eng-lead', { outcomeKey: 'proceed' });
+  await prepareModels(request, qn);
+  await put('pricing-record', 'pricing', {
+    approvedBy: await id('pricing'),
+    erfRefs: ['ERF26-214'],
+    costingCompleted: true,
+  });
+  return qn;
+}
+
+async function toFinalReview(request: APIRequestContext, qn: string) {
+  const post = (path: string, persona: string, data: unknown) =>
+    ok(request.post(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }), 201);
+  const put = (path: string, persona: string, data: unknown) =>
+    ok(request.put(`/api/v1/quotes/${qn}/${path}`, { headers: as(persona), data }));
+  await put('capital-readiness', 'pricing', { capitalReadiness: 'pre_approved' });
+  await post('gates/G3/decisions', 'pricing-lead', { outcomeKey: 'submit' });
+  await put('terms', 'kam', {
+    termsPaymentTermsCode: 'NET_30',
+    termsToolingCommitment: false,
+    checked: true,
+  });
+  await put('terms/capital', 'approver', {
+    termsMoldOwnership: 'PRETIUM',
+    termsAmortized: true,
+    termsAmortizationMonths: 36,
+    termsMinSupply: 'None',
+    termsAgreementInPlace: false,
+    finalized: true,
+  });
+}
+
+test('Final Review on an amortized quote: Pricing types the markup, the checklist, the finance review, decide and stay', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(300_000);
+  const qn = await amortizedToQuoting(request);
+
+  // FB-53: Pricing types the markup on the Quoting tab and saves it.
+  await signInAs(page, 'pricing');
+  await page.setViewportSize(LAPTOP);
+  await page.goto(`/quotes/${qn}?tab=quoting`);
+  await page.getByTestId('pricing-tooling-markup').fill('12');
+  await page.getByRole('button', { name: 'Save price approval' }).click();
+  await expect(page.getByTestId('pricing-tooling-markup')).toHaveValue('12');
+  await expect(page.getByRole('button', { name: 'Save price approval' })).toBeDisabled();
+  await expect
+    .poll(async () => {
+      const res = await request.get(`/api/v1/quotes/${qn}`, { headers: as('pricing') });
+      return (
+        (await res.json()) as {
+          quoting: { pricingRecord: { toolingMarkupPct: number | null } | null };
+        }
+      ).quoting.pricingRecord?.toolingMarkupPct;
+    })
+    .toBe(12);
+  await toFinalReview(request, qn);
+
+  // FB-52: the approver reads the checklist; the next step is Leadership's finance review.
+  await signInAs(page, 'approver');
+  await page.goto(`/quotes/${qn}/review`);
+  const checklist = page.getByTestId('review-checklist');
+  await expect(checklist.getByRole('heading', { name: 'Steps to a decision' })).toBeVisible();
+  await expect(checklist.locator('[data-step="confirmed"]')).toHaveAttribute('data-state', 'done');
+  await expect(checklist.locator('[data-step="signoffs"]')).toHaveAttribute('data-state', 'next');
+  await expect(page.getByTestId('signoff-waiting').first()).toHaveText(
+    'waiting for Leadership to sign off',
+  );
+  // FB-53: Final Review shows the markup with its source.
+  await expect(page.getByTestId('review-cost-estimate')).toContainText(
+    '+12 % markup (set by Pricing)',
+  );
+  await checkLayouts(page, 'Final Review checklist');
+
+  // Leadership signs off the finance review.
+  await signInAs(page, 'leadership');
+  await page.goto(`/quotes/${qn}/review`);
+  const approvals = page.getByTestId('additional-approvals').first();
+  await expect(approvals.getByTestId('signoff-yours')).toBeVisible();
+  await approvals.getByRole('button', { name: 'Sign off' }).click();
+  await expect(approvals).toContainText('signed by');
+
+  // The approver decides and stays on the quote.
+  await signInAs(page, 'approver');
+  await page.goto(`/quotes/${qn}/review`);
+  await expect(checklist.locator('[data-step="signoffs"]')).toHaveAttribute('data-state', 'done');
+  await expect(checklist.locator('[data-step="decide"]')).toHaveAttribute('data-state', 'next');
+  await page
+    .getByTestId('decision-bar')
+    .getByRole('button', { name: 'Decide final review' })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Advance (release the offer)', exact: true }).check();
+  await dialog.getByRole('button', { name: 'Record decision' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('after-decision')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/quotes/${qn}/review`));
+
+  // The Commercial terms are locked, and say why and what to do.
+  await page.goto(`/quotes/${qn}?tab=commercial`);
+  await expect(
+    page.getByTestId('section-lock').filter({ hasText: 'Locked because' }),
+  ).toContainText(/Locked because .+ advanced on .+; send it back to change it\./);
+  await checkLayouts(page, 'locked Commercial terms');
 });
 
 test('intake: the customer contact field on step 2, at both widths and themes', async ({
