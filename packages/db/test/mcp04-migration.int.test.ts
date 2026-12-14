@@ -117,11 +117,11 @@ describe('migration MCP-04 on a database with drafts (the upgrade path)', () => 
     // The value-list key check belongs to the latest migration that widened it (FB-57's 0080 added
     // `time_extension_reason`); re-adding 0072's narrower check on today's database would rightly refuse
     // the later list's rows. So the re-run skips those two statements and re-runs everything else.
-    const rerun = MIGRATION.split('--> statement-breakpoint')
-      .filter((s) => !s.includes('value_list_list_key_check'))
-      .join('--> statement-breakpoint');
-    expect(rerun.length).toBeLessThan(MIGRATION.length);
-    await pg.unsafe(rerun);
+    const statements = MIGRATION.split('--> statement-breakpoint');
+    const kept = statements.filter((s) => !s.includes('value_list_list_key_check'));
+    // Exactly the drop and the re-add of that one check.
+    expect(statements.length - kept.length).toBe(2);
+    await pg.unsafe(kept.join('--> statement-breakpoint'));
     await runMigrations(url);
     expect(await kinds()).toEqual(before);
     expect(before[0]).toMatchObject({
