@@ -931,7 +931,9 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
   },
   // FB-60 (N1210-23): the like-item finder, the pricing-history routes' floor (quote.read.commercialFields:
   // every role but Finance). The finder is seeded on, so allowed roles get 200 on the search and the
-  // suggestions; "Use this item" with no draft or quote records its audit row (200).
+  // suggestions. "Use this item" has the grant of the save it goes with: quote.create at intake (a draft
+  // id nothing uses: 404) and engReview.edit on the Engineering tab (the sample quote: 404). Read-only
+  // roles never reach either.
   {
     method: 'GET',
     route: '/api/v1/like-item/search',
@@ -947,12 +949,19 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
   {
     method: 'POST',
     route: '/api/v1/like-item/use',
-    permission: 'quote.read.commercialFields',
+    permission: 'quote.create',
     sampleBody: {
-      field: 'like_item_ref',
+      draftId: '019a0000-0000-7000-8000-0000000000d6',
       value: 'SYN-HDBO16-001',
       source: 'salesforce',
       section: 'suggested',
     },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/eng-review/like-item-use',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/eng-review/like-item-use`,
+    permission: 'engReview.edit',
+    sampleBody: { value: 'SYN-HDBO16-001', source: 'salesforce', section: 'suggested' },
   },
 ];

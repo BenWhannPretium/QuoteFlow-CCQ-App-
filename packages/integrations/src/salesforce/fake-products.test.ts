@@ -46,6 +46,11 @@ describe('FakeSalesforceReader.searchProducts', () => {
       expect(p.heightMm).toBeLessThanOrEqual(190);
     }
     expect(await r.searchProducts({ resin: 'HDPE', limit: 2 })).toHaveLength(2);
+    // The neck is compared normalised, and a product with no neck recorded is kept (unknown, not different).
+    const necks = await r.searchProducts({ resin: 'HDPE', neckFinish: '28 mm / 400', limit: 100 });
+    expect(necks.map((p) => p.itemNumber)).toContain('SYN-HDBO16-001');
+    expect(necks.map((p) => p.itemNumber)).toContain('SYN-HDTO6-024');
+    expect(necks.every((p) => p.neckFinish === null || p.neckFinish === '28-400')).toBe(true);
     // "PE" is not a word of "HDPE" or "PET".
     expect(await r.searchProducts({ resin: 'PE', limit: 100 })).toEqual([]);
   });

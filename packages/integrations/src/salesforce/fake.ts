@@ -81,6 +81,8 @@ export class FakeSalesforceReader implements SalesforceReader {
   private readonly products: SfProduct[];
   /** Calls per method, so tests can assert the cache or the snapshot-first search. */
   readonly calls: Record<string, number> = {};
+  /** FB-60: the criteria of the last product search (a copy), so tests can see what was asked. */
+  lastProductSearch: SearchProductsParams | null = null;
   /** When set, every call rejects with it (to test failure handling). */
   failWith: Error | null = null;
 
@@ -207,6 +209,7 @@ export class FakeSalesforceReader implements SalesforceReader {
    */
   async searchProducts(p: SearchProductsParams): Promise<SfProduct[]> {
     await this.enter('searchProducts');
+    this.lastProductSearch = { ...p };
     const terms = (p.q ?? '')
       .toLowerCase()
       .split(/[\s,;]+/)
@@ -217,7 +220,15 @@ export class FakeSalesforceReader implements SalesforceReader {
         .split(/[^A-Z0-9]+/)
         .filter(Boolean);
     const resin = words(p.resin ?? '').join('');
-    const neck = p.neckFinish?.toUpperCase();
+    // As the domain's normalizeNeckFinish: "28 mm / 400" is "28-400".
+    const neckOf = (s: string | null | undefined) =>
+      (s ?? '')
+        .toUpperCase()
+        .replace(/MM\b/g, ' ')
+        .replace(/[\s/_]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    const neck = neckOf(p.neckFinish);
     const inRange = (v: number | null, r: SfRange | undefined) =>
       !r ||
       (v !== null && (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
@@ -228,7 +239,8 @@ export class FakeSalesforceReader implements SalesforceReader {
         if (resin && !words(x.resin).includes(resin) && words(x.resin).join('') !== resin) {
           return false;
         }
-        if (neck && x.neckFinish?.toUpperCase() !== neck) return false;
+        // A product with no neck recorded is kept: unknown is not different.
+        if (neck && x.neckFinish && neckOf(x.neckFinish) !== neck) return false;
         return (
           inRange(x.heightMm, p.heightMm) &&
           inRange(x.widthMm ?? x.diameterMm, p.widthOrDiameterMm) &&

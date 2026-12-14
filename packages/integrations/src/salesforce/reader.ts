@@ -55,7 +55,10 @@ export interface SearchProductsParams {
   q?: string | undefined;
   /** The resin, compared as a word of the product's resin. */
   resin?: string | undefined;
-  /** "28-400". */
+  /**
+   * "28-400", compared normalised ("28 mm / 400" is "28-400"). A product with no neck finish recorded is
+   * kept: an unknown neck is not a different one. The like-item suggestions pass no neck (FB-60).
+   */
   neckFinish?: string | undefined;
   heightMm?: SfRange | undefined;
   /** The product's width, else its diameter. */

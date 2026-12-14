@@ -2,7 +2,8 @@ import type {
   LikeItemCandidate,
   LikeItemSources,
   LikeItemSuggestionsResponse,
-  LikeItemUseBody,
+  LikeItemTargetField,
+  LikeItemUseSection,
 } from '@ccq/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -57,8 +58,8 @@ const ATTRIBUTE_WORD: Record<string, string> = {
 export interface LikeItemFinderProps {
   /** What has been entered for the item (intake) or the item on screen (Engineering). */
   specs: LikeItemFinderSpecs;
-  /** Where the used suggestion goes, for the audit row. */
-  field: LikeItemUseBody['field'];
+  /** Where the used suggestion goes, for the audit row (intake: `draftId`; Engineering: `quoteNumber`). */
+  field: LikeItemTargetField;
   draftId?: string | null | undefined;
   quoteNumber?: string | null | undefined;
   itemId?: string | null | undefined;
@@ -66,12 +67,12 @@ export interface LikeItemFinderProps {
   onUse: (value: string) => void;
 }
 
-/** The finder, or nothing while it is switched off or the role reads no commercial fields. */
 /** The settled specs, as `likeItemSpecsQuery` built them (kept as a string so the query key is stable). */
 function parseSpecs(json: string): Record<string, string | number | null | undefined> {
   return JSON.parse(json) as Record<string, string | number | null | undefined>;
 }
 
+/** The finder, or nothing while it is switched off or the role reads no commercial fields. */
 export function LikeItemFinder(props: LikeItemFinderProps) {
   const { data: config } = usePublicConfig();
   const canRead = useCan('quote.read.commercialFields');
@@ -106,21 +107,20 @@ function LikeItemFinderPanel({
     staleTime: 30_000,
   });
 
-  const use = (c: LikeItemCandidate, section: LikeItemUseBody['section']) => {
+  const use = (c: LikeItemCandidate, section: LikeItemUseSection) => {
     onUse(c.useValue);
     setUsed(c.useValue);
     // The audit row: best effort, it never blocks the copy (the field is saved by the normal save).
-    void api
-      .likeItemUse({
-        field,
-        value: c.useValue,
-        source: c.source,
-        section,
-        ...(draftId ? { draftId } : {}),
-        ...(quoteNumber ? { quoteNumber } : {}),
-        ...(itemId ? { itemId } : {}),
-      })
-      .catch(() => undefined);
+    const body = { value: c.useValue, source: c.source, section, ...(itemId ? { itemId } : {}) };
+    const audit =
+      field === 'like_item_ref'
+        ? draftId
+          ? api.likeItemUse({ ...body, draftId })
+          : null
+        : quoteNumber
+          ? api.likeItemEngUse(quoteNumber, body)
+          : null;
+    void audit?.catch(() => undefined);
   };
 
   const sources: LikeItemSources | undefined = search.data?.sources ?? suggested.data?.sources;

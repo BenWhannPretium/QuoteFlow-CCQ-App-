@@ -1150,6 +1150,8 @@ function ColorFields({ data, update, cfg, evaluation, draftId }: StepProps) {
         specs={data}
         field="like_item_ref"
         draftId={draftId}
+        // The open item's key (the item's view carries it; it becomes the quote item's id at submit).
+        itemId={(data as { key?: string }).key ?? null}
         onUse={(v) => update({ likeItemRef: v.slice(0, 60) })}
       />
       {/* FB-09: for "Other" the note is the required, customer-specified additive; otherwise it stays optional. */}

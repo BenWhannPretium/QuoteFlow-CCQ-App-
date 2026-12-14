@@ -72,6 +72,7 @@ import {
   LikeItemSearchResponse,
   LikeItemSuggestionsResponse,
   LikeItemUseResponse,
+  type LikeItemEngUseBody,
   type LikeItemUseBody,
   PricingHistoryStatusResponse,
   type PricingHistorySearchQuery,
@@ -489,6 +490,11 @@ export const api = {
     getJson(`/api/v1/like-item/suggestions${queryString(q)}`, LikeItemSuggestionsResponse),
   likeItemUse: (body: LikeItemUseBody) =>
     getJson('/api/v1/like-item/use', LikeItemUseResponse, { method: 'POST', body }),
+  likeItemEngUse: (quoteNumber: string, body: LikeItemEngUseBody) =>
+    getJson(`${quotePath(quoteNumber)}/eng-review/like-item-use`, LikeItemUseResponse, {
+      method: 'POST',
+      body,
+    }),
 
   // B-12 Final Review: the approvals queue and the one-page review summary (decisions: decideGate, G4)
   finalReviewQueue: (q: FinalReviewQueueParams = {}) =>

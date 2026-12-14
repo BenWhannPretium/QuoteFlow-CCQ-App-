@@ -5,6 +5,8 @@ import type {
   LikeItemSources,
   LikeItemSuggestionsQuery,
   LikeItemSuggestionsResponse,
+  LikeItemEngUseBody,
+  LikeItemTargetField,
   LikeItemUseBody,
   LikeItemUseResponse,
 } from '@ccq/contracts';
@@ -54,14 +56,16 @@ import { recordAudit, type AuditMeta } from '../plugins/audit';
 /**
  * FB-60 (N1210-23, also N1209-11 and N1209-01 to -04; Ben's brief 2026-12-14): the like-item finder.
  *
- * - `search`: the KAM's typed text against item number and description (pricing history, `ILIKE`) and,
+ * - `search`: the KAM's typed text against item number, description and, once `like_item_pricing_history_keys`
+ *   maps them, the mold-number columns (pricing history, `ILIKE`, one row per item) and,
  *   while `like_item_salesforce_search_enabled` is on, item number, name and mold number (Salesforce
  *   products through the reader). Ranked in code; differences from what was entered are labelled, never
  *   excluded.
  * - `suggestions`: from what was entered (the resin must match, the neck when known, sizes within
  *   `like_item_tolerances`); nothing until the must-haves are entered.
- * - `use`: audits that a suggestion was used, with its source. The field itself is saved by the normal
- *   intake draft or Engineering save.
+ * - `useOnDraft` / `useOnQuote`: audit that a suggestion was used, with its source, under the grant of the
+ *   save each goes with (`quote.create` on the KAM's own draft; `engReview.edit` on the quote). The field
+ *   itself is saved by the normal intake draft or Engineering save.
  *
  * A history row gives item number, description, plant and request number only: never its customer or a
  * figure (they are not even selected). With `like_item_finder_enabled` off every route answers 409 and the
@@ -73,12 +77,21 @@ export type LikeItemWithTx = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 
 type Log = { warn(obj: Record<string, unknown>, msg: string): void };
 
-/** How many rows a read may return before ranking (the panel shows at most ten). */
+/**
+ * How many items (one row each: the SQL keeps the newest row per item and ranks the search) a read may
+ * return before the code ranks them. The panel shows at most ten. Suggestions are compared on sizes held
+ * in free export columns, which SQL cannot compare, so their read is larger.
+ */
 export const HISTORY_SEARCH_READ = 200;
-export const HISTORY_SUGGEST_READ = 500;
+export const HISTORY_SUGGEST_READ = 2000;
 export const SALESFORCE_READ = 100;
 /** The longest text "Use this item" copies when a row has no item number (the like-item field's limit). */
 const USE_VALUE_MAX = 60;
+
+/** Every export column the setting maps (the only part of `fields` a read returns). */
+const mappedKeys = (keys: LikeItemPricingHistoryKeys): string[] => [
+  ...new Set(Object.values(keys).flat()),
+];
 
 interface FinderConfig {
   salesforce: boolean;
@@ -265,7 +278,6 @@ export class LikeItemService {
     return withTx(async (tx) => {
       const cfg = await this.config(tx);
       const terms = likeItemSearchTerms(q.q);
-      const withFields = historyHasSizes(cfg.historyKeys) || cfg.historyKeys.moldNumber.length > 0;
       const [entered, sources, history, products] = await Promise.all([
         this.entered(tx, q),
         this.sources(tx, cfg),
@@ -273,7 +285,8 @@ export class LikeItemService {
           terms,
           whole: q.q,
           limit: HISTORY_SEARCH_READ,
-          withFields,
+          moldKeys: cfg.historyKeys.moldNumber,
+          fieldKeys: mappedKeys(cfg.historyKeys),
         }),
         this.products(cfg, { q: q.q, limit: SALESFORCE_READ }),
       ]);
@@ -309,13 +322,15 @@ export class LikeItemService {
       const [history, products] = await Promise.all([
         // History rows can only qualify when export columns are named for their sizes.
         sources.historyHasSizes
-          ? listPricingHistoryForResin(tx, { resin, limit: HISTORY_SUGGEST_READ, withFields: true })
+          ? listPricingHistoryForResin(tx, {
+              resin,
+              limit: HISTORY_SUGGEST_READ,
+              fieldKeys: mappedKeys(cfg.historyKeys),
+            })
           : Promise.resolve([] as PricingHistoryItemRow[]),
-        this.products(cfg, {
-          resin,
-          ...(entered.neckFinish ? { neckFinish: entered.neckFinish } : {}),
-          limit: SALESFORCE_READ,
-        }),
+        // No resin or neck pre-filter: `suggestLikeItems` applies those rules itself (a product with no neck
+        // recorded may still be suggested; a resin is matched as a word, not by equality).
+        this.products(cfg, { limit: SALESFORCE_READ }),
       ]);
       const result = suggestLikeItems(
         entered,
@@ -337,11 +352,43 @@ export class LikeItemService {
   }
 
   /**
-   * POST /like-item/use: one audit row saying a suggestion was used, where (the intake item's like item or
-   * Engineering's note), what was copied and its source. The draft or quote, when given, must be one the
-   * caller can read (404 otherwise; a draft is the KAM's own).
+   * "Use this item": one audit row saying a suggestion was copied, where, what and from which source. Each
+   * target has its own route with the grant of the save it goes with, so a role that only reads writes no
+   * row. The field itself is saved by the normal intake draft or Engineering save.
    */
-  async use(
+  private async recordUse(
+    tx: Tx,
+    actor: Actor,
+    meta: AuditMeta,
+    target: { entity: 'quote_draft' | 'quote'; entityId: string; quoteId: string | null },
+    field: LikeItemTargetField,
+    body: LikeItemEngUseBody,
+  ): Promise<LikeItemUseResponse> {
+    await recordAudit(tx, actor, meta, {
+      action: 'update',
+      entity: target.entity,
+      entityId: target.entityId,
+      quoteId: target.quoteId,
+      after: {
+        likeItemSuggestionUsed: {
+          field,
+          itemId: body.itemId ?? null,
+          value: body.value,
+          source: body.source,
+          section: body.section,
+        },
+      },
+      changeReason: `Used a like-item suggestion (${body.source === 'salesforce' ? 'Salesforce products' : 'pricing history'}, ${body.section === 'search' ? 'search' : 'suggested from what was entered'})`,
+      at: this.now(),
+    });
+    return { recorded: true };
+  }
+
+  /**
+   * POST /like-item/use (route gate `quote.create`): the intake item's like item, on the caller's own draft
+   * (404 for anyone else's).
+   */
+  async useOnDraft(
     withTx: LikeItemWithTx,
     actor: Actor,
     meta: AuditMeta,
@@ -349,44 +396,55 @@ export class LikeItemService {
   ): Promise<LikeItemUseResponse> {
     return withTx(async (tx) => {
       await this.config(tx);
-      let entity = 'like_item_suggestion';
-      let entityId: string | null = null;
-      let quoteId: string | null = null;
-      if (body.draftId) {
-        const draft = await getQuoteDraft(tx, body.draftId);
-        if (!draft || draft.ownerUserId !== actor.userId) {
-          throw new ServiceProblem(404, 'not-found', 'No such draft');
-        }
-        entity = 'quote_draft';
-        entityId = draft.id;
-      } else if (body.quoteNumber) {
-        const row = await getQuoteSummaryByNumber(tx, body.quoteNumber);
-        const state = row ? await loadQuoteState(tx, row.quote.id) : undefined;
-        if (!row || !state || !can(actor, 'quote.read', state)) {
-          throw new ServiceProblem(404, 'not-found', `No quote ${body.quoteNumber}`);
-        }
-        entity = 'quote';
-        entityId = row.quote.id;
-        quoteId = row.quote.id;
+      const draft = await getQuoteDraft(tx, body.draftId);
+      if (!draft || draft.ownerUserId !== actor.userId) {
+        throw new ServiceProblem(404, 'not-found', 'No such draft');
       }
-      await recordAudit(tx, actor, meta, {
-        action: 'update',
-        entity,
-        entityId,
-        quoteId,
-        after: {
-          likeItemSuggestionUsed: {
-            field: body.field,
-            itemId: body.itemId ?? null,
-            value: body.value,
-            source: body.source,
-            section: body.section,
-          },
-        },
-        changeReason: `Used a like-item suggestion (${body.source === 'salesforce' ? 'Salesforce products' : 'pricing history'}, ${body.section === 'search' ? 'search' : 'suggested from what was entered'})`,
-        at: this.now(),
-      });
-      return { recorded: true };
+      return this.recordUse(
+        tx,
+        actor,
+        meta,
+        { entity: 'quote_draft', entityId: draft.id, quoteId: null },
+        'like_item_ref',
+        body,
+      );
+    });
+  }
+
+  /**
+   * POST /quotes/:quoteNumber/eng-review/like-item-use (route gate `engReview.edit`): Engineering's
+   * like-item note. A quote the caller cannot read is 404; `engReview.edit` on this quote (the EngLead, or
+   * the Engineer assigned to it), the grant the Engineering save checks, else 403.
+   */
+  async useOnQuote(
+    withTx: LikeItemWithTx,
+    actor: Actor,
+    meta: AuditMeta,
+    quoteNumber: string,
+    body: LikeItemEngUseBody,
+  ): Promise<LikeItemUseResponse> {
+    return withTx(async (tx) => {
+      await this.config(tx);
+      const row = await getQuoteSummaryByNumber(tx, quoteNumber);
+      const state = row ? await loadQuoteState(tx, row.quote.id) : undefined;
+      if (!row || !state || !can(actor, 'quote.read', state)) {
+        throw new ServiceProblem(404, 'not-found', `No quote ${quoteNumber}`);
+      }
+      if (!can(actor, 'engReview.edit', state)) {
+        throw new ServiceProblem(
+          403,
+          'forbidden',
+          'Only the EngLead or the assigned engineer can edit this review',
+        );
+      }
+      return this.recordUse(
+        tx,
+        actor,
+        meta,
+        { entity: 'quote', entityId: row.quote.id, quoteId: row.quote.id },
+        'eng_like_item_note',
+        body,
+      );
     });
   }
 }

@@ -10,6 +10,7 @@ import {
   LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING,
   LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING,
   ROLES,
+  holdsPermission,
   type Role,
 } from '@ccq/domain';
 import { FakeSalesforceReader, loadSyntheticFixture } from '@ccq/integrations';
@@ -37,6 +38,12 @@ const ALLOWED = ROLES.filter((r) => r !== 'Finance');
 /** A synthetic customer and price that must never reach a finder response. */
 const HIDDEN_CUSTOMER = 'Hidden Customer Zeta (synthetic)';
 const HIDDEN_PRICE = 98765.4321;
+
+/** A draft id nothing uses. */
+const NO_DRAFT = '019a0000-0000-7000-8000-0000000000d6';
+const USE = { value: 'SYNQ-1001', source: 'pricing_history', section: 'search' } as const;
+/** The roles that start an intake (quote.create) and so may record a use on their own draft. */
+const CREATORS = ROLES.filter((r) => holdsPermission({ roles: [r] }, 'quote.create'));
 
 const ENTERED =
   'resin=HDPE&neckDiameter=28&neckFinishType=400&heightMm=180&widthOrDiameterMm=70&gramWeightG=28';
@@ -138,28 +145,16 @@ afterAll(async () => {
 });
 
 describe('access (server-enforced): every role but Finance', () => {
-  it.each(ALLOWED)('%s searches, gets suggestions and records a use', async (role) => {
+  it.each(ALLOWED)('%s searches and gets suggestions', async (role) => {
     expect((await as(role).get('/api/v1/like-item/search?q=zephyr')).statusCode).toBe(200);
     expect((await as(role).get(`/api/v1/like-item/suggestions?${ENTERED}`)).statusCode).toBe(200);
-    const use = await as(role).post('/api/v1/like-item/use', {
-      field: 'like_item_ref',
-      value: 'SYNQ-1001',
-      source: 'pricing_history',
-      section: 'search',
-    });
-    expect(use.statusCode, use.body).toBe(200);
   });
 
   it('Finance gets nothing: 403 on every route, no rows in the body', async () => {
     for (const res of [
       await as('Finance').get('/api/v1/like-item/search?q=zephyr'),
       await as('Finance').get(`/api/v1/like-item/suggestions?${ENTERED}`),
-      await as('Finance').post('/api/v1/like-item/use', {
-        field: 'like_item_ref',
-        value: 'SYNQ-1001',
-        source: 'pricing_history',
-        section: 'search',
-      }),
+      await as('Finance').post('/api/v1/like-item/use', { ...USE, draftId: NO_DRAFT }),
     ]) {
       expect(res.statusCode).toBe(403);
       expect(res.body).not.toMatch(/SYNQ|"results"|Synthetic plant/);
@@ -225,12 +220,94 @@ describe('the name search over the pricing history', () => {
   });
 });
 
+describe('the name search reads one row per item, ranked in SQL', () => {
+  it('with more than 200 matches and one item repeated, word starts still come before inner matches', async () => {
+    const rows: (typeof schema.pricingHistoryRecord.$inferInsert)[] = [];
+    const row = (n: number, description: string, itemNumber: string, submittedOn: string) => {
+      requestId += 1;
+      return {
+        kind: 'bpr' as const,
+        requestId,
+        requestNumber: `BPR26-W${n}`,
+        requestNumberKey: `BPR26-W${n}`,
+        fiscalYear: 2026,
+        status: 'completed',
+        customer: HIDDEN_CUSTOMER,
+        customerKey: 'hidden customer zeta',
+        productDescription: description,
+        itemNumber,
+        resin: 'HDPE',
+        plantName: 'Synthetic plant A',
+        submittedOn,
+        fields: {},
+      };
+    };
+    // 220 newer items where "wombat" is inside a word (rank 2).
+    for (let i = 0; i < 220; i++) rows.push(row(i, `Zwombatish tub ${i}`, `ZW-${i}`, '2026-09-01'));
+    // One item 30 times, older, starting with "wombat" (rank 0): shown once.
+    for (let i = 0; i < 30; i++) rows.push(row(300 + i, 'Wombat crate', 'WB-001', '2025-01-01'));
+    // Three oldest items where a word starts with "wombat" (rank 1).
+    for (const j of [1, 2, 3])
+      rows.push(row(400 + j, `Big wombat jar ${j}`, `WB-J${j}`, '2024-01-01'));
+    await db.db.insert(schema.pricingHistoryRecord).values(rows);
+
+    const r = await search('wombat');
+    const items = r.results.map((x) => x.itemNumber);
+    expect(items).toHaveLength(10);
+    expect(items.slice(0, 4)).toEqual(['WB-001', 'WB-J1', 'WB-J2', 'WB-J3']);
+    expect(items.filter((x) => x === 'WB-001')).toHaveLength(1);
+    expect(items.slice(4).every((x) => x?.startsWith('ZW-'))).toBe(true);
+  });
+
+  it('searches a mold-number column once the setting maps it, and not before', async () => {
+    await history({
+      requestNumber: 'BPR26-9300',
+      description: 'Numbat flask',
+      itemNumber: 'SYNQ-3000',
+      fields: { Mold_Syn: 'SYNM-PH-77' },
+    });
+    expect((await search('SYNM-PH-77')).results).toEqual([]);
+    await setSetting(LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING, {
+      ...LIKE_ITEM_PRICING_HISTORY_KEYS_SEED,
+      moldNumber: ['Mold_Syn'],
+    });
+    try {
+      const r = await search('synm-ph');
+      expect(r.results.map((x) => [x.itemNumber, x.moldNumber])).toEqual([
+        ['SYNQ-3000', 'SYNM-PH-77'],
+      ]);
+      // Only the mapped column comes back: never the customer or a figure.
+      expect(JSON.stringify(r)).not.toContain(HIDDEN_CUSTOMER);
+    } finally {
+      await setSetting(LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING, LIKE_ITEM_PRICING_HISTORY_KEYS_SEED);
+    }
+  });
+});
+
 describe('the Salesforce product search (fake only, behind its switch)', () => {
   it('is not asked while the switch is off', async () => {
     const before = reader.calls.searchProducts ?? 0;
     await search('boston');
     await suggestions(ENTERED);
     expect(reader.calls.searchProducts ?? 0).toBe(before);
+  });
+
+  it('with the switch on, suggests a product with no neck recorded (unknown is not different)', async () => {
+    await setSetting(LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING, true);
+    try {
+      // SYN-HDTO6-024: HDPE, no neck finish, 120 mm high, 55 mm wide, 15 g.
+      const r = await suggestions(
+        'resin=HDPE&neckDiameter=28&neckFinishType=400&heightMm=120&widthOrDiameterMm=55&gramWeightG=15',
+      );
+      const tottle = r.results.find((x) => x.itemNumber === 'SYN-HDTO6-024');
+      expect(tottle, JSON.stringify(r.results.map((x) => x.itemNumber))).toBeDefined();
+      expect(tottle!.unknown).toContain('neckFinish');
+      expect(tottle!.differed).toEqual([]);
+      // The reader is asked with no resin or neck filter: the domain applies those rules.
+      expect(reader.lastProductSearch).toEqual({ limit: 100 });
+    } finally {
+      await setSetting(LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING, false);
+    }
   });
 
   it('with the switch on, finds a mold number and labels the neck against what was entered', async () => {
@@ -320,7 +397,13 @@ describe('the suggestions', () => {
   });
 });
 
-describe('"Use this item" is audited with its source', () => {
+describe('"Use this item" is audited with its source, under the grant of the save it goes with', () => {
+  const uses = async () =>
+    (
+      await db.db.execute<{ n: number }>(
+        sql`select count(*)::int as n from audit_event where after ? 'likeItemSuggestionUsed'`,
+      )
+    )[0]!.n;
   const lastUse = async () =>
     (
       await db.db
@@ -335,64 +418,107 @@ describe('"Use this item" is audited with its source', () => {
         .orderBy(desc(schema.auditEvent.at), desc(schema.auditEvent.id))
         .limit(1)
     )[0]!;
+  const ITEM_KEY = '019a0000-0000-4000-8000-00000000a001';
 
-  it("on the KAM's own draft", async () => {
-    const draft = await as('KAM').post('/api/v1/quotes/drafts', { data: {} });
-    expect(draft.statusCode, draft.body).toBe(201);
-    const draftId = draft.json<{ id: string }>().id;
-    const res = await as('KAM').post('/api/v1/like-item/use', {
-      draftId,
-      field: 'like_item_ref',
-      value: 'SYN-HDBO16-001',
-      source: 'salesforce',
-      section: 'suggested',
-    });
-    expect(res.statusCode, res.body).toBe(200);
-    const row = await lastUse();
-    expect(row).toMatchObject({ entity: 'quote_draft', entityId: draftId });
-    expect(row.after).toEqual({
-      likeItemSuggestionUsed: {
-        field: 'like_item_ref',
-        itemId: null,
-        value: 'SYN-HDBO16-001',
+  it.each(ROLES)('intake (quote.create, own draft): %s', async (role) => {
+    const before = await uses();
+    if (CREATORS.includes(role)) {
+      const draft = await as(role).post('/api/v1/quotes/drafts', { data: {} });
+      expect(draft.statusCode, draft.body).toBe(201);
+      const draftId = draft.json<{ id: string }>().id;
+      const res = await as(role).post('/api/v1/like-item/use', {
+        ...USE,
+        draftId,
+        itemId: ITEM_KEY,
         source: 'salesforce',
         section: 'suggested',
-      },
-    });
-    expect(row.changeReason).toMatch(/Salesforce products/);
-    // Another KAM's draft is not found.
-    const other = await as('SalesLeader').post('/api/v1/like-item/use', {
-      draftId,
-      field: 'like_item_ref',
-      value: 'x',
-      source: 'salesforce',
-      section: 'suggested',
-    });
-    expect(other.statusCode).toBe(404);
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const row = await lastUse();
+      expect(row).toMatchObject({ entity: 'quote_draft', entityId: draftId });
+      expect(row.after).toEqual({
+        likeItemSuggestionUsed: {
+          field: 'like_item_ref',
+          itemId: ITEM_KEY,
+          value: 'SYNQ-1001',
+          source: 'salesforce',
+          section: 'suggested',
+        },
+      });
+      expect(row.changeReason).toMatch(/Salesforce products/);
+      expect(await uses()).toBe(before + 1);
+    } else {
+      // Read-only roles (and Engineering) never reach it: no audit row.
+      const res = await as(role).post('/api/v1/like-item/use', { ...USE, draftId: NO_DRAFT });
+      expect(res.statusCode, res.body).toBe(403);
+      expect(res.json()).toMatchObject({ permission: 'quote.create' });
+      expect(await uses()).toBe(before);
+    }
   });
 
-  it("on a quote's Engineering note", async () => {
-    const [q] = await db.db.execute<{ id: string; quote_number: string }>(
-      sql`select id, quote_number from quote where status <> 'closed' order by quote_number limit 1`,
-    );
-    expect(q).toBeDefined();
-    const res = await as('EngLead').post('/api/v1/like-item/use', {
-      quoteNumber: q!.quote_number,
-      field: 'eng_like_item_note',
-      value: 'SYNQ-1001',
-      source: 'pricing_history',
-      section: 'search',
+  it("intake: another KAM's draft is not found, and a body without a draft is refused", async () => {
+    const draft = await as('KAM').post('/api/v1/quotes/drafts', { data: {} });
+    const draftId = draft.json<{ id: string }>().id;
+    const before = await uses();
+    expect(
+      (await as('SalesLeader').post('/api/v1/like-item/use', { ...USE, draftId })).statusCode,
+    ).toBe(404);
+    expect((await as('KAM').post('/api/v1/like-item/use', USE)).statusCode).toBe(400);
+    expect(await uses()).toBe(before);
+  });
+
+  describe("Engineering's note (engReview.edit on the quote)", () => {
+    let quote: { id: string; quote_number: string };
+    const engUse = (role: Role, qn = quote.quote_number) =>
+      as(role).post(`/api/v1/quotes/${qn}/eng-review/like-item-use`, {
+        ...USE,
+        itemId: ITEM_KEY,
+      });
+    beforeAll(async () => {
+      const [q] = await db.db.execute<{ id: string; quote_number: string }>(
+        sql`select id, quote_number from quote where status <> 'closed' order by quote_number limit 1`,
+      );
+      expect(q).toBeDefined();
+      quote = q!;
+      await db.db.execute(sql`update quote set assigned_engineer_id = null where id = ${quote.id}`);
     });
-    expect(res.statusCode, res.body).toBe(200);
-    expect(await lastUse()).toMatchObject({ entity: 'quote', entityId: q!.id, quoteId: q!.id });
-    const missing = await as('EngLead').post('/api/v1/like-item/use', {
-      quoteNumber: 'CCQ-2099-99999',
-      field: 'eng_like_item_note',
-      value: 'x',
-      source: 'pricing_history',
-      section: 'search',
+
+    it.each(ROLES)('%s', async (role) => {
+      const before = await uses();
+      const res = await engUse(role);
+      if (role === 'EngLead') {
+        expect(res.statusCode, res.body).toBe(200);
+        const row = await lastUse();
+        expect(row).toMatchObject({ entity: 'quote', entityId: quote.id, quoteId: quote.id });
+        expect(row.after).toMatchObject({
+          likeItemSuggestionUsed: { field: 'eng_like_item_note', itemId: ITEM_KEY },
+        });
+        expect(await uses()).toBe(before + 1);
+      } else if (role === 'Engineer') {
+        // Not assigned to this quote: the grant the Engineering save checks refuses it.
+        expect(res.statusCode, res.body).toBe(403);
+        expect(await uses()).toBe(before);
+      } else {
+        expect(res.statusCode, res.body).toBe(403);
+        expect(res.json()).toMatchObject({ permission: 'engReview.edit' });
+        expect(await uses()).toBe(before);
+      }
     });
-    expect(missing.statusCode).toBe(404);
+
+    it('the Engineer assigned to the quote may; an unknown quote is not found', async () => {
+      const me = (await as('Engineer').get('/api/v1/me')).json<{ user: { id: string } }>().user.id;
+      await db.db.execute(
+        sql`update quote set assigned_engineer_id = ${me} where id = ${quote.id}`,
+      );
+      try {
+        expect((await engUse('Engineer')).statusCode).toBe(200);
+      } finally {
+        await db.db.execute(
+          sql`update quote set assigned_engineer_id = null where id = ${quote.id}`,
+        );
+      }
+      expect((await engUse('EngLead', 'CCQ-2099-99999')).statusCode).toBe(404);
+    });
   });
 });
 
@@ -403,12 +529,7 @@ describe('the finder switched off changes nothing', () => {
       for (const res of [
         await as('KAM').get('/api/v1/like-item/search?q=zephyr'),
         await as('KAM').get(`/api/v1/like-item/suggestions?${ENTERED}`),
-        await as('KAM').post('/api/v1/like-item/use', {
-          field: 'like_item_ref',
-          value: 'SYNQ-1001',
-          source: 'pricing_history',
-          section: 'search',
-        }),
+        await as('KAM').post('/api/v1/like-item/use', { ...USE, draftId: NO_DRAFT }),
       ]) {
         expect(res.statusCode).toBe(409);
         expect(res.json()).toMatchObject({ code: 'like_item_finder_off' });

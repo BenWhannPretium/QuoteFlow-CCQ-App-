@@ -112,25 +112,32 @@ export type LikeItemSuggestionsResponse = z.infer<typeof LikeItemSuggestionsResp
 /** Where a used suggestion went: the intake item's like item, or Engineering's like-item note. */
 export const LIKE_ITEM_TARGET_FIELDS = ['like_item_ref', 'eng_like_item_note'] as const;
 
-/** POST /api/v1/like-item/use: record (audit) that a suggestion was used and where it came from. */
-export const LikeItemUseBody = z
-  .object({
-    draftId: z.uuid().optional(),
-    quoteNumber: z
-      .string()
-      .regex(/^CCQ-\d{4}-\d{5}$/)
-      .optional(),
-    itemId: z.uuid().nullable().optional(),
-    field: z.enum(LIKE_ITEM_TARGET_FIELDS),
-    value: z.string().trim().min(1).max(200),
-    source: LikeItemSourceKey,
-    section: z.enum(['search', 'suggested']),
-  })
-  .refine((b) => !(b.draftId && b.quoteNumber), {
-    message: 'Give a draft or a quote, not both',
-    path: ['quoteNumber'],
-  });
+export type LikeItemTargetField = (typeof LIKE_ITEM_TARGET_FIELDS)[number];
+
+export const LikeItemUseSection = z.enum(['search', 'suggested']);
+export type LikeItemUseSection = z.infer<typeof LikeItemUseSection>;
+
+/** What every "Use this item" audit carries: the item, what was copied, where it came from. */
+const likeItemUseFields = {
+  itemId: z.uuid().nullable().optional(),
+  value: z.string().trim().min(1).max(200),
+  source: LikeItemSourceKey,
+  section: LikeItemUseSection,
+};
+
+/**
+ * POST /api/v1/like-item/use (`quote.create`): record (audit) that a suggestion was copied into the
+ * intake item's like item, on the caller's own draft. `itemId` is the draft item's key.
+ */
+export const LikeItemUseBody = z.object({ draftId: z.uuid(), ...likeItemUseFields });
 export type LikeItemUseBody = z.infer<typeof LikeItemUseBody>;
+
+/**
+ * POST /api/v1/quotes/:quoteNumber/eng-review/like-item-use (`engReview.edit`): the same for
+ * Engineering's like-item note. `itemId` is the quote item.
+ */
+export const LikeItemEngUseBody = z.object(likeItemUseFields);
+export type LikeItemEngUseBody = z.infer<typeof LikeItemEngUseBody>;
 
 export const LikeItemUseResponse = z.object({ recorded: z.literal(true) });
 export type LikeItemUseResponse = z.infer<typeof LikeItemUseResponse>;
