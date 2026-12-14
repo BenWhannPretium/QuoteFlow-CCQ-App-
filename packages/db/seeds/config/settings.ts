@@ -119,6 +119,14 @@ import {
   OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
   FINAL_REVIEW_PRICE_CHECK_ENABLED_SEED,
   FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
+  LIKE_ITEM_FINDER_ENABLED_SEED,
+  LIKE_ITEM_FINDER_ENABLED_SETTING,
+  LIKE_ITEM_PRICING_HISTORY_KEYS_SEED,
+  LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING,
+  LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SEED,
+  LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING,
+  LIKE_ITEM_TOLERANCES_SEED,
+  LIKE_ITEM_TOLERANCES_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -860,6 +868,42 @@ export const FB63_SETTINGS: readonly { key: string; value: unknown; description:
   },
 ];
 
+/**
+ * FB-60 (N1210-23, also N1209-11 and N1209-01 to -04): the like-item finder. Provisional. Existing
+ * environments get them from the FB-60 migration.
+ */
+export const LIKE_ITEM_FINDER_ENABLED_DESCRIPTION =
+  'FB-60 (N1210-23): when on, a finder under the like item at intake and on the Engineering tab searches by item name, item number, description or mold number, and suggests items from what the KAM entered (same resin, same neck finish when known, sizes within like_item_tolerances). A suggestion never fills anything without a click and is audited when used. Off = no finder anywhere and the route answers 409. Seeded on because Ben asked for it; provisional until Bailey Schmitt confirms.';
+export const LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_DESCRIPTION =
+  'FB-60 (N1210-23): when on, the like-item finder also searches Salesforce products through the Salesforce reader. Seeded off: waits on the Salesforce owner and IT to approve a read of the product object and its field mapping (proposed in the FB-60 PR). Until that is approved the live reader answers "not enabled", so nothing queries the real org; only the fake (local dev and tests) has products.';
+export const LIKE_ITEM_TOLERANCES_DESCRIPTION =
+  'FB-60 (N1210-23): how close counts as close for a like-item suggestion, in percent of the value the KAM entered, per attribute (capacity, heightMm, widthOrDiameterMm, depthMm, gramWeightG). PLACEHOLDERS (5, 5, 5, 5, 10): waits on Bailey Schmitt and the engineering lead.';
+export const LIKE_ITEM_PRICING_HISTORY_KEYS_DESCRIPTION =
+  'FB-60 (N1210-23): which pricing-history export columns (as stored in pricing_history_record.fields) hold the neck finish, capacity, height, width or diameter, depth, gram weight and mold number, each a list of column names (the first non-empty one is used). Seeded empty because the export as CCQ knows it has none of these columns, so those attributes are unknown for history rows. Waits on Pricing.';
+
+export const FB60_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: LIKE_ITEM_FINDER_ENABLED_SETTING,
+    value: LIKE_ITEM_FINDER_ENABLED_SEED,
+    description: LIKE_ITEM_FINDER_ENABLED_DESCRIPTION,
+  },
+  {
+    key: LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING,
+    value: LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SEED,
+    description: LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_DESCRIPTION,
+  },
+  {
+    key: LIKE_ITEM_TOLERANCES_SETTING,
+    value: { ...LIKE_ITEM_TOLERANCES_SEED },
+    description: LIKE_ITEM_TOLERANCES_DESCRIPTION,
+  },
+  {
+    key: LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING,
+    value: structuredClone(LIKE_ITEM_PRICING_HISTORY_KEYS_SEED),
+    description: LIKE_ITEM_PRICING_HISTORY_KEYS_DESCRIPTION,
+  },
+];
+
 export const APP_SETTINGS: { key: string; value: unknown; description: string }[] = [
   {
     key: 'validity_days_default',
@@ -1450,6 +1494,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB62_SETTINGS,
   // ── FB-54 Part A (N1210-05): the Final Review price check. Provisional, OFF; migration 0080.
   ...FB54_SETTINGS,
+  // ── FB-60 (N1210-23): the like-item finder (on), its Salesforce search (OFF), tolerances, history keys.
+  ...FB60_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

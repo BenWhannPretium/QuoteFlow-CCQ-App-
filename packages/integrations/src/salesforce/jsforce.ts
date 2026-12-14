@@ -12,12 +12,14 @@ import {
 } from './mapper';
 import { clientCredentialsLogin, type ClientCredentialsConfig, type SfSession } from './oauth';
 import {
+  SalesforceProductSearchNotEnabledError,
   searchTerms,
   silentLogger,
   type SalesforceReader,
   type SearchOpportunitiesParams,
   type SfLogger,
   type SfOpportunityRecord,
+  type SfProduct,
 } from './reader';
 import { isInvalidSession, sfErrorCode, withRetry, type RetryOptions } from './retry';
 import {
@@ -281,6 +283,16 @@ export class JsforceSalesforceReader implements SalesforceReader {
     if (!soql) return [];
     const { items } = mapAll(await this.queryAll('getProductSpecs', soql), mapProductSpec);
     return items;
+  }
+
+  /**
+   * FB-60 (N1210-23): deliberately not written. No query is built and nothing is sent to the org: the
+   * product object and its fields await the Salesforce owner's and IT's approval (the mapping is a proposal
+   * in the FB-60 PR, not in fieldMap.ts). The finder calls it only while
+   * `like_item_salesforce_search_enabled` (seeded off) is on, and treats this error as "not available".
+   */
+  searchProducts(): Promise<SfProduct[]> {
+    return Promise.reject(new SalesforceProductSearchNotEnabledError());
   }
 
   /**

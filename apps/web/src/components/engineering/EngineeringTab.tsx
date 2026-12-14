@@ -47,6 +47,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useCurrentUser } from '@/auth';
 import { UploadFormats, acceptFor } from '@/components/attachments/UploadFormats';
 import { FieldHelpButton } from '@/components/FieldHelp';
+import { LikeItemFinder } from '@/components/like-item/LikeItemFinder';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
@@ -737,6 +738,8 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
   const review = eng.review;
   // FB-48 (N1209-03), with FB-46 merged: the KAM's like item for the item on screen, shown read-only
   // directly above Engineering's own "Like item reviewed" note.
+  // FB-60 (N1210-23): the item on screen, for the like-item finder (resin, container size).
+  const kamItem = itemId ? quote.items.find((i) => i.id === itemId) : quote.items[0];
   const kamLikeItem =
     (itemId ? quote.items.find((i) => i.id === itemId)?.likeItemRef : null) ??
     quote.intakeFacts.likeItemRef ??
@@ -1087,6 +1090,30 @@ function SolutionCard({ quote, itemId }: { quote: QuoteDetail; itemId?: string |
                   />
                 )}
               </Field>
+              {/* FB-60 (N1210-23): search and suggestions; "Use this item" adds the item to the note. */}
+              <LikeItemFinder
+                specs={{
+                  resin: kamItem?.resin ?? quote.resin,
+                  containerSize: kamItem?.containerSize ?? null,
+                  neckDiameter: quote.intakeFacts.neckDiameter,
+                  neckFinishType: quote.intakeFacts.neckFinishType,
+                  heightMm: quote.intakeFacts.heightMm,
+                  widthOrDiameterMm: quote.intakeFacts.widthOrDiameterMm,
+                  depthMm: quote.intakeFacts.depthMm,
+                  gramWeightG: quote.intakeFacts.gramWeightG,
+                }}
+                field="eng_like_item_note"
+                quoteNumber={quote.quoteNumber}
+                itemId={itemId ?? null}
+                onUse={(v) =>
+                  set('likeItemNote')(
+                    (form.likeItemNote.trim() ? `${form.likeItemNote.trim()}; ${v}` : v).slice(
+                      0,
+                      likeItemMax,
+                    ),
+                  )
+                }
+              />
             </div>
           </div>
           <FormErrors errors={errors.filter((e) => !e.path.match(/^\/\w+$/))} />

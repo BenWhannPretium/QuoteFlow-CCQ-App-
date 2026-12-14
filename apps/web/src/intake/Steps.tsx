@@ -45,6 +45,7 @@ import {
   useTermsTier,
 } from '@/components/intake/CommercialInputs';
 import { ConceptBadge } from '@/components/intake/ConceptBadge';
+import { LikeItemFinder } from '@/components/like-item/LikeItemFinder';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { useShowFieldDefinitions } from '@/help/context';
@@ -96,6 +97,8 @@ export interface StepProps {
   hasDrawing?: boolean;
   /** FB-24 (N17-03): a sample photo / render is attached (a concept's file rule). */
   hasRender?: boolean;
+  /** FB-60 (N1210-23): the draft, so a used like-item suggestion is audited against it. */
+  draftId?: string | null | undefined;
 }
 
 const fid = (field: string) => `intake-${field.replace(/[._]/g, '-')}`;
@@ -983,7 +986,7 @@ function NeckFields({ data, update, cfg, evaluation }: StepProps) {
  * description and the colour match form. The like item is always offered (it also answers "a like item
  * number, if available").
  */
-function ColorFields({ data, update, cfg, evaluation }: StepProps) {
+function ColorFields({ data, update, cfg, evaluation, draftId }: StepProps) {
   const describedBy = useDescribedBy();
   const sf = data.sfPrefill ?? {};
   // FB-32 (N19-04): "Salesforce says X, Use this", only with the setting on and only for an exact list
@@ -1142,6 +1145,15 @@ function ColorFields({ data, update, cfg, evaluation }: StepProps) {
           />
         </Field>
       </div>
+      {/* FB-60 (N1210-23): search and suggestions; "Use this item" fills the like item (still editable). */}
+      <LikeItemFinder
+        specs={data}
+        field="like_item_ref"
+        draftId={draftId}
+        // The open item's key (the item's view carries it; it becomes the quote item's id at submit).
+        itemId={(data as { key?: string }).key ?? null}
+        onUse={(v) => update({ likeItemRef: v.slice(0, 60) })}
+      />
       {/* FB-09: for "Other" the note is the required, customer-specified additive; otherwise it stays optional. */}
       {isCustom(cfg, 'additive', data.additive) ? (
         <ConditionalText
@@ -1992,6 +2004,7 @@ function ItemFields({
   evaluation,
   itemNo,
   itemCount,
+  draftId,
 }: StepProps & { itemNo: number; itemCount: number }) {
   const describedBy = useDescribedBy();
   // FB-19: the item's own name (the view is the request with the item's fields on top).
@@ -2170,7 +2183,13 @@ function ItemFields({
             {colorNote}
           </Notice>
         )}
-        <ColorFields data={data} update={update} cfg={cfg} evaluation={evaluation} />
+        <ColorFields
+          data={data}
+          update={update}
+          cfg={cfg}
+          evaluation={evaluation}
+          draftId={draftId}
+        />
         <DimensionFields data={data} update={update} cfg={cfg} evaluation={evaluation} />
       </Section>
 
@@ -2386,6 +2405,7 @@ export function ProductStep({
   evaluation,
   sfCloseDate,
   items,
+  draftId,
 }: StepProps & { items: ItemsProps }) {
   const describedBy = useDescribedBy();
   const invalidIssue = (field: string) =>
@@ -2632,6 +2652,7 @@ export function ProductStep({
           evaluation={evaluation}
           itemNo={items.selected + 1}
           itemCount={items.items.length}
+          draftId={draftId}
         />
       )}
       <ItemsPanel {...items} cfg={cfg} />

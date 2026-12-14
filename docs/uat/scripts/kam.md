@@ -499,6 +499,20 @@ Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional, waits on Bailey 
 | 223a | **Question for Notes:** may a re-quote with nothing changed skip the sales leader's qualify step (G1)? | Write the answer in Notes (it stays off until Ben Whann and Bailey Schmitt agree). | | |
 | 224 | **Question for Notes:** should an expired quote within a few days go straight to Pricing instead of Engineering? | Write the answer in Notes. | | |
 
+## FB-60: find a like item (2026-12-14)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-23; provisional, waits on Bailey Schmitt). The finder is on as seeded (`like_item_finder_enabled`). The Salesforce product search is **off** (`like_item_salesforce_search_enabled`) until IT and the Salesforce owner approve it, so on the test site the only source is the pricing-history export an Admin imported. If none has been imported the panel says so. Synthetic data only.
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 225 | On step 3 of a new intake, look under **Like item** (and the additives). | A **Find a like item** panel with the line "These are suggestions. You are still responsible for choosing the right item." If no pricing history has been imported: "No pricing history has been imported yet." Nothing is filled in until you click. | | |
+| 226 | Type one letter in **Search by item name, item number, description or mold number**, then a second. | Nothing is searched for one letter. From two letters, up to ten rows appear: item number, description, plant and request number. No customer, no price, no score or percentage. | | |
+| 227 | Type two words from an item's description (for example **boston round**), then an item number. | Every word must appear in the row. Rows that start with what you typed come first. A row with a different resin or neck is still listed, with the difference in words ("different resin (PET)", "neck 28-400 vs 24-410"). | | |
+| 228 | Leave the neck, height, width and gram weight empty and read **Suggested from what you entered**. | "Enter the neck finish, the height and width or diameter and the gram weight to get suggestions." No suggestion is guessed. | | |
+| 229 | Enter the resin, neck, height, width (or diameter) and gram weight. | Suggestions have the same resin and, when both are known, the same neck; each row says what matched and what differed. Until Pricing names the export's size columns the pricing history gives none, and the panel says "No suggestions yet: the pricing history does not record sizes, and the Salesforce product search is not switched on. Use the search above." | | |
+| 230 | Click **Use this item** on a row. | The item number is copied into **Like item**; you can still change it. An Admin can see in the audit log that a suggestion was used, and from which source. | | |
+| 230a | **Question for Notes:** what is "close" for each size and the gram weight? Should a missing size stop you submitting, or only stop the suggestions? | Write the answer in Notes. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

@@ -175,4 +175,6 @@ export const PUBLIC_SETTING_KEYS = [
   'intake_resin_blend_max_rows',
   // FB-63 (N1210-26; provisional): the glossary, readable by every signed-in role at /help/glossary.
   'glossary_terms',
+  // FB-60 (N1210-23; provisional, on): whether the intake and the Engineering tab show the like-item finder.
+  'like_item_finder_enabled',
 ] as const;

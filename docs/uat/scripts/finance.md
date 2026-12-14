@@ -93,4 +93,10 @@ Added 2026-12-14. Only while an Admin has turned on `final_review_price_check_en
 |---|---|---|---|---|
 | 21 | Open a quote whose Quoting tab and Final Review show **Floor and target price** to the pricer and the approver. | You see no **Floor and target price** block, no floor, target or offer price, and no warning about the floor. | | |
 
+## Part G: No like-item finder for Finance (FB-60, 2026-12-14)
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 22 | Open a quote's **Engineering** tab (if you can see it). | No **Find a like item** panel: it lists item numbers and plants from the pricing history, which Finance does not read. | | |
+
 **Sign-off:** Tester ______________________ Date __________

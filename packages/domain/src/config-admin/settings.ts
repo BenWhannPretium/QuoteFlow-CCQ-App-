@@ -80,6 +80,14 @@ import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
 import {
+  LIKE_ITEM_FINDER_ENABLED_SETTING,
+  LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING,
+  LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING,
+  LIKE_ITEM_TOLERANCES_SETTING,
+  parseLikeItemPricingHistoryKeys,
+  parseLikeItemTolerances,
+} from '../like-item/settings';
+import {
   FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
   parseCostingColumnFirstChoiceAfterG3,
   parseFinalReviewPriceCheckEnabled,
@@ -1289,6 +1297,35 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     "Show Pricing's floor and target (read from the costing workbook) beside the offer letter's price on the Quoting tab and Final Review, and warn at Final Review when the price is below the floor",
     'boolean',
     notNull(FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING, parseFinalReviewPriceCheckEnabled),
+  ),
+  // FB-60 (N1210-23; provisional): the like-item finder at intake and on the Engineering tab.
+  spec(
+    LIKE_ITEM_FINDER_ENABLED_SETTING,
+    'intake',
+    'Show the like-item finder (search and suggestions) under the like item at intake and on the Engineering tab (off = no finder anywhere)',
+    'boolean',
+    z_(LIKE_ITEM_FINDER_ENABLED_SETTING, z.boolean()),
+  ),
+  spec(
+    LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING,
+    'intake',
+    'Also search Salesforce products in the like-item finder (needs the Salesforce owner and IT to approve the product read; the live search is not built yet)',
+    'boolean',
+    z_(LIKE_ITEM_SALESFORCE_SEARCH_ENABLED_SETTING, z.boolean()),
+  ),
+  spec(
+    LIKE_ITEM_TOLERANCES_SETTING,
+    'intake',
+    'Like-item suggestions: how close counts as close, in percent of the entered value (capacity, heightMm, widthOrDiameterMm, depthMm, gramWeightG). Placeholders',
+    'json',
+    notNull(LIKE_ITEM_TOLERANCES_SETTING, parseLikeItemTolerances),
+  ),
+  spec(
+    LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING,
+    'intake',
+    'Like-item finder: the pricing-history export columns that hold the neck finish, capacity, sizes, gram weight and mold number (empty = not in the export)',
+    'json',
+    notNull(LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING, parseLikeItemPricingHistoryKeys),
   ),
 ];
 

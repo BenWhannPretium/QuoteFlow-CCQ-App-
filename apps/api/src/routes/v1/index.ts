@@ -16,6 +16,7 @@ import { finalReviewRoutes } from './final-review';
 import { gateRoutes } from './gates';
 import { healthRoutes } from './health';
 import { intakeRoutes } from './intake';
+import { likeItemRoutes } from './like-item';
 import { meRoutes } from './me';
 import { modelSummaryRoutes } from './model-summaries';
 import { notificationRoutes } from './notifications';
@@ -44,6 +45,7 @@ import { FieldFlagService } from '../../services/field-flags';
 import type { FinalReviewService } from '../../services/final-review';
 import type { GateService } from '../../services/gateService';
 import type { IntakeService } from '../../services/intake';
+import type { LikeItemService } from '../../services/like-item';
 import { ModelSummaryService } from '../../services/model-summary';
 import type { NotificationService } from '../../services/notificationService';
 import { costingReadKeepsOfferLetter, type OfferLetterService } from '../../services/offer-letter';
@@ -88,6 +90,8 @@ export interface V1Options {
   localSigner: LocalLinkSigner;
   /** FB-29: the Salesforce write-back (Admin → Integrations). */
   sfWritebackService: SfWritebackService;
+  /** FB-60 (N1210-23): the like-item finder. */
+  likeItemService: LikeItemService;
 }
 
 /**
@@ -126,6 +130,7 @@ export const v1Routes: FastifyPluginAsync<V1Options> = async (
     fileStore,
     localSigner,
     sfWritebackService,
+    likeItemService,
   },
 ) => {
   // Pass only our options: forwarding `opts` would re-apply the parent's `prefix`.
@@ -179,4 +184,6 @@ export const v1Routes: FastifyPluginAsync<V1Options> = async (
   await app.register(fieldFlagRoutes, {
     service: new FieldFlagService(deps.now ? { now: deps.now } : {}),
   });
+  // FB-60 (N1210-23; provisional, on): the like-item finder at intake and on the Engineering tab.
+  await app.register(likeItemRoutes, { service: likeItemService });
 };

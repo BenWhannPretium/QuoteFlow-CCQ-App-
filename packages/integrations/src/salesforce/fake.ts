@@ -12,7 +12,10 @@ import {
   searchTerms,
   type SalesforceReader,
   type SearchOpportunitiesParams,
+  type SearchProductsParams,
   type SfOpportunityRecord,
+  type SfProduct,
+  type SfRange,
 } from './reader';
 
 type Raw = Record<string, unknown>;
@@ -28,6 +31,8 @@ export interface SfFixture {
   accounts: Raw[];
   productSpecs: Raw[];
   deleted: { id: string; deletedDate: string }[];
+  /** FB-60: synthetic products for the like-item finder's product search (`fixtures/products.json`). */
+  products?: SfProduct[];
 }
 
 const PAGE_SIZE = 2_000;
@@ -73,8 +78,11 @@ export class FakeSalesforceReader implements SalesforceReader {
   private readonly accounts = new Map<string, Raw>();
   private readonly specs: Raw[];
   private readonly deleted: { id: string; deletedDate: string }[];
+  private readonly products: SfProduct[];
   /** Calls per method, so tests can assert the cache or the snapshot-first search. */
   readonly calls: Record<string, number> = {};
+  /** FB-60: the criteria of the last product search (a copy), so tests can see what was asked. */
+  lastProductSearch: SearchProductsParams | null = null;
   /** When set, every call rejects with it (to test failure handling). */
   failWith: Error | null = null;
 
@@ -86,6 +94,7 @@ export class FakeSalesforceReader implements SalesforceReader {
     for (const a of fixture.accounts) this.accounts.set(String(a.Id), a);
     this.specs = [...fixture.productSpecs];
     this.deleted = [...fixture.deleted];
+    this.products = (fixture.products ?? []).map((p) => ({ ...p }));
   }
 
   private enter(method: string) {
@@ -191,6 +200,56 @@ export class FakeSalesforceReader implements SalesforceReader {
     return this.specs
       .map((raw) => mapProductSpec(raw))
       .filter((s): s is SfProductSpec => s !== null && s.opportunityId === opportunityId);
+  }
+
+  /**
+   * FB-60: the like-item finder's product search over the synthetic products. Every criterion given must
+   * match (the words in item number, name or mold number; the resin as a word; the neck; each range), item
+   * number order, at most `limit`. The ranking is the finder's (`packages/domain/src/like-item`).
+   */
+  async searchProducts(p: SearchProductsParams): Promise<SfProduct[]> {
+    await this.enter('searchProducts');
+    this.lastProductSearch = { ...p };
+    const terms = (p.q ?? '')
+      .toLowerCase()
+      .split(/[\s,;]+/)
+      .filter(Boolean);
+    const words = (s: string | null) =>
+      (s ?? '')
+        .toUpperCase()
+        .split(/[^A-Z0-9]+/)
+        .filter(Boolean);
+    const resin = words(p.resin ?? '').join('');
+    // As the domain's normalizeNeckFinish: "28 mm / 400" is "28-400".
+    const neckOf = (s: string | null | undefined) =>
+      (s ?? '')
+        .toUpperCase()
+        .replace(/MM\b/g, ' ')
+        .replace(/[\s/_]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    const neck = neckOf(p.neckFinish);
+    const inRange = (v: number | null, r: SfRange | undefined) =>
+      !r ||
+      (v !== null && (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
+    return this.products
+      .filter((x) => {
+        const text = [x.itemNumber, x.name, x.moldNumber].map((v) => (v ?? '').toLowerCase());
+        if (!terms.every((t) => text.some((f) => f.includes(t)))) return false;
+        if (resin && !words(x.resin).includes(resin) && words(x.resin).join('') !== resin) {
+          return false;
+        }
+        // A product with no neck recorded is kept: unknown is not different.
+        if (neck && x.neckFinish && neckOf(x.neckFinish) !== neck) return false;
+        return (
+          inRange(x.heightMm, p.heightMm) &&
+          inRange(x.widthMm ?? x.diameterMm, p.widthOrDiameterMm) &&
+          inRange(x.netWeightG, p.gramWeightG)
+        );
+      })
+      .sort((a, b) => a.itemNumber.localeCompare(b.itemNumber))
+      .slice(0, p.limit)
+      .map((x) => ({ ...x }));
   }
 
   // ── Test helpers: simulate changes made in Salesforce ─────────────────────────────────────────

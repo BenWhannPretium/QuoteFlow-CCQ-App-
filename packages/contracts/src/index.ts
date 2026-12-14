@@ -21,6 +21,7 @@ export * from './final-review';
 export * from './health';
 export * from './intake';
 export * from './lead-review';
+export * from './like-item';
 export * from './notifications';
 export * from './outcome';
 export * from './overrides';

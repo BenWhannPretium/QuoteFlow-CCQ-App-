@@ -33,6 +33,72 @@ export interface SalesforceReader {
 
   /** Rows of the custom Opportunity Product Specification object for one opportunity. */
   getProductSpecs(opportunityId: string): Promise<SfProductSpec[]>;
+
+  /**
+   * FB-60 (N1210-23): products for the like-item finder. Read-only. Only the fake implements it: the live
+   * reader throws `SalesforceProductSearchNotEnabledError` until the Salesforce owner and IT approve a read
+   * of the product object and its field mapping (proposed in the FB-60 PR, not in fieldMap.ts), and the
+   * finder calls it only while `like_item_salesforce_search_enabled` (seeded off) is on.
+   */
+  searchProducts(params: SearchProductsParams): Promise<SfProduct[]>;
+}
+
+/** A numeric range, both ends inclusive; either end may be open. */
+export interface SfRange {
+  min?: number | undefined;
+  max?: number | undefined;
+}
+
+/** FB-60: what a product search may filter on. Every criterion given must match. */
+export interface SearchProductsParams {
+  /** Every word must be in the item number, name or mold number (case-insensitive). */
+  q?: string | undefined;
+  /** The resin, compared as a word of the product's resin. */
+  resin?: string | undefined;
+  /**
+   * "28-400", compared normalised ("28 mm / 400" is "28-400"). A product with no neck finish recorded is
+   * kept: an unknown neck is not a different one. The like-item suggestions pass no neck (FB-60).
+   */
+  neckFinish?: string | undefined;
+  heightMm?: SfRange | undefined;
+  /** The product's width, else its diameter. */
+  widthOrDiameterMm?: SfRange | undefined;
+  gramWeightG?: SfRange | undefined;
+  limit: number;
+}
+
+/**
+ * FB-60: a Pretium product as the like-item finder reads it (the Salesforce product search's fields:
+ * item number, mold number, capacity, neck finish, resin, net weight, sizes, pieces per box, plant).
+ * Sizes in mm, weight in g; any of them may be missing.
+ */
+export interface SfProduct {
+  id: string;
+  itemNumber: string;
+  name: string | null;
+  moldNumber: string | null;
+  /** As written ("16 oz"). */
+  capacity: string | null;
+  neckFinish: string | null;
+  resin: string | null;
+  netWeightG: number | null;
+  diameterMm: number | null;
+  heightMm: number | null;
+  widthMm: number | null;
+  depthMm: number | null;
+  piecesPerBox: number | null;
+  plant: string | null;
+}
+
+/** FB-60: the live product search is not written until the read is approved (and nothing may query the real org). */
+export class SalesforceProductSearchNotEnabledError extends Error {
+  override name = 'SalesforceProductSearchNotEnabledError';
+  readonly code = 'SF_PRODUCT_SEARCH_NOT_ENABLED';
+  constructor() {
+    super(
+      'The Salesforce product search is not enabled: the product object and its field mapping await approval',
+    );
+  }
 }
 
 export interface SearchOpportunitiesParams {
