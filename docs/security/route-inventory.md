@@ -5,7 +5,7 @@
 > `routeMatrix.test.ts` fails if this file is stale, and `test/permissions/matrix.int.test.ts` sends
 > every route below as every role (allowed: not 401/403; denied: 403 problem+json) and anonymously (401).
 
-160 routes: 3 public, 6 for any signed-in role, 151 gated by a matrix permission.
+162 routes: 3 public, 6 for any signed-in role, 153 gated by a matrix permission.
 
 Qualified grants (own, assigned, fields, stages) pass the route gate; the service then checks the
 quote with `assertCan`, and Postgres RLS enforces the data scope as the second layer.
@@ -160,6 +160,8 @@ that needs sign-in answers it 403 `agent_not_allowed`; public routes answer it a
 | PUT | `/api/v1/quotes/:quoteNumber/terms/capital` | `terms.finalize` | Approver (FINAL_REVIEW) |  |  |
 | PUT | `/api/v1/quotes/:quoteNumber/terms/engineering` | `terms.engineering.edit` | EngLead, Engineer (assigned) |  |  |
 | POST | `/api/v1/quotes/:quoteNumber/terms/exception/decision` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
+| GET | `/api/v1/quotes/:quoteNumber/time-budget` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
+| POST | `/api/v1/quotes/:quoteNumber/time-notes` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/quotes/:quoteNumber/timeline` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/quotes/board` | `quote.read` | KAM, SalesLeader, EngLead, Engineer, Pricing, PricingLead, Approver, Leadership, Admin, Finance, ProductionScheduler, PostAward (COMMIT_HANDOFF, AWARDED), NpiLead (COMMIT_HANDOFF, AWARDED), CsrLead (COMMIT_HANDOFF, AWARDED), Csr (COMMIT_HANDOFF, AWARDED), ProductEngineer (COMMIT_HANDOFF, AWARDED) |  |  |
 | GET | `/api/v1/quotes/drafts` | `quote.create` | KAM, SalesLeader, Admin |  |  |
