@@ -78,7 +78,8 @@ export const STALLED_REMINDER_HOUR_SEED = 6;
 export const STALLED_REMINDER_DAYS_MAX = 120;
 export const STALLED_REMINDER_MAX_MAX = 20;
 
-const wholeNumber = (key: string, value: unknown, min: number, max: number): number => {
+/** A whole-number setting in [min, max], or INVALID_CONFIG naming the key (FB-47; reused by FB-57). */
+export const wholeNumber = (key: string, value: unknown, min: number, max: number): number => {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
     throw new DomainError('INVALID_CONFIG', `${key} must be a whole number from ${min} to ${max}`);
   }
@@ -150,7 +151,8 @@ export interface StalledReminderSettingsInput {
   hourCentral?: unknown;
 }
 
-const orSeed = <T>(parse: (v: unknown) => T, value: unknown, seed: T): T => {
+/** The parsed setting, or its seed when it is missing or malformed (FB-47; reused by FB-57). */
+export const orSeed = <T>(parse: (v: unknown) => T, value: unknown, seed: T): T => {
   if (value === undefined || value === null) return seed;
   try {
     return parse(value);

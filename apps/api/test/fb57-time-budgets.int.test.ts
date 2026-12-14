@@ -7,7 +7,7 @@ import {
   type IntakeDraftData,
 } from '@ccq/contracts';
 import type { DbClient } from '@ccq/db';
-import type { Role } from '@ccq/domain';
+import { ROLES, type Role } from '@ccq/domain';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -358,12 +358,12 @@ describe('FB-57 time budgets', () => {
   });
 
   it('"I need more time" is refused to anyone whose move it is not', async () => {
-    for (const role of ['KAM', 'Pricing', 'PricingLead', 'SalesLeader', 'Admin'] as const) {
+    // Every role but the engineer (the move) and the engineering lead (a lead of the stage); every role
+    // with its allowed outcome is the last-but-one test below.
+    for (const role of ROLES.filter((r) => r !== 'Engineer' && r !== 'EngLead')) {
       const res = await askMoreTime(eng, role, { reasonCode: 'WORKLOAD' });
-      expect(res.statusCode, `${role}: ${res.body}`).toBe(403);
+      expect([403, 404], `${role}: ${res.statusCode} ${res.body}`).toContain(res.statusCode);
     }
-    // Finance reads the quote but never has the move in Engineering.
-    expect((await askMoreTime(eng, 'Finance', { reasonCode: 'WORKLOAD' })).statusCode).toBe(403);
     // No date or budget: nothing to ask more time against.
     expect((await askMoreTime(noDate, 'Engineer', { reasonCode: 'WORKLOAD' })).statusCode).toBe(
       409,
@@ -380,6 +380,8 @@ describe('FB-57 time budgets', () => {
     await bad({ reasonCode: 'OTHER' }, '/note');
     await bad({ reasonCode: 'OTHER', note: 'x'.repeat(301) }, '/note');
     await bad({ reasonCode: 'WORKLOAD', newDate: '2026-12-01' }, '/newDate');
+    // An impossible day is the documented 422, not the date column's refusal.
+    await bad({ reasonCode: 'WORKLOAD', newDate: '2027-02-31' }, '/newDate');
     expect(await count(sql`select count(*)::text as n from quote_time_note`)).toBe(0);
   });
 
@@ -407,17 +409,17 @@ describe('FB-57 time budgets', () => {
     expect(after).toEqual(before);
     expect(after.quote_needed_by).toBe(NEEDED_BY);
     expect(after.stage_key).toBe('ENG_REVIEW');
-    // The KAM sees it on the quote and is told in-app.
+    // The KAM sees it on the quote and is told in-app only (quote.time_note): no email row is queued.
     expect((await budgetOf(eng)).notes[0]?.text).toBe(
       'Engineering & Capacity asked for more time: Waiting on another team.',
     );
     const kamId = (await userIdOf('KAM')).id;
-    const told = (await notices(eng, 'quote.progress')).filter(
-      (n) => n.channel === 'in_app' && n.payload.timeNoteId,
-    );
+    const told = await notices(eng, 'quote.time_note');
+    expect(told.filter((n) => n.channel === 'email')).toEqual([]);
     expect(told).toEqual([
       expect.objectContaining({
         userId: kamId,
+        channel: 'in_app',
         title: `${eng}: Engineering & Capacity asked for more time: Waiting on another team.`,
         body: '"Waiting on the mold shop for a cavity count" Your needed-by date is unchanged. They expect to finish by Dec 18, 2026.',
       }),
@@ -472,6 +474,39 @@ describe('FB-57 time budgets', () => {
     expect((await notices(eng)).length).toBe(before + 1);
   });
 
+  it('"I need more time": every role, allowed only to the move (engineer, then the scheduler) and the lead', async () => {
+    const qn = await submitted();
+    ok(await decide(qn, 'G1', 'SalesLeader', { outcomeKey: 'advance' }));
+    ok(await as('EngLead').post(`/api/v1/quotes/${qn}/assignment`, { engineerId }), 200);
+    const check = async (allowed: ReadonlySet<Role>) => {
+      for (const role of ROLES) {
+        const view = await as(role).get(`/api/v1/quotes/${qn}/time-budget`);
+        if (view.statusCode === 200) {
+          expect(TimeBudgetResponse.parse(view.json()).canAskForMoreTime, role).toBe(
+            allowed.has(role),
+          );
+        }
+        const res = await askMoreTime(qn, role, { reasonCode: 'WORKLOAD' });
+        if (allowed.has(role)) expect(res.statusCode, `${role}: ${res.body}`).toBe(201);
+        else expect([403, 404], `${role}: ${res.statusCode} ${res.body}`).toContain(res.statusCode);
+      }
+    };
+    // The engineer has the move; EngLead is the stage's lead (`stageLeadRoles`); no scheduler is assigned,
+    // so the ProductionScheduler is not reached (FB-47's recipients) and is refused.
+    await check(new Set<Role>(['Engineer', 'EngLead']));
+    // A scheduler assigned to the capacity part has a move too (FB-16, FB-47's recipients).
+    const schedulerId = (await userIdOf('ProductionScheduler')).id;
+    ok(
+      await as('EngLead').post(`/api/v1/quotes/${qn}/assignment`, { engineerId, schedulerId }),
+      200,
+    );
+    await check(new Set<Role>(['Engineer', 'EngLead', 'ProductionScheduler']));
+    expect(
+      await count(sql`select count(*)::text as n from quote_time_note t
+        join quote q on q.id = t.quote_id where q.quote_number = ${qn}`),
+    ).toBe(5);
+  });
+
   it('switched off again: nothing more is written, the line goes, the notes stay', async () => {
     await setSetting('time_budget_enabled', false);
     const before = await everyRow();
@@ -481,6 +516,9 @@ describe('FB-57 time budgets', () => {
     expect(await budgetOf(eng)).toMatchObject({ enabled: false, line: null, notes: [] });
     expect((await askMoreTime(eng, 'Engineer', { reasonCode: 'WORKLOAD' })).statusCode).toBe(409);
     expect(await everyRow()).toBe(before);
-    expect(await count(sql`select count(*)::text as n from quote_time_note`)).toBe(2);
+    expect(
+      await count(sql`select count(*)::text as n from quote_time_note t
+        join quote q on q.id = t.quote_id where q.quote_number = ${eng}`),
+    ).toBe(2);
   });
 });

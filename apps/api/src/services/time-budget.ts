@@ -29,6 +29,7 @@ import {
   TIME_BUDGET_REPEAT_DAYS_SETTING,
   TIME_EXTENSION_REASON_LIST,
   TIME_NOTE_MAX,
+  TIME_NOTE_TYPE,
   budgetStages,
   can,
   canActParty,
@@ -69,7 +70,7 @@ import { recordAudit, type AuditMeta } from '../plugins/audit';
  * Reading needs `quote.read` (and the quote, as every quote read). "I need more time" needs `quote.read`
  * on the route and, on the quote, the move: the person FB-47's stalled-item reminder would reach, or a
  * lead of the stage (`mayAskForMoreTime`). It records a `quote_time_note`, audits it, tells the KAM in-app
- * (`quote.progress`, as the quote's other news) and pauses the time-budget notice for the stage. It never
+ * only (`quote.time_note`, never emailed by default) and pauses the time-budget notice for the stage. It never
  * changes the needed-by date and never moves the quote. With the switch off the read is `enabled: false`
  * and the write is refused (409).
  */
@@ -346,7 +347,7 @@ export class TimeBudgetService {
         },
         at: now,
       });
-      // The KAM is told, in their quote's news (quote.progress), unless they asked themselves.
+      // The KAM is told in-app (quote.time_note), unless they asked themselves.
       if (ctx.state.kamUserId !== actor.userId) {
         const text = moreTimeText({
           quoteNumber: ctx.quote.quoteNumber,
@@ -358,12 +359,12 @@ export class TimeBudgetService {
         await createNotifications(tx, [
           {
             userId: ctx.state.kamUserId,
-            type: 'quote.progress',
+            type: TIME_NOTE_TYPE,
             quoteId: ctx.quote.id,
             title: text.title,
             body: text.body,
             payload: { stageKey, timeNoteId: row.id },
-            dedupeKey: `quote.progress:time-note:${row.id}`,
+            dedupeKey: `${TIME_NOTE_TYPE}:${row.id}`,
             at: now,
           },
         ]);

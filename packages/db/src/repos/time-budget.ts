@@ -96,9 +96,10 @@ export async function listStaysForQuotes(
 }
 
 /**
- * The most recent `window` closed stays of each of `stageKeys`, over every quote the caller can read (the
- * job reads them in system context; the quote page in the reader's own, so the average is over the quotes
- * they can see; both fall back to the baseline until there are enough).
+ * The most recent `window` closed stays of each of `stageKeys`, over every quote the caller can read. Both
+ * callers read them in system context (the daily job, and the quote page's service through its
+ * `database`), so the averages are over every quote and the line on a quote and the notice agree; only
+ * counts and days per stage leave this read. Both fall back to the baseline until there are enough.
  */
 export async function listRecentClosedStays(
   db: DbOrTx,

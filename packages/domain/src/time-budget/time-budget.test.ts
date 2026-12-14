@@ -417,5 +417,12 @@ describe('FB-57 I need more time', () => {
     expect(timeNoteDateError('2026-12-14', MON)).toBeNull();
     expect(timeNoteDateError('2026-12-13', MON)).toBe('The date cannot be in the past.');
     expect(timeNoteDateError('12/20/2026', MON)).toBe('Give the date as YYYY-MM-DD.');
+    // The pattern alone takes an impossible day; the date column would refuse it.
+    for (const bad of ['2027-02-31', '2027-02-29', '2026-12-32', '2026-13-01']) {
+      expect(timeNoteDateError(bad, MON), bad).toBe(
+        'That is not a real calendar date. Pick the date again.',
+      );
+    }
+    expect(timeNoteDateError('2028-02-29', MON)).toBeNull();
   });
 });

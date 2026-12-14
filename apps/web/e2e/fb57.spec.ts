@@ -12,6 +12,7 @@ import { writeSetting } from './settings';
 
 const LAPTOP = { width: 1366, height: 768 };
 const PHONE = { width: 390, height: 844 };
+const NARROW = { width: 320, height: 640 };
 const THEMES = ['light', 'dark'] as const;
 
 async function open(browser: Browser, persona: string, theme: 'light' | 'dark'): Promise<Page> {
@@ -51,7 +52,7 @@ test('switched on, the quote shows its time budget and the person with the move 
   await writeSetting(request, 'time_budget_enabled', true, 'FB-57 e2e');
 
   for (const theme of THEMES) {
-    for (const size of [LAPTOP, PHONE]) {
+    for (const size of [LAPTOP, PHONE, NARROW]) {
       const page = await open(browser, 'sales-leader', theme);
       await page.setViewportSize(size);
       await page.goto(`/quotes/${qn}`);
@@ -60,6 +61,13 @@ test('switched on, the quote shows its time budget and the person with the move 
       await expect(line.getByRole('button', { name: 'I need more time' })).toBeVisible();
       expect(await sideways(page), `sideways ${theme} ${size.width}`).toBeLessThanOrEqual(0);
       expect(await seriousViolations(page), `axe ${theme} ${size.width}`).toEqual([]);
+      if (size === NARROW) {
+        // 320 px: the line wraps and the dialog fits, with no sideways scroll.
+        await line.getByRole('button', { name: 'I need more time' }).click();
+        await expect(page.getByRole('dialog', { name: 'I need more time' })).toBeVisible();
+        expect(await sideways(page), `sideways dialog ${theme} 320`).toBeLessThanOrEqual(0);
+        await page.keyboard.press('Escape');
+      }
       if (theme === 'dark' && size === PHONE) {
         await line.getByRole('button', { name: 'I need more time' }).click();
         const dialog = page.getByRole('dialog', { name: 'I need more time' });
@@ -84,10 +92,11 @@ test('switched on, the quote shows its time budget and the person with the move 
   await kam.context().close();
   const res = await request.get('/api/v1/notifications?limit=50', { headers: as('kam') });
   const body = (await res.json()) as { items: { title: string; type: string }[] };
+  // In-app only (quote.time_note): the bell has it.
   expect(
     body.items.some(
       (n) =>
-        n.type === 'quote.progress' && n.title.startsWith(`${qn}: `) && /more time/.test(n.title),
+        n.type === 'quote.time_note' && n.title.startsWith(`${qn}: `) && /more time/.test(n.title),
     ),
   ).toBe(true);
 });

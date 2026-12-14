@@ -1,6 +1,7 @@
 import { businessDaysBetween } from '../engineering/queue';
 import { DomainError } from '../errors';
 import { proposalCalendarDate } from '../final-review/release';
+import { orSeed, wholeNumber } from '../notifications/stalled';
 import type { HoldInterval, QuoteStatus, StageHistoryEntry } from '../types/quote';
 import type { Role } from '../types/roles';
 import { computeTimeInStage } from '../workflow/time-in-stage';
@@ -27,6 +28,8 @@ import { computeTimeInStage } from '../workflow/time-in-stage';
  */
 
 export const TIME_BUDGET_OVER_TYPE = 'quote.time_budget_over';
+/** The KAM's in-app notice that someone asked for more time (never emailed by default). */
+export const TIME_NOTE_TYPE = 'quote.time_note';
 
 // ── Settings ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -74,13 +77,6 @@ export const TIME_EXTENSION_REASON_LIST = 'time_extension_reason';
 export const TIME_BUDGET_HISTORY_WINDOW = 200;
 /** A stage's average never weighs less than half a day, so a stage usually done the same day still gets a share. */
 export const TIME_BUDGET_MIN_AVERAGE_DAYS = 0.5;
-
-const wholeNumber = (key: string, value: unknown, min: number, max: number): number => {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-    throw new DomainError('INVALID_CONFIG', `${key} must be a whole number from ${min} to ${max}`);
-  }
-  return value;
-};
 
 /** `time_budget_enabled`: only `true` switches budgets on. */
 export function parseTimeBudgetEnabled(value: unknown): boolean {
@@ -154,15 +150,6 @@ export interface TimeBudgetSettingsInput {
   repeatDays?: unknown;
   max?: unknown;
 }
-
-const orSeed = <T>(parse: (v: unknown) => T, value: unknown, seed: T): T => {
-  if (value === undefined || value === null) return seed;
-  try {
-    return parse(value);
-  } catch {
-    return seed;
-  }
-};
 
 /**
  * The settings as the app runs on them. Anything but `true` leaves budgets off (a missing or malformed
@@ -635,8 +622,11 @@ export function moreTimeText(input: {
 
 /** Checks the optional "expect to finish by" date: `YYYY-MM-DD`, today (US Central) or later. */
 export function timeNoteDateError(newDate: string, now: Date): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate) || Number.isNaN(Date.parse(`${newDate}T12:00:00Z`))) {
-    return 'Give the date as YYYY-MM-DD.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return 'Give the date as YYYY-MM-DD.';
+  // A round trip: the pattern alone takes 2026-02-31, which the date column refuses.
+  const day = new Date(`${newDate}T12:00:00Z`);
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== newDate) {
+    return 'That is not a real calendar date. Pick the date again.';
   }
   if (newDate < proposalCalendarDate(now)) return 'The date cannot be in the past.';
   return null;
