@@ -227,6 +227,17 @@ Bailey Schmitt (Dec 10): the markup on customer-funded tooling belongs to Pricin
 | 86 | Approver | Open the quote in Final Review → **Engineering cost estimate**. | The same price and the same source label as on the Quoting tab. | | |
 | 87 | Finance | Open the quote as Finance. | No markup, no customer tooling price, no price approval record (as before). | | |
 
+
+## FB-54 Part A: your floor and target, read from the costing workbook (2026-12-14)
+
+Dec 10 Final Review walkthrough (N1210-05): the price you approve is treated as a floor, with a recommended target above it. QuoteFlow still holds no price: it reads both from the costing workbook. **Inert until** you name the floor and target cells (question for the pricing lead: which cells, and is today's "Target Price" row the floor?), an Admin adds them to the costing map, and an Admin turns on `final_review_price_check_enabled` (seeded off, provisional).
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 88 | Analyst | With the setting off, open a quote in Quoting. | Exactly as before: no **Floor and target price** block. | | |
+| 89 | Analyst | (Setting on, map updated.) Upload a costing workbook with a floor and target for each column, choose each item's column, and read **Floor and target price** on the Quoting tab. | Per item: **Floor**, **Target** and **Price the offer letter will use** (the workbook's price for the item's column), per 1,000 pieces, with the workbook's version and upload date. An item priced below its floor says **Below the floor**, with the advice to update the workbook. Nothing here can be typed. | | |
+| 90 | Finance | Open the same quote. | No floor, target or offer price anywhere. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

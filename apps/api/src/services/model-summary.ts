@@ -366,7 +366,11 @@ export async function modelSummariesView(
     ? await costingColumnsView(db, quoteId, viewer, current, byAttachment)
     : null;
   // FB-54 Part A: the floor and target check (null while switched off, or with no floor in the workbook).
-  const check = await priceCheckFor(db, quoteId, { current, byAttachment });
+  // Commercial: only for a viewer who reads the figures (never Finance, FB-42).
+  const check =
+    viewer && can(viewer.actor, 'quote.read.commercialFields', viewer.state)
+      ? await priceCheckFor(db, quoteId, { current, byAttachment })
+      : null;
   return {
     visible: true,
     hiddenText: null,

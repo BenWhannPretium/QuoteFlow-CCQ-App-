@@ -271,7 +271,17 @@ export interface ErfVariant {
   cost?: Cached;
   /** Row 22, the annual volume. Default 1,000,000. */
   volume?: number;
+  /**
+   * FB-54: a made-up floor and target per 1,000 in rows 44 and 45 (`ERF_SYNTHETIC_FLOOR_ROW`). The real
+   * workbook's floor and target cells are not known yet: these rows exist only in the synthetic workbook.
+   */
+  floorPer1000?: number;
+  targetPer1000?: number;
 }
+
+/** FB-54: the synthetic workbook's floor and target rows (made up; not the real workbook's). */
+export const ERF_SYNTHETIC_FLOOR_ROW = 44;
+export const ERF_SYNTHETIC_TARGET_ROW = 45;
 
 /** FB-40: made-up row-4 labels for the fifteen columns B to P (a size and a finish, never a real part). */
 export const ERF_SYNTHETIC_LABELS = Array.from(
@@ -337,6 +347,12 @@ export async function buildErfCostingWorkbook(
     if (typeof price === 'number') s.getCell(`${col}16`).value = price;
     else put(s, `${col}16`, price);
     s.getCell(`${col}22`).value = volume;
+    if (v.floorPer1000 !== undefined) {
+      s.getCell(`${col}${ERF_SYNTHETIC_FLOOR_ROW}`).value = v.floorPer1000;
+    }
+    if (v.targetPer1000 !== undefined) {
+      s.getCell(`${col}${ERF_SYNTHETIC_TARGET_ROW}`).value = v.targetPer1000;
+    }
     put(
       s,
       `${col}15`,

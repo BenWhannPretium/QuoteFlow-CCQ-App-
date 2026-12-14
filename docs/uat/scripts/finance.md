@@ -85,4 +85,12 @@ Added 2026-12-04 (Dec 4 QuoteFlow Sync). Use a quote where the pricer has just a
 | 19 | Click the bell and open "<quote> needs a payback model". Then open the email's **Open Quoting** link. | Both open the **Quoting** tab at **2. Payback**, scrolled to it, with the keyboard focus on **Upload the payback model** (press Enter to pick the file). | | |
 | 20 | From **Pipeline**, open the same quote. | It opens at **2. Payback** with the focus on **Upload the payback model**: it is your only task on the quote. Once you have uploaded it, the quote opens at the top again. | | |
 
+## Part F: No floor or target price (FB-54, N1210-05)
+
+Added 2026-12-14. Only while an Admin has turned on `final_review_price_check_enabled` (seeded off).
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 21 | Open a quote whose Quoting tab and Final Review show **Floor and target price** to the pricer and the approver. | You see no **Floor and target price** block, no floor, target or offer price, and no warning about the floor. | | |
+
 **Sign-off:** Tester ______________________ Date __________

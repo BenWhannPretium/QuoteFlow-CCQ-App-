@@ -49,7 +49,7 @@ const field = (
 });
 
 /** One variant column's offer price, floor and target. */
-const variant = (col: string, price: number | null, floor: number | null, target?: number) => [
+const variant = (col: string, price: number | null, floor?: number | null, target?: number) => [
   field('offer_piece_price', price, { variantCol: col, variantLabel: `Size ${col}` }),
   ...(floor === undefined
     ? []
@@ -295,7 +295,7 @@ describe('FB-54 · priceCheck', () => {
       attachmentId: '00000000-0000-7000-8000-000000000001',
       version: 1,
       fileName: 'costing.xlsx',
-      uploadedAt: new Date(),
+      uploadedAt: new Date('2026-12-14T15:00:00Z'),
       uploadedByName: null,
       status: 'complete' as const,
       reasonText: null,
