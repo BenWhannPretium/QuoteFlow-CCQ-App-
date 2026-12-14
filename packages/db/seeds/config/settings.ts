@@ -117,6 +117,8 @@ import {
   INTAKE_PRICE_BASIS_DEFAULT_SETTING,
   OFFER_FLEXIBLE_PACKAGING_TEXT_SEED,
   OFFER_FLEXIBLE_PACKAGING_TEXT_SETTING,
+  FINAL_REVIEW_PRICE_CHECK_ENABLED_SEED,
+  FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
 } from '@ccq/domain';
 
 import { upsertConfig } from './_upsert';
@@ -725,6 +727,17 @@ export const FB62_SETTINGS: readonly { key: string; value: unknown; description:
     key: REQUOTE_UNCHANGED_SKIP_G1_SETTING,
     value: REQUOTE_UNCHANGED_SKIP_G1_SEED,
     description: REQUOTE_UNCHANGED_SKIP_G1_DESCRIPTION,
+  },
+];
+
+/** FB-54 Part A (N1210-05): migration 0080 inserts the same description. */
+export const FINAL_REVIEW_PRICE_CHECK_ENABLED_DESCRIPTION =
+  "FB-54 (N1210-05): when on, the Quoting tab and Final Review show, per item, Pricing's floor and recommended target price read from the costing workbook (the costing map's floor_price and recommended_target_price cells) beside the price the offer letter will print, and Final Review warns (PRICE_BELOW_FLOOR, never a block) when that price is below the floor. QuoteFlow holds no price: every figure is read from the workbook. The seeded costing map names no floor or target cell, so the check shows nothing until Pricing names the cells and an Admin adds them to the map. Off = every screen and warning as before FB-54. Seeded off: provisional, waits on Bailey Schmitt and the pricing lead.";
+export const FB54_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  {
+    key: FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
+    value: FINAL_REVIEW_PRICE_CHECK_ENABLED_SEED,
+    description: FINAL_REVIEW_PRICE_CHECK_ENABLED_DESCRIPTION,
   },
 ];
 
@@ -1435,6 +1448,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   // ── FB-56 (N1210-17, N1210-18): email modes (empty) and the offer-sent prompt (OFF). Bundle E migration.
   ...FB56_SETTINGS,
   ...FB62_SETTINGS,
+  // ── FB-54 Part A (N1210-05): the Final Review price check. Provisional, OFF; migration 0080.
+  ...FB54_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>

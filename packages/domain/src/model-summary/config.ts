@@ -54,6 +54,24 @@ export type OfferFieldKey = (typeof OFFER_FIELD_KEYS)[number];
 export const isOfferFieldKey = (key: string): key is OfferFieldKey =>
   (OFFER_FIELD_KEYS as readonly string[]).includes(key);
 
+/**
+ * FB-54 (N1210-05): the keys the Final Review price check reads from a costing map: Pricing's **floor**
+ * and its recommended **target**, per 1,000 pieces or per piece. Optional: the seeded map names neither
+ * (the costing workbook seen so far has no floor cell, and whether its "Target Price" row is the floor is
+ * Pricing's question), so they stay unmapped until Pricing names the cells and an Admin adds them, as a
+ * variant field (one per costing column) or a field per item. `target_price` is FB-14's name for row 16
+ * (the offer letter's price), so the target here has its own key.
+ */
+export const PRICE_CHECK_FIELD_KEYS = ['floor_price', 'recommended_target_price'] as const;
+export type PriceCheckFieldKey = (typeof PRICE_CHECK_FIELD_KEYS)[number];
+export const isPriceCheckFieldKey = (key: string): key is PriceCheckFieldKey =>
+  (PRICE_CHECK_FIELD_KEYS as readonly string[]).includes(key);
+
+/** The units a map field may be read in: a price (offer piece price, floor, target) or a charge. */
+function allowedUnits(key: string): readonly string[] {
+  return key === 'offer_piece_price' || isPriceCheckFieldKey(key) ? OFFER_PRICE_UNITS : ['usd'];
+}
+
 /** The most items a map may name (FB-19's `quote_items_max` is lower; this is a sanity bound). */
 export const MODEL_SUMMARY_MAX_ITEM_NO = 50;
 
@@ -250,10 +268,10 @@ export const modelSummaryTemplateSchema = z
     warnings: modelSummaryWarningsSchema,
   })
   .superRefine((t, ctx) => {
-    // FB-40: the offer letter's keys follow the same rules in a variant field.
+    // FB-40: the offer letter's keys follow the same rules in a variant field (FB-54: and the price check's).
     (t.variants?.fields ?? []).forEach((f, i) => {
-      if (!isOfferFieldKey(f.key)) return;
-      const units: readonly string[] = f.key === 'offer_piece_price' ? OFFER_PRICE_UNITS : ['usd'];
+      if (!isOfferFieldKey(f.key) && !isPriceCheckFieldKey(f.key)) return;
+      const units = allowedUnits(f.key);
       if (t.kind !== 'cost_model' || f.type !== 'number' || !units.includes(f.unit)) {
         ctx.addIssue({
           code: 'custom',
@@ -274,7 +292,7 @@ export const modelSummaryTemplateSchema = z
       });
     }
     t.fields.forEach((f, i) => {
-      if (!isOfferFieldKey(f.key)) return;
+      if (!isOfferFieldKey(f.key) && !isPriceCheckFieldKey(f.key)) return;
       if (t.kind !== 'cost_model') {
         ctx.addIssue({
           code: 'custom',
@@ -282,8 +300,9 @@ export const modelSummaryTemplateSchema = z
           path: ['fields', i, 'key'],
         });
       }
-      // The piece price says what it is per; a mold or change-parts charge is a lump sum in USD.
-      const units: readonly string[] = f.key === 'offer_piece_price' ? OFFER_PRICE_UNITS : ['usd'];
+      // A price (FB-54: floor and target too) says what it is per; a mold or change-parts charge is a lump
+      // sum in USD.
+      const units = allowedUnits(f.key);
       if (f.type !== 'number' || !units.includes(f.unit)) {
         ctx.addIssue({
           code: 'custom',

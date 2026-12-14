@@ -27,6 +27,8 @@ export const FINAL_REVIEW_WARNING_CODES = [
   'NO_COST_MODEL_ON_FILE',
   'BELOW_PLATFORM_MINIMUM',
   'VOLUME_PLACEHOLDER',
+  // FB-54 (N1210-05): the offer letter's price is below Pricing's floor (only while the price check is on).
+  'PRICE_BELOW_FLOOR',
 ] as const;
 export type FinalReviewWarningCode = (typeof FINAL_REVIEW_WARNING_CODES)[number];
 
@@ -96,6 +98,33 @@ export interface ReviewWarningInput {
   capacityEvidenceRows: number;
   /** The approver tier this quote falls in (when `g4_tier_rules` is on) and whether the viewer meets it. */
   requirement: { tierLabel: string; satisfied: boolean } | null;
+  /**
+   * FB-54 (N1210-05): the items whose offer letter price is below Pricing's floor (`priceCheck`), and how
+   * many items the quote has. Omitted or empty: no warning (the check is off, or nothing is below the floor;
+   * also for a reader who cannot see the figures).
+   */
+  priceBelowFloor?: { itemNos: readonly number[]; itemCount: number };
+}
+
+/**
+ * FB-54 (N1210-05): the `PRICE_BELOW_FLOOR` message, or null when no item is below the floor. Advisory: a
+ * price below the floor never blocks the decision (Part A); the way down is a send-back to Pricing.
+ */
+export function priceBelowFloorMessage(
+  itemNos: readonly number[],
+  itemCount: number,
+): string | null {
+  if (itemNos.length === 0) return null;
+  const advice = 'Send it back to Pricing, or ask Pricing to update the workbook.';
+  if (itemCount <= 1) {
+    return `The price in the costing workbook is below Pricing's floor. ${advice}`;
+  }
+  const names = itemNos.map((n) => `Item ${n}`);
+  const list =
+    names.length === 1
+      ? names[0]!
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
+  return `For ${list}, the price in the costing workbook is below Pricing's floor. ${advice}`;
 }
 
 export function reviewWarnings(input: ReviewWarningInput): ReviewWarning[] {
@@ -148,6 +177,10 @@ export function reviewWarnings(input: ReviewWarningInput): ReviewWarning[] {
   for (const w of input.quoting) {
     out.push({ code: w.code, severity: 'risk', message: w.message });
   }
+  const belowFloor = input.priceBelowFloor
+    ? priceBelowFloorMessage(input.priceBelowFloor.itemNos, input.priceBelowFloor.itemCount)
+    : null;
+  if (belowFloor) out.push({ code: 'PRICE_BELOW_FLOOR', severity: 'risk', message: belowFloor });
   for (const w of input.qualification) {
     out.push({ code: w.code, severity: 'info', message: w.message });
   }

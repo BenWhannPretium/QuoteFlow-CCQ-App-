@@ -18,6 +18,12 @@ export const COMMERCIAL_FIELDS = {
     // (CLAUDE.md rule 2).
     'returnable_dunnage_cost_usd',
     'tooling_markup_pct',
+    // FB-54 (N1210-05): Pricing's floor and target and the offer letter's price, read from the costing
+    // workbook for the Final Review price check (`price_check`, caught by the `price` prefix, holds them).
+    // Stripped for Finance only (FB-42).
+    'floor_price',
+    'recommended_target_price',
+    'offer_price_per1000',
   ],
   /** Any key starting with one of these (price_approved_by, priceRange, margin_pct, …). */
   keyPrefixes: ['price', 'margin'],

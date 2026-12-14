@@ -136,6 +136,52 @@ export const CostingColumnsView = z.object({
 });
 export type CostingColumnsView = z.infer<typeof CostingColumnsView>;
 
+/**
+ * FB-54 Part A (N1210-05): a floor or target price read from the costing workbook, per 1,000 pieces (four
+ * decimals). ok | absent ("Not in the workbook") | invalid (an Excel error, text, zero or negative: `why`).
+ */
+export const PriceFigureView = z.object({
+  state: z.enum(['ok', 'absent', 'invalid']),
+  per1000: z.string().nullable(),
+  why: z.string().nullable(),
+});
+export type PriceFigureView = z.infer<typeof PriceFigureView>;
+
+/** FB-54: one item's floor, target and the price the offer letter will print, all from the workbook. */
+export const PriceCheckItemView = z.object({
+  itemNo: z.number().int(),
+  /** The KAM's short name for the item. */
+  label: z.string().nullable(),
+  /** The costing column the item is priced from, and its label; null without variant columns or a choice. */
+  col: z.string().nullable(),
+  colLabel: z.string().nullable(),
+  /** The item still needs a costing column: nothing can be compared yet. */
+  columnMissing: z.boolean(),
+  floorPrice: PriceFigureView,
+  recommendedTargetPrice: PriceFigureView,
+  /** The piece price per 1,000 the offer letter will print; null when it could print none. */
+  offerPricePer1000: z.string().nullable(),
+  belowFloor: z.boolean(),
+});
+export type PriceCheckItemView = z.infer<typeof PriceCheckItemView>;
+
+/**
+ * FB-54: the price check block (Quoting tab and Final Review). Null while `final_review_price_check_enabled`
+ * is off, the figures are hidden, or the costing workbook gave no floor. Commercial (Finance never reads it:
+ * the route needs `quote.read.commercialFields`, and `price_check` is in the sensitivity registry).
+ */
+export const PriceCheckView = z.object({
+  /** The costing workbook it was read from. */
+  attachmentId: z.uuid(),
+  version: z.number().int(),
+  fileName: z.string(),
+  uploadedAt: z.string(),
+  items: z.array(PriceCheckItemView),
+  /** The PRICE_BELOW_FLOOR message (advisory), or null when no item is below the floor. */
+  warning: z.string().nullable(),
+});
+export type PriceCheckView = z.infer<typeof PriceCheckView>;
+
 export const ModelSummaryListResponse = z.object({
   /** app_setting.model_summary_visible: false hides the figures (the files still show). */
   visible: z.boolean(),
@@ -147,6 +193,8 @@ export const ModelSummaryListResponse = z.object({
    * null otherwise (and when the figures are hidden).
    */
   costingColumns: CostingColumnsView.nullable().default(null),
+  /** FB-54 Part A: the floor and target check; null while switched off (see `PriceCheckView`). */
+  priceCheck: PriceCheckView.nullable().default(null),
 });
 export type ModelSummaryListResponse = z.infer<typeof ModelSummaryListResponse>;
 

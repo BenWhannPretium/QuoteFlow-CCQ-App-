@@ -80,7 +80,9 @@ import { sfOpportunityRecordTypesSchema } from '../intake/sf-record-types';
 import { shipToSourcesSchema } from '../intake/ship-to';
 import { ENG_LEAD_NOTIFY_WHEN } from '../lead-review/parts';
 import {
+  FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
   parseCostingColumnFirstChoiceAfterG3,
+  parseFinalReviewPriceCheckEnabled,
   parseModelSummaryLimits,
   parseModelSummaryTemplates,
   parseModelSummaryVisible,
@@ -1279,6 +1281,14 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Let a "nothing has changed" re-quote skip G1 Qualify and go straight to Engineering (off = the sales leader qualifies it)',
     'boolean',
     notNull(REQUOTE_UNCHANGED_SKIP_G1_SETTING, parseRequoteUnchangedSkipG1),
+  ),
+  // FB-54 (N1210-05, provisional, seeded off): the Final Review price check (floor, target, offer price).
+  spec(
+    FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
+    'pricing',
+    "Show Pricing's floor and target (read from the costing workbook) beside the offer letter's price on the Quoting tab and Final Review, and warn at Final Review when the price is below the floor",
+    'boolean',
+    notNull(FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING, parseFinalReviewPriceCheckEnabled),
   ),
 ];
 

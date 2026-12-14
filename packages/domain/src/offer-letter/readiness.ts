@@ -249,9 +249,7 @@ function findField(
  * FB-40: each item's costing column, when the summary reads the piece price per variant column; null
  * when it does not (the map's per-item fields price the items, as before FB-40).
  */
-export function offerItemColumns(
-  facts: Pick<OfferFacts, 'items' | 'costing'>,
-): ItemColumn[] | null {
+export function offerItemColumns(facts: OfferPriceFacts): ItemColumn[] | null {
   const fields = facts.costing?.fields ?? [];
   if (!fields.some((f) => f.variantCol && f.key === 'offer_piece_price')) return null;
   const variants = costingVariants(
@@ -265,6 +263,15 @@ export function offerItemColumns(
     })),
   );
   return resolveCostingColumns(facts.items, variants, facts.costing?.choices ?? []);
+}
+
+/**
+ * FB-54 (N1210-05): the least an item's piece price needs: the items and the costing summary's fields and
+ * column choices (the Final Review price check reads it without the rest of the letter's facts).
+ */
+export interface OfferPriceFacts {
+  items: readonly { itemNo: number }[];
+  costing: Pick<OfferCostingFacts, 'fields' | 'choices'> | null;
 }
 
 /** `undefined` = no variant pricing (the map's own fields); null = the item's column is not chosen. */
@@ -357,6 +364,30 @@ export function offerItemPrices(
       moldCharge: workbook ?? engineering,
       moldChargeSource: workbook ? 'workbook' : engineering ? 'engineering' : null,
       changePartsCharge: value(readRow(fields, 'changeParts', item.itemNo, n)),
+    };
+  });
+}
+
+/**
+ * FB-54 (N1210-05): each item's piece price per 1,000 exactly as the letter prints it (`offerItemPrices`
+ * reads it the same way), and the costing column it came from (null without variant columns, or while the
+ * item's column is not chosen). Null price = none the letter could print.
+ */
+export function offerPiecePrices(
+  facts: OfferPriceFacts,
+): { itemNo: number; col: string | null; piecePricePer1000: string | null }[] {
+  const fields = facts.costing?.fields ?? [];
+  const n = facts.items.length;
+  const columns = offerItemColumns(facts);
+  return facts.items.map((item) => {
+    const col: ItemCol = columns
+      ? (columns.find((c) => c.itemNo === item.itemNo)?.col ?? null)
+      : undefined;
+    const read = readRow(fields, 'piecePrice', item.itemNo, n, col);
+    return {
+      itemNo: item.itemNo,
+      col: col ?? null,
+      piecePricePer1000: read.kind === 'value' ? read.value : null,
     };
   });
 }
