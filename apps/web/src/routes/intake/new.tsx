@@ -708,6 +708,7 @@ function Wizard({
     sfCloseDate: draft.sfCloseDate,
     hasDrawing,
     hasRender,
+    draftId: draft.id,
   };
   // FB-24 (N18-01): after Add or Duplicate, keyboard focus moves to the new item's first field (its name)
   // once the item's fields have rendered (focusIntakeField retries for a moment).

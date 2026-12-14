@@ -19,6 +19,7 @@ export * from './help';
 export * from './final-review';
 export * from './intake';
 export * from './lead-review';
+export * from './like-item';
 export * from './locks';
 export * from './model-summary';
 export * from './next-step';

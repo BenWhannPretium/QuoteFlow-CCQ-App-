@@ -211,6 +211,9 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
         'POST /api/v1/quotes/:quoteNumber/comments',
         'POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions',
         'POST /api/v1/quotes/:quoteNumber/terms/exception/decision',
+        // FB-60 (N1210-23): records that a like-item suggestion was used, an audit row only (the field is
+        // saved by the intake or Engineering save, which checks its own grant).
+        'POST /api/v1/like-item/use',
         ...own.map((o) => o.route),
       ].sort(),
     );

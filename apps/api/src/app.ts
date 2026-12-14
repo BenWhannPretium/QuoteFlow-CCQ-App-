@@ -85,6 +85,7 @@ import { EngineeringService } from './services/engineering';
 import { FinalReviewService } from './services/final-review';
 import { GateService, type NotificationHook } from './services/gateService';
 import { IntakeService } from './services/intake';
+import { LikeItemService } from './services/like-item';
 import { NotificationService } from './services/notificationService';
 import { OfferLetterService } from './services/offer-letter';
 import { OutcomeService } from './services/outcome';
@@ -796,6 +797,12 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
     fileStore,
     localSigner,
     sfWritebackService,
+    // FB-60 (N1210-23): the like-item finder (Salesforce products only through the reader; fake until approved).
+    likeItemService: new LikeItemService({
+      salesforce,
+      log: app.log.child({ component: 'like-item' }),
+      now: deps.now,
+    }),
   });
 
   // MCP-07: the hosted MCP route (Claude's custom connector), under Entra sign-in only: in AUTH_MODE=dev the

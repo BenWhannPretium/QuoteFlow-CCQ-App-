@@ -69,6 +69,10 @@ import {
   PricingContext,
   PricingHistoryImportResponse,
   PricingHistorySearchResponse,
+  LikeItemSearchResponse,
+  LikeItemSuggestionsResponse,
+  LikeItemUseResponse,
+  type LikeItemUseBody,
   PricingHistoryStatusResponse,
   type PricingHistorySearchQuery,
   QuotingDetail,
@@ -478,6 +482,13 @@ export const api = {
     getJson(`/api/v1/pricing/history${queryString({ ...q })}`, PricingHistorySearchResponse),
   pricingHistoryStatus: () =>
     getJson('/api/v1/admin/pricing-history', PricingHistoryStatusResponse),
+  // FB-60 (N1210-23): the like-item finder (every role but Finance; 409 while switched off).
+  likeItemSearch: (q: Record<string, string | number | undefined | null>) =>
+    getJson(`/api/v1/like-item/search${queryString(q)}`, LikeItemSearchResponse),
+  likeItemSuggestions: (q: Record<string, string | number | undefined | null>) =>
+    getJson(`/api/v1/like-item/suggestions${queryString(q)}`, LikeItemSuggestionsResponse),
+  likeItemUse: (body: LikeItemUseBody) =>
+    getJson('/api/v1/like-item/use', LikeItemUseResponse, { method: 'POST', body }),
 
   // B-12 Final Review: the approvals queue and the one-page review summary (decisions: decideGate, G4)
   finalReviewQueue: (q: FinalReviewQueueParams = {}) =>

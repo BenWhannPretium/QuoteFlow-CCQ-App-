@@ -245,6 +245,26 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-60 (Dec 10 feedback): the like-item finder with the Salesforce product search switched on (the
+      // fake reader). A global app setting, so it runs after every other project and switches it off again.
+      name: 'fb60-settings',
+      testMatch: ['fb60.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+        'fb52-55',
+        'fb58-63-settings',
+        'fb56-settings',
+        'fb54-settings',
+      ],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       dependencies: ['legal-stage-setup'],
       testMatch: [

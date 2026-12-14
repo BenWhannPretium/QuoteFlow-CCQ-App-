@@ -376,6 +376,15 @@ Added for the Dec 10 QuoteFlow sessions (N1210-25; provisional). A KAM has re-qu
 | 190 | Engineer | On another such re-quote, change one value (for example the cavitation) and reload. | The banner says "changed since the earlier quote". The confirm, as engineer, submits your part to the lead as usual. | | |
 | 191 | Lead | **Questions for Notes:** which engineering fields are safe to copy, and which must always be re-entered? | Write the answer in Notes. | | |
 
+## Part O: FB-60 find a like item on the Engineering tab (2026-12-14)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-23; provisional). The finder is on as seeded; the Salesforce product search is off until IT and the Salesforce owner approve it.
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 192 | Engineer | On a quote in Engineering, in **Solution**, look under **Like item reviewed**. | The same **Find a like item** panel as at intake, with "These are suggestions. You are still responsible for choosing the right item." Suggestions use the KAM's resin, neck, sizes and gram weight. | | |
+| 193 | Engineer | Search, then click **Use this item** on a row. | The item number is added to **Like item reviewed** (after anything already there, separated by "; "), within its length limit. Save the solution as usual; the audit shows the suggestion was used and from which source. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

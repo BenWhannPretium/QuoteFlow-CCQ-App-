@@ -193,3 +193,83 @@ export async function countPricingHistory(
   for (const r of rows) out[r.kind as PricingHistoryKindKey] = r.n;
   return out;
 }
+
+// ── FB-60 (N1210-23): the like-item finder ───────────────────────────────────────────────────────────
+
+const escapeLike = (text: string) => text.trim().replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
+/**
+ * What the like-item finder reads of a history row: the item, never the customer or a figure. `fields`
+ * (the export row) only when the caller maps export columns to sizes (`like_item_pricing_history_keys`).
+ */
+export interface PricingHistoryItemRow {
+  id: string;
+  kind: string;
+  requestNumber: string;
+  itemNumber: string | null;
+  productDescription: string | null;
+  resin: string | null;
+  plantCode: string | null;
+  plantName: string | null;
+  submittedOn: string | null;
+  fields: unknown;
+}
+
+const itemColumns = (withFields: boolean) => ({
+  id: t.id,
+  kind: t.kind,
+  requestNumber: t.requestNumber,
+  itemNumber: t.itemNumber,
+  productDescription: t.productDescription,
+  resin: t.resin,
+  plantCode: t.plantCode,
+  plantName: t.plantName,
+  submittedOn: t.submittedOn,
+  fields: withFields ? t.fields : sql<unknown>`null`,
+});
+
+/**
+ * The finder's name search: rows where every word is in the item number or the product description
+ * (`ILIKE`, no extension), those starting with the whole typed text first, then the newest. The caller
+ * ranks and de-duplicates (`rankLikeItemSearch`); `limit` bounds the read.
+ */
+export function searchPricingHistoryItems(
+  db: DbOrTx,
+  p: { terms: string[]; whole: string; limit: number; withFields: boolean },
+): Promise<PricingHistoryItemRow[]> {
+  if (p.terms.length === 0) return Promise.resolve([]);
+  const prefix = `${escapeLike(p.whole)}%`;
+  return db
+    .select(itemColumns(p.withFields))
+    .from(t)
+    .where(
+      and(
+        ...p.terms.map((term) =>
+          or(ilike(t.itemNumber, like(term)), ilike(t.productDescription, like(term))),
+        ),
+      ),
+    )
+    .orderBy(
+      sql`(${t.itemNumber} ilike ${prefix} or ${t.productDescription} ilike ${prefix}) desc`,
+      sql`${t.submittedOn} desc nulls last`,
+      desc(t.requestId),
+    )
+    .limit(p.limit);
+}
+
+/**
+ * The finder's suggestion candidates: rows whose resin contains this text (`ILIKE`), newest first. The
+ * caller checks the resin as a whole word and compares the sizes (`suggestLikeItems`).
+ */
+export function listPricingHistoryForResin(
+  db: DbOrTx,
+  p: { resin: string; limit: number; withFields: boolean },
+): Promise<PricingHistoryItemRow[]> {
+  if (!p.resin.trim()) return Promise.resolve([]);
+  return db
+    .select(itemColumns(p.withFields))
+    .from(t)
+    .where(ilike(t.resin, like(p.resin)))
+    .orderBy(sql`${t.submittedOn} desc nulls last`, desc(t.requestId))
+    .limit(p.limit);
+}

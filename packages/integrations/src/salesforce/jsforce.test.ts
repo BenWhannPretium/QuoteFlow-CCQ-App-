@@ -12,7 +12,7 @@ import {
 } from './jsforce';
 import { jwtAssertion, jwtLogin } from './jwt';
 import { SfAuthError, clientCredentialsLogin } from './oauth';
-import type { SfLogger } from './reader';
+import { SalesforceProductSearchNotEnabledError, type SfLogger } from './reader';
 import { isRetryable, sfErrorCode, withRetry, withTimeout } from './retry';
 
 type Raw = Record<string, unknown>;
@@ -81,6 +81,18 @@ function recordingLogger() {
 }
 
 describe('JsforceSalesforceReader', () => {
+  // FB-60 (N1210-23): the live product search is not written; it never connects, describes or queries.
+  it('refuses the product search as not enabled and sends nothing to the org', async () => {
+    const { api, soql } = stubApi({});
+    const connect = vi.fn(() => Promise.resolve(api));
+    const reader = new JsforceSalesforceReader(connect, { retry: noSleep });
+    await expect(reader.searchProducts()).rejects.toBeInstanceOf(
+      SalesforceProductSearchNotEnabledError,
+    );
+    expect(connect).not.toHaveBeenCalled();
+    expect(soql).toEqual([]);
+  });
+
   it('follows queryMore until done', async () => {
     const { api } = stubApi({ pages: [[opp(1), opp(2)], [opp(3)], [opp(4)]] });
     const reader = new JsforceSalesforceReader(() => Promise.resolve(api), { retry: noSleep });

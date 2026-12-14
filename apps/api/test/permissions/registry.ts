@@ -929,4 +929,30 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     permission: 'engReview.edit',
     sampleBody: { costLines: true, packOut: true, capacity: true },
   },
+  // FB-60 (N1210-23): the like-item finder, the pricing-history routes' floor (quote.read.commercialFields:
+  // every role but Finance). The finder is seeded on, so allowed roles get 200 on the search and the
+  // suggestions; "Use this item" with no draft or quote records its audit row (200).
+  {
+    method: 'GET',
+    route: '/api/v1/like-item/search',
+    url: '/api/v1/like-item/search?q=boston&resin=HDPE',
+    permission: 'quote.read.commercialFields',
+  },
+  {
+    method: 'GET',
+    route: '/api/v1/like-item/suggestions',
+    url: '/api/v1/like-item/suggestions?resin=HDPE&neckDiameter=28&neckFinishType=400&heightMm=180&widthOrDiameterMm=70&gramWeightG=28',
+    permission: 'quote.read.commercialFields',
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/like-item/use',
+    permission: 'quote.read.commercialFields',
+    sampleBody: {
+      field: 'like_item_ref',
+      value: 'SYN-HDBO16-001',
+      source: 'salesforce',
+      section: 'suggested',
+    },
+  },
 ];
