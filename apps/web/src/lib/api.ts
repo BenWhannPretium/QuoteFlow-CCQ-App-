@@ -148,6 +148,8 @@ import {
   SfWritebackRow,
   SfWritebackSummary,
   type SfWritebackSwitchBody,
+  TimeBudgetResponse,
+  type RequestMoreTimeBody,
 } from '@ccq/contracts';
 import { z } from 'zod';
 
@@ -563,6 +565,12 @@ export const api = {
     getJson(`${quotePath(quoteNumber)}/field-flags/${id}`, FieldFlagsResponse, {
       method: 'DELETE',
     }),
+
+  // FB-57 (N1210-19; provisional, switched off): the time budget line and "I need more time".
+  timeBudget: (quoteNumber: string) =>
+    getJson(`${quotePath(quoteNumber)}/time-budget`, TimeBudgetResponse),
+  askForMoreTime: (quoteNumber: string, body: RequestMoreTimeBody) =>
+    getJson(`${quotePath(quoteNumber)}/time-notes`, TimeBudgetResponse, { method: 'POST', body }),
 
   // B-26 commercial: the capital-likely flag, the terms check and Legal review, escalations
   setCapitalFlag: (quoteNumber: string, body: CapitalFlagBody) =>
