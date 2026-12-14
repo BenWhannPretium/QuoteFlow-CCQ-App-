@@ -22,6 +22,11 @@ import { testConfig } from '../src/test-utils';
 
 /** A hold's review date must not be in the past (this suite runs on the real clock). */
 const REVIEW_DATE = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+/**
+ * "Quote needed by" must be after today (US Central) for every submit, and the test clock only moves
+ * forward (`tick`, a few dozen hours over the whole run), so it is set well ahead of the real clock.
+ */
+const QUOTE_NEEDED_BY = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * FB-05 (F-079, F-034), through the API on a real Postgres:
@@ -196,7 +201,7 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     packagingType: 'BULK',
     estAnnualVolume: 750_000,
     estAnnualRevenue: 150_000,
-    quoteNeededBy: '2026-12-15',
+    quoteNeededBy: QUOTE_NEEDED_BY,
     productNeededBy: '2027-03-01',
     containerSize: '16 oz',
     standardDescription: '16 oz Bottle, HDPE',
