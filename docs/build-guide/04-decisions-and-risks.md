@@ -65,7 +65,7 @@ IDs `D-xx` match the CCQ Operating Model decision register where one exists. `D-
 | **D-FB4** | Fabric workspace, capacity and security: which workspace and F-SKU capacity, who owns the mirrored item (a service principal, not a person), who may read commercial columns in Fabric, acceptable latency | D&A workspace per env; owner = D&A service principal; commercial columns only to the `SG-CCQ-*` commercial groups (§3.3); latency target 15 min | Brennan Paul | MF | Oct 30 | Workspace limited to D&A + CCQ Admin; no downstream readers until decided |
 | **D-FB5** | Is a running prod mirror part of the Nov 13 MVP bar? | Yes, if the workspace, capacity and VNet data gateway are ready by Nov 4; otherwise it starts in hypercare week 1. No data is lost by waiting: the mirror's first sync copies everything | Darren + Brennan Paul | MF | Nov 2 | Test mirror proven at MVP; prod mirror in hypercare week 1 |
 | **D-30** | In-flight legacy ERFs at cutover: the export has 3,395 ERFs still "open" (810 from FY25–26). Re-enter the live ones as CCQ quotes, close them in the old app, or both? | Treat every legacy record as history; Sales re-enters live deals as CCQ quotes from a cutover list | Bailey + Sales leadership + Pricing | — | Before the old app is switched off | Imported as history only; nothing becomes a CCQ quote automatically |
-| **D-MCP** | AI assistants over MCP ([`11-mcp-agents-plan.md`](11-mcp-agents-plan.md)): (a) which assistant first, Claude or Copilot / Cowork; (b) may that assistant see QuoteFlow data on test, which runs on production Salesforce data (D-23), and later prod; (c) does Phase 0 run now or stay P2 | (a) whichever the pilot KAMs and engineers hold seats for; (b) ask IT + D&A with the plan's "Data and safety" section; (c) a time-boxed Phase 0 between UAT fixes, synthetic data only. **Decided so far:** **(a) Claude first** (Ben, 2026-12-09); Copilot / Cowork later, by the same pattern. **(b) Test only: approved verbally on 2026-12-09 by Oliver Kade (IT) and Brennan Paul (D&A)** (reported by Ben): Claude may see QuoteFlow data on **test**, which runs on production Salesforce data (D-23). Record the approvers, date and scope here when the **written approval** arrives, as D-23 did. **Prod is a separate approval and is not given.** **Written before cloud use (default, for Ben to confirm):** Ben's local proof (`12` §5) may go ahead on the verbal approval; the Claude connector (`12` §6), the first time real data goes to Anthropic's cloud, waits for the written record here. **Reads, decided by Ben on 2026-12-09 (Oliver Kade and Brennan Paul aware):** through MCP an assistant **sees all the data its signed-in user sees** in the web app, nothing withheld (prices, margin, capital, the ROI and offer files, the Salesforce amount, the estimated revenue, the score breakdown and the qualification warnings). **Only actions are limited:** it cannot submit or discard a draft, decide a gate, do lead review, record an outcome, override, change config, or give the person-only intake confirmations. Decided, not provisional; no setting. MCP-01's read stripping (P0-3) is superseded and MCP-06 removes it. Direction: the MCP server mirrors the app's read surface over time (a later step). **(c) Settled:** Phase 0 was built (MCP-01 to MCP-05, PRs #162 to #167, 2026-12-07 and 12-08) | (a, c) Ben; (b) IT (Oliver Kade) + D&A (Brennan Paul). Phase 0 build steps: MCP-01 to MCP-05; Phase 1 build steps: MCP-06 to MCP-08 (`03`, 2026-12-09) | — | (b) written record: when it arrives; prod approval: before Phase 3 (`11`) | Phase 1 on **test** only. Prod keeps `ENTRA_MCP_CLIENT_IDS` empty, so it refuses every assistant's token on every route **only on a build with MCP-01; otherwise prod must be stopped** (`12` §0; on 2026-12-09 prod still ran `c471243c`, which does not read `azp`). An assistant reads what its user reads; only actions are limited |
+| **D-MCP** | AI assistants over MCP ([`11-mcp-agents-plan.md`](11-mcp-agents-plan.md)): (a) which assistant first, Claude or Copilot / Cowork; (b) may that assistant see QuoteFlow data on test, which runs on production Salesforce data (D-23), and later prod; (c) does Phase 0 run now or stay P2 | (a) whichever the pilot KAMs and engineers hold seats for; (b) ask IT + D&A with the plan's "Data and safety" section; (c) a time-boxed Phase 0 between UAT fixes, synthetic data only. **Decided so far:** **(a) Claude first** (Ben, 2026-12-09); Copilot / Cowork later, by the same pattern. **(b) Test only: approved verbally on 2026-12-09 by Oliver Kade (IT) and Brennan Paul (D&A)** (reported by Ben): Claude may see QuoteFlow data on **test**, which runs on production Salesforce data (D-23). Record the approvers, date and scope here when the **written approval** arrives, as D-23 did. **(b) Written, test site only (recorded 2026-12-14):** Ben Whann stated on 2026-12-14 that Oliver Kade and Brennan Paul have given written D-MCP (b) approval for the test site; the written replies are held by Ben. Prod is excluded. **Prod is a separate approval and is not given.** **Written before cloud use (default, for Ben to confirm):** Ben's local proof (`12` §5) may go ahead on the verbal approval; the Claude connector (`12` §6), the first time real data goes to Anthropic's cloud, waits for the written record here. **Reads, decided by Ben on 2026-12-09 (Oliver Kade and Brennan Paul aware):** through MCP an assistant **sees all the data its signed-in user sees** in the web app, nothing withheld (prices, margin, capital, the ROI and offer files, the Salesforce amount, the estimated revenue, the score breakdown and the qualification warnings). **Only actions are limited:** it cannot submit or discard a draft, decide a gate, do lead review, record an outcome, override, change config, or give the person-only intake confirmations. Decided, not provisional; no setting. MCP-01's read stripping (P0-3) is superseded and MCP-06 removes it. Direction: the MCP server mirrors the app's read surface over time (a later step). **(c) Settled:** Phase 0 was built (MCP-01 to MCP-05, PRs #162 to #167, 2026-12-07 and 12-08) | (a, c) Ben; (b) IT (Oliver Kade) + D&A (Brennan Paul). Phase 0 build steps: MCP-01 to MCP-05; Phase 1 build steps: MCP-06 to MCP-08 (`03`, 2026-12-09) | — | (b) written record: when it arrives; prod approval: before Phase 3 (`11`) | Phase 1 on **test** only. Prod keeps `ENTRA_MCP_CLIENT_IDS` empty, so it refuses every assistant's token on every route **only on a build with MCP-01; otherwise prod must be stopped** (`12` §0; on 2026-12-09 prod still ran `c471243c`, which does not read `azp`). An assistant reads what its user reads; only actions are limited |
 
 **Provisional choices B-08 shipped for M4 to confirm (D-06, D-19).** All are config rows, not code:
 
@@ -280,7 +280,16 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 
 **Provisional values FB-61 seeded (built 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).** None.
 
-**Provisional values FB-60 seeded (cut 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).** None.
+**Provisional values FB-60 seeded (built 2026-12-14; PR [#187](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/187)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `like_item_finder_enabled` (the panel at intake and on the Engineering tab) | `true` | Bailey Schmitt confirming KAMs want it on | Bailey Schmitt |
+| `like_item_salesforce_search_enabled` (ask the Salesforce product search) | `false` | IT granting a read of the product object; the Salesforce owner approving the mapping; the live query being written | Zachary Cairns (mapping), IT (permission), Ben Whann |
+| `like_item_tolerances` (how far a size or the gram weight may be from the KAM's and still match) | capacity 5 %, height 5 %, width or diameter 5 %, depth 5 %, gram weight 10 % (placeholders) | Bailey Schmitt and the engineering lead | Bailey Schmitt |
+| `like_item_pricing_history_keys` (the export columns holding neck, capacity, sizes, gram weight, mold) | none (the export has no such columns today) | Pricing naming the columns, if any | Pricing (Gemma Cebolla) |
+
+_Earlier entry:_ **Provisional values FB-60 seeded (cut 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).** None.
 
 **Provisional values FB-59 seeded (built 2026-12-11; PR [#185](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/185)).**
 
@@ -298,7 +307,19 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | `flagged_answers` | one entry: Delivered pricing (price_basis = DELIVERED), warning, on Quoting, Final Review and the offer letter | the stakeholders' list (returnable dunnage, safety stock, terms…) and their wording | Bailey Schmitt |
 | `intake_price_basis_default` | `null` (no default) | whether the price basis may default to FOB | Ben Whann |
 
-**Provisional values FB-57 seeded (cut 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).** None (not built).
+**Provisional values FB-57 seeded (built 2026-12-14; PR [#188](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/188)).**
+
+| Value | Seed | Waits on | Who signs off |
+|---|---|---|---|
+| `time_budget_enabled` | `false` | Bailey trying it on test | Bailey Schmitt |
+| `time_budget_baseline_days` (placeholder) | Intake 1, Engineering & Capacity 5, Quoting 3, Final Review 1 business days (from FB-47's placeholders and the old-ERF account of Dec 9: sales leader within a day, engineering under seven days, about a week in all) | Question 1 | Bailey Schmitt |
+| `time_budget_min_history` | 20 closed stays per stage | Launch history | Bailey Schmitt |
+| `time_budget_notify_at_pct` | 100 | Question 2 | Bailey Schmitt |
+| `time_budget_repeat_days` | 2 business days | Bailey | Bailey Schmitt |
+| `time_budget_max` | 2 notices per stay in a stage | Bailey | Bailey Schmitt |
+| `time_extension_reason` value list | Waiting on the customer · Waiting on another team · Missing information · Capacity · Workload · Other (needs words) | Question 3 | Bailey Schmitt |
+
+_Earlier entry:_ **Provisional values FB-57 seeded (cut 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).** None (not built).
 
 **Provisional values FB-56 seeded (built 2026-12-11; PR [#183](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/183)).**
 
@@ -317,7 +338,14 @@ These come from the **QuoteFlow Feedback Tracker** (`3. Design › Quote Flow �
 | `offer_letter_template.upfrontNotice` | "Up-front payment required: {{upfrontAmount}} for tooling, due with the order."; minimum $0; shares UPFRONT 100 %, SPLIT_50_50 50 % | which figures matter most, and the wording | Bailey Schmitt |
 | `offer_terms_url` | empty (no link) | the link from Legal | Danielle Leu |
 
-**Provisional values FB-54 seeded (cut 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).** None.
+**Provisional values FB-54 seeded (Part A built 2026-12-14; PR [#186](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/186); Part B cut).**
+
+| Value                                      | Seed                                                                          | Waits on                                                                     | Who signs off                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------- |
+| `final_review_price_check_enabled`         | `false` (off)                                                                 | Pricing naming the cells; Bailey agreeing the check                          | Bailey Schmitt, the pricing lead |
+| Costing map `floor_price`, `recommended_target_price` | not mapped (the seeded costing map names neither cell)                     | The pricing lead naming the cells (question 2)                               | The pricing lead (Gemma Cebolla's team) |
+
+_Earlier entry:_ **Provisional values FB-54 seeded (cut 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).** None.
 
 **Provisional values FB-53 seeded (built 2026-12-11; PR [#184](https://github.com/BenWhannPretium/QuoteFlow-CCQ-App-/pull/184)).**
 
