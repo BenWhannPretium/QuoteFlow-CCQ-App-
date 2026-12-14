@@ -28,6 +28,7 @@ import { pricingRoutes } from './pricing';
 import { pricingHistoryRoutes } from './pricing-history';
 import { salesforceRoutes } from './salesforce';
 import { sfWritebackRoutes } from './sf-writeback';
+import { timeBudgetRoutes } from './time-budget';
 import { timelineRoutes } from './timeline';
 import type { AppDeps } from '../../app';
 import type { IdentityService } from '../../auth/directory';
@@ -57,6 +58,7 @@ import type { PricingHistoryService } from '../../services/pricing-history';
 import type { RequoteService } from '../../services/requote';
 import type { SalesforceService } from '../../services/salesforce';
 import type { SfWritebackService } from '../../services/sfWriteback';
+import { TimeBudgetService } from '../../services/time-budget';
 import type { TimelineService } from '../../services/timeline';
 
 export interface V1Options {
@@ -186,4 +188,11 @@ export const v1Routes: FastifyPluginAsync<V1Options> = async (
   });
   // FB-60 (N1210-23; provisional, on): the like-item finder at intake and on the Engineering tab.
   await app.register(likeItemRoutes, { service: likeItemService });
+  // FB-57 (N1210-19; provisional, switched off): the time budget and "I need more time".
+  await app.register(timeBudgetRoutes, {
+    service: new TimeBudgetService({
+      ...(deps.db.db ? { database: deps.db.db } : {}),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  });
 };
