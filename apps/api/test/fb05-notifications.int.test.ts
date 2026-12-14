@@ -27,6 +27,8 @@ const REVIEW_DATE = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0
  * forward (`tick`, a few dozen hours over the whole run), so it is set well ahead of the real clock.
  */
 const QUOTE_NEEDED_BY = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+/** "Product needed by" must be on or after "Quote needed by": well after it, on the same real clock. */
+const PRODUCT_NEEDED_BY = new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * FB-05 (F-079, F-034), through the API on a real Postgres:
@@ -202,7 +204,7 @@ async function prefill(sfOpportunityId: string, over: IntakeDraftData = {}) {
     estAnnualVolume: 750_000,
     estAnnualRevenue: 150_000,
     quoteNeededBy: QUOTE_NEEDED_BY,
-    productNeededBy: '2027-03-01',
+    productNeededBy: PRODUCT_NEEDED_BY,
     containerSize: '16 oz',
     standardDescription: '16 oz Bottle, HDPE',
     drawingStatus: 'HAVE_DRAWING',
