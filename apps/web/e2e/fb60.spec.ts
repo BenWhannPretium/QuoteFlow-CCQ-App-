@@ -128,7 +128,11 @@ test('the KAM searches by name, sees suggestions from the specs, and uses one it
   const rows = results.getByTestId('like-item-row');
   expect(await rows.count()).toBeGreaterThan(1);
   expect(await rows.count()).toBeLessThanOrEqual(10);
-  await expect(results.getByText(/different resin/).first()).toBeVisible();
+  // The labels, on queries only the synthetic products answer (the seeded pricing history is random and
+  // can fill all ten rows of a name search, now that it lists one row per item).
+  await page.getByTestId('like-item-search').fill('SYN-PEBO');
+  await expect(results.getByText(/different resin \(PET\)/).first()).toBeVisible();
+  await page.getByTestId('like-item-search').fill('SYN-HDBO');
   // The candidate's value first, then what the KAM entered.
   await expect(results.getByText(/neck \S+ vs 28-400/).first()).toBeVisible();
   // No AI wording, no score, no confidence.
