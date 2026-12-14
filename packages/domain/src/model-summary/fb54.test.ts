@@ -288,6 +288,40 @@ describe('FB-54 · priceCheck', () => {
     expect(c.belowFloorItemNos).toEqual([1]);
   });
 
+  it('a map with variant columns but a per-item floor and target: the per-item cells are read', () => {
+    const fields = [
+      ...variant('B', 70),
+      ...variant('C', 100),
+      field('floor_price', 80, { itemNo: 1 }),
+      field('recommended_target_price', 90, { itemNo: 1 }),
+      field('floor_price', 80, { itemNo: 2 }),
+    ];
+    const c = check(
+      fields,
+      [{ itemNo: 1 }, { itemNo: 2 }],
+      [
+        { itemNo: 1, col: 'B' },
+        { itemNo: 2, col: 'C' },
+      ],
+    )!;
+    expect(c.items.map((i) => [i.itemNo, i.col, i.floor.state, i.belowFloor])).toEqual([
+      [1, 'B', 'ok', true],
+      [2, 'C', 'ok', false],
+    ]);
+    expect(c.items[0]!.target).toEqual({ state: 'ok', per1000: '90.0000' });
+    expect(c.items[1]!.target).toEqual({ state: 'absent' });
+    // One item: the map's field for the whole quote. A floor in the item's column still comes first.
+    expect(
+      check([...variant('B', 70), field('floor_price', 80)], one, [{ itemNo: 1, col: 'B' }])!
+        .belowFloorItemNos,
+    ).toEqual([1]);
+    expect(
+      check([...variant('B', 70, 60), field('floor_price', 80, { itemNo: 1 })], one, [
+        { itemNo: 1, col: 'B' },
+      ])!.items[0]!.floor,
+    ).toEqual({ state: 'ok', per1000: '60.0000' });
+  });
+
   it('the offer price is exactly the figure the letter prints', () => {
     const fields = [...variant('B', 82.5, 80), ...variant('C', 0, 80)];
     const items = [{ itemNo: 1 }, { itemNo: 2 }];

@@ -93,7 +93,9 @@ function figure(f: OfferCostingField | null): PriceFigure {
 /**
  * The floor or target field for an item, found the way the offer letter finds its piece price: from the
  * item's costing column when the map reads variant columns, else the map's field for the item (or, on a
- * one-item quote, its field for the whole quote).
+ * one-item quote, its field for the whole quote). A map that reads variant columns but maps this key
+ * only per item (no field for it in the item's column) falls back to the per-item field, so that cell is
+ * not ignored.
  */
 function priceField(
   fields: readonly OfferCostingField[],
@@ -102,10 +104,10 @@ function priceField(
   itemCount: number,
   col: string | null | undefined,
 ): OfferCostingField | null {
-  if (col !== undefined) {
-    return col === null
-      ? null
-      : (fields.find((f) => f.key === key && f.variantCol === col) ?? null);
+  if (col !== undefined && fields.some((f) => f.key === key && f.variantCol)) {
+    if (col === null) return null;
+    const inColumn = fields.find((f) => f.key === key && f.variantCol === col);
+    if (inColumn) return inColumn;
   }
   const own = fields.filter((f) => !f.variantCol);
   return (

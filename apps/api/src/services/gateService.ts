@@ -351,7 +351,9 @@ export class GateService {
       let priceBelowFloor: Awaited<ReturnType<typeof priceBelowFloorInput>>;
       if (gateKey === RELEASE_GATE_KEY) {
         reviewChecks = await finalReviewChecks(tx, ctx.commercial, row.quote, state, actor);
-        // FB-54 Part A: recorded with the decision when the screen showed it (the price check is on).
+        // FB-54 Part A: while the price check is on, PRICE_BELOW_FLOOR is recomputed here, at decision
+        // time, and recorded with the decision whether or not the approver's screen showed it (it is not
+        // in the STALE_WARNINGS check below; a hidden warning is left out, as for every FB-41 warning).
         priceBelowFloor = await priceBelowFloorInput(tx, row.quote.id);
         const open = reviewChecks.warnings.map((w) => w.code);
         const seen = body.acknowledgedWarnings;

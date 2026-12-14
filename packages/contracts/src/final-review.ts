@@ -211,6 +211,11 @@ export const ReviewSummary = z.object({
     .nullable(),
   /** Withheld: the caller cannot read commercial fields. */
   commercialRedacted: z.boolean(),
+  /**
+   * FB-54 Part A: `final_review_price_check_enabled` is on and the caller reads the figures. The screen
+   * fetches the floor and target check (the model summaries) only then; false for Finance.
+   */
+  priceCheckEnabled: z.boolean(),
 });
 export type ReviewSummary = z.infer<typeof ReviewSummary>;
 

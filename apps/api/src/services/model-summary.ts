@@ -39,6 +39,7 @@ import {
   costingColumnWarning,
   costingVariants,
   parseCostingColumnFirstChoiceAfterG3,
+  parseFinalReviewHiddenWarnings,
   parseFinalReviewPriceCheckEnabled,
   planCostingColumnChoice,
   priceBelowFloorMessage,
@@ -393,6 +394,20 @@ export async function loadPriceCheckEnabled(db: DbOrTx): Promise<boolean> {
   }
 }
 
+/**
+ * Whether `final_review_hidden_warnings` (FB-41) hides `PRICE_BELOW_FLOOR`: then the block shows the
+ * figures without the warning, as Final Review shows no hidden warning. Malformed hides nothing (FB-41).
+ */
+async function priceBelowFloorHidden(db: DbOrTx): Promise<boolean> {
+  try {
+    return parseFinalReviewHiddenWarnings(
+      await getSetting(db, 'final_review_hidden_warnings'),
+    ).includes('PRICE_BELOW_FLOOR');
+  } catch {
+    return false;
+  }
+}
+
 type AttachmentRow = Awaited<ReturnType<typeof listAttachments>>[number];
 
 export interface PriceCheckFacts {
@@ -400,6 +415,8 @@ export interface PriceCheckFacts {
   cost: AttachmentRow;
   items: { itemNo: number; label: string | null }[];
   fields: ExtractedField[];
+  /** `final_review_hidden_warnings` names `PRICE_BELOW_FLOOR`: the view carries no warning text. */
+  warningHidden: boolean;
 }
 
 /**
@@ -425,9 +442,10 @@ export async function priceCheckFor(
     preloaded?.byAttachment.get(cost.id) ?? (await listModelSummaries(db, [cost.id]))[0] ?? null;
   if (!summary) return null;
   const fields = fieldsOf(summary.fields);
-  const [items, choices] = await Promise.all([
+  const [items, choices, warningHidden] = await Promise.all([
     listQuoteItems(db, quoteId),
     listCostingChoices(db, quoteId),
+    priceBelowFloorHidden(db),
   ]);
   // A quote from before FB-19 has no item rows: it is one item (Item 1), as for the offer letter.
   const itemList = items.length
@@ -443,7 +461,7 @@ export async function priceCheckFor(
       return itemNo === undefined ? [] : [{ itemNo, col: c.variantCol }];
     }),
   });
-  return check ? { check, cost, items: itemList, fields } : null;
+  return check ? { check, cost, items: itemList, fields, warningHidden } : null;
 }
 
 const figureView = (f: PriceFigure) => ({
@@ -453,7 +471,7 @@ const figureView = (f: PriceFigure) => ({
 });
 
 export function priceCheckView(facts: PriceCheckFacts): PriceCheckView {
-  const { check, cost, items, fields } = facts;
+  const { check, cost, items, fields, warningHidden } = facts;
   return {
     attachmentId: cost.id,
     version: cost.version ?? 1,
@@ -470,7 +488,8 @@ export function priceCheckView(facts: PriceCheckFacts): PriceCheckView {
       offerPricePer1000: i.offerPricePer1000,
       belowFloor: i.belowFloor,
     })),
-    warning: priceBelowFloorMessage(check.belowFloorItemNos, items.length),
+    // FB-41: a hidden PRICE_BELOW_FLOOR shows no warning text (the figures and per-item marks still show).
+    warning: warningHidden ? null : priceBelowFloorMessage(check.belowFloorItemNos, items.length),
   };
 }
 

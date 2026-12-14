@@ -205,7 +205,10 @@ async function mapWithFloorAndTarget() {
           variants: {
             ...m.variants!,
             fields: [
-              ...m.variants!.fields,
+              // Idempotent: a second quote maps the same rows again.
+              ...m.variants!.fields.filter(
+                (f) => f.key !== 'floor_price' && f.key !== 'recommended_target_price',
+              ),
               {
                 key: 'floor_price',
                 label: 'Floor',
@@ -269,15 +272,15 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('FB-54 Part A: the floor and target check at Final Review', () => {
-  let qn: string;
-  let quoteId: string;
-  let items: string[];
-
-  beforeAll(async () => {
-    ({ qn, quoteId, items } = await inQuoting());
-    // An Admin maps the (synthetic) floor and target rows; Pricing uploads the workbook.
-    await setSetting('model_summary_templates', await mapWithFloorAndTarget());
+/**
+ * A two-item quote in Final Review whose costing workbook (synthetic floor and target rows, mapped as an
+ * Admin would) puts Item 1 (column B) above its floor and Item 2 (column C) below it.
+ */
+async function inFinalReviewWithFloors() {
+  const { qn, quoteId, items } = await inQuoting();
+  // An Admin maps the (synthetic) floor and target rows; Pricing uploads the workbook.
+  await setSetting('model_summary_templates', await mapWithFloorAndTarget());
+  {
     const upload = await uploadModelFile(
       app,
       qn,
@@ -333,6 +336,18 @@ describe('FB-54 Part A: the floor and target check at Final Review', () => {
       }),
     );
     await confirmCapitalTerms(app, qn);
+  }
+  return { qn, quoteId, items };
+}
+
+const HIDDEN = 'final_review_hidden_warnings';
+
+describe('FB-54 Part A: the floor and target check at Final Review', () => {
+  let qn: string;
+  let quoteId: string;
+
+  beforeAll(async () => {
+    ({ qn, quoteId } = await inFinalReviewWithFloors());
   }, 240_000);
 
   it('the setting is seeded off and provisional', async () => {
@@ -390,16 +405,36 @@ describe('FB-54 Part A: the floor and target check at Final Review', () => {
       expect(res.body.includes('floorPrice'), role).toBe(reads);
     }
     expect(PERMISSION_MATRIX['quote.read.commercialFields'].Finance).not.toBe(true);
+    // Finance holds quote.read: it reads both routes, and neither carries the check.
     const fin = await as('Finance').get(`/api/v1/quotes/${qn}/model-summaries`);
-    if (fin.statusCode === 200) {
-      expect(ModelSummaryListResponse.parse(fin.json()).priceCheck).toBeNull();
-    }
+    ok(fin);
+    expect(ModelSummaryListResponse.parse(fin.json()).priceCheck).toBeNull();
     const finReview = await as('Finance').get(`/api/v1/quotes/${qn}/review-summary`);
-    if (finReview.statusCode === 200) {
-      expect(codes(ReviewSummary.parse(finReview.json()))).not.toContain('PRICE_BELOW_FLOOR');
-    }
+    ok(finReview);
+    const finSummary = ReviewSummary.parse(finReview.json());
+    expect(codes(finSummary)).not.toContain('PRICE_BELOW_FLOOR');
+    expect(finSummary.priceCheckEnabled).toBe(false);
     // The approver sees it.
-    expect(codes(await review(qn, 'Approver'))).toContain('PRICE_BELOW_FLOOR');
+    const approver = await review(qn, 'Approver');
+    expect(codes(approver)).toContain('PRICE_BELOW_FLOOR');
+    expect(approver.priceCheckEnabled).toBe(true);
+  });
+
+  it('final_review_hidden_warnings hides PRICE_BELOW_FLOOR: the block keeps its figures, without the warning', async () => {
+    const before = (await getSetting(HIDDEN))!.value as string[];
+    await setSetting(HIDDEN, [...before, 'PRICE_BELOW_FLOOR']);
+    try {
+      const c = (await summaries(qn)).priceCheck!;
+      expect(c.warning).toBeNull();
+      expect(c.items.map((i) => [i.itemNo, i.belowFloor])).toEqual([
+        [1, false],
+        [2, true],
+      ]);
+      expect(codes(await review(qn))).not.toContain('PRICE_BELOW_FLOOR');
+    } finally {
+      await setSetting(HIDDEN, before);
+    }
+    expect((await summaries(qn)).priceCheck!.warning).toMatch(/^For Item 2/);
   });
 
   it('warns, never blocks: G4 approves, and the decision records what the approver was told', async () => {
@@ -429,5 +464,29 @@ describe('FB-54 Part A: the floor and target check at Final Review', () => {
   it('off again: the block and the warning go', async () => {
     await setSetting(SWITCH, false);
     expect((await summaries(qn)).priceCheck).toBeNull();
+    const s = await review(qn);
+    expect(codes(s)).not.toContain('PRICE_BELOW_FLOOR');
+    expect(s.priceCheckEnabled).toBe(false);
+  });
+});
+
+describe('FB-54 Part A: off changes nothing at the G4 decision', () => {
+  it('a quote below its mapped floor, decided with the switch off, records no PRICE_BELOW_FLOOR', async () => {
+    await setSetting(SWITCH, false);
+    const { qn, quoteId } = await inFinalReviewWithFloors();
+    const s = await review(qn);
+    expect(codes(s)).not.toContain('PRICE_BELOW_FLOOR');
+    expect(s.priceCheckEnabled).toBe(false);
+    expect((await summaries(qn)).priceCheck).toBeNull();
+    ok(
+      await as('Approver').post(`/api/v1/quotes/${qn}/gates/G4/decisions`, {
+        outcomeKey: 'approve',
+      }),
+      201,
+    );
+    tick();
+    const [d] = await g4Decisions(quoteId);
+    const recorded = (d!.evidence as { review: { warnings: { code: string }[] } }).review.warnings;
+    expect(recorded.map((w) => w.code)).not.toContain('PRICE_BELOW_FLOOR');
   });
 });
