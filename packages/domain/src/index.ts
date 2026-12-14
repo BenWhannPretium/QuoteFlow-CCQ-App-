@@ -34,6 +34,7 @@ export * from './quote-number';
 export * from './quoting-steps';
 export * from './salesforce-writeback';
 export * from './scoring';
+export * from './time-budget';
 export * from './timeline';
 export * from './types';
 export * from './workflow';

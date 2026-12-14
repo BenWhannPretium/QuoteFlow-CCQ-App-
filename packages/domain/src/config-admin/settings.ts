@@ -162,6 +162,20 @@ import {
   parseSfWritebackRetryMinutes,
 } from '../salesforce-writeback/config';
 import { volumeRoutingSchema } from '../scoring/volume-routing';
+import {
+  TIME_BUDGET_BASELINE_DAYS_SETTING,
+  TIME_BUDGET_ENABLED_SETTING,
+  TIME_BUDGET_MAX_SETTING,
+  TIME_BUDGET_MIN_HISTORY_SETTING,
+  TIME_BUDGET_NOTIFY_AT_PCT_SETTING,
+  TIME_BUDGET_REPEAT_DAYS_SETTING,
+  parseTimeBudgetBaselineDays,
+  parseTimeBudgetEnabled,
+  parseTimeBudgetMax,
+  parseTimeBudgetMinHistory,
+  parseTimeBudgetNotifyAtPct,
+  parseTimeBudgetRepeatDays,
+} from '../time-budget';
 import { requiredRuleSchema } from '../types/workflow-config';
 import { HOLD_OWNER_DEFAULTS, parseHoldOwnerDefault } from '../workflow/hold-owner';
 
@@ -1326,6 +1340,49 @@ export const SETTING_SPECS: readonly SettingSpec[] = [
     'Like-item finder: the pricing-history export columns that hold the neck finish, capacity, sizes, gram weight and mold number (empty = not in the export)',
     'json',
     notNull(LIKE_ITEM_PRICING_HISTORY_KEYS_SETTING, parseLikeItemPricingHistoryKeys),
+  ),
+  // FB-57 (N1210-19; provisional, seeded off): time budgets from the KAM's needed-by date.
+  spec(
+    TIME_BUDGET_ENABLED_SETTING,
+    'notifications',
+    'Share the days to the needed-by date across the stages, show the line on the quote, and tell whoever has the move when their stage runs over (off = none of it)',
+    'boolean',
+    notNull(TIME_BUDGET_ENABLED_SETTING, parseTimeBudgetEnabled),
+  ),
+  spec(
+    TIME_BUDGET_BASELINE_DAYS_SETTING,
+    'notifications',
+    'Usual business days per stage until a stage has enough history (placeholders; only the stages listed are budgeted)',
+    'numberMap',
+    notNull(TIME_BUDGET_BASELINE_DAYS_SETTING, parseTimeBudgetBaselineDays),
+  ),
+  spec(
+    TIME_BUDGET_MIN_HISTORY_SETTING,
+    'notifications',
+    'Closed stays a stage needs before its own average replaces the baseline',
+    'integer',
+    notNull(TIME_BUDGET_MIN_HISTORY_SETTING, parseTimeBudgetMinHistory),
+  ),
+  spec(
+    TIME_BUDGET_NOTIFY_AT_PCT_SETTING,
+    'notifications',
+    'Tell whoever has the move once their stage has used this share of its budget (per cent, 50 to 300)',
+    'integer',
+    notNull(TIME_BUDGET_NOTIFY_AT_PCT_SETTING, parseTimeBudgetNotifyAtPct),
+  ),
+  spec(
+    TIME_BUDGET_REPEAT_DAYS_SETTING,
+    'notifications',
+    'Business days between time-budget notices for the same stage (also how long "I need more time" holds them)',
+    'integer',
+    notNull(TIME_BUDGET_REPEAT_DAYS_SETTING, parseTimeBudgetRepeatDays),
+  ),
+  spec(
+    TIME_BUDGET_MAX_SETTING,
+    'notifications',
+    'Most time-budget notices for one quote in one stage',
+    'integer',
+    notNull(TIME_BUDGET_MAX_SETTING, parseTimeBudgetMax),
   ),
 ];
 

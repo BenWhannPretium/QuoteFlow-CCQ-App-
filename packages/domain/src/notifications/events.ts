@@ -321,6 +321,15 @@ export const NOTIFICATION_EVENTS: readonly NotificationEventDef[] = [
       'KAMs: an offer letter was generated for your quote some business days ago and nobody has recorded that it went to the customer. Record "Sent" or "Not yet" from My quotes.',
     email: 'none',
   },
+  {
+    // FB-57 (N1210-19; provisional, `time_budget_enabled` seeded off): in-app unless
+    // `email_default_modes` names it.
+    type: 'quote.time_budget_over',
+    label: 'A quote’s stage has used its share of the time to the needed-by date',
+    description:
+      'Whoever has the move on a quote (the assigned engineer, production scheduler or pricer, the KAM, or the role that assigns or decides): the stage has used its share of the business days to the KAM’s needed-by date, and what that leaves the stages after it. Say "I need more time" on the quote.',
+    email: 'none',
+  },
 ];
 
 const BY_TYPE = new Map(NOTIFICATION_EVENTS.map((e) => [e.type, e]));
