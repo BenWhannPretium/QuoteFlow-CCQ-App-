@@ -63,6 +63,7 @@ import { intakeFactItems } from '../intake/IntakeFacts';
 import { KeyValueGrid, type KeyValueItem } from '../KeyValueGrid';
 import { PageHeader } from '../PageHeader';
 import { CapitalChip } from '../pricing/CapitalChip';
+import { PriceCheckBlock } from '../pricing/ModelSummary';
 import { PricingContextPanel } from '../pricing/PricingContextPanel';
 import { QuotingSteps } from '../pricing/QuotingSteps';
 import { PriorityBadge, ScoreBreakdownTable } from '../Priority';
@@ -966,6 +967,12 @@ function PricingSection({ s }: { s: ReviewSummary }) {
           />
         ) : (
           s.quoting.commercialRedacted && <Restricted what="The pricing basis and range" />
+        )}
+        {/* FB-54 Part A (N1210-05): floor, target and the offer letter's price. Mounted (and its model
+            summaries fetched) only while the check is on and a costing workbook is on file: while off,
+            Final Review makes no request it did not make before. */}
+        {s.priceCheckEnabled && s.attachments.some((a) => a.kind === 'cost_model') && (
+          <PriceCheckBlock quoteNumber={s.quote.quoteNumber} testId="review-price-check" />
         )}
       </Section>
       {/* FB-07 (F-031, D-001): the costing model, the ROI model and the price approval, read-only. */}

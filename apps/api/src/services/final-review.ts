@@ -52,6 +52,7 @@ import { finalReviewChecks } from './commercial';
 import { engineeringView } from './engineering-view';
 import { flaggedAnswersView } from './flagged-answers';
 import { channelConflictFacts, intakeFactsDto } from './intake-facts';
+import { loadPriceCheckEnabled, priceBelowFloorInput } from './model-summary';
 import { quotingView, recordValues } from './pricing-view';
 import { ServiceProblem } from './problem';
 import { quoteItemSummaries } from './quote-items-view';
@@ -310,6 +311,9 @@ export class FinalReviewService {
       });
       // FB-01 (F-069): terms and Legal, read-only, and the open checks that do not block.
       const checks = await finalReviewChecks(tx, ctx.commercial, q, quoteState, actor);
+      // FB-54 Part A: PRICE_BELOW_FLOOR, while the price check is on; never for a reader without the figures.
+      const priceBelowFloor = commercial ? await priceBelowFloorInput(tx, q.id) : undefined;
+      const priceCheckEnabled = commercial && (await loadPriceCheckEnabled(tx));
       const warnings = reviewWarnings({
         qualification: summary.warnings,
         // The quoting warnings read the pricing record, which is commercial.
@@ -329,6 +333,7 @@ export class FinalReviewService {
             ? engineering.items.reduce((n, i) => n + i.capacityEvidence.length, 0)
             : engineering.capacityEvidence.length,
         requirement,
+        ...(priceBelowFloor ? { priceBelowFloor } : {}),
       });
 
       const structured = (q.structuredDescription ?? {}) as { standard?: string | null };
@@ -383,6 +388,7 @@ export class FinalReviewService {
         blockedBy: availability.blockedBy,
         requirement,
         commercialRedacted: !commercial,
+        priceCheckEnabled,
       };
       return result;
     });

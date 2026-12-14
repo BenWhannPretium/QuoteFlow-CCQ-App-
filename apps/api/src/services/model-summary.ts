@@ -9,6 +9,7 @@ import type {
   ModelSummaryListResponse,
   ModelSummaryReadAgainResponse,
   ModelSummaryView,
+  PriceCheckView,
 } from '@ccq/contracts';
 import type { DbOrTx, Tx } from '@ccq/db';
 import {
@@ -33,11 +34,18 @@ import {
 } from '@ccq/db/repos';
 import {
   MODEL_SUMMARY_KINDS,
+  FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING,
   can,
   costingColumnWarning,
   costingVariants,
   parseCostingColumnFirstChoiceAfterG3,
+  parseFinalReviewHiddenWarnings,
+  parseFinalReviewPriceCheckEnabled,
   planCostingColumnChoice,
+  priceBelowFloorMessage,
+  priceCheck,
+  type PriceCheck,
+  type PriceFigure,
   planReadAgain,
   readOnlyAdds,
   resolveCostingColumns,
@@ -294,7 +302,13 @@ export async function modelSummariesView(
 ): Promise<ModelSummaryListResponse> {
   const settings = await loadModelSummarySettings(db);
   if (!settings.visible) {
-    return { visible: false, hiddenText: HIDDEN_TEXT, summaries: [], costingColumns: null };
+    return {
+      visible: false,
+      hiddenText: HIDDEN_TEXT,
+      summaries: [],
+      costingColumns: null,
+      priceCheck: null,
+    };
   }
   const current = (await listAttachments(db, quoteId))
     .filter(
@@ -304,7 +318,13 @@ export async function modelSummariesView(
       (a, b) => KIND_ORDER[a.kind as ModelSummaryKind] - KIND_ORDER[b.kind as ModelSummaryKind],
     );
   if (current.length === 0) {
-    return { visible: true, hiddenText: null, summaries: [], costingColumns: null };
+    return {
+      visible: true,
+      hiddenText: null,
+      summaries: [],
+      costingColumns: null,
+      priceCheck: null,
+    };
   }
   const [summaries, users, refused] = await Promise.all([
     listModelSummaries(
@@ -346,7 +366,142 @@ export async function modelSummariesView(
   const costingColumns = viewer
     ? await costingColumnsView(db, quoteId, viewer, current, byAttachment)
     : null;
-  return { visible: true, hiddenText: null, summaries: views, costingColumns };
+  // FB-54 Part A: the floor and target check (null while switched off, or with no floor in the workbook).
+  // Commercial: only for a viewer who reads the figures (never Finance, FB-42).
+  const check =
+    viewer && can(viewer.actor, 'quote.read.commercialFields', viewer.state)
+      ? await priceCheckFor(db, quoteId, { current, byAttachment })
+      : null;
+  return {
+    visible: true,
+    hiddenText: null,
+    summaries: views,
+    costingColumns,
+    priceCheck: check ? priceCheckView(check) : null,
+  };
+}
+
+// ── FB-54 Part A (N1210-05): Pricing's floor and target beside the offer letter's price ─────────────────
+
+/** `final_review_price_check_enabled`; a hand-edited, malformed value reads as off (nothing changes). */
+export async function loadPriceCheckEnabled(db: DbOrTx): Promise<boolean> {
+  try {
+    return parseFinalReviewPriceCheckEnabled(
+      await getSetting(db, FINAL_REVIEW_PRICE_CHECK_ENABLED_SETTING),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether `final_review_hidden_warnings` (FB-41) hides `PRICE_BELOW_FLOOR`: then the block shows the
+ * figures without the warning, as Final Review shows no hidden warning. Malformed hides nothing (FB-41).
+ */
+async function priceBelowFloorHidden(db: DbOrTx): Promise<boolean> {
+  try {
+    return parseFinalReviewHiddenWarnings(
+      await getSetting(db, 'final_review_hidden_warnings'),
+    ).includes('PRICE_BELOW_FLOOR');
+  } catch {
+    return false;
+  }
+}
+
+type AttachmentRow = Awaited<ReturnType<typeof listAttachments>>[number];
+
+export interface PriceCheckFacts {
+  check: PriceCheck;
+  cost: AttachmentRow;
+  items: { itemNo: number; label: string | null }[];
+  fields: ExtractedField[];
+  /** `final_review_hidden_warnings` names `PRICE_BELOW_FLOOR`: the view carries no warning text. */
+  warningHidden: boolean;
+}
+
+/**
+ * FB-54 Part A: the price check for the quote's current costing workbook, or null (switched off, no costing
+ * workbook or summary, or no floor read). Every figure is the workbook's: the floor and target through the
+ * costing map, the offer price exactly as the letter would print it. The caller decides who may see it
+ * (it is commercial: never Finance).
+ */
+export async function priceCheckFor(
+  db: DbOrTx,
+  quoteId: string,
+  preloaded?: { current: AttachmentRow[]; byAttachment: Map<string, SummaryWithFields> },
+): Promise<PriceCheckFacts | null> {
+  if (!(await loadPriceCheckEnabled(db))) return null;
+  const current =
+    preloaded?.current ??
+    (await listAttachments(db, quoteId)).filter(
+      (a) => a.version !== null && a.supersededAt === null && !a.removedAt,
+    );
+  const cost = current.find((a) => a.kind === 'cost_model');
+  if (!cost) return null;
+  const summary =
+    preloaded?.byAttachment.get(cost.id) ?? (await listModelSummaries(db, [cost.id]))[0] ?? null;
+  if (!summary) return null;
+  const fields = fieldsOf(summary.fields);
+  const [items, choices, warningHidden] = await Promise.all([
+    listQuoteItems(db, quoteId),
+    listCostingChoices(db, quoteId),
+    priceBelowFloorHidden(db),
+  ]);
+  // A quote from before FB-19 has no item rows: it is one item (Item 1), as for the offer letter.
+  const itemList = items.length
+    ? items.map((i) => ({ itemNo: i.itemNo, label: i.label ?? null }))
+    : [{ itemNo: 1, label: null }];
+  const itemNoById = new Map(items.map((i) => [i.id, i.itemNo]));
+  const check = priceCheck({
+    enabled: true,
+    items: itemList,
+    fields,
+    choices: choices.flatMap((c) => {
+      const itemNo = itemNoById.get(c.quoteItemId);
+      return itemNo === undefined ? [] : [{ itemNo, col: c.variantCol }];
+    }),
+  });
+  return check ? { check, cost, items: itemList, fields, warningHidden } : null;
+}
+
+const figureView = (f: PriceFigure) => ({
+  state: f.state,
+  per1000: f.state === 'ok' ? f.per1000 : null,
+  why: f.state === 'invalid' ? f.why : null,
+});
+
+export function priceCheckView(facts: PriceCheckFacts): PriceCheckView {
+  const { check, cost, items, fields, warningHidden } = facts;
+  return {
+    attachmentId: cost.id,
+    version: cost.version ?? 1,
+    fileName: cost.fileName,
+    uploadedAt: cost.createdAt.toISOString(),
+    items: check.items.map((i) => ({
+      itemNo: i.itemNo,
+      label: items.find((x) => x.itemNo === i.itemNo)?.label ?? null,
+      col: i.col,
+      colLabel: i.col ? (fields.find((f) => f.variantCol === i.col)?.variantLabel ?? i.col) : null,
+      columnMissing: i.columnMissing,
+      floorPrice: figureView(i.floor),
+      recommendedTargetPrice: figureView(i.target),
+      offerPricePer1000: i.offerPricePer1000,
+      belowFloor: i.belowFloor,
+    })),
+    // FB-41: a hidden PRICE_BELOW_FLOOR shows no warning text (the figures and per-item marks still show).
+    warning: warningHidden ? null : priceBelowFloorMessage(check.belowFloorItemNos, items.length),
+  };
+}
+
+/** FB-54: the input `reviewWarnings` takes for `PRICE_BELOW_FLOOR` (undefined while off: no warning). */
+export async function priceBelowFloorInput(
+  db: DbOrTx,
+  quoteId: string,
+): Promise<{ itemNos: number[]; itemCount: number } | undefined> {
+  const facts = await priceCheckFor(db, quoteId);
+  return facts
+    ? { itemNos: facts.check.belowFloorItemNos, itemCount: facts.items.length }
+    : undefined;
 }
 
 type SummaryWithFields = ModelSummaryRow & { fields: ModelSummaryFieldRow[] };

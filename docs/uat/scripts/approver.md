@@ -189,6 +189,17 @@ From the Dec 10 Final Review walkthrough (N1210-01 to N1210-04). Provisional: wh
 | 73 | (With the KAM.) Take a quote with a tooling commitment to **Awarded**, fill the hand-off card, and try **Commit and hand off** → **Advance (close Won)**. Then fill the **Legal review** card (date, reviewer) and **Save Legal review**, and try again. | Refused first, naming "The Legal review (a Legal trigger applies): record it on the hand-off card". After saving, the quote closes Won. No other commercial term can be changed at hand-off. With `legal_review_stage` = FINAL_REVIEW, Final Review is exactly as before and the hand-off card shows no Legal review. | | |
 | 74 | Should "customer funded" with amortized terms also need the Finance review, or only the funding model **Customer funded (amortized)**? Which attributes should decide that an opportunity needs Legal? | Write the answers in Notes for Bailey. | | |
 
+## FB-54 Part A: Pricing's floor and target beside the offer letter's price (2026-12-14)
+
+From the Dec 10 Final Review walkthrough (N1210-05). **Switched off and inert until two things happen:** Pricing names the floor and target cells in the costing workbook and an Admin adds them to the costing map (`floor_price`, `recommended_target_price`), and an Admin turns on `final_review_price_check_enabled` (seeded off, provisional). QuoteFlow holds no price: every figure is read from the workbook. Entering a release price in QuoteFlow (Part B) is not built. **Use a laptop or your phone.**
+
+| # | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|
+| 75 | With the setting off, open any quote in Final Review and read **Price approval** and **Open warnings**. | Exactly as before: no **Floor and target price** block and no warning about the floor. | | |
+| 76 | (With an Admin.) Turn the setting on. Open a quote whose costing workbook has a floor and target for each item, with one item priced below its floor. | Under **Price approval**, **Floor and target price** names the workbook, its version and upload date. For each item: **Floor**, **Target** and **Price the offer letter will use**, per 1,000 pieces; the item below its floor says **Below the floor**. A target the workbook does not give reads "Not in the workbook". | | |
+| 77 | Read **Open warnings**, then **Decide final review** → approve. | One warning: "The price in the costing workbook is below Pricing's floor. Send it back to Pricing, or ask Pricing to update the workbook." (on a quote with several items it names them). It does not block the decision; the decision records it. | | |
+| 78 | May Final Review ever go below the floor, and who may approve that? Should QuoteFlow hold a release price you type, or must the price stay in the workbook? | Write the answers in Notes for Bailey and Ben. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |

@@ -1,7 +1,7 @@
 import type { ModelSummaryFieldView } from '@ccq/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { formatSummaryValue } from './ModelSummary';
+import { formatPer1000, formatSummaryValue } from './ModelSummary';
 
 const f = (over: Partial<ModelSummaryFieldView>): ModelSummaryFieldView => ({
   key: 'k',
@@ -60,5 +60,14 @@ describe('formatSummaryValue (FB-20 price units)', () => {
     expect(formatSummaryValue(f({ unit: 'usd_per_1000', number: 1234.567 }))).toBe(
       '$1,234.57 per 1,000',
     );
+  });
+});
+
+describe('formatPer1000 (FB-54)', () => {
+  it('prints a price per 1,000 with two to four decimals, as the workbook gave it', () => {
+    expect(formatPer1000('85.0000')).toBe('$85.00 per 1,000');
+    expect(formatPer1000('82.5300')).toBe('$82.53 per 1,000');
+    expect(formatPer1000('82.5375')).toBe('$82.5375 per 1,000');
+    expect(formatPer1000('1250.0000')).toBe('$1,250.00 per 1,000');
   });
 });

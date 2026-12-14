@@ -76,6 +76,7 @@ import { itemEvidenceCounts, loadCapacitySignoffMinEvidence } from './engineerin
 import { applyFieldFlagsOnDecision } from './field-flags';
 import { deliverDecisionNotifications } from './handoff-notifications';
 import type { AuditMeta } from './intake';
+import { priceBelowFloorInput } from './model-summary';
 import { onCustomerOutcome } from './outcome';
 import { onPricingArrival, recordColumns, recordValues } from './pricing-view';
 import { summaryDto, type QuoteReadService, type QuoteViewContext } from './quotes';
@@ -347,8 +348,13 @@ export class GateService {
       // not blockers (unless `g4_required_checks` names them). The decision records the warnings the
       // approver saw; a screen that is out of date (a warning it did not show) is refused.
       let reviewChecks: Awaited<ReturnType<typeof finalReviewChecks>> | null = null;
+      let priceBelowFloor: Awaited<ReturnType<typeof priceBelowFloorInput>>;
       if (gateKey === RELEASE_GATE_KEY) {
         reviewChecks = await finalReviewChecks(tx, ctx.commercial, row.quote, state, actor);
+        // FB-54 Part A: while the price check is on, PRICE_BELOW_FLOOR is recomputed here, at decision
+        // time, and recorded with the decision whether or not the approver's screen showed it (it is not
+        // in the STALE_WARNINGS check below; a hidden warning is left out, as for every FB-41 warning).
+        priceBelowFloor = await priceBelowFloorInput(tx, row.quote.id);
         const open = reviewChecks.warnings.map((w) => w.code);
         const seen = body.acknowledgedWarnings;
         const unseen = seen ? open.filter((code) => !seen.includes(code)) : [];
@@ -518,6 +524,7 @@ export class GateService {
                       before.warnings,
                       ctx.commercial.derived.capitalNeededAboveUsd,
                       ctx.commercial.finalReviewHiddenWarnings,
+                      priceBelowFloor,
                     ),
                   ],
                   // FB-01 (F-069): the terms and Legal review as the approver saw them.
@@ -894,6 +901,8 @@ function finalReviewWarnings(
   qualification: readonly { code: string; message: string }[],
   capitalNeededAboveUsd: number | undefined,
   hidden: readonly string[],
+  /** FB-54 Part A: the items below Pricing's floor (undefined while the price check is off). */
+  priceBelowFloor?: { itemNos: readonly number[]; itemCount: number },
 ) {
   const pricing = pricingEvidence(state);
   const capacity = state.fields.capacity_evidence;
@@ -907,6 +916,7 @@ function finalReviewWarnings(
     priceApproved: !!pricing?.priceApprovedBy && !!pricing.priceApprovedAt,
     capacityEvidenceRows: Array.isArray(capacity) ? capacity.length : 0,
     requirement: null,
+    ...(priceBelowFloor ? { priceBelowFloor } : {}),
   });
   return withoutHiddenWarnings(all, hidden);
 }

@@ -3,6 +3,8 @@ import type {
   CostingColumnsView,
   ModelSummaryFieldView,
   ModelSummaryView,
+  PriceCheckView,
+  PriceFigureView,
 } from '@ccq/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangleIcon, RefreshCwIcon } from 'lucide-react';
@@ -466,5 +468,113 @@ export function CostingColumnWarningNote({
       <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       {text}
     </p>
+  );
+}
+
+// ── FB-54 Part A (N1210-05): Pricing's floor and target beside the offer letter's price ──────────────────
+
+/** `"82.5000"` per 1,000 → `$82.50 per 1,000` (two to four decimals, as the workbook gave them). */
+export function formatPer1000(per1000: string): string {
+  return `${new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(per1000))} per 1,000`;
+}
+
+function figureText(f: PriceFigureView): string {
+  if (f.state === 'ok' && f.per1000 !== null) return formatPer1000(f.per1000);
+  if (f.state === 'invalid') return `Not usable (${f.why ?? 'not a price'})`;
+  return 'Not in the workbook';
+}
+
+/**
+ * FB-54 Part A: per item, Pricing's floor and recommended target (read from the costing workbook) and the
+ * price the offer letter will print, read-only, with the advisory below-floor line. Shown only while
+ * `final_review_price_check_enabled` is on and the workbook gave a floor (the server sends null otherwise),
+ * and only to readers of the figures (render it only where the commercial fields are shown: Finance's
+ * request is refused).
+ */
+export function PriceCheckBlock({ quoteNumber, testId }: { quoteNumber: string; testId: string }) {
+  const q = useModelSummaries(quoteNumber);
+  const headingId = useId();
+  const c: PriceCheckView | null = q.data?.priceCheck ?? null;
+  if (!c) return null;
+  const several = c.items.length > 1;
+  return (
+    <section
+      className="bg-card rounded-card grid gap-3 border p-4"
+      aria-labelledby={headingId}
+      data-testid={testId}
+    >
+      <div className="grid gap-1">
+        <h3 id={headingId} className="text-sm font-medium">
+          Floor and target price
+        </h3>
+        <p className="text-muted-foreground text-xs">
+          Read from the costing workbook {c.fileName} (version {c.version}, uploaded{' '}
+          {absoluteTime(c.uploadedAt)}). Prices per 1,000 pieces. To change them, Pricing updates
+          the workbook.
+        </p>
+      </div>
+      {c.warning && (
+        <p
+          className="bg-warning text-warning-foreground flex items-start gap-1.5 rounded-md px-2 py-1 text-xs"
+          role="status"
+          data-testid={`${testId}-warning`}
+        >
+          <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {c.warning}
+        </p>
+      )}
+      <ul className="grid gap-2">
+        {c.items.map((i) => (
+          <li
+            key={i.itemNo}
+            className="bg-secondary/40 grid gap-1.5 rounded-md border p-2"
+            data-testid={`${testId}-item-${i.itemNo}`}
+            data-below-floor={i.belowFloor ? 'true' : 'false'}
+          >
+            {(several || i.col) && (
+              <p className="text-xs font-medium">
+                {several ? `Item ${i.itemNo}${i.label ? `: ${i.label}` : ''}` : 'The item'}
+                {i.col
+                  ? ` (costing column ${i.col}${i.colLabel && i.colLabel !== i.col ? `, ${i.colLabel}` : ''})`
+                  : ''}
+              </p>
+            )}
+            <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+              <div className="grid gap-0.5">
+                <dt className="text-muted-foreground text-xs">Floor</dt>
+                <dd data-testid={`${testId}-floor-${i.itemNo}`}>{figureText(i.floorPrice)}</dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className="text-muted-foreground text-xs">Target</dt>
+                <dd data-testid={`${testId}-target-${i.itemNo}`}>
+                  {figureText(i.recommendedTargetPrice)}
+                </dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className="text-muted-foreground text-xs">Price the offer letter will use</dt>
+                <dd data-testid={`${testId}-offer-${i.itemNo}`}>
+                  {i.offerPricePer1000 !== null
+                    ? formatPer1000(i.offerPricePer1000)
+                    : i.columnMissing
+                      ? 'No costing column chosen yet'
+                      : 'Not in the workbook'}
+                  {i.belowFloor && (
+                    <span className="mt-0.5 flex items-center gap-1 text-xs font-medium">
+                      <AlertTriangleIcon aria-hidden className="size-3.5 shrink-0" />
+                      Below the floor
+                    </span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

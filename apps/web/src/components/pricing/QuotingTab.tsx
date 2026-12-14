@@ -61,6 +61,7 @@ import { LeadReviewActions, LeadReviewStatus } from '../LeadReviewPanel';
 import { timelineQueryKey } from '../Overrides';
 import { SectionLockLine } from '../SectionLockLine';
 import { approvedAtIso } from './approval-time';
+import { PriceCheckBlock } from './ModelSummary';
 import { PricerAssignDialog, pricingQueueQueryKey } from './PricerAssignDialog';
 import { PRICING_NEXT_STEP_ID, PricerSubmitLine } from './PricerSubmitLine';
 import {
@@ -128,6 +129,8 @@ export function QuotingTab({
         <>
           {record && record.warnings.length > 0 && <Warnings record={record} />}
           <PricingContextForQuote quote={quote} />
+          {/* FB-54 Part A (N1210-05): floor, target and the offer letter's price (only while switched on). */}
+          <PriceCheckBlock quoteNumber={quote.quoteNumber} testId="quoting-price-check" />
           <PricingRecordCard key={`${quote.version}-${record?.updatedAt ?? ''}`} quote={quote} />
           <CapitalCard key={`cap-${quote.version}-${record?.updatedAt ?? ''}`} quote={quote} />
           <History records={quoting.pricingRecords ?? []} />

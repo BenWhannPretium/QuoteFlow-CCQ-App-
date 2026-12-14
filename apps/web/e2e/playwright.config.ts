@@ -225,6 +225,26 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-54 Part A (N1210-05): the Final Review price check switched on, and the costing map with the
+      // synthetic floor and target rows. Global app settings, so it runs after every other project and
+      // puts each back.
+      name: 'fb54-settings',
+      testMatch: ['fb54.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+        'fb52-55',
+        'fb58-63-settings',
+        'fb56-settings',
+      ],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       dependencies: ['legal-stage-setup'],
       testMatch: [

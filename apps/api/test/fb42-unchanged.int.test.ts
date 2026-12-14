@@ -53,6 +53,10 @@ const ADDED_BY_FB42 = new Set([
   // FB-62 (N1210-25): the "nothing has changed" re-quote, in the quote's re-quote links.
   'unchanged',
   'unchangedAvailable',
+  // FB-54 (N1210-05): the floor and target price check on the model summaries (null while switched off),
+  // and whether Final Review shows it (false while switched off).
+  'priceCheck',
+  'priceCheckEnabled',
 ]);
 /** FB-53 (N1210-06): Pricing's tooling markup, new on the pricing record only (Engineering's is not new). */
 const PRICING_RECORD_ADDED = new Set(['toolingMarkupPct']);

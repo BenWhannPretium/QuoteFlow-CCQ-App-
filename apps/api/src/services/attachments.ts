@@ -475,6 +475,12 @@ export class AttachmentService {
           costingColumns: canReadModelSummaryKind(actor, 'cost_model', state)
             ? view.costingColumns
             : null,
+          // FB-54 Part A: the floor, target and offer price are commercial figures (never Finance).
+          priceCheck:
+            canReadModelSummaryKind(actor, 'cost_model', state) &&
+            can(actor, 'quote.read.commercialFields', state)
+              ? view.priceCheck
+              : null,
         },
       };
     });
