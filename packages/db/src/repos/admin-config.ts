@@ -17,6 +17,7 @@ import {
   intakeFieldSource,
   quote,
   quoteItem,
+  quoteTimeNote,
   reasonCode,
   scoringModel,
   stageDefinition,
@@ -187,6 +188,9 @@ function usageCondition(listKey: ValueListKey, code: string): SQL {
     // MCP-04 (P0-4): an open source on the quote names the kind.
     case 'intake_source_kind':
       return sql`exists (select 1 from ${intakeFieldSource} where ${intakeFieldSource.quoteId} = ${quote.id} and ${intakeFieldSource.sourceKind} = ${code} and ${intakeFieldSource.clearedAt} is null)`;
+    // FB-57 (N1210-19): an "I need more time" note on the quote gives the reason.
+    case 'time_extension_reason':
+      return sql`exists (select 1 from ${quoteTimeNote} where ${quoteTimeNote.quoteId} = ${quote.id} and ${quoteTimeNote.reasonCode} = ${code})`;
   }
 }
 

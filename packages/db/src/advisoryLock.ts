@@ -21,6 +21,8 @@ export const ADVISORY_LOCKS = {
   stalledReminders: 4_701_001n,
   /** FB-56: the daily "have you sent the offer?" reminder (off unless switched on). */
   offerSentPrompts: 5_601_001n,
+  /** FB-57: the daily time-budget notices (off unless switched on). */
+  timeBudgetNotices: 5_701_001n,
 } as const;
 
 /**

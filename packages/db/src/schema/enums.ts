@@ -112,6 +112,8 @@ export const VALUE_LIST_KEYS = [
   'pallet_type',
   // MCP-04 (P0-4): where an assistant took an intake answer from (e-mail, drawing, bid file, …).
   'intake_source_kind',
+  // FB-57 (N1210-19): why a stage asked for more time ("I need more time, because …").
+  'time_extension_reason',
 ] as const;
 
 /**

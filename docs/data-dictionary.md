@@ -11,7 +11,7 @@ Columns marked *Commercial* are stripped server-side for roles without `quote.re
 
 - **Identity and access (`schema/identity.ts`):** [`app_user`](#app_user), [`role_permission`](#role_permission), [`user_preference`](#user_preference), [`user_role`](#user_role), [`user_scope`](#user_scope)
 - **Reference and config (`schema/config.ts`):** [`app_setting`](#app_setting), [`gate_definition`](#gate_definition), [`gate_outcome_definition`](#gate_outcome_definition), [`reason_code`](#reason_code), [`scoring_model`](#scoring_model), [`segregation_rule`](#segregation_rule), [`sf_stage_map`](#sf_stage_map), [`stage_definition`](#stage_definition), [`transition_rule`](#transition_rule), [`value_list`](#value_list)
-- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`intake_field_source`](#intake_field_source), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_costing_variant`](#quote_item_costing_variant), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
+- **Core workflow (`schema/workflow.ts`):** [`attachment`](#attachment), [`capacity_evidence`](#capacity_evidence), [`comment`](#comment), [`customer`](#customer), [`eng_cost_line`](#eng_cost_line), [`eng_review`](#eng_review), [`g4_signoff`](#g4_signoff), [`gate_decision`](#gate_decision), [`handoff_record`](#handoff_record), [`intake_field_source`](#intake_field_source), [`model_summary`](#model_summary), [`model_summary_field`](#model_summary_field), [`offer_letter`](#offer_letter), [`offer_letter_item`](#offer_letter_item), [`override`](#override), [`pricing_record`](#pricing_record), [`quote`](#quote), [`quote_draft`](#quote_draft), [`quote_field_flag`](#quote_field_flag), [`quote_hold`](#quote_hold), [`quote_item`](#quote_item), [`quote_item_costing_variant`](#quote_item_costing_variant), [`quote_item_drawing`](#quote_item_drawing), [`quote_number_counter`](#quote_number_counter), [`quote_time_note`](#quote_time_note), [`sf_opportunity_snapshot`](#sf_opportunity_snapshot), [`stage_history`](#stage_history), [`terms_exception_request`](#terms_exception_request)
 - **Events and audit (`schema/events.ts`):** [`activity_event`](#activity_event), [`audit_event`](#audit_event), [`audit_event_fabric`](#audit_event_fabric), [`feedback`](#feedback), [`notification`](#notification)
 - **Integration (`schema/integration.ts`):** [`integration_run`](#integration_run), [`pricing_history_record`](#pricing_history_record), [`sf_writeback_outbox`](#sf_writeback_outbox)
 
@@ -1268,6 +1268,28 @@ Per-year counter behind next_quote_number(). Not accessed directly by the app.
 | `last_value` | integer | no | 0 |  | Last sequence number issued for the year. | CCQ (system) |
 
 **Checks:** `quote_number_counter_last_value_check`
+
+### quote_time_note
+
+FB-57 (N1210-19, provisional, off until Bailey Schmitt agrees): "I need more time, because …" notes from the person whose move it is on a quote whose stage ran over its share of the days to the needed-by date. Insert-only; created_by is who asked. Never changes the needed-by date or the stage.
+
+**Owner:** CCQ (system)
+
+| Column | Type | Null | Default | References | Meaning | Owner |
+|---|---|---|---|---|---|---|
+| `id` | uuid | no | app-generated |  | Primary key. UUID v7, generated in app code. | CCQ (system) |
+| `created_at` | timestamp with time zone | no | now() |  | When the row was created (UTC). | CCQ (system) |
+| `updated_at` | timestamp with time zone | no | now() |  | When the row was last changed (UTC). | CCQ (system) |
+| `created_by` | uuid | yes |  | app_user.id | User who created the row; null for system jobs and seeds. | CCQ (system) |
+| `quote_id` | uuid | no |  | quote.id | Quote (for row-level security). | CCQ (system) |
+| `stage_key` | text | no |  |  | The stage that asked for more time (the quote’s stage when it was recorded). | CCQ (system) |
+| `reason_code` | text | no |  |  | Why: a value_list code of the time_extension_reason list (waiting on the customer, another team, missing information, capacity, workload, other). | CCQ (system) |
+| `note` | text | yes |  |  | In the person’s own words (up to 300 characters); required for a reason that asks for words (Other). | CCQ (system) |
+| `new_date` | date | yes |  |  | Optional: when they now expect to finish their part. Never changes quote.quote_needed_by. | CCQ (system) |
+
+**Checks:** `quote_time_note_note_check`
+
+**Indexes:** `quote_time_note_quote_idx`
 
 ### sf_opportunity_snapshot
 

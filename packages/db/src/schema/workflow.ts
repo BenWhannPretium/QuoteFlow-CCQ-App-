@@ -2982,3 +2982,54 @@ export const intakeFieldSource = documented(
       'MCP-04 (P0-4): where an assistant took each intake answer it filled (e-mail, drawing, bid file, ...), shown in the wizard until a person changes the answer. Agent requests only; cleared, never deleted; carried to the quote on submit.',
   },
 );
+
+/**
+ * FB-57 (N1210-19; provisional, `time_budget_enabled` seeded off): "I need more time, because …". The
+ * person whose move it is (or a lead of the stage) records why their stage needs longer than its share of
+ * the days to the KAM's needed-by date. It pauses the time-budget notice for that stage; it **never**
+ * changes the needed-by date and never moves the quote. Append-only (ccq_app holds no UPDATE or DELETE),
+ * audited; the reasons are the data for "why quotes take long". Fabric-safe: uuid, text, date and
+ * timestamptz only.
+ */
+export const quoteTimeNote = documented(
+  pgTable(
+    'quote_time_note',
+    {
+      ...baseColumns(),
+      quoteId: c(quoteRef(), 'Quote (for row-level security).', SYSTEM),
+      stageKey: c(
+        text('stage_key').notNull(),
+        'The stage that asked for more time (the quote’s stage when it was recorded).',
+        SYSTEM,
+      ),
+      reasonCode: c(
+        text('reason_code').notNull(),
+        'Why: a value_list code of the time_extension_reason list (waiting on the customer, another team, missing information, capacity, workload, other).',
+        SYSTEM,
+      ),
+      note: c(
+        text('note'),
+        'In the person’s own words (up to 300 characters); required for a reason that asks for words (Other).',
+        SYSTEM,
+      ),
+      newDate: c(
+        date('new_date', { mode: 'string' }),
+        'Optional: when they now expect to finish their part. Never changes quote.quote_needed_by.',
+        SYSTEM,
+      ),
+    },
+    (t) => [
+      index('quote_time_note_quote_idx').on(t.quoteId, t.createdAt),
+      check(
+        'quote_time_note_note_check',
+        sql`${t.note} is null or char_length(${t.note}) between 1 and 300`,
+      ),
+    ],
+  ),
+  {
+    area: 'workflow',
+    owner: SYSTEM,
+    description:
+      'FB-57 (N1210-19, provisional, off until Bailey Schmitt agrees): "I need more time, because …" notes from the person whose move it is on a quote whose stage ran over its share of the days to the needed-by date. Insert-only; created_by is who asked. Never changes the needed-by date or the stage.',
+  },
+);

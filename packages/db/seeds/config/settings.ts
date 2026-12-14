@@ -1,5 +1,16 @@
 import {
   EMAIL_DEFAULT_MODES_SETTING,
+  TIME_BUDGET_BASELINE_DAYS_SEED,
+  TIME_BUDGET_BASELINE_DAYS_SETTING,
+  TIME_BUDGET_ENABLED_SETTING,
+  TIME_BUDGET_MAX_SEED,
+  TIME_BUDGET_MAX_SETTING,
+  TIME_BUDGET_MIN_HISTORY_SEED,
+  TIME_BUDGET_MIN_HISTORY_SETTING,
+  TIME_BUDGET_NOTIFY_AT_PCT_SEED,
+  TIME_BUDGET_NOTIFY_AT_PCT_SETTING,
+  TIME_BUDGET_REPEAT_DAYS_SEED,
+  TIME_BUDGET_REPEAT_DAYS_SETTING,
   OFFER_SENT_PROMPT_AFTER_DAYS_SEED,
   OFFER_SENT_PROMPT_AFTER_DAYS_SETTING,
   OFFER_SENT_PROMPT_ENABLED_SETTING,
@@ -750,6 +761,52 @@ export const FB54_SETTINGS: readonly { key: string; value: unknown; description:
 ];
 
 /**
+ * FB-57 (N1210-19; Dec 10 Notifications call, provisional, seeded off): time budgets from the KAM's
+ * needed-by date. Every value waits on Bailey Schmitt; the baseline days are placeholders. Existing
+ * environments get the same rows and words from FB-57's migration.
+ */
+export const TIME_BUDGET_ENABLED_DESCRIPTION =
+  'FB-57 (N1210-19): when on, the business days from today to the KAM\'s quote needed-by date are shared across the stages from Intake to Final Review in proportion to how long each usually takes; the quote shows one read-only line ("Needed by <date> · <stage>: 3 of 5 days used · Quoting has 3 days after this", or "short by n days"); a daily job tells whoever has the move, in-app (quote.time_budget_over), when their stage has used time_budget_notify_at_pct of its share, with what that leaves the stages after it; and they may answer "I need more time" with a reason. Never changes the needed-by date, a stage, a gate or the priority score. Off = no line, no notice, no "I need more time". Seeded off: provisional until Bailey Schmitt agrees it (not for the first rollout).';
+export const TIME_BUDGET_BASELINE_DAYS_DESCRIPTION =
+  "FB-57 (N1210-19): the usual business days (weekdays, US Central; no holiday calendar) each stage takes, by stage key, used until the stage has time_budget_min_history closed stays of its own. Only the stages listed are budgeted. PLACEHOLDERS: Intake 1, Engineering review 5, Quoting 3, Final Review 1 (ten business days, two weeks), from how the ERF ran (N1209-16, Lawrence Monroe: the sales leader within about a day, engineering review in under seven days, about five business days, the whole ERF about a week) and Bailey Schmitt's goal of one to two weeks. Lower than stalled_reminder_after_days, which are reminder thresholds set on the slow side. Provisional: Bailey Schmitt sets the real numbers.";
+export const TIME_BUDGET_MIN_HISTORY_DESCRIPTION =
+  'FB-57 (N1210-19): how many closed stays a stage needs (over every quote, the most recent 200 counted) before its own average replaces its baseline day count. Placeholder (20); provisional, waits on Bailey Schmitt.';
+export const TIME_BUDGET_NOTIFY_AT_PCT_DESCRIPTION =
+  'FB-57 (N1210-19): tell whoever has the move once their stage has used this share of its budget, in per cent (50 to 300; 100 = when it has used all of it). Placeholder (100); provisional, waits on Bailey Schmitt.';
+export const TIME_BUDGET_REPEAT_DAYS_DESCRIPTION =
+  'FB-57 (N1210-19): business days between time-budget notices for the same quote and stage, and how long "I need more time" holds them back. Placeholder (2); provisional, waits on Bailey Schmitt.';
+export const TIME_BUDGET_MAX_DESCRIPTION =
+  'FB-57 (N1210-19): the most time-budget notices for one quote in one stay in a stage. Placeholder (2); provisional, waits on Bailey Schmitt.';
+export const FB57_SETTINGS: readonly { key: string; value: unknown; description: string }[] = [
+  { key: TIME_BUDGET_ENABLED_SETTING, value: false, description: TIME_BUDGET_ENABLED_DESCRIPTION },
+  {
+    key: TIME_BUDGET_BASELINE_DAYS_SETTING,
+    value: { ...TIME_BUDGET_BASELINE_DAYS_SEED },
+    description: TIME_BUDGET_BASELINE_DAYS_DESCRIPTION,
+  },
+  {
+    key: TIME_BUDGET_MIN_HISTORY_SETTING,
+    value: TIME_BUDGET_MIN_HISTORY_SEED,
+    description: TIME_BUDGET_MIN_HISTORY_DESCRIPTION,
+  },
+  {
+    key: TIME_BUDGET_NOTIFY_AT_PCT_SETTING,
+    value: TIME_BUDGET_NOTIFY_AT_PCT_SEED,
+    description: TIME_BUDGET_NOTIFY_AT_PCT_DESCRIPTION,
+  },
+  {
+    key: TIME_BUDGET_REPEAT_DAYS_SETTING,
+    value: TIME_BUDGET_REPEAT_DAYS_SEED,
+    description: TIME_BUDGET_REPEAT_DAYS_DESCRIPTION,
+  },
+  {
+    key: TIME_BUDGET_MAX_SETTING,
+    value: TIME_BUDGET_MAX_SEED,
+    description: TIME_BUDGET_MAX_DESCRIPTION,
+  },
+];
+
+/**
  * FB-48 (N1209-04; Cait Catanzaro, Bailey Schmitt, Dec 9 pricing walkthrough): the colour match form link.
  * Existing environments get the same row and words from the bundle's migration.
  */
@@ -1496,6 +1553,8 @@ export const APP_SETTINGS: { key: string; value: unknown; description: string }[
   ...FB54_SETTINGS,
   // ── FB-60 (N1210-23): the like-item finder (on), its Salesforce search (OFF), tolerances, history keys.
   ...FB60_SETTINGS,
+  // ── FB-57 (N1210-19): time budgets from the needed-by date. Provisional, OFF; FB-57's migration.
+  ...FB57_SETTINGS,
 ];
 
 export const seedAppSettings = (db: DbOrTx) =>
