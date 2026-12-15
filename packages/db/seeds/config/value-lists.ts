@@ -464,6 +464,16 @@ export const VALUE_LISTS: Record<ValueListKey, Entry[]> = {
     ['salesforce', 'Salesforce'],
     ['other', 'Other'],
   ],
+  // FB-57 (N1210-19; provisional until Bailey Schmitt agrees the list): why a stage needs more time. Other
+  // asks for words (freeText). The bundle migration inserts the same rows in existing environments.
+  time_extension_reason: [
+    ['WAITING_CUSTOMER', 'Waiting on the customer'],
+    ['WAITING_OTHER_TEAM', 'Waiting on another team'],
+    ['MISSING_INFO', 'Missing information'],
+    ['CAPACITY', 'Capacity'],
+    ['WORKLOAD', 'Workload'],
+    ['OTHER', 'Other', { freeText: true }],
+  ],
 };
 
 /** FB-48 (N1209-02): the colour choices retired for In-house colour and Custom colour. */

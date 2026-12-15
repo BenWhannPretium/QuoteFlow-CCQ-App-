@@ -161,6 +161,10 @@ export const NOTIFICATION_TASK_TARGETS: Readonly<Record<string, TargetRule>> = {
   'quote.stalled_reminder': BARE,
   // FB-56 (N1210-18): "have you sent the offer?": the offer letter card, where "Sent on" shows.
   'quote.offer_not_sent': at('offer-letter'),
+  // FB-57 (N1210-19): a stage over its time budget: the quote, where the header line has "I need more time".
+  'quote.time_budget_over': BARE,
+  // FB-57 (N1210-19): the KAM's "<stage> asked for more time": the quote, where the note shows.
+  'quote.time_note': BARE,
 };
 
 /**
@@ -192,6 +196,10 @@ export const BARE_QUOTE_NOTIFICATION_TYPES: Readonly<Record<string, string>> = {
   'sf_writeback.failed': 'Not about one quote.',
   'quote.stalled_reminder':
     'A reminder for whoever has the move; the quote opens on their own tab, where the next step is.',
+  'quote.time_budget_over':
+    'The time-budget line and "I need more time" are in the quote header, above the tabs, on every tab.',
+  'quote.time_note':
+    'The note ("<stage> asked for more time: <reason>.") is under the time-budget line in the quote header.',
 };
 
 /** Where a notification of `type` opens (a type not in the table opens the bare quote). */

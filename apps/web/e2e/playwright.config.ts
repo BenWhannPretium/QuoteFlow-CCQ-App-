@@ -265,6 +265,27 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
+      // FB-57 (N1210-19): the time budget switched on. A global app setting, so it runs after every other
+      // project and puts it back.
+      name: 'fb57-settings',
+      testMatch: ['fb57.spec.ts'],
+      dependencies: [
+        'shell',
+        'mobile',
+        'fb36',
+        'fb37-settings',
+        'fb38-flags',
+        'fb42-settings',
+        'fb47-reminders',
+        'fb52-55',
+        'fb58-63-settings',
+        'fb56-settings',
+        'fb54-settings',
+        'fb60-settings',
+      ],
+      use: { ...devices['Desktop Chrome'], baseURL: webURL },
+    },
+    {
       name: 'mobile',
       dependencies: ['legal-stage-setup'],
       testMatch: [

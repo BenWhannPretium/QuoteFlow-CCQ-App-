@@ -211,6 +211,9 @@ describe.each(HANDOFF_ROLES)('%s (a hand-off role, FB-35): reads only', (role) =
         'POST /api/v1/quotes/:quoteNumber/comments',
         'POST /api/v1/quotes/:quoteNumber/gates/:gateKey/decisions',
         'POST /api/v1/quotes/:quoteNumber/terms/exception/decision',
+        // FB-57: "I need more time" needs the move on the quote or the stage's lead role; a hand-off role
+        // never has either in a budgeted stage (Intake to Final Review), so the service refuses it.
+        'POST /api/v1/quotes/:quoteNumber/time-notes',
         ...own.map((o) => o.route),
       ].sort(),
     );

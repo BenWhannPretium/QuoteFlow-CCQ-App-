@@ -321,6 +321,23 @@ export const NOTIFICATION_EVENTS: readonly NotificationEventDef[] = [
       'KAMs: an offer letter was generated for your quote some business days ago and nobody has recorded that it went to the customer. Record "Sent" or "Not yet" from My quotes.',
     email: 'none',
   },
+  {
+    // FB-57 (N1210-19; provisional, `time_budget_enabled` seeded off): in-app unless
+    // `email_default_modes` names it.
+    type: 'quote.time_budget_over',
+    label: 'A quote’s stage has used its share of the time to the needed-by date',
+    description:
+      'Whoever has the move on a quote (the assigned engineer, production scheduler or pricer, the KAM, or the role that assigns or decides): the stage has used its share of the business days to the KAM’s needed-by date, and what that leaves the stages after it. Say "I need more time" on the quote.',
+    email: 'none',
+  },
+  {
+    // FB-57 (N1210-19, build step 4): in-app only; kept out of the "everything" candidates below.
+    type: 'quote.time_note',
+    label: 'Someone asked for more time on your quote',
+    description:
+      'KAMs: the person whose move it is (or a lead of the stage) said they need more time, and why. Your needed-by date is unchanged.',
+    email: 'none',
+  },
 ];
 
 const BY_TYPE = new Map(NOTIFICATION_EVENTS.map((e) => [e.type, e]));
@@ -427,12 +444,18 @@ export const isEmailPreferenceType = (type: string, overrides: EmailDefaultModes
   emailDeliveryFor(type, overrides) !== 'none';
 
 /**
+ * Types whose build step says in-app only, so they are not offered to "everything" below (an Admin may
+ * still name one in `email_default_modes` on purpose). FB-57: the KAM's "asked for more time" notice.
+ */
+export const IN_APP_BY_DESIGN: ReadonlySet<string> = new Set(['quote.time_note']);
+
+/**
  * FB-56 (N1210-17): the types "everything" would turn on at launch (Bailey Schmitt: everything a KAM
  * submits reaches the sales leader by email; mentions too) that do **not** email today. Listed for her
  * approval; the setting is seeded empty, so nothing changes until she does.
  */
 export const EMAIL_EVERYTHING_CANDIDATES: readonly string[] = NOTIFICATION_EVENTS.filter(
-  (e) => e.email === 'none' && !EMAIL_LOCKED_TYPES.has(e.type),
+  (e) => e.email === 'none' && !EMAIL_LOCKED_TYPES.has(e.type) && !IN_APP_BY_DESIGN.has(e.type),
 ).map((e) => e.type);
 
 /** `user_preference.key` holding whether a user wants email for a type; a missing row means yes. */

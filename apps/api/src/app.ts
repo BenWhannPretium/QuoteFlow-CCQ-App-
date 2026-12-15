@@ -64,6 +64,7 @@ import {
   createStalledRemindersScheduler,
   type StalledRemindersScheduler,
 } from './jobs/stalledReminders';
+import { runTimeBudgetNotices } from './jobs/timeBudgetNotices';
 import { createValidityExpiryScheduler, type ValidityExpiryScheduler } from './jobs/validityExpiry';
 import { loggerOptions } from './logger';
 import { mcpPlugin } from './mcp/plugin';
@@ -696,6 +697,20 @@ export async function buildApp(config: AppConfig, deps: AppDeps): Promise<Fastif
                 name: 'offer-sent-prompts',
                 run: () =>
                   runOfferSentPrompts({
+                    database: deps.db.db!,
+                    sql: deps.db.sql!,
+                    logger: {
+                      info: (obj, msg) => stalledLog.info(obj, msg),
+                      error: (obj, msg) => stalledLog.error(obj, msg),
+                    },
+                    ...(deps.now ? { now: deps.now } : {}),
+                  }),
+              },
+              // FB-57 (N1210-19): "your stage has used its share of the time" (off by default).
+              {
+                name: 'time-budget-notices',
+                run: () =>
+                  runTimeBudgetNotices({
                     database: deps.db.db!,
                     sql: deps.db.sql!,
                     logger: {

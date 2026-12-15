@@ -964,4 +964,21 @@ export const ROUTE_REGISTRY: RegisteredRoute[] = [
     permission: 'engReview.edit',
     sampleBody: { value: 'SYN-HDBO16-001', source: 'salesforce', section: 'suggested' },
   },
+  // FB-57 (N1210-19; provisional, switched off): the time budget and "I need more time". Both quote.read
+  // (no new permission); the service checks the quote, the switch (409 off) and, for the note, that the
+  // caller has the move or leads the stage (fb57-time-budgets.int.test.ts). Allowed roles get 404 on the
+  // sample quote.
+  {
+    method: 'GET',
+    route: '/api/v1/quotes/:quoteNumber/time-budget',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/time-budget`,
+    permission: 'quote.read',
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/quotes/:quoteNumber/time-notes',
+    url: `/api/v1/quotes/${SAMPLE_QUOTE}/time-notes`,
+    permission: 'quote.read',
+    sampleBody: { reasonCode: 'WORKLOAD' },
+  },
 ];

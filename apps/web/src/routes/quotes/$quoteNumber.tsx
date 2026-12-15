@@ -47,6 +47,7 @@ import {
 } from '@/components/quote/AtAGlance';
 import { FlaggedAnswers } from '@/components/quote/FlaggedAnswers';
 import { QuoteNextStepLine } from '@/components/QuoteNextStepLine';
+import { QuoteTimeBudget } from '@/components/QuoteTimeBudget';
 import { SalesforceLink } from '@/components/SalesforceLink';
 import { SectionsToggle } from '@/components/SectionToggle';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -426,6 +427,8 @@ function QuotePage() {
         </div>
         <GateRail stageKey={q.stageKey} />
         <QuoteNextStepLine quote={q} nothingToDecide={nothingToDecide?.missing ?? null} />
+        {/* FB-57 (N1210-19): the time to the needed-by date by stage (none while switched off). */}
+        <QuoteTimeBudget quoteNumber={q.quoteNumber} />
         {/* FB-26 (N17-30): "Re-quote of CCQ-…" / "Re-quoted as CCQ-… on <date>". */}
         <RequoteLinks quote={q} />
       </section>

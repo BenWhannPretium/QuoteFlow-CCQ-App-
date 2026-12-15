@@ -385,6 +385,20 @@ Added for the Dec 10 QuoteFlow sessions (N1210-23; provisional). The finder is o
 | 192 | Engineer | On a quote in Engineering, in **Solution**, look under **Like item reviewed**. | The same **Find a like item** panel as at intake, with "These are suggestions. You are still responsible for choosing the right item." Suggestions use the KAM's resin, neck, sizes and gram weight. | | |
 | 193 | Engineer | Search, then click **Use this item** on a row. | The item number is added to **Like item reviewed** (after anything already there, separated by "; "), within its length limit. Save the solution as usual; the audit shows the suggestion was used and from which source. | | |
 
+## Part P: FB-57 time budgets from the needed-by date and "I need more time" (2026-12-14)
+
+Added for the Dec 10 QuoteFlow sessions (N1210-19; provisional). The time budget is **off** unless an Admin has switched on `time_budget_enabled` for the session (Admin › Settings). The days per stage are placeholders. Bailey prepares an open quote in Engineering & Capacity with an engineer assigned and a needed-by date about two weeks out.
+
+| # | Who | Action | Expected result | Pass/Fail | Notes |
+|---|---|---|---|---|---|
+| 194 | Any | With the switch off, open the quote. | No time-budget line; everything as before. | | |
+| 195 | Engineer | With the switch on, open the quote. | Under the next-step line: "Needed by <date> · Engineering & Capacity: <n> of <m> days used · Quoting has <k> days after this" (or "short by <n> days" when the date is already tight), and an **I need more time** button. | | |
+| 196 | KAM, Pricing | Open the same quote. | The same line, read-only: no **I need more time** button. | | |
+| 197 | Engineer | Click **I need more time**, choose a reason (try **Other** with no words: **Send** stays off), add a few words and, if you like, the date you expect to finish by; **Send**. | The note shows under the line ("Engineering & Capacity asked for more time: <reason>."). The needed-by date and the stage are unchanged. **Admin** → **Audit log** shows the note. | | |
+| 198 | KAM | Open the bell. | "<quote>: Engineering & Capacity asked for more time: <reason>." with your needed-by date unchanged. | | |
+| 199 | Engineer | The morning after your stage has used its share (Bailey can move the stay back in the test database). | One notice: "<quote> has used its <n> days in Engineering & Capacity." with what that leaves Quoting; not again the next day, and held back two business days after **I need more time**. | | |
+| 200 | Lead | **Questions for Notes:** the first-guess days per stage; who is told when a stage runs over; which reasons belong on the list; may "I need more time" ever move the KAM's date? | Write the answers in Notes. | | |
+
 ## Sign-off
 
 | Tester | Role | Date | Overall pass/fail | Comments |
